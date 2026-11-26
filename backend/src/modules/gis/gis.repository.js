@@ -5,7 +5,7 @@ import { getMasterRecords } from "../../services/claveLookupService.js";
 import { classifyGpsAccuracy, getPointClave, matchesBarrioCode, resolveFieldZone } from "../../utils/claveField.js";
 import { listBarrioCodes } from "../../services/barrioCodeService.js";
 import { claveDelLote, deriveLoteVinculo } from "./gis.lote.js";
-import { claveDeLote, puntosDeLote } from "./gis.cruce.js";
+import { claveDeLote, loteDePunto, puntosDeLote } from "./gis.cruce.js";
 
 export const getGisHealth = async () => checkGisConnection();
 
@@ -411,9 +411,12 @@ export const getCatastroDetail = async (id) => {
   `, [id]);
   const item = rows[0];
   if (!item) return null;
+  // Si el punto no cae dentro de un lote, el cruce lote–clave dice cuál es el más cercano.
+  const cruce = await loteDePunto(getGisPool(), id);
+  const lote = item.lote_id ? {} : cruce ? { lote_id: cruce.lote_id, numero_lote: cruce.numero_lote } : {};
   const padron = findPadron(item.clave_catastral, item.abonado);
   const related = await relatedMysql({ clave: padron?.clave_catastral || item.clave_catastral, base: padron?.clave_base || item.clave_base });
-  return { ...item, abonado_actual: padron, ...related };
+  return { ...item, ...lote, lote_fuente: cruce?.fuente || null, lote_distancia_m: cruce?.distancia_m ?? null, abonado_actual: padron, ...related };
 };
 
 export const getCatastroReport = async () => {

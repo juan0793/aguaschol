@@ -176,6 +176,22 @@ export const claveDeLote = async (pool, loteId) => {
   }
 };
 
+// Lote asignado a un punto de catastro (dentro o cercano); undefined si no hay cruce calculado.
+export const loteDePunto = async (pool, catastroId) => {
+  try {
+    const { rows } = await pool.query(`
+      SELECT x.lote_id, l.numero_lote, x.fuente, x.distancia_m::float distancia_m
+      FROM gis_catastro_lote_cruce x
+      JOIN gis_lotes l ON l.id = x.lote_id
+      WHERE x.catastro_id = $1
+    `, [catastroId]);
+    return rows[0] || null;
+  } catch (error) {
+    if (sinTabla(error)) return undefined;
+    throw error;
+  }
+};
+
 // Puntos asignados al lote (dentro, cercanos y dudosos); undefined si no hay cruce calculado.
 export const puntosDeLote = async (pool, loteId, limite = 20) => {
   try {

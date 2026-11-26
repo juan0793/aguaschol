@@ -6,7 +6,7 @@ import { createSigApi } from "./services/sigApi";
 import CruceLoteClave from "./components/CruceLoteClave";
 import { emptyFeatureCollection, geometryBounds } from "./utils/sigGeojson";
 import { loteLineWidth } from "./utils/sigZoomRules";
-import { money } from "./utils/loteTerritorial";
+import { fuentePuntoTexto, money } from "./utils/loteTerritorial";
 import "./sigTerritorial.css";
 
 const TABS = [["mapa", "Mapa"], ["barrios", "Barrios"], ["analisis", "Análisis"], ["reportes", "Reportes"]];
@@ -495,7 +495,7 @@ function Drawer({ selected, summary, session, onClose, onOpenFieldValidation, on
       <dl>
         <div><dt>Barrio</dt><dd>{data.barrio || data.nombre || "Sin dato"} {data.barrio_clave ? `· ${data.barrio_clave}` : ""}</dd></div>
         <div><dt>Manzana</dt><dd>{data.manzana || summary?.manzanas || "Sin dato"}</dd></div>
-        <div><dt>Lote</dt><dd>{data.numero_lote || "Sin dato"}</dd></div>
+        <div><dt>Lote</dt><dd>{data.numero_lote ? `${data.numero_lote}${data.lote_fuente && data.lote_fuente !== "dentro" ? ` · ${fuentePuntoTexto({ fuente: data.lote_fuente, distancia_m: data.lote_distancia_m })}` : ""}` : "Sin dato"}</dd></div>
         <div><dt>Clave</dt><dd>{data.catastro_clave || data.clave_catastral || data.clave || "Sin clave"}</dd></div>
         <div><dt>Abonado FoxPro</dt><dd>{padron?.nombre || padron?.inquilino || "Sin cruce"}</dd></div>
         <div><dt>Servicios</dt><dd>{padron?.servicios ? Object.entries(padron.servicios).filter(([, v]) => v === "S").map(([k]) => k).join(", ") || "Sin activos" : "Sin dato"}</dd></div>

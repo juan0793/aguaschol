@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import initSqlJs from "sql.js";
 import { getGisPool } from "../../../config/gisDb.js";
 import { normalizeLookupKey } from "../../../services/claveLookupService.js";
+import { ejecutarCruce } from "../gis.cruce.js";
 import {
   buildClaveBase,
   chooseCanonicalFeatureLayer,
@@ -311,6 +312,14 @@ try {
   );
   await client.query("COMMIT");
   console.log(JSON.stringify(report.rows[0].resumen, null, 2));
+  // Con los lotes y puntos nuevos, el cruce lote–clave se rehace (gis.cruce.js). Si falla, la
+  // importación ya quedó guardada: se avisa y se puede repetir con npm run gis:cruce:lote-clave.
+  try {
+    const cruce = await ejecutarCruce(pool);
+    console.log(`Cruce lote–clave: ${cruce.lotes_con_cuenta} lotes con cuenta (${cruce.lotes_dentro} dentro, ${cruce.lotes_cercano} cercanos, ${cruce.lotes_dudoso} dudosos, ${cruce.lotes_varias} con varias claves).`);
+  } catch (error) {
+    console.error(`La importación quedó guardada, pero el cruce lote–clave falló: ${error.message}. Repite con npm run gis:cruce:lote-clave.`);
+  }
 } catch (error) {
   await client.query("ROLLBACK");
   if (batchId) {
