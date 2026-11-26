@@ -915,3 +915,61 @@
     visibility: visible !important;
   }
 }
+
+/* Cruce lote–clave: vínculo probable, puntos del lote y panel de Análisis. */
+.sig-vinculo.is-probable { border-left: 3px solid #1465d9 !important; }
+.sig-clave-nota { color: var(--sig-muted); font-size: 12px; }
+
+.sig-puntos-lote { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.sig-puntos-lote li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 8px;
+  align-items: baseline;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--sig-line-soft);
+  font-size: 13px;
+}
+.sig-puntos-lote li:last-child { border-bottom: 0; }
+.sig-puntos-lote strong { color: var(--sig-ink); font-family: var(--font-mono, ui-monospace, monospace); }
+.sig-puntos-lote span { overflow: hidden; color: var(--sig-body); text-overflow: ellipsis; white-space: nowrap; }
+.sig-puntos-lote small { color: var(--sig-muted); white-space: nowrap; }
+.sig-puntos-lote li.is-dudoso small { color: var(--alert); }
+
+.sig-cruce { margin: 14px 0 22px; }
+.sig-cruce header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.sig-cruce h3 { margin: 0 0 4px; color: var(--sig-ink); font-size: 16px; }
+.sig-cruce header p { max-width: 64ch; margin: 0; color: var(--sig-muted); }
+.sig-cruce-bajar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--sig-line);
+  border-radius: 10px;
+  background: var(--surface, #fff);
+  color: var(--sig-ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+.sig-cruce-bajar:hover:not(:disabled) { background: var(--sig-tint); }
+.sig-cruce-bajar:disabled { opacity: .6; cursor: progress; }
+.sig-cruce-bajar svg { width: 18px; height: 18px; }
+
+.sig-cruce-cifras {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 0;
+  margin: 16px 0 10px;
+  border-top: 1px solid var(--sig-line);
+  border-bottom: 1px solid var(--sig-line);
+}
+.sig-cruce-cifras div { display: grid; gap: 2px; padding: 12px 14px 12px 0; }
+.sig-cruce-cifras dt { color: var(--sig-muted); font-size: 12px; }
+.sig-cruce-cifras dd { margin: 0; color: var(--sig-ink); font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sig-cruce-cifras small { color: var(--sig-muted); font-size: 12px; }
+.sig-cruce-cifras .is-alerta dd { color: var(--alert); }
+.sig-cruce-nota { max-width: 80ch; margin: 0; color: var(--sig-muted); font-size: 13px; }
+.sig-cruce code, .sig-empty-note code { font-size: 12px; }
+.sig-analisis-sub { margin: 8px 0 2px; color: var(--sig-ink); font-size: 16px; }

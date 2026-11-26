@@ -18,6 +18,12 @@ export const createSigApi = (apiFetch) => ({
   catastro: ({ bbox, zoom, limit = 1000 }) => apiFetch(`/gis/catastro?bbox=${bbox.join(",")}&zoom=${zoom}&limit=${limit}`).then(json),
   lote: (id) => apiFetch(`/gis/lotes/${id}`).then(json),
   catastroPunto: (id) => apiFetch(`/gis/catastro/${id}`).then(json),
+  cruceResumen: () => apiFetch("/gis/cruce/resumen").then(json),
+  cruceMuestra: async (total = 100) => {
+    const response = await apiFetch(`/gis/cruce/muestra.geojson?total=${total}`);
+    if (!response.ok) await json(response);
+    return response.blob();
+  },
   search: (query) => apiFetch(`/gis/search?q=${encodeURIComponent(query)}`).then(json),
   resolveClave: (clave) => apiFetch(`/gis/resolve?clave=${encodeURIComponent(clave)}`).then(json),
   levantamientos: ({ bbox, limit = 500 }) => apiFetch(`/gis/levantamientos?bbox=${bbox.join(",")}&limit=${limit}`).then(json),

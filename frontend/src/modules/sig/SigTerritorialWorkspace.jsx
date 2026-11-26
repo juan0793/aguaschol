@@ -3,6 +3,7 @@ import { Icon } from "../../components/Icon";
 import { getMapPointTypeLabel } from "../../utils/mapField";
 import LoteTerritorialDrawer from "./components/LoteTerritorialDrawer";
 import { createSigApi } from "./services/sigApi";
+import CruceLoteClave from "./components/CruceLoteClave";
 import { emptyFeatureCollection, geometryBounds } from "./utils/sigGeojson";
 import { loteLineWidth } from "./utils/sigZoomRules";
 import { money } from "./utils/loteTerritorial";
@@ -622,6 +623,8 @@ export default function SigTerritorialWorkspace({ apiFetch, session, showAlert, 
       ) : tab === "analisis" ? (
         <section className="sig-placeholder">
           <h2>Análisis de capas</h2>
+          <CruceLoteClave api={api} puedeExportar={(config?.permissions || []).includes("export")} notify={showAlert} />
+          <h3 className="sig-analisis-sub">Inventario de capas</h3>
           <p>Inventario técnico disponible para validar cobertura, geometría y referencia espacial.</p>
           <ul>
             {(config?.datasets || []).slice(0, 8).map((item) => (

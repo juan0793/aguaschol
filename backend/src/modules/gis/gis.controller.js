@@ -1,5 +1,8 @@
+import { getGisPermissions } from "./gis.validation.js";
 import {
+  getCruceLoteClave,
   getGisConfig,
+  getMuestraCruceLoteClave,
   getGisStatus,
   getCatastroBbox,
   getLevantamientosBbox,
@@ -70,3 +73,17 @@ export const levantamientos = async (req, res) => res.json(await getLevantamient
   limit: clamp(req.query.limit, 50, 1000, 500)
 }));
 export const levantamiento = async (req, res) => sendMaybe(res, await getTerritoryLevantamiento(req.params.id));
+// Resumen del cruce lote–clave; `calculado: false` si todavía no se corrió el script.
+export const cruceResumen = async (_req, res) => {
+  const resumen = await getCruceLoteClave();
+  res.json(resumen ? { calculado: true, ...resumen } : { calculado: false });
+};
+// GeoJSON de la muestra para revisar en QGIS (solo quien puede exportar).
+export const cruceMuestra = async (req, res) => {
+  if (!getGisPermissions(req.authUser).includes("export")) return res.status(403).json({ message: "Tu rol no puede exportar capas." });
+  const geojson = await getMuestraCruceLoteClave(clamp(req.query.total, 10, 500, 100));
+  if (!geojson) return res.status(404).json({ message: "El cruce lote–clave todavía no se ha calculado." });
+  res.setHeader("Content-Type", "application/geo+json; charset=utf-8");
+  res.setHeader("Content-Disposition", 'attachment; filename="muestra_cruce_lote_clave.geojson"');
+  return res.send(JSON.stringify(geojson));
+};

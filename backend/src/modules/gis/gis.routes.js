@@ -8,6 +8,8 @@ import {
   catastroPunto,
   catastroReport,
   config,
+  cruceMuestra,
+  cruceResumen,
   health,
   importReport,
   levantamiento,
@@ -37,6 +39,8 @@ router.get("/lotes/:id", route(lote));
 router.get("/catastro", route(catastro));
 router.get("/catastro/report", route(catastroReport));
 router.get("/catastro/:id", route(catastroPunto));
+router.get("/cruce/resumen", route(cruceResumen));
+router.get("/cruce/muestra.geojson", route(cruceMuestra));
 router.get("/search", route(search));
 router.get("/resolve", route(resolveClave));
 router.get("/levantamientos", route(levantamientos));

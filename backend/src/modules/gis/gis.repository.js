@@ -4,7 +4,8 @@ import { buildClaveBase } from "./gisImportUtils.js";
 import { getMasterRecords } from "../../services/claveLookupService.js";
 import { classifyGpsAccuracy, getPointClave, matchesBarrioCode, resolveFieldZone } from "../../utils/claveField.js";
 import { listBarrioCodes } from "../../services/barrioCodeService.js";
-import { deriveLoteVinculo } from "./gis.lote.js";
+import { claveDelLote, deriveLoteVinculo } from "./gis.lote.js";
+import { claveDeLote, puntosDeLote } from "./gis.cruce.js";
 
 export const getGisHealth = async () => checkGisConnection();
 
@@ -357,16 +358,20 @@ export const getLoteDetail = async (id) => {
   `, [id]);
   const lote = rows[0];
   if (!lote) return null;
-  const { rows: catastro } = await getGisPool().query(`
-    SELECT id, clave_catastral, abonado, inquilino, direccion
+  // Con el cruce calculado (gis.cruce.js) los puntos del lote incluyen los cercanos; sin él,
+  // solo los que caen dentro, como antes.
+  const cruce = await claveDeLote(getGisPool(), id);
+  const asignados = cruce === undefined ? undefined : await puntosDeLote(getGisPool(), id);
+  const catastro = asignados ?? (await getGisPool().query(`
+    SELECT id, clave_catastral, clave_base, abonado, inquilino, direccion
     FROM gis_catastro_puntos
     WHERE lote_id = $1
     ORDER BY source_fid
     LIMIT 20
-  `, [id]);
-  const unico = catastro.length === 1 ? catastro[0] : null;
-  const clave = unico?.clave_catastral || lote.clave_catastral || "";
-  const padron = findPadron(clave, unico?.abonado);
+  `, [id])).rows;
+  const clave = claveDelLote({ lote, catastro, cruce });
+  const unico = catastro.find((p) => p.clave_catastral === clave) || (catastro.length === 1 ? catastro[0] : null);
+  const padron = clave ? findPadron(clave, unico?.abonado) : null;
   const related = await relatedMysql({ clave: padron?.clave_catastral || clave, base: padron?.clave_base || buildClaveBase(clave) });
   return {
     ...lote,
@@ -376,7 +381,8 @@ export const getLoteDetail = async (id) => {
     inquilino: unico?.inquilino || null,
     direccion: unico?.direccion || null,
     catastro_relacionados: catastro,
-    vinculo: deriveLoteVinculo({ lote, catastro, padron }),
+    clave_probable: cruce ? { ...cruce, clave: clave || null } : null,
+    vinculo: deriveLoteVinculo({ lote, catastro, padron, cruce }),
     abonado_actual: padron ? {
       clave_catastral: padron.clave_catastral,
       abonado: padron.abonado,

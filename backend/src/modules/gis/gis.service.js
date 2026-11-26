@@ -18,6 +18,8 @@ import {
   searchGis
 } from "./gis.repository.js";
 import { getGisPermissions } from "./gis.validation.js";
+import { getGisPool } from "../../config/gisDb.js";
+import { muestraCruce, resumenCruce } from "./gis.cruce.js";
 
 export const GIS_DATASETS = [
   { key: "barrios", file: "Barrios.gpkg", layer: "barrios", count: 82, geometry: "MULTIPOLYGON", srid: 32616 },
@@ -64,3 +66,5 @@ export const getTerritoryCatastro = (id) => getCatastroDetail(id);
 export const getTerritoryCatastroReport = () => getCatastroReport();
 export const getLevantamientosBbox = (options) => listLevantamientosInBbox(options);
 export const getTerritoryLevantamiento = (id) => getLevantamientoDetail(id);
+export const getCruceLoteClave = () => resumenCruce(getGisPool());
+export const getMuestraCruceLoteClave = (total) => muestraCruce(getGisPool(), total);

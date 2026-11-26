@@ -16,7 +16,7 @@ export const READ_ROUTES = {
   "/api/fallas": /^\/?$/,
   "/api/planos": /^\/(?:barrios|versiones|\d+\/elementos)\/?$/,
   "/api/pozos": /^\/?$/,
-  "/api/gis": /^\/(?:config|health|barrios(?:\.geojson|\/report|\/\d+(?:\/summary)?)?|manzanas|quebradas|lotes(?:\/\d+)?|catastro(?:\/report|\/\d+)?|search|resolve|levantamientos(?:\/\d+)?)\/?$/
+  "/api/gis": /^\/(?:config|health|barrios(?:\.geojson|\/report|\/\d+(?:\/summary)?)?|manzanas|quebradas|lotes(?:\/\d+)?|catastro(?:\/report|\/\d+)?|cruce\/resumen|search|resolve|levantamientos(?:\/\d+)?)\/?$/
 };
 export const QUERY_POSTS = {
   "/api/reports": ["/manager"],
