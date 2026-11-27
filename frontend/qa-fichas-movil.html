@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="es">
+  <head><meta charset="utf-8" /><title>QA — Bandeja de fichas en teléfono</title></head>
+  <!-- Marco de 375 px para capturar la bandeja como en un teléfono (Chrome sin ventana no baja de ~500 px). ?alto=2700 para la página completa. -->
+  <body style="margin:0;background:#fff">
+    <iframe id="f" title="Bandeja de fichas a 375 px" style="border:0;width:375px;display:block"></iframe>
+    <script>
+      const p = new URLSearchParams(location.search); const f = document.getElementById("f");
+      f.style.height = (p.get("alto") || 812) + "px"; p.delete("alto");
+      f.src = "/qa-fichas.html?" + p.toString();
+    </script>
+  </body>
+</html>

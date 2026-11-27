@@ -388,3 +388,14 @@ Rules:
   - Finalizar: va en el pie fijo del cajón (con el área segura) y ya no se apaga por `saving`. Primero intenta el guardado pendiente; si falla, manda `informacion_encontrada`/`observaciones` dentro de `finalizar` (el backend ya las acepta) y luego `autosave.clear()`. "Cerrar" tampoco se apaga por `saving`.
 - Banco: `qa-cajon-preview.html?rol=tecnico` (responsable). `window.__fallarGuardado = true` simula el 409; `window.__gps` y `window.__finalizar` guardan lo enviado.
 - Verificado: pruebas de `modules/inspecciones/utils` (10), `npm run build`, eslint del módulo, y en el banco a 390 × 844: alta precisión falla → lectura normal → permiso bloqueado → ayuda y coordenadas manuales guardadas; finalizar con guardado fallido envía el texto. No se probó en un iPhone real ni con sesión iniciada.
+
+## Nota para Claude: bandeja de Fichas rediseñada (2026-11-27)
+
+- Pedido del usuario: la pantalla de Fichas (Clandestinos) se veía "arcaica y tosca"; las opciones se quedan. Respuestas: la tarea principal es preparar lotes de avisos, panorama compacto y siempre visible, filas de dos líneas.
+- `FichasInbox.jsx` y `RitmoTrabajo.jsx` reescritos con su propia hoja `styles/fichasBandeja.css` (todo bajo `.cl-module .fb`; ya no usa las reglas `.is-flat .cl-inbox` de `clandestinos.css`). Detalle visual en DESIGN.md (bandeja de Fichas). Dirección en `.impeccable/surfaces/s-clandestinos-components-fichasinbox-jsx-b0d3bb01.md`.
+- `getRecordDeadlineMeta` (`utils/records.js`) ahora también devuelve `days` (hábiles que faltan; negativo si venció) y `deadlineDate`. `LoteAvisosDialog` devuelve el foco a `[data-lote-open]`.
+- La etapa en la lista usa el mismo nombre que las pestañas ("Por visitar" en vez de "Pendiente").
+- Los íconos (`Icon`) van envueltos en `span.app-icon`: en CSS se dimensiona `.app-icon`, no `svg`; y `button .app-icon` trae un margen global que en la bandeja se anula. Una regla dentro de `@container` no puede estilar al propio contenedor (`.fb`): su margen bajo la barra flotante va por `@media`.
+- Bancos: `frontend/qa-fichas.html` (`?vencidas=1`, `?seleccion=N`, `?marco=1`, `?bajar=N`, `?vacio=1`) y `qa-fichas-movil.html` (marco de 375 px; Chrome sin ventana no baja de ~500 px). Capturas con Chrome sin ventana en `.impeccable/review/fichas-*.png`.
+- Revisión final de impeccable en dos rondas (fix → fix); los pendientes de la segunda (filas del teléfono, barra flotante con "Comparar con Alcaldía", rótulos de Servicios a 1100, nombres de barrio, margen bajo la barra flotante) se corrigieron y se revisaron en capturas, sin tercera ronda del agente.
+- Verificado: `npm run test:clandestinos` (11), `npm run build`, eslint y detector sin hallazgos. A 1550 × 860 en la app, la cabecera de la lista queda a ~610 px (antes ~900). No se probó con sesión iniciada ni con datos reales (la contraseña local no es la del ejemplo).

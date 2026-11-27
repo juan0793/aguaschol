@@ -68,7 +68,7 @@ export default function LoteAvisosDialog({ records, api, onPrint, onClose, onDon
       document.body.style.overflow = previous;
       if (root) root.inert = false;
       if (opener?.isConnected) opener.focus();
-      else document.querySelector(".cl-bulk-actions .cl-primary")?.focus();
+      else document.querySelector("[data-lote-open]")?.focus();
     };
   }, []);
   useEffect(() => {

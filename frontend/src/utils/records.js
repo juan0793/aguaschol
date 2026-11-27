@@ -60,7 +60,8 @@ const deadlineStatus = (deadlineDate, today, source) => {
   const delta = countBusinessDaysBetween(today, deadlineDate);
   // El plazo del aviso se distingue del de levantamiento con su prefijo.
   const prefix = source === "aviso" ? "Aviso: " : "";
-  const base = { deadlineLabel: formatSpanishDate(deadlineDate), source };
+  // days: días hábiles que faltan (negativo si ya venció); deadlineDate para fechas cortas.
+  const base = { deadlineLabel: formatSpanishDate(deadlineDate), deadlineDate, days: delta, source };
 
   if (delta < 0) {
     return { ...base, tone: "is-overdue", label: "Vencida", helper: `${prefix}${Math.abs(delta)} dias habiles vencidos`, icon: "activity", statusKey: "overdue" };
