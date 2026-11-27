@@ -375,3 +375,16 @@ Rules:
 - Probado en producción dentro de `BEGIN … ROLLBACK` (sin dejar tablas): 11,687 puntos asignados (3,801 dentro, 3,879 cercanos, 4,007 dudosos); 8,003 lotes con cuenta (3,254 dentro, 2,509 cercano, 2,240 solo dudoso) y 1,178 con varias claves. Verificado: `npm run test:gis` (backend), pruebas de `modules/sig/utils` y `npm run build`. Verificado en producción con sesión de admin: Análisis con las cifras y la ficha del lote 19620 ("717-04-83 · probable · punto a 5 m", vínculo probable, cuenta de la escuela del padrón).
 - Pendiente: que el usuario revise la muestra en QGIS (columna `revision`); según eso, armar el mapa de lotes sin cuenta y con mora y decidir si los dudosos cuentan.
 - Al escribir en la consola de Railway antes de que abriera, los atajos del lienzo crearon un servicio "function-bun" en borrador; se descartó sin desplegar. Antes de escribir en esa consola, confirmar el foco con un `echo`.
+
+## Nota para Claude: inspecciones que no se cierran en iPhone y GPS (2026-11-27)
+
+- Síntoma: técnicos (varios con iPhone) dejan inspecciones "En proceso" y el punto GPS no se marca.
+- Logs HTTP de Railway (20–27 nov): el iPhone de Safari (iOS 18.7) guardó texto en las inspecciones 40, 41 y 44 sin errores, pero nunca llamó a `PATCH /finalizar` ni a `POST /gps`; los Android sí finalizaron. Desde el 1 de noviembre nadie registró un punto GPS de inspección, aunque el mapa de campo sí recibe puntos desde iPhone.
+- Causas en el código:
+  - `InspeccionGpsPanel` pedía una sola lectura de alta precisión (15 s) y mostraba el error crudo de iOS. Bajo techo, iOS falla con código 2/3, y con el permiso de Safari en "Nunca" falla con código 1.
+  - "Finalizar inspección" estaba en la sección Estado, abajo del GPS y del seguimiento, y se apagaba con `saving` (que se activa ~800 ms después de cada tecla). Un toque durante el guardado no hacía nada. Si el guardado automático fallaba, `finalizar` abortaba.
+- Arreglo:
+  - GPS: reintenta con `GEOLOCATION_FALLBACK_OPTIONS` ante código 2/3, da instrucciones por navegador (`utils/inspeccionGps.js`: Safari o Chrome de iPhone, 3 pruebas) y abre "Latitud, longitud" para escribir o pegar coordenadas (se guardan con `accuracy_meters` nulo y la lista dice "escrito a mano"). Además avisa que el GPS no es obligatorio para finalizar.
+  - Finalizar: va en el pie fijo del cajón (con el área segura) y ya no se apaga por `saving`. Primero intenta el guardado pendiente; si falla, manda `informacion_encontrada`/`observaciones` dentro de `finalizar` (el backend ya las acepta) y luego `autosave.clear()`. "Cerrar" tampoco se apaga por `saving`.
+- Banco: `qa-cajon-preview.html?rol=tecnico` (responsable). `window.__fallarGuardado = true` simula el 409; `window.__gps` y `window.__finalizar` guardan lo enviado.
+- Verificado: pruebas de `modules/inspecciones/utils` (10), `npm run build`, eslint del módulo, y en el banco a 390 × 844: alta precisión falla → lectura normal → permiso bloqueado → ayuda y coordenadas manuales guardadas; finalizar con guardado fallido envía el texto. No se probó en un iPhone real ni con sesión iniciada.

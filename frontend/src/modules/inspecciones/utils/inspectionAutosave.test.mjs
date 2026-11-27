@@ -40,3 +40,13 @@ test("conserva el cambio pendiente cuando falla el guardado", async () => {
   await autosave.flush();
   assert.equal(attempts, 2);
 });
+
+test("clear descarta lo pendiente para que cerrar no reintente un guardado ya enviado", async () => {
+  const saved = [];
+  const autosave = createInspectionAutosave(async (patch) => { saved.push(patch); });
+  autosave.enqueue({ observaciones: "Medidor dañado" });
+  autosave.clear();
+  assert.deepEqual(autosave.getPending(), {});
+  await autosave.flush();
+  assert.deepEqual(saved, []);
+});

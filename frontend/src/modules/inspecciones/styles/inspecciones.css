@@ -49,6 +49,14 @@ button.ins-spell-undo:hover { text-decoration: underline; }
 .ins-gps-panel { display: grid; gap: 10px; }
 .ins-gps-form { display: flex; flex-wrap: wrap; gap: 8px; }
 .ins-gps-form select, .ins-gps-form input { flex: 1; min-width: 160px; }
+.ins-gps-ayuda { flex-basis: 100%; margin: 0; padding: 10px 12px; border: 1px solid #f0d9a8; border-radius: 10px; background: #fff8ea; color: #6b4a0f; font-size: 13px; line-height: 1.45; }
+.ins-gps-manual { display: flex; flex-basis: 100%; flex-wrap: wrap; gap: 8px; }
+.ins-gps-manual input { flex: 1; min-width: 200px; }
+.ins-gps-nota { flex-basis: 100%; color: var(--muted); font-size: 12px; }
+
+/* Pie fijo del cajón: Cerrar y Finalizar siempre a la vista, también en el teléfono. */
+.ins-drawer > footer { padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid #dbe7f2; background: #fff; }
+.ins-drawer > footer .cl-primary { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 
 .ins-print-badges { display: flex; flex-wrap: wrap; gap: 6px; }
 /* El icono distingue impreso de pendiente; el estado en palabras vive en el

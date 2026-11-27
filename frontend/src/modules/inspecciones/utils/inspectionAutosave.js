@@ -29,5 +29,10 @@ export const createInspectionAutosave = (save) => {
     return active;
   };
 
-  return { enqueue, flush, getPending: () => ({ ...inFlight, ...pending }) };
+  // Descarta lo pendiente cuando otra escritura ya lo guardó (p. ej. al finalizar).
+  const clear = () => {
+    pending = {};
+  };
+
+  return { enqueue, flush, clear, getPending: () => ({ ...inFlight, ...pending }) };
 };

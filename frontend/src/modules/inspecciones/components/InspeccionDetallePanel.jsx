@@ -139,16 +139,31 @@ export default function InspeccionDetallePanel({ api, session, id, tecnicosElegi
     }
   };
 
+  // Si el guardado automático falla (señal débil, otro técnico editó la misma
+  // inspección), lo escrito viaja en la misma petición de finalizar: así el
+  // técnico no queda atrapado en "En proceso".
   const finalizar = async () => {
-    if (finalizing || !(await guardarPendiente())) return;
+    if (finalizing) return;
     setFinalizing(true);
+    clearTimeout(debounceRef.current);
+    try {
+      await autosaveRef.current.flush();
+    } catch {
+      // Se reintenta abajo, dentro de finalizar.
+    }
     try {
       const current = inspeccionRef.current;
+      const pendiente = autosaveRef.current.getPending();
+      const textos = {};
+      if ("informacion_encontrada" in pendiente) textos.informacion_encontrada = pendiente.informacion_encontrada;
+      if ("observaciones" in pendiente) textos.observaciones = pendiente.observaciones;
       const updated = await api.finalizar(id, {
+        ...textos,
         requiere_seguimiento: current.requiere_seguimiento,
         seguimiento_detalle: seguimientoDetalle,
         seguimiento_fecha_sugerida: seguimientoFecha
       });
+      autosaveRef.current.clear();
       inspeccionRef.current = updated;
       setInspeccion(updated);
       cargar();
@@ -363,20 +378,19 @@ export default function InspeccionDetallePanel({ api, session, id, tecnicosElegi
             ) : null}
           </Seccion>
 
-          {puedeFinalizar && !finalizada ? (
+          {/* "Finalizar" vive en el pie fijo del cajón: en el teléfono queda a la vista
+              sin bajar por GPS, seguimiento y apoyo. Aquí solo los cambios de estado. */}
+          {puedeGestionar && !finalizada && (ESTADO_SIGUIENTE[inspeccion.estado] || inspeccion.estado === "SEGUIMIENTO") ? (
             <Seccion icon="activity" title="Estado" tone="admin">
               <div className="cl-state-actions">
-                {puedeGestionar && ESTADO_SIGUIENTE[inspeccion.estado] ? (
+                {ESTADO_SIGUIENTE[inspeccion.estado] ? (
                   <button type="button" className="cl-secondary" onClick={() => cambiarEstado(ESTADO_SIGUIENTE[inspeccion.estado])}>
                     {ESTADO_SIGUIENTE_LABEL[inspeccion.estado]}
                   </button>
                 ) : null}
-                {puedeGestionar && inspeccion.estado === "SEGUIMIENTO" ? (
+                {inspeccion.estado === "SEGUIMIENTO" ? (
                   <button type="button" className="cl-secondary" onClick={() => cambiarEstado("EN_PROCESO")}>Retomar (en proceso)</button>
                 ) : null}
-                <button type="button" className="cl-primary" onClick={finalizar} disabled={saving || finalizing}>
-                  {finalizing ? "Finalizando…" : "Finalizar inspección"}
-                </button>
               </div>
             </Seccion>
           ) : null}
@@ -469,7 +483,13 @@ export default function InspeccionDetallePanel({ api, session, id, tecnicosElegi
                 {deleting ? "Eliminando…" : "Mantener para eliminar"}
               </HoldButton>
             ) : null}
-            <button type="button" className="cl-secondary" onClick={cerrar} disabled={saving || finalizing || deleting}>Cerrar</button>
+            <button type="button" className="cl-secondary" onClick={cerrar} disabled={finalizing || deleting}>Cerrar</button>
+            {puedeFinalizar && !finalizada ? (
+              <button type="button" className="cl-primary" onClick={finalizar} disabled={finalizing || deleting}>
+                <Icon name="checkCircle" />
+                {finalizing ? "Finalizando…" : "Finalizar inspección"}
+              </button>
+            ) : null}
           </div>
         </footer>
       </div>

@@ -38,8 +38,13 @@ const api = {
   detail: async () => INSPECCION,
   gps: async () => [],
   historial: async () => HISTORIAL,
-  update: async (_id, patch) => ({ ...INSPECCION, ...patch, updated_at: new Date().toISOString() }),
-  addGps: async () => ({}),
+  // window.__fallarGuardado = true simula el 409 de "modificada por otro usuario".
+  update: async (_id, patch) => {
+    if (window.__fallarGuardado) throw new Error("La inspección fue modificada por otro usuario.");
+    return { ...INSPECCION, ...patch, updated_at: new Date().toISOString() };
+  },
+  addGps: async (_id, punto) => { window.__gps = punto; return {}; },
+  finalizar: async (_id, payload) => { window.__finalizar = payload; return { ...INSPECCION, ...payload, estado: "FINALIZADA" }; },
   corregirTexto: async (texto) => ({ text: texto }),
   sugerenciaTecnico: async () => ({
     barrio_codigo: "43",
@@ -52,7 +57,11 @@ const api = {
   })
 };
 
-const session = { user: { id: 1, role: "admin", full_name: "Administrador" } };
+// ?rol=tecnico abre el cajón como el técnico responsable (Melisa, id 7).
+const comoTecnico = new URLSearchParams(location.search).get("rol") === "tecnico";
+const session = comoTecnico
+  ? { user: { id: 7, role: "operator", full_name: "Melisa maradiaga" } }
+  : { user: { id: 1, role: "admin", full_name: "Administrador" } };
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
