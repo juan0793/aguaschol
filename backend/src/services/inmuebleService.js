@@ -101,6 +101,70 @@ const ensureKey = (payload) => {
   }
 };
 
+const fechaCorta = (value) => {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("es-HN", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "America/Tegucigalpa" });
+};
+
+// Aviso para quien intenta registrar una clave que ya tiene ficha: dice cuándo y quién la
+// ingresó y qué hacer, en lugar del "Duplicate entry" de MySQL.
+export const mensajeClaveRepetida = (clave, existente = null) => {
+  const escrita = existente?.clave_catastral || clave;
+  const base = !clave || escrita === clave
+    ? `La clave catastral ${escrita} ya se ingresó`
+    : `La clave catastral ${clave} ya se ingresó como ${escrita}`;
+  if (existente?.archived_at) return `${base} y su ficha está archivada. Restáurala desde Archivados en lugar de crearla de nuevo.`;
+  const fecha = fechaCorta(existente?.created_at);
+  const tecnico = String(existente?.levantamiento_datos || "").trim();
+  const detalle = [fecha && `el ${fecha}`, tecnico && `por ${tecnico}`].filter(Boolean).join(" ");
+  return `${base}${detalle ? ` ${detalle}` : ""}. Búscala en el listado de fichas para revisarla o editarla.`;
+};
+
+const claveRepetidaError = (clave, existente) => {
+  const error = new Error(mensajeClaveRepetida(clave, existente));
+  error.status = 409;
+  error.code = "CLAVE_REPETIDA";
+  return error;
+};
+
+// Ficha (activa o archivada) que ya usa esta clave, escrita igual o con la misma clave
+// canónica ("89-13-5" = "89-13-05"). excludeId deja fuera la ficha que se está editando.
+const findFichaConClave = async (data, excludeId = null) => {
+  const exclude = excludeId == null ? null : Number(excludeId);
+  if (env.useMemoryDb) {
+    const coincide = (item) =>
+      item.id !== exclude &&
+      (item.clave_catastral === data.clave_catastral ||
+        (data.clave_norm && (item.clave_norm || claveCanonica(item.clave_catastral)) === data.clave_norm));
+    const matches = memoryRecords.filter(coincide);
+    return matches.find((item) => !item.archived_at) ?? matches[0] ?? null;
+  }
+
+  const [rows] = await getPool().query(
+    `SELECT id, clave_catastral, archived_at, created_at, levantamiento_datos
+     FROM inmuebles_clandestinos
+     WHERE (clave_catastral = ?${data.clave_norm ? " OR clave_norm = ?" : ""})${exclude == null ? "" : " AND id <> ?"}
+     ORDER BY (archived_at IS NULL) DESC, (clave_catastral = ?) DESC, id
+     LIMIT 1`,
+    [data.clave_catastral, ...(data.clave_norm ? [data.clave_norm] : []), ...(exclude == null ? [] : [exclude]), data.clave_catastral]
+  );
+  return rows[0] ?? null;
+};
+
+const ensureClaveLibre = async (data, excludeId = null) => {
+  const existente = await findFichaConClave(data, excludeId);
+  if (existente) throw claveRepetidaError(data.clave_catastral, existente);
+};
+
+// Si otra persona guarda la misma clave entre la comprobación y el INSERT/UPDATE, MySQL
+// responde ER_DUP_ENTRY; se responde con el mismo aviso.
+const traducirDuplicado = async (error, data, excludeId = null) => {
+  if (error?.code !== "ER_DUP_ENTRY") return error;
+  const existente = await findFichaConClave(data, excludeId).catch(() => null);
+  return claveRepetidaError(data.clave_catastral, existente);
+};
+
 const sortByUpdatedAt = (items) =>
   [...items].sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at));
 
@@ -250,14 +314,9 @@ export const createInmueble = async (payload, options = {}) => {
   // Sin analista escrito, firma el "Analista de datos" configurado en el módulo.
   if (!data.analista_datos) data.analista_datos = await getAnalistaDatos().catch(() => "");
 
-  if (env.useMemoryDb) {
-    const existing = memoryRecords.find((item) => item.clave_catastral === data.clave_catastral);
-    if (existing) {
-      const error = new Error("Ya existe un inmueble con esa clave catastral.");
-      error.status = 409;
-      throw error;
-    }
+  await ensureClaveLibre(data);
 
+  if (env.useMemoryDb) {
     const record = {
       id: memoryRecords.length + 1,
       ...data,
@@ -313,7 +372,9 @@ export const createInmueble = async (payload, options = {}) => {
       data.levantamiento_datos,
       data.analista_datos
     ]
-  );
+  ).catch(async (error) => {
+    throw await traducirDuplicado(error, data);
+  });
 
   const record = await getById(result.insertId);
   await createAuditLog({
@@ -329,6 +390,10 @@ export const createInmueble = async (payload, options = {}) => {
 export const updateInmueble = async (id, payload, options = {}) => {
   const data = await applyBarrioFromClave(mapPayload(payload));
   ensureKey(data);
+  // Solo se comprueba si la clave cambia: hay fichas antiguas que comparten clave canónica
+  // ("89-13-5" y "89-13-05") y deben poder seguir editándose.
+  const actual = await getById(id);
+  if (actual && actual.clave_catastral !== data.clave_catastral) await ensureClaveLibre(data, id);
 
   if (env.useMemoryDb) {
     const index = memoryRecords.findIndex((item) => item.id === Number(id));
@@ -400,7 +465,9 @@ export const updateInmueble = async (id, payload, options = {}) => {
       data.analista_datos,
       id
     ]
-  );
+  ).catch(async (error) => {
+    throw await traducirDuplicado(error, data, id);
+  });
 
   if (result.affectedRows === 0) {
     const error = new Error("Inmueble no encontrado.");

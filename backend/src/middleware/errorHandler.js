@@ -23,10 +23,22 @@ const textoLargo = (error) => {
   return `El texto de «${campo || "un campo"}» es demasiado largo para guardarlo. Acórtalo e intenta de nuevo.`;
 };
 
+// Respaldo para cualquier módulo: MySQL rechaza un valor repetido en un índice único con
+// "Duplicate entry 'x' for key 'tabla.columna'"; se responde 409 en español.
+const valorRepetido = (error) => {
+  if (error?.code !== "ER_DUP_ENTRY") return null;
+  const texto = String(error.sqlMessage || error.message || "");
+  const valor = texto.match(/Duplicate entry '([^']*)'/)?.[1] || "";
+  const llave = texto.match(/for key '([^']+)'/)?.[1] || "";
+  if (/clave_catastral/.test(llave)) return `La clave catastral ${valor} ya se ingresó. Búscala en el listado para revisarla o editarla.`;
+  return valor ? `El valor «${valor}» ya está registrado. Revisa el registro existente.` : "Ese registro ya existe.";
+};
+
 export const errorHandler = (error, _req, res, _next) => {
   const largo = textoLargo(error);
-  const status = error.status ?? (largo ? 400 : error.code === "LIMIT_FILE_SIZE" ? 413 : error.name === "MulterError" ? 400 : 500);
+  const repetido = valorRepetido(error);
+  const status = error.status ?? (largo ? 400 : repetido ? 409 : error.code === "LIMIT_FILE_SIZE" ? 413 : error.name === "MulterError" ? 400 : 500);
   res.status(status).json({
-    message: largo || (error.message ?? "Error interno del servidor.")
+    message: largo || repetido || (error.message ?? "Error interno del servidor.")
   });
 };

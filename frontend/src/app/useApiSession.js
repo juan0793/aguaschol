@@ -13,7 +13,8 @@ export function useApiSession({ clearSession, intentionalLogoutRef, session, ses
     const details = getAlertDetails(text);
     toast[details.tone](details.label, {
       description: text,
-      duration: 5000,
+      // Los avisos que piden actuar quedan más tiempo para alcanzar a leerlos.
+      duration: details.tone === "warning" || details.tone === "error" ? 9000 : 5000,
       closeButton: true
     });
   }, []);

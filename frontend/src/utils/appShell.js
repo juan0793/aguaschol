@@ -25,6 +25,12 @@ export const getWorkspaceViewByRole = (role) => {
 
 export const getAlertDetails = (text) => {
   const value = String(text || "").toLowerCase();
+  if (/clave.*ya se ingres|ya existe.*clave|duplicate entry.*clave/i.test(value)) {
+    return { tone: "warning", label: "Clave ya ingresada" };
+  }
+  if (/ya se ingres|ya est[aá] registrad|ya existe|duplicate entry/i.test(value)) {
+    return { tone: "warning", label: "Ya registrado" };
+  }
   if (/no fue posible|no se pudo|error|fall[oó]|ses[ií]on venc/i.test(value)) {
     return { tone: "error", label: "No se pudo completar" };
   }
