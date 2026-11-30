@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChatMessagesPanel } from "../chat/ChatMessagesPanel.jsx";
+import { roleLabel } from "../../utils/formatting.js";
+import { MiCuenta } from "./MiCuenta.jsx";
 
 const formatNumber = (value) => new Intl.NumberFormat("es-HN").format(Number(value ?? 0));
 
@@ -67,7 +69,7 @@ const StatCard = ({ icon: Icon, label, value, detail, tone = "" }) => (
   </motion.article>
 );
 
-export default function MyProfileWorkspace({ apiFetch, isAdmin, safeUsers = [], session, showAlert, initialTargetUserId, onTargetUserSelected }) {
+export default function MyProfileWorkspace({ apiFetch, isAdmin, safeUsers = [], session, showAlert, initialTargetUserId, onTargetUserSelected, onChangePassword, onOwnNameChanged }) {
   const currentUserId = session?.user?.id;
   const [targetUserId, setTargetUserId] = useState(currentUserId ?? "");
   const [profile, setProfile] = useState(null);
@@ -193,6 +195,14 @@ export default function MyProfileWorkspace({ apiFetch, isAdmin, safeUsers = [], 
     }
   };
 
+  const handleOwnNameChanged = useCallback(
+    (fullName) => {
+      setProfile((current) => (current?.user ? { ...current, user: { ...current.user, full_name: fullName } } : current));
+      onOwnNameChanged?.(fullName);
+    },
+    [onOwnNameChanged]
+  );
+
   const handleChatMessagesChanged = useCallback(() => {
     loadProfile({ silent: true });
   }, [loadProfile]);
@@ -218,6 +228,7 @@ export default function MyProfileWorkspace({ apiFetch, isAdmin, safeUsers = [], 
 
   const stats = profile?.stats ?? {};
   const user = profile?.user ?? session?.user ?? {};
+  const isOwnProfile = Number(selectedUserId) === Number(currentUserId);
 
   return (
     <section className="profile-workspace">
@@ -228,7 +239,7 @@ export default function MyProfileWorkspace({ apiFetch, isAdmin, safeUsers = [], 
         <div className="profile-hero-copy">
           <p className="sheet-kicker">Mi perfil</p>
           <h2>{safeText(user.full_name, "Usuario")}</h2>
-          <span>{safeText(user.role, "operador")} · {safeText(user.email, "sin correo")}</span>
+          <span>{roleLabel(user.role)} · {safeText(user.email, "sin correo")}</span>
         </div>
         <div className="profile-live-badge">
           <Radio size={16} />
@@ -340,6 +351,16 @@ export default function MyProfileWorkspace({ apiFetch, isAdmin, safeUsers = [], 
       </div>
 
       <div className="profile-achievement-grid">
+        {isOwnProfile ? (
+          <MiCuenta
+            apiFetch={apiFetch}
+            user={user}
+            canRename={session?.user?.role === "admin" && !session?.user?.preview}
+            onChangePassword={session?.user?.preview ? null : onChangePassword}
+            onNameChanged={handleOwnNameChanged}
+            showAlert={showAlert}
+          />
+        ) : null}
         <article className="profile-panel profile-achievements-panel">
           <div className="profile-panel-head">
             <div>

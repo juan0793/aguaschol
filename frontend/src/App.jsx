@@ -298,6 +298,22 @@ function App() {
 
   const recordFilterModel = useRecordFilters({ ...recordsState, getRecordBarrioName, safeRecords, todayDateKey });
 
+  // Mi perfil › Mi cuenta: el nombre nuevo se ve al momento en el saludo, el menú y la lista
+  // de usuarios, y queda en la sesión guardada.
+  const handleOwnNameChanged = (fullName) => {
+    setSession((current) => {
+      if (!current?.user) return current;
+      const next = { ...current, user: { ...current.user, full_name: fullName } };
+      try {
+        window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // Sin almacenamiento local, la sesión en memoria ya tiene el nombre nuevo.
+      }
+      return next;
+    });
+    setUsers((current) => (Array.isArray(current) ? current.map((item) => (item.id === session?.user?.id ? { ...item, full_name: fullName } : item)) : current));
+  };
+
   const clearSession = () => {
     window.localStorage.removeItem(AUTH_STORAGE_KEY);
     window.localStorage.removeItem(DRAFT_STORAGE_KEY);
@@ -878,6 +894,8 @@ function App() {
               showAlert={showAlert}
               initialTargetUserId={notificationUserId}
               onTargetUserSelected={() => setNotificationUserId(null)}
+              onChangePassword={session.user.preview ? null : () => setShowPasswordModal(true)}
+              onOwnNameChanged={handleOwnNameChanged}
             />
           </Suspense>
         </main>

@@ -1,0 +1,177 @@
+/* Mi perfil › Mi cuenta. Usa el marco de .profile-panel; filas planas con filete. */
+.profile-panel.mc {
+  display: grid;
+  align-content: start;
+}
+
+.mc-datos {
+  margin: 0;
+}
+
+.mc-fila {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.38fr) minmax(0, 1fr);
+  gap: 0.35rem 1rem;
+  align-items: baseline;
+  padding: 0.7rem 0;
+  border-top: 1px solid rgba(21, 118, 209, 0.12);
+}
+
+.mc-fila dd {
+  margin: 0;
+  color: #123653;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.mc-etiqueta {
+  color: var(--text-muted, #597087);
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.mc-valor-linea {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.9rem;
+  align-items: center;
+  min-width: 0;
+}
+
+.mc-valor {
+  color: #123653;
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+
+.mc-mono {
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
+
+.mc-rol {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+  color: #185a90;
+}
+
+.mc-form {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.mc-form input {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid rgba(21, 118, 209, 0.32);
+  border-radius: var(--radius-md, 12px);
+  padding: 0.55rem 0.75rem;
+  background: var(--surface, #fff);
+  color: #123653;
+  font: inherit;
+  font-weight: 700;
+  box-shadow: var(--shadow-inset-input);
+}
+
+.mc-form input:focus-visible {
+  outline: none;
+  border-color: var(--brand-blue, #1465d9);
+  box-shadow: var(--focus-ring);
+}
+
+.mc-form input[aria-invalid="true"] {
+  border-color: var(--danger, #9b202d);
+}
+
+.mc-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.mc-primario,
+.mc-secundario {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  border-radius: var(--radius-md, 12px);
+  padding: 0.45rem 0.9rem;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.mc-primario {
+  border: 1px solid var(--brand-blue, #1465d9);
+  background: var(--brand-blue, #1465d9);
+  color: #fff;
+}
+
+.mc-secundario {
+  border: 1px solid rgba(21, 118, 209, 0.28);
+  background: var(--surface, #fff);
+  color: #185a90;
+}
+
+.mc-primario:hover:not(:disabled) {
+  background: var(--brand-blue-deep, #0b3f73);
+}
+
+.mc-secundario:hover:not(:disabled) {
+  background: var(--surface-tinted, #eef6ff);
+}
+
+.mc-primario:focus-visible,
+.mc-secundario:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.mc-primario:disabled,
+.mc-secundario:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.mc-ayuda,
+.mc-error {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.mc-ayuda {
+  color: var(--text-muted, #597087);
+}
+
+.mc-error {
+  color: var(--danger, #9b202d);
+}
+
+.mc-pie {
+  padding-top: 0.8rem;
+  border-top: 1px solid rgba(21, 118, 209, 0.12);
+}
+
+.mc-oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .mc-fila {
+    grid-template-columns: 1fr;
+  }
+
+  .mc-acciones > button {
+    flex: 1 1 auto;
+  }
+}
