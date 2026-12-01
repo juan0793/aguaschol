@@ -399,3 +399,21 @@ Rules:
 - Bancos: `frontend/qa-fichas.html` (`?vencidas=1`, `?seleccion=N`, `?marco=1`, `?bajar=N`, `?vacio=1`) y `qa-fichas-movil.html` (marco de 375 px; Chrome sin ventana no baja de ~500 px). Capturas con Chrome sin ventana en `.impeccable/review/fichas-*.png`.
 - Revisión final de impeccable en dos rondas (fix → fix); los pendientes de la segunda (filas del teléfono, barra flotante con "Comparar con Alcaldía", rótulos de Servicios a 1100, nombres de barrio, margen bajo la barra flotante) se corrigieron y se revisaron en capturas, sin tercera ronda del agente.
 - Verificado: `npm run test:clandestinos` (11), `npm run build`, eslint y detector sin hallazgos. A 1550 × 860 en la app, la cabecera de la lista queda a ~610 px (antes ~900). No se probó con sesión iniciada ni con datos reales (la contraseña local no es la del ejemplo).
+
+## Nota para Claude: Puntos GPS sin señal, marcar donde está el técnico (2026-12-01)
+
+- Síntoma: en la colonia Marcelino Champagnat, sin red, los técnicos tenían problemas para marcar puntos en Puntos GPS.
+- Causa probable (no se vio en un teléfono): "Marcar … aquí" usa la mira (centro del mapa), no la lectura del GPS. El GPS no se encendía solo; sin datos móviles tarda 1–2 min en ubicar, y sin zona guardada el mapa sale gris. El botón seguía activo: un toque antes del GPS dejaba el punto en el centro de Choluteca o en lo último que se miró, sin aviso y sin precisión.
+- Arreglo (`FieldMapWorkspace.jsx`, `FieldMap.jsx`, `useGpsWatch.js`, `puntos-gps.css`):
+  - En el teléfono (`pointer: coarse`) el GPS se enciende al abrir la pantalla.
+  - `FieldMap` avisa `onBaseLayerChange` (algún mosaico dibujado en la última tanda) y `onUserAim` (arrastre `dragstart` o toque); su API suma `panTo`, y `flyTo`/`panTo` caen a `setView` si Leaflet lanza "Invalid LatLng".
+  - Se marca solo si la mira está junto a la lectura del GPS (`nearFix`) o si el técnico la puso a mano con calles visibles. Si no, el botón dice "Esperando GPS…" (u otro motivo) y queda apagado.
+  - La mira sigue al GPS salvo que el técnico la haya movido a mano con calles visibles; sin calles siempre sigue al GPS. Abrir un punto de la lista o tocar ubicación también cuenta (ubicación vuelve a seguir).
+  - Aviso nuevo ante código 2/3 sin lectura previa ("Sin datos móviles el GPS tarda 1 o 2 minutos…"); sin calles y sin GPS: "El mapa de esta zona no está guardado…". En el teléfono el aviso va a la izquierda de los botones del mapa (antes tapaba "ubicación").
+- Verificado en `qa-campo-preview.html` (sin backend: mapa gris) con GPS simulado en la página: espera, aviso, lectura → la mira va al GPS y marca ahí; con mosaicos simulados la mira puesta a mano no se mueve; sin mosaicos vuelve a seguir. Pruebas de `modules/campo` (15) y `npm run build`. No se probó en un teléfono real ni con sesión iniciada.
+- Guía "Trabajar sin señal" (mismo día, pedido del usuario: un mini tutorial al abrir Puntos GPS por primera vez tras actualizar):
+  - `GuiaSinSenal.jsx` + `guiaSinSenal.css`; textos y llave en `guiaSinSenalPasos.js` (3 pruebas en `guiaSinSenalPasos.test.mjs`). No se puede llamar `guiaSinSenal.js`: en Windows choca con el componente.
+  - Cuatro pasos con una muestra de lo que se ve en pantalla: guardar la zona antes de salir, el GPS se enciende solo (1–2 min sin datos), marcar donde estás (el botón espera al GPS; sin calles la mira lo sigue) y "Por enviar" → "Todo enviado" (no cerrar sesión ni borrar datos del navegador antes). El último ofrece "Guardar la zona de este barrio ahora", que abre Zonas.
+  - Sale una vez por celular (`pointer: coarse`), guardado en `localStorage` como `controlaguas.campo.guiaSinSenal.v1`; si cambia lo que explica, subir la versión de la llave. Sin almacenamiento no sale (para no insistir en cada apertura). Mientras está abierta no se enciende el GPS, para que el permiso no salga encima. Se vuelve a abrir desde Capas → "Cómo trabajar sin señal".
+  - En el teléfono sube desde abajo y va encima de la hoja (`z-index` 950 > `.pg-dock` 900).
+  - Verificado en `qa-campo-preview.html` a 375 × 812: los cuatro pasos, Entendido guarda la llave y enciende el GPS, no vuelve a salir al recargar, se reabre desde Capas y "Guardar la zona…" abre Zonas; en escritorio no sale. Pruebas de `modules/campo` (18) y `npm run build`. No se probó en un teléfono real.

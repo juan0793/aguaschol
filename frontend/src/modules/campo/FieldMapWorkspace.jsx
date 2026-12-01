@@ -27,9 +27,12 @@ import { PointGlyph } from "./PointGlyph";
 import { getOutboxSyncState, UNDO_WINDOW_MS, isOutboxId } from "./mapPointOutbox";
 import { useGpsWatch } from "./useGpsWatch";
 import OfflineZonesPanel from "./OfflineZonesPanel";
+import GuiaSinSenal from "./GuiaSinSenal";
+import { guiaSinSenalVista, marcarGuiaSinSenalVista } from "./guiaSinSenalPasos";
 import "./puntos-gps.css";
 
 const LAST_TYPE_KEY = "aguaschol.campo.ultimoTipo";
+const esTelefono = () => typeof window !== "undefined" && Boolean(window.matchMedia?.("(pointer: coarse)").matches);
 const ignoreDraftChange = () => {};
 const readLastType = () => {
   try {
@@ -127,10 +130,37 @@ export default function FieldMapWorkspace({ model }) {
   const [toast, setToast] = useState(null);
   const [flashId, setFlashId] = useState(null);
   const [marking, setMarking] = useState(false);
+  // Sin señal y sin zona guardada el mapa sale gris: el técnico no ve dónde está la mira.
+  const [baseLayer, setBaseLayer] = useState(false);
+  // La mira la movió el técnico con el dedo (si no, sigue al GPS).
+  const [manualAim, setManualAim] = useState(false);
 
-  const gps = useGpsWatch({
-    onFirstFix: (fix) => mapApiRef.current?.flyTo(fix.latitude, fix.longitude, Math.max(19, mapApiRef.current.getZoom()))
-  });
+  // La primera vez que se abre Puntos GPS en un celular sale la guía de trabajo sin señal.
+  const [showGuia, setShowGuia] = useState(() => esTelefono() && !guiaSinSenalVista());
+  const closeGuia = useCallback(() => {
+    marcarGuiaSinSenalVista();
+    setShowGuia(false);
+  }, []);
+
+  const gps = useGpsWatch();
+  const { locate: startGps } = gps;
+
+  // En el teléfono el GPS se enciende al abrir la pantalla: sin datos móviles tarda
+  // en ubicar y conviene que empiece cuanto antes. Con la guía abierta espera a que
+  // se cierre, para que el permiso de ubicación no salga encima de la guía.
+  useEffect(() => {
+    if (!showGuia && esTelefono()) startGps();
+  }, [startGps, showGuia]);
+
+  // La mira sigue al GPS, salvo que el técnico la haya puesto a mano sobre calles visibles.
+  const followGps = !(manualAim && baseLayer);
+  const fixLat = gps.status === "activo" ? gps.fix?.latitude : undefined;
+  const fixLng = gps.status === "activo" ? gps.fix?.longitude : undefined;
+  useEffect(() => {
+    if (!mapApi || !followGps || !Number.isFinite(fixLat) || !Number.isFinite(fixLng)) return;
+    if (mapApi.getZoom() < 17) mapApi.flyTo(fixLat, fixLng, 19);
+    else mapApi.panTo(fixLat, fixLng);
+  }, [mapApi, followGps, fixLat, fixLng]);
 
   // El visor ocupa el alto que queda debajo de la barra de la app.
   useEffect(() => {
@@ -153,6 +183,13 @@ export default function FieldMapWorkspace({ model }) {
   }, []);
 
   const handleAim = useCallback((next) => setAim(next), []);
+  const handleUserAim = useCallback(() => setManualAim(true), []);
+
+  // Abrir un punto de la lista lleva el mapa ahí: el GPS no debe arrastrarlo de vuelta.
+  const firstFocusRef = useRef(mapFocusRequest);
+  useEffect(() => {
+    if (mapFocusRequest && mapFocusRequest !== firstFocusRef.current) setManualAim(true);
+  }, [mapFocusRequest]);
 
   const chooseType = (type) => {
     setPointType(type);
@@ -181,6 +218,7 @@ export default function FieldMapWorkspace({ model }) {
   };
 
   const locate = () => {
+    setManualAim(false);
     if (gps.fix && gps.status === "activo") {
       mapApi?.flyTo(gps.fix.latitude, gps.fix.longitude, Math.max(19, mapApi.getZoom()));
       return;
@@ -188,13 +226,20 @@ export default function FieldMapWorkspace({ model }) {
     gps.locate();
   };
 
+  // La precisión del GPS solo vale si la mira está donde el GPS dice que está el técnico.
+  const activeFix = gps.status === "activo" ? gps.fix : null;
+  const nearFix = Boolean(activeFix && aim && distanceMeters(aim, activeFix) <= Math.max(15, activeFix.accuracy * 1.5));
+  // Se marca donde ubica el GPS, o donde el técnico puso la mira viendo las calles.
+  // Sin eso, la mira está en un lugar cualquiera (el centro de la ciudad o lo último que
+  // se miró) y el punto quedaría mal ubicado sin que nadie lo note.
+  const canMark = Boolean(aim) && (nearFix || (manualAim && baseLayer));
+  const gpsUnavailable = ["apagado", "sin-permiso", "no-disponible", "https"].includes(gps.status);
+
   const mark = async () => {
-    if (!aim || marking) return;
+    if (!canMark || marking) return;
     setMarking(true);
     try {
-      const fix = gps.fix;
-      // La precisión del GPS solo vale si la mira está donde el GPS dice que está el técnico.
-      const nearFix = fix && distanceMeters(aim, fix) <= Math.max(15, fix.accuracy * 1.5);
+      const fix = activeFix;
       const localId = await handleMarkPoint({
         latitude: aim.latitude,
         longitude: aim.longitude,
@@ -245,6 +290,16 @@ export default function FieldMapWorkspace({ model }) {
   const typeStyle = getPointTypeStyle(pointType);
   const isEditing = Boolean(editingMapPointId);
   const gpsLabel = gps.status === "activo" && gps.fix ? `GPS ±${gps.fix.accuracy} m` : GPS_LABELS[gps.status] || "GPS";
+  const markLabel = canMark
+    ? `Marcar ${typeStyle.short.toLowerCase()} aquí`
+    : gpsUnavailable
+      ? baseLayer ? "Mueve el mapa hasta el punto" : gps.status === "apagado" ? "Toca ubicación para encender el GPS" : "Sin GPS ni mapa para ubicar el punto"
+      : baseLayer ? "Esperando GPS… o mueve el mapa" : "Esperando GPS…";
+  // Sin calles en el mapa, se explica por qué el botón espera al GPS.
+  const noMapHint = !canMark && !baseLayer && !gpsUnavailable
+    ? "El mapa de esta zona no está guardado: el punto se marcará donde te ubique el GPS."
+    : "";
+  const bannerText = gps.message || outboxProblem || noMapHint;
 
   const syncState = getOutboxSyncState({ outboxCount, outboxRejectedCount, outboxOnline });
 
@@ -256,6 +311,16 @@ export default function FieldMapWorkspace({ model }) {
   return (
     <main ref={rootRef} className={`pg no-print ${sheetOpen ? "is-sheet-open" : ""}`}>
       <h2 className="pg-visually-hidden">Puntos GPS</h2>
+      {showGuia ? (
+        <GuiaSinSenal
+          onClose={closeGuia}
+          onGuardarZona={() => {
+            closeGuia();
+            setSheetOpen(false);
+            setShowZones(true);
+          }}
+        />
+      ) : null}
 
       <section className="pg-stage" aria-label="Visor del mapa">
         <div className="pg-readout">
@@ -270,7 +335,7 @@ export default function FieldMapWorkspace({ model }) {
             <span role="status" aria-live="polite">{syncState.text}</span>
           </button>
         </div>
-        {gps.message || outboxProblem ? <p className="pg-banner" role="status">{gps.message || outboxProblem}</p> : null}
+        {bannerText ? <p className="pg-banner" role="status">{bannerText}</p> : null}
 
         <div className="pg-map">
           <MapLoadBoundary>
@@ -289,6 +354,8 @@ export default function FieldMapWorkspace({ model }) {
                 onAimChange={handleAim}
                 aimRef={reticleRef}
                 onReady={handleReady}
+                onBaseLayerChange={setBaseLayer}
+                onUserAim={handleUserAim}
                 userLocation={gps.fix}
                 flashPointId={flashId}
               />
@@ -310,7 +377,17 @@ export default function FieldMapWorkspace({ model }) {
               <Layers size={20} />
             </button>
           </div>
-          {showZones ? <OfflineZonesPanel apiUrl={API_URL} mapApi={mapApi} onClose={() => setShowZones(false)} /> : null}
+          {showZones ? (
+            <OfflineZonesPanel
+              apiUrl={API_URL}
+              mapApi={mapApi}
+              onClose={() => setShowZones(false)}
+              onVerGuia={() => {
+                setShowZones(false);
+                setShowGuia(true);
+              }}
+            />
+          ) : null}
           {toast ? (
             <div className="pg-toast" role="status">
               <span>Punto marcado. Se enviará cuando haya conexión.</span>
@@ -355,9 +432,9 @@ export default function FieldMapWorkspace({ model }) {
                 );
               })}
             </div>
-            <button type="button" className="pg-mark" style={{ "--pg-type": typeStyle.color }} onClick={mark} disabled={!aim || marking}>
+            <button type="button" className="pg-mark" style={{ "--pg-type": typeStyle.color }} onClick={mark} disabled={!canMark || marking}>
               <PointGlyph type={pointType} size={22} />
-              Marcar {typeStyle.short.toLowerCase()} aquí
+              {markLabel}
             </button>
           </div>
         ) : null}

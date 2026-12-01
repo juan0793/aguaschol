@@ -211,7 +211,8 @@
   top: 60px;
   left: 50%;
   width: max-content;
-  max-width: min(560px, calc(100% - 24px));
+  /* Deja libre la columna de botones (ubicación, zoom, capas) a la derecha. */
+  max-width: min(560px, calc(100% - 140px));
   margin: 0;
   padding: 9px 13px;
   transform: translateX(-50%);
@@ -1075,6 +1076,15 @@
   .pg {
     display: block;
     left: 0;
+  }
+
+  /* En el teléfono el aviso va a la izquierda de los botones del mapa, sin taparlos. */
+  .pg-banner {
+    left: 10px;
+    right: 66px;
+    width: auto;
+    max-width: none;
+    transform: none;
   }
 
   .pg-stage {

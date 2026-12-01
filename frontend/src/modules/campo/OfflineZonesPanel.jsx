@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CloudDownload, Trash2, X } from "lucide-react";
+import { CircleHelp, CloudDownload, Trash2, X } from "lucide-react";
 import { POINT_TYPE_ORDER, getPointTypeStyle } from "./pointTypes";
 import { PointGlyph } from "./PointGlyph";
 import {
@@ -19,7 +19,7 @@ const formatTileCount = (count) => `${count} ${count === 1 ? "cuadro del mapa" :
 // Panel de Zonas: leyenda de tipos y mapa sin señal. Solo baja la vista general de
 // calles (zoom 14 a 16) por la política de uso de OpenStreetMap; el detalle que el
 // técnico ya miró queda guardado solo.
-export default function OfflineZonesPanel({ apiUrl, mapApi, onClose }) {
+export default function OfflineZonesPanel({ apiUrl, mapApi, onClose, onVerGuia }) {
   const [zones, setZones] = useState(() => listSavedZones());
   const [plan, setPlan] = useState(null);
   const [progress, setProgress] = useState(null);
@@ -127,6 +127,9 @@ export default function OfflineZonesPanel({ apiUrl, mapApi, onClose }) {
           {storage ? <small>Usado en este celular: {formatMb(storage.usage)}</small> : <span />}
           <button type="button" className="pg-link-button" onClick={clearAll}><Trash2 size={15} />Borrar mapas guardados</button>
         </div>
+        {onVerGuia ? (
+          <button type="button" className="pg-link-button" onClick={onVerGuia}><CircleHelp size={15} />Cómo trabajar sin señal</button>
+        ) : null}
       </div>
 
       <div className="pg-zones-block">

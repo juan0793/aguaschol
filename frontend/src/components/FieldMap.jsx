@@ -69,13 +69,21 @@ function FieldMap({
   onAimChange,
   aimRef,
   onReady,
+  // Avisa si se ve la capa de calles (sin señal y sin zona guardada, el mapa queda gris)
+  // y cuando el técnico mueve la mira con la mano (arrastrar o tocar).
+  onBaseLayerChange,
+  onUserAim,
   userLocation = null,
   flashPointId = null
 }) {
   const onAimChangeRef = useRef(onAimChange);
   const onReadyRef = useRef(onReady);
+  const onBaseLayerChangeRef = useRef(onBaseLayerChange);
+  const onUserAimRef = useRef(onUserAim);
   onAimChangeRef.current = onAimChange;
   onReadyRef.current = onReady;
+  onBaseLayerChangeRef.current = onBaseLayerChange;
+  onUserAimRef.current = onUserAim;
   const userLayerRef = useRef(null);
   const containerRef = useRef(null);
   const mapRef = useRef(null);
@@ -135,6 +143,19 @@ function FieldMap({
     };
     const tileLayer = visor ? createCachedTileLayer(L, tileTemplate, tileOptions) : L.tileLayer(tileTemplate, tileOptions);
 
+    // Cuenta los mosaicos de cada tanda: si ninguno se pudo dibujar, el mapa está sin calles.
+    let tilesShown = 0;
+    tileLayer.on("loading", () => {
+      tilesShown = 0;
+    });
+    tileLayer.on("tileload", () => {
+      tilesShown += 1;
+      if (tilesShown === 1) onBaseLayerChangeRef.current?.(true);
+    });
+    tileLayer.on("load", () => {
+      onBaseLayerChangeRef.current?.(tilesShown > 0);
+    });
+
     tileLayer.on("loading", () => {
       if (statusTimerRef.current) return;
       statusTimerRef.current = window.setTimeout(() => {
@@ -170,6 +191,7 @@ function FieldMap({
     });
     // En el visor, tocar un lugar lleva la mira ahí (y acerca si hace falta).
     const aimAt = (latlng) => {
+      onUserAimRef.current?.();
       if (map.getZoom() < 18) map.setView(centerForAim(map, aimRef, latlng, 19), 19, { animate: true });
       else map.panTo(centerForAim(map, aimRef, latlng), { animate: true, duration: 0.3, easeLinearity: 0.25 });
     };
@@ -179,6 +201,8 @@ function FieldMap({
     };
     if (visor) {
       map.on("moveend zoomend resize", emitAim);
+      // `dragstart` solo lo dispara el dedo, no los movimientos que hace la app.
+      map.on("dragstart", () => onUserAimRef.current?.());
       emitAim();
     }
 
@@ -239,8 +263,26 @@ function FieldMap({
     onReadyRef.current?.({
       zoomIn: () => map.zoomIn(),
       zoomOut: () => map.zoomOut(),
-      flyTo: (latitude, longitude, zoom = map.getZoom()) =>
-        map.flyTo(centerForAim(map, aimRef, [latitude, longitude], zoom), zoom, { duration: 0.6 }),
+      flyTo: (latitude, longitude, zoom = map.getZoom()) => {
+        if (!map._mapPane) return;
+        // El GPS mueve el mapa desde un efecto: si la animación falla (Leaflet lanza
+        // "Invalid LatLng" con un mapa a medio rehacer), se salta sin animar en vez
+        // de tumbar la pantalla.
+        try {
+          map.flyTo(centerForAim(map, aimRef, [latitude, longitude], zoom), zoom, { duration: 0.6 });
+        } catch {
+          map.setView([latitude, longitude], zoom, { animate: false });
+        }
+      },
+      // Lleva la mira a un punto sin cambiar el zoom (para seguir al GPS).
+      panTo: (latitude, longitude) => {
+        if (!map._mapPane) return;
+        try {
+          map.panTo(centerForAim(map, aimRef, [latitude, longitude]), { animate: true, duration: 0.3, easeLinearity: 0.25 });
+        } catch {
+          map.setView([latitude, longitude], map.getZoom(), { animate: false });
+        }
+      },
       getZoom: () => map.getZoom(),
       getBounds: () => {
         const bounds = map.getBounds();
