@@ -1,6 +1,7 @@
 // Guía corta de trabajo sin señal en Puntos GPS. Se muestra una vez por celular;
 // al cambiar lo que explica, se sube la versión de la llave para que vuelva a salir.
-export const GUIA_SIN_SENAL_KEY = "controlaguas.campo.guiaSinSenal.v1";
+// v2 (2026-12-01): el paso 1 suma recorrer el barrio de cerca con señal.
+export const GUIA_SIN_SENAL_KEY = "controlaguas.campo.guiaSinSenal.v2";
 
 const storageDe = (storage) => {
   if (storage !== undefined) return storage;
@@ -35,7 +36,7 @@ export const PASOS_GUIA_SIN_SENAL = [
   {
     id: "zona",
     titulo: "Guarda el mapa antes de salir",
-    texto: "Con señal o Wi‑Fi, acerca el mapa al barrio donde vas a trabajar, toca Capas y luego «Guardar esta zona». Así verás las calles aunque no haya datos."
+    texto: "Con señal o Wi‑Fi, acerca el mapa al barrio donde vas a trabajar, toca Capas y luego «Guardar esta zona». Después recorre unos segundos las calles del barrio con el mapa de cerca: ese detalle también queda guardado y sin datos verás las calles más claras."
   },
   {
     id: "gps",
