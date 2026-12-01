@@ -21,6 +21,7 @@ export const createInspeccionesApi = (apiFetch) => ({
   remove: (id) => apiFetch(`/inspecciones/${id}`, { method: "DELETE" }).then(json),
   changeEstado: (id, estado, motivo = "") => apiFetch(`/inspecciones/${id}/estado`, { method: "PATCH", ...jsonBody({ estado, motivo }) }).then(json),
   finalizar: (id, payload) => apiFetch(`/inspecciones/${id}/finalizar`, { method: "PATCH", ...jsonBody(payload) }).then(json),
+  reabrir: (id, motivo) => apiFetch(`/inspecciones/${id}/reabrir`, { method: "PATCH", ...jsonBody({ motivo }) }).then(json),
   reasignar: (id, tecnico_responsable_id) => apiFetch(`/inspecciones/${id}/reasignar`, { method: "PATCH", ...jsonBody({ tecnico_responsable_id }) }).then(json),
   tecnicosDeInspeccion: (id) => apiFetch(`/inspecciones/${id}/tecnicos`).then(json),
   addTecnico: (id, tecnico_id) => apiFetch(`/inspecciones/${id}/tecnicos`, { method: "POST", ...jsonBody({ tecnico_id }) }).then(json),

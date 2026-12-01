@@ -375,13 +375,41 @@ export const queryInspecciones = async (filters = {}, user) => {
   return rows.map(mapInspeccionRow);
 };
 
+const timeOf = (value) => {
+  const time = value ? new Date(value).getTime() : NaN;
+  return Number.isNaN(time) ? 0 : time;
+};
+
+// orden=finalizacion: las finalizadas mas recientes primero (las abiertas, sin fecha de cierre,
+// quedan al final por fecha de asignacion). Sin orden: por fecha de asignacion, como siempre.
+export const sortInspecciones = (items, orden = "") => {
+  if (orden !== "finalizacion") return items;
+  return [...items].sort((a, b) =>
+    timeOf(b.fecha_finalizacion) - timeOf(a.fecha_finalizacion)
+    || timeOf(b.fecha_asignacion) - timeOf(a.fecha_asignacion)
+    || Number(b.id) - Number(a.id));
+};
+
+// Los conteos por estado usan los mismos filtros menos el de estado: asi las pestañas del
+// listado dicen cuantas hay en cada una antes de elegirla.
 export const listInspecciones = async (filters = {}, user) => {
-  const all = await queryInspecciones(filters, user);
+  const estado = INSPECCION_STATES.includes(filters.estado) ? filters.estado : "";
+  const sinEstado = await queryInspecciones({ ...filters, estado: "" }, user);
+  const conteos = Object.fromEntries(INSPECCION_STATES.map((key) => [key, 0]));
+  for (const item of sinEstado) if (item.estado in conteos) conteos[item.estado] += 1;
+  const all = sortInspecciones(estado ? sinEstado.filter((item) => item.estado === estado) : sinEstado, clean(filters.orden));
   const safeLimit = Math.min(Math.max(Number(filters.limit) || 10, 1), 50);
   const totalPages = Math.max(1, Math.ceil(all.length / safeLimit));
   const page = Math.min(Math.max(Number(filters.page) || 1, 1), totalPages);
   const start = (page - 1) * safeLimit;
-  return { items: all.slice(start, start + safeLimit), total: all.length, page, limit: safeLimit, total_pages: totalPages };
+  return {
+    items: all.slice(start, start + safeLimit),
+    total: all.length,
+    page,
+    limit: safeLimit,
+    total_pages: totalPages,
+    conteos: { ...conteos, TODAS: sinEstado.length }
+  };
 };
 
 // --- Resumen de la pantalla principal ------------------------------------------------
@@ -803,6 +831,35 @@ export const finalizarInspeccion = async (id, payload = {}, user) => {
     entityId: id,
     summary: `Inspección ${inspeccion.numero_inspeccion} finalizada por ${user.full_name || user.username}`,
     details: { requiere_seguimiento: requiereSeguimiento }
+  });
+  return getInspeccionDetail(id, user);
+};
+
+// Reabrir: una inspeccion cerrada a medias (sin hallazgos, sin GPS o por error) vuelve a
+// EN_PROCESO para que el tecnico la complete. Solo administracion, siempre con motivo, y queda
+// en el historial y la auditoria. Se borran fecha y autor del cierre; lo escrito se conserva.
+export const reabrirInspeccion = async (id, { motivo = "" } = {}, user) => {
+  assertOperationalWrite(user);
+  if (!isAdmin(user)) throw fail("Solo administración puede reabrir una inspección finalizada.", 403);
+  const inspeccion = await findInspeccionRaw(id);
+  if (!inspeccion) throw fail("Inspección no encontrada.", 404);
+  if (inspeccion.estado !== "FINALIZADA") throw fail("Solo se puede reabrir una inspección finalizada.", 409);
+  const reason = clean(motivo);
+  if (!reason) throw fail("Indica por qué se reabre la inspección.");
+
+  await applyPatch(id, { estado: "EN_PROCESO", fecha_finalizacion: null, finalizada_por_usuario_id: null });
+  await addHistory({ entidadId: id, previous: "FINALIZADA", next: "EN_PROCESO", reason: `Reabierta: ${reason}`, user });
+  await audit({
+    actorUserId: user.id,
+    action: "inspeccion.reopened",
+    entityId: id,
+    summary: `Inspección ${inspeccion.numero_inspeccion} reabierta por ${user.full_name || user.username}`,
+    details: { reason }
+  });
+  await notify({
+    recipientUserId: inspeccion.tecnico_responsable_id,
+    senderUserId: user.id,
+    body: `Se reabrió la inspección ${inspeccion.numero_inspeccion} (${inspeccion.clave_catastral}) para completarla. Motivo: ${reason}`
   });
   return getInspeccionDetail(id, user);
 };

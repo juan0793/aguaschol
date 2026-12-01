@@ -40,8 +40,11 @@ const todas = [
   base(33, "99-05-05-05", "ASIGNADA", 0, { inspeccion_general: true, abonado_numero: "", abonado_nombre_snapshot: "" }),
   base(34, "99-01-01-01", "ASIGNADA", 0, { abonado_numero: "10026", abonado_nombre_snapshot: "ABONADO DE PRUEBA 26" }),
   base(35, "99-06-01-09", "SEGUIMIENTO", 0),
-  base(12, "99-03-01-02", "FINALIZADA", 40),
-  base(14, "99-06-01-09", "FINALIZADA", 20)
+  base(12, "99-03-01-02", "FINALIZADA", 40, { informacion_encontrada: "Conexión directa sin medidor." }),
+  base(14, "99-06-01-09", "FINALIZADA", 20, { informacion_encontrada: "Medidor en buen estado." }),
+  base(15, "99-07-02-03", "FINALIZADA", 5, { informacion_encontrada: "" }),
+  base(16, "99-08-04-01", "FINALIZADA", 3, { informacion_encontrada: "Se verificó la acometida." }),
+  base(17, "99-09-01-05", "FINALIZADA", 2, { informacion_encontrada: "Toma ilegal retirada.", print_status: { ORDEN: { impreso: true }, REPORTE: { impreso: true } } })
 ];
 const ABIERTAS = ["ASIGNADA", "EN_PROCESO", "SEGUIMIENTO"];
 const general = (item) => item.inspeccion_general || !item.abonado_numero;
@@ -79,9 +82,30 @@ const apiFetch = async (ruta) => {
     return responder({ exists: existe, normalized_query: clave, matches: existe ? [{ clave_catastral: clave, abonado: "20001", inquilino: "ABONADO DE PRUEBA", barrio_colonia: "Bo. de Prueba Norte" }] : [] });
   }
   if (url.pathname === "/inspecciones") {
-    const clave = url.searchParams.get("clave") || "";
-    const items = todas.filter((i) => !clave || i.clave_catastral.includes(clave));
-    return responder({ items, total: items.length, page: 1, limit: 50, total_pages: 1 });
+    const p = Object.fromEntries(url.searchParams);
+    const q = (p.q || "").toLowerCase();
+    const base = todas.filter((i) => (!p.clave || i.clave_catastral.includes(p.clave))
+      && (!q || `${i.numero_inspeccion} ${i.clave_catastral} ${i.abonado_nombre_snapshot}`.toLowerCase().includes(q))
+      && (!p.tecnico_id || String(i.tecnico_responsable_id) === p.tecnico_id));
+    const conteos = { ASIGNADA: 0, EN_PROCESO: 0, SEGUIMIENTO: 0, FINALIZADA: 0, TODAS: base.length };
+    base.forEach((i) => { conteos[i.estado] += 1; });
+    let items = base.filter((i) => !p.estado || i.estado === p.estado);
+    items = p.orden === "finalizacion"
+      ? [...items].sort((a, b) => new Date(b.fecha_finalizacion || 0) - new Date(a.fecha_finalizacion || 0))
+      : [...items].sort((a, b) => new Date(b.fecha_asignacion) - new Date(a.fecha_asignacion));
+    const limit = Number(p.limit) || 10;
+    const total_pages = Math.max(1, Math.ceil(items.length / limit));
+    const page = Math.min(Number(p.page) || 1, total_pages);
+    return responder({ items: items.slice((page - 1) * limit, page * limit), total: items.length, page, limit, total_pages, conteos });
+  }
+  const detalle = url.pathname.match(/^\/inspecciones\/(\d+)(\/\w+)?$/);
+  if (detalle) {
+    const item = todas.find((i) => i.id === Number(detalle[1]));
+    if (detalle[2] === "/gps") return responder(item.id === 16 ? [{ id: 1, tipo_punto: "inicio", latitude: 13.3, longitude: -87.19, accuracy_meters: 8, created_at: item.fecha_asignacion, usuario_nombre: item.tecnico_responsable_nombre }] : []);
+    if (detalle[2] === "/historial") return responder([]);
+    if (detalle[2] === "/print-events") { window.__printEvents = [...(window.__printEvents || []), item.id]; return responder({}); }
+    if (detalle[2] === "/reabrir") Object.assign(item, { estado: "EN_PROCESO", fecha_finalizacion: null });
+    return responder({ ...item, trabajo_solicitado: "Verificar acometida y medidor.", observaciones: "", participantes: [{ tecnico_id: item.tecnico_responsable_id, tecnico_nombre: item.tecnico_responsable_nombre, rol: "RESPONSABLE" }], abonados_asociados: [], print_status: item.print_status || {} });
   }
   return responder({});
 };

@@ -28,7 +28,7 @@ const tabFromHash = () => parseHash().tab;
 
 const TABS = [
   { key: "resumen", label: "Resumen", icon: "dashboard" },
-  { key: "ver", label: "Ver inspecciones", icon: "records" },
+  { key: "ver", label: "Listado", icon: "records" },
   { key: "estadisticas", label: "Estadísticas", icon: "activity", adminOnly: true }
 ];
 
@@ -46,6 +46,7 @@ export default function InspeccionesPage({ apiFetch, session, showAlert, focusRe
 
   const model = useInspecciones(api, Boolean(config));
   const isAdmin = session?.user?.role === "admin";
+  const readOnly = session?.user?.role === "gerente" || Boolean(session?.user?.preview);
   const resumen = useResumenInspecciones(api, { mes, active: Boolean(config) && tab === "resumen" });
 
   useEffect(() => {
@@ -164,11 +165,26 @@ export default function InspeccionesPage({ apiFetch, session, showAlert, focusRe
             history.pushState(null, "", "#inspecciones/ver");
             setTab("ver");
           }}
+          onVerFinalizadas={() => {
+            model.setFilters({ estado: "FINALIZADA" });
+            history.pushState(null, "", "#inspecciones/ver");
+            setTab("ver");
+          }}
           isAdmin={isAdmin}
         />
       ) : null}
 
-      {tab === "ver" ? <InspeccionesTable model={model} tecnicos={tecnicos} isAdmin={isAdmin} onOpen={(item) => setSelectedId(item.id)} /> : null}
+      {tab === "ver" ? (
+        <InspeccionesTable
+          model={model}
+          api={api}
+          notify={showAlert}
+          tecnicos={tecnicos}
+          isAdmin={isAdmin}
+          canPrint={!readOnly}
+          onOpen={(item) => setSelectedId(item.id)}
+        />
+      ) : null}
 
       {tab === "estadisticas" && config.permissions.can_view_stats ? (
         <InspeccionesStatsPage

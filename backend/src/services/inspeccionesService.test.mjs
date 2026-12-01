@@ -12,6 +12,8 @@ import {
   getInspeccionDetail,
   listInspecciones,
   listTecnicosElegibles,
+  reabrirInspeccion,
+  sortInspecciones,
   reasignarInspeccion,
   removeParticipante,
   toMysqlDateTime,
@@ -260,4 +262,42 @@ test("listTecnicosElegibles excluye transporte y administracion", async () => {
   assert.equal(roles.includes("transport"), false);
   assert.equal(roles.includes("admin"), false);
   assert.equal(roles.every((role) => ["operator", "validadora_campo"].includes(role)), true);
+});
+
+test("solo administración reabre una finalizada, con motivo, y vuelve a EN_PROCESO sin datos de cierre", async () => {
+  const inspeccion = await crearInspeccionBase();
+  await updateInspeccion(inspeccion.id, { informacion_encontrada: "Medidor revisado a medias" }, responsable);
+  await assert.rejects(() => reabrirInspeccion(inspeccion.id, { motivo: "Falta GPS" }, admin), (error) => error.status === 409);
+  await finalizarInspeccion(inspeccion.id, {}, responsable);
+  await assert.rejects(() => reabrirInspeccion(inspeccion.id, { motivo: "Falta GPS" }, responsable), (error) => error.status === 403);
+  await assert.rejects(() => reabrirInspeccion(inspeccion.id, { motivo: "  " }, admin), (error) => error.status === 400);
+
+  const reabierta = await reabrirInspeccion(inspeccion.id, { motivo: "Falta GPS" }, admin);
+  assert.equal(reabierta.estado, "EN_PROCESO");
+  assert.equal(reabierta.fecha_finalizacion, null);
+  assert.equal(reabierta.finalizada_por_usuario_id, null);
+  assert.equal(reabierta.informacion_encontrada, "Medidor revisado a medias");
+
+  const actualizada = await updateInspeccion(inspeccion.id, { observaciones: "Completada al volver" }, responsable);
+  assert.equal(actualizada.observaciones, "Completada al volver");
+});
+
+test("el listado cuenta por estado sin el filtro de estado y ordena por finalización", async () => {
+  const primera = await crearInspeccionBase({ motivo: "Conteo uno" });
+  const segunda = await crearInspeccionBase({ motivo: "Conteo dos" });
+  await finalizarInspeccion(primera.id, {}, responsable);
+  await finalizarInspeccion(segunda.id, {}, responsable);
+
+  const data = await listInspecciones({ estado: "FINALIZADA", limit: 50 }, admin);
+  assert.ok(data.items.every((item) => item.estado === "FINALIZADA"));
+  assert.equal(data.total, data.conteos.FINALIZADA);
+  assert.ok(data.conteos.TODAS >= Object.entries(data.conteos).filter(([key]) => key !== "TODAS").reduce((sum, [, value]) => sum + value, 0));
+  assert.ok(data.conteos.FINALIZADA >= 2);
+
+  const ordenadas = sortInspecciones([
+    { id: 1, fecha_asignacion: "2026-11-01T10:00:00Z", fecha_finalizacion: "2026-11-02T10:00:00Z" },
+    { id: 2, fecha_asignacion: "2026-11-05T10:00:00Z", fecha_finalizacion: null },
+    { id: 3, fecha_asignacion: "2026-10-01T10:00:00Z", fecha_finalizacion: "2026-11-20T10:00:00Z" }
+  ], "finalizacion");
+  assert.deepEqual(ordenadas.map((item) => item.id), [3, 1, 2]);
 });

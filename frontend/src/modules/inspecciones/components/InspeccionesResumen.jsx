@@ -31,7 +31,7 @@ const signed = (value) => (value > 0 ? `+${value}` : value < 0 ? `−${Math.abs(
 
 /* --- C. Barra de estados ------------------------------------------------------ */
 
-function EstadosBar({ data, filtro, onFiltro }) {
+function EstadosBar({ data, filtro, onFiltro, onVerFinalizadas }) {
   const loaded = Boolean(data);
   const delta = loaded ? data.finalizadas_mes - data.finalizadas_mes_anterior : 0;
   const esMesActual = loaded && data.mes === data.mes_actual;
@@ -84,7 +84,17 @@ function EstadosBar({ data, filtro, onFiltro }) {
         return (
           <Fragment key={segmento.key}>
             {index > 0 ? <span className="ins-estado-flow" aria-hidden="true"><span><Icon name="chevronRight" /></span></span> : null}
-            {filtra ? (
+            {!filtra && onVerFinalizadas ? (
+              <button
+                type="button"
+                className={`ins-estado ${estadoClass(segmento.estado)}`}
+                onClick={onVerFinalizadas}
+                aria-label={`Finalizadas: ${segmento.value ?? 0}. Ver las últimas finalizadas`}
+              >
+                {content}
+                <span className="ins-estado-go">Ver las últimas<Icon name="arrowRight" /></span>
+              </button>
+            ) : filtra ? (
               <button
                 type="button"
                 className={`ins-estado ${estadoClass(segmento.estado)} ${active ? "is-active" : ""}`}
@@ -434,11 +444,11 @@ function Actividad({ data, onOpen }) {
   );
 }
 
-export default function InspeccionesResumen({ data, loading, error, filtro, onFiltro, onOpen, onVerTodas, isAdmin }) {
+export default function InspeccionesResumen({ data, loading, error, filtro, onFiltro, onOpen, onVerTodas, onVerFinalizadas, isAdmin }) {
   return (
     <div className="ins-resumen">
       {error ? <p className="cl-alert">{error}</p> : null}
-      <EstadosBar data={data} filtro={filtro} onFiltro={onFiltro} />
+      <EstadosBar data={data} filtro={filtro} onFiltro={onFiltro} onVerFinalizadas={onVerFinalizadas} />
       <div className="ins-resumen-grid">
         <Bandeja data={data} loading={loading} filtro={filtro} onFiltro={onFiltro} onOpen={onOpen} onVerTodas={onVerTodas} />
         <ResumenMes data={data} isAdmin={isAdmin} />

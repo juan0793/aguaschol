@@ -37,6 +37,8 @@ export default function InspeccionDetallePanel({ api, session, id, tecnicosElegi
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [finalizing, setFinalizing] = useState(false);
+  const [reabrirMotivo, setReabrirMotivo] = useState("");
+  const [reabriendo, setReabriendo] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [printTipo, setPrintTipo] = useState(null);
   const [nuevoApoyoId, setNuevoApoyoId] = useState("");
@@ -176,6 +178,26 @@ export default function InspeccionDetallePanel({ api, session, id, tecnicosElegi
     }
   };
 
+  // Una inspección cerrada a medias vuelve a "En proceso" para que el técnico la complete.
+  const reabrir = async () => {
+    const motivo = reabrirMotivo.trim();
+    if (!motivo || reabriendo) return;
+    setReabriendo(true);
+    try {
+      const updated = await api.reabrir(id, motivo);
+      inspeccionRef.current = updated;
+      setInspeccion(updated);
+      setReabrirMotivo("");
+      cargar();
+      onChanged();
+      notify("Inspección reabierta. El técnico responsable ya puede completarla.");
+    } catch (error) {
+      notify(error.message);
+    } finally {
+      setReabriendo(false);
+    }
+  };
+
   const cerrar = async () => {
     if (await guardarPendiente()) onClose();
   };
@@ -282,6 +304,23 @@ export default function InspeccionDetallePanel({ api, session, id, tecnicosElegi
               <div><dt><Icon name="userCreated" />Apoyo</dt><dd>{apoyos.map((item) => item.tecnico_nombre).join(", ") || "Sin apoyo"}</dd></div>
             </dl>
           </div>
+
+          {isAdmin && finalizada && !readOnly ? (
+            <Seccion icon="refresh" title="Reabrir inspección" tone="admin">
+              <p className="ins-reabrir-ayuda">Si quedó a medias (sin hallazgos, sin GPS o se cerró por error), vuelve a <strong>En proceso</strong> y el técnico responsable recibe un aviso. Lo escrito se conserva.</p>
+              <div className="ins-reabrir-motivos" role="group" aria-label="Motivos frecuentes">
+                {["Faltan hallazgos", "Falta punto GPS", "Se cerró por error"].map((texto) => (
+                  <button key={texto} type="button" className={reabrirMotivo === texto ? "is-active" : ""} aria-pressed={reabrirMotivo === texto} onClick={() => setReabrirMotivo(texto)}>{texto}</button>
+                ))}
+              </div>
+              <div className="ins-clave-search">
+                <input value={reabrirMotivo} maxLength={300} placeholder="Motivo para reabrir" aria-label="Motivo para reabrir" onChange={(event) => setReabrirMotivo(event.target.value)} />
+                <button type="button" className="cl-secondary" onClick={reabrir} disabled={!reabrirMotivo.trim() || reabriendo}>
+                  <Icon name="refresh" />{reabriendo ? "Reabriendo…" : "Reabrir"}
+                </button>
+              </div>
+            </Seccion>
+          ) : null}
 
           <Seccion icon="clipboard" title="Trabajo solicitado" tone="admin">
             {isAdmin ? (

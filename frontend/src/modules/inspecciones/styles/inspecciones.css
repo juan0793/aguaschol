@@ -78,36 +78,6 @@ button.ins-spell-undo:hover { text-decoration: underline; }
 .ins-print-editor textarea { width: 100%; padding: 9px 10px; border: 1px solid #bfd4e5; border-radius: 8px; background: #fff; color: var(--text); font: inherit; resize: vertical; }
 .ins-print-map-capture { position: fixed; top: 0; left: -10000px; width: 900px; height: 480px; overflow: hidden; background: #dce7f2; }
 
-/* --- Columnas responsivas de la tabla de inspecciones ---------------------- */
-/* clandestinos.css oculta columnas por POSICION (nth-child 5, 7 y 8 a 1120px;
-   ademas 3 y 4 a 760px) pensando en el orden de la tabla de Clandestinos. La
-   tabla de Inspecciones tiene otro orden
-   -- 1 # | 2 Inspeccion | 3 Clave | 4 Abonado | 5 Barrio | 6 Tecnico |
-      7 Estado | 8 Fecha | 9 Impresion | 10 accion --
-   asi que esa herencia escondia Estado y Fecha en tablet, y Clave y Abonado en
-   movil. Aqui se reponen y se decide que cae en cada corte, priorizando lo que
-   DESIGN.md pide en un listado: clave, abonado, barrio, estado y accion. */
-
-@media (max-width: 1120px) {
-  .ins-table th:nth-child(5), .ins-table td:nth-child(5),
-  .ins-table th:nth-child(7), .ins-table td:nth-child(7),
-  .ins-table th:nth-child(8), .ins-table td:nth-child(8) { display: table-cell; }
-  /* Se va el correlativo, el tecnico y el detalle de impresion. */
-  .ins-table th:nth-child(1), .ins-table td:nth-child(1),
-  .ins-table th:nth-child(6), .ins-table td:nth-child(6),
-  .ins-table th:nth-child(9), .ins-table td:nth-child(9) { display: none; }
-}
-
-@media (max-width: 760px) {
-  /* Quedan numero de inspeccion, abonado, estado y la accion de abrir. */
-  .ins-table th:nth-child(3), .ins-table td:nth-child(3),
-  .ins-table th:nth-child(5), .ins-table td:nth-child(5),
-  .ins-table th:nth-child(8), .ins-table td:nth-child(8) { display: none; }
-  .ins-table th:nth-child(4), .ins-table td:nth-child(4),
-  .ins-table th:nth-child(7), .ins-table td:nth-child(7) { display: table-cell; }
-  .ins-table th:last-child, .ins-table td:last-child { width: 50px; }
-}
-
 /* --- Tablero anual de estadisticas ---------------------------------------- */
 /* Un solo periodo gobierna la pantalla: el anio del select y el mes que se elige
    en la grafica. Todo lo que va debajo de las barras pertenece a ese mes. */
@@ -227,7 +197,7 @@ button.ins-atencion-row:hover span { color: var(--primary); text-decoration: und
   --ins-en_proceso: #c98a12; --ins-en_proceso-text: #7a4e00; --ins-en_proceso-bg: #fbf1dd;
   --ins-seguimiento: #7c4dbf; --ins-seguimiento-text: #5b3494; --ins-seguimiento-bg: #f1eafa;
   --ins-finalizada: #1f8a55; --ins-finalizada-text: #176541; --ins-finalizada-bg: #e5f3eb;
-  padding: 28px 32px;
+  padding: 22px 28px;
 }
 
 .ins-module .is-asignada { --ins-state: var(--ins-asignada); --ins-state-text: var(--ins-asignada-text); --ins-state-bg: var(--ins-asignada-bg); }
@@ -251,10 +221,10 @@ button.ins-atencion-row:hover span { color: var(--primary); text-decoration: und
 
 /* --- A. Encabezado y B. pestañas ------------------------------------------- */
 
-.ins-header { display: grid; grid-template-columns: minmax(0,1fr) auto; grid-template-areas: "title actions" "tabs tabs"; gap: 20px; max-width: 1440px; margin: 0 auto 24px; }
+.ins-header { display: grid; grid-template-columns: minmax(0,1fr) auto; grid-template-areas: "title actions" "tabs tabs"; gap: 12px 20px; max-width: 1440px; margin: 0 auto 18px; }
 .ins-header-title { grid-area: title; min-width: 0; }
 .ins-eyebrow { display: block; color: var(--ins-primary); font-size: 12px; font-weight: 600; letter-spacing: .08em; line-height: 1.3; text-transform: uppercase; }
-.ins-header h1 { margin: 4px 0 0; color: var(--ins-text); font-size: 30px; font-weight: 600; line-height: 1.2; }
+.ins-header h1 { margin: 2px 0 0; color: var(--ins-text); font-size: 26px; font-weight: 600; line-height: 1.2; }
 .ins-header p { margin: 4px 0 0; color: var(--ins-text-3); font-size: 14px; }
 .ins-header-actions { grid-area: actions; display: flex; align-items: center; gap: 10px; }
 
@@ -652,3 +622,157 @@ button.ins-atencion-row:hover span { color: var(--primary); text-decoration: und
 /* El tamaño de la casilla ya lo resuelve la hoja global; aquí solo se evita que
    el chip se estire a lo ancho de la sección. */
 .ins-drawer .ins-apoyo-chip { width: max-content; max-width: 100%; }
+
+/* ==========================================================================
+   Listado (pestaña "Listado"): vistas por estado con conteo, filtros en una
+   línea, selección para imprimir en lote y filas de dos líneas. Las columnas se
+   esconden por clase y por ancho del contenedor (no por posición ni viewport).
+   ========================================================================== */
+
+.ins-list { container: ins-list / inline-size; max-width: 1440px; margin: 0 auto; border: 1px solid var(--ins-border); border-radius: 14px; background: var(--ins-surface); box-shadow: 0 1px 2px rgba(16,42,67,.04); overflow: clip; }
+.ins-list .app-icon { margin-right: 0; }
+
+.ins-list-views { display: flex; gap: 2px; padding: 4px 12px 0; border-bottom: 1px solid var(--ins-border); overflow-x: auto; scrollbar-width: none; }
+.ins-list-views::-webkit-scrollbar { display: none; }
+.ins-module .ins-list-view { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 8px; min-height: 46px; margin-bottom: -1px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--ins-text-3); font-size: 14px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.ins-list-view:hover { color: var(--ins-text); }
+.ins-list-view i { width: 8px; height: 8px; border-radius: 50%; background: var(--ins-state); }
+.ins-list-count { min-width: 24px; padding: 2px 7px; border-radius: 999px; background: #eef2f6; color: var(--ins-text-3); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; }
+.ins-module .ins-list-view.is-active { border-bottom-color: var(--ins-primary); color: var(--ins-text); font-weight: 600; }
+.ins-list-view.is-active .ins-list-count { background: var(--ins-primary-soft); color: var(--ins-primary); }
+.ins-module .ins-list-view:focus:not(:focus-visible) { outline: none; box-shadow: none; }
+.ins-list-view:focus-visible { outline: 2px solid var(--ins-primary); outline-offset: -2px; }
+
+.ins-list-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--ins-divider); }
+.ins-module .ins-list-filters input, .ins-module .ins-list-filters select { height: 40px; min-height: 40px; padding: 0 12px; border: 1px solid #cfdce8; border-radius: 9px; background: #fff; color: var(--ins-text); font-size: 14px; }
+.ins-list-filters input:focus, .ins-list-filters select:focus { border-color: var(--ins-primary); outline: 2px solid var(--ins-primary-soft); }
+.ins-list-search { position: relative; display: flex; flex: 1 1 300px; min-width: 220px; }
+.ins-list-search .app-icon { position: absolute; top: 50%; left: 12px; width: 17px; height: 17px; color: var(--ins-text-3); transform: translateY(-50%); pointer-events: none; }
+.ins-module .ins-list-search input { width: 100%; padding-left: 38px; }
+.ins-module .ins-list-filters select { flex: 0 1 210px; min-width: 170px; }
+.ins-module .ins-list-barrio { flex: 0 1 200px; min-width: 150px; }
+.ins-list-range { display: flex; align-items: center; gap: 4px; color: var(--ins-text-3); }
+.ins-module .ins-list-range input { width: 150px; padding: 0 8px; }
+.ins-module .ins-list-clear { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px; border: 0; border-radius: 9px; background: none; color: var(--ins-primary); font-size: 13px; font-weight: 600; cursor: pointer; }
+.ins-list-clear:hover { background: var(--ins-primary-soft); }
+.ins-list-clear .app-icon { width: 15px; height: 15px; }
+
+.ins-list-bulk { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 10px 16px; border-bottom: 1px solid #cfe0f5; background: var(--ins-primary-soft); color: var(--ins-text); font-size: 14px; animation: ins-bulk-in .16s ease-out; }
+.ins-list-bulk > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+@keyframes ins-bulk-in { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .ins-list-bulk { animation: none; } }
+.ins-module .ins-primary.is-sm, .ins-module .ins-bulk-btn { min-height: 36px; padding: 0 14px; font-size: 13.5px; }
+.ins-module .ins-bulk-btn { display: inline-flex; align-items: center; gap: 8px; border: 1px solid #b9d1ec; border-radius: 10px; background: #fff; color: var(--ins-text); font-weight: 600; cursor: pointer; }
+.ins-bulk-btn:hover { border-color: var(--ins-primary); color: var(--ins-primary); }
+.ins-list-bulk .app-icon { width: 16px; height: 16px; }
+
+.ins-list-wrap { overflow-x: auto; transition: opacity .16s ease; }
+.ins-list-wrap.is-refreshing { opacity: .6; }
+.ins-list-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; }
+.ins-list-table th { position: sticky; top: 0; z-index: 1; padding: 10px 12px; border-bottom: 1px solid var(--ins-border); background: var(--ins-head-bg); color: var(--ins-text-3); font-size: 12.5px; font-weight: 600; text-align: left; white-space: nowrap; }
+.ins-list-table td { padding: 11px 12px; border-bottom: 1px solid var(--ins-divider); color: var(--ins-text-2); vertical-align: middle; }
+.ins-list-table tbody tr:last-child td { border-bottom: 0; }
+.ins-list-table tbody tr { cursor: pointer; transition: background .12s ease; }
+.ins-list-table tbody tr:hover { background: var(--ins-row-hover); }
+.ins-list-table tbody tr.is-selected { background: #eef5ff; }
+.ins-list-table tbody tr.is-selected:hover { background: #e6f0fd; }
+.ins-list-table .ins-col-check { width: 44px; padding-right: 0; padding-left: 16px; }
+.ins-list-table input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var(--ins-primary); cursor: pointer; }
+.ins-list-table .ins-col-go { width: 36px; padding-left: 0; color: var(--ins-text-3); }
+.ins-col-go .app-icon { width: 18px; height: 18px; }
+.ins-list-table tbody tr:hover .ins-col-go { color: var(--ins-primary); }
+.ins-col-ins { min-width: 150px; }
+.ins-col-clave { min-width: 200px; max-width: 320px; }
+.ins-col-barrio { min-width: 130px; }
+.ins-col-tec { min-width: 130px; }
+.ins-col-estado, .ins-col-fecha, .ins-col-print { white-space: nowrap; }
+
+.ins-module .ins-list-open { min-height: 0; padding: 0; border: 0; background: none; color: var(--ins-text); font: inherit; text-align: left; cursor: pointer; }
+.ins-list-open strong { font-weight: 600; }
+.ins-list-open:hover strong { color: var(--ins-primary); }
+.ins-list-open:focus-visible { outline: 2px solid var(--ins-primary); outline-offset: 2px; border-radius: 4px; }
+.ins-list-sub { display: block; max-width: 34ch; margin-top: 2px; overflow: hidden; color: var(--ins-text-3); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.ins-list-sub em { font-style: normal; font-variant-numeric: tabular-nums; }
+.ins-mono { font-family: var(--ins-mono); font-size: 13.5px; font-weight: 600; color: var(--ins-text); letter-spacing: -.01em; }
+.ins-badge.is-sm { height: 24px; padding: 0 9px; font-size: 12px; }
+.ins-badge.is-sm .app-icon { width: 13px; height: 13px; }
+.ins-list-flag { display: block; margin-top: 4px; color: var(--ins-warn-text); font-size: 11.5px; font-weight: 600; }
+.ins-print-badges.is-compact { flex-wrap: nowrap; gap: 4px; }
+.ins-print-badges.is-compact .cl-print-state { padding: 3px 8px; font-size: 11.5px; font-weight: 700; }
+
+.ins-list-empty { padding: 40px 16px !important; color: var(--ins-text-3); text-align: center; cursor: default; }
+.ins-list-skeleton td { display: flex; gap: 24px; padding: 18px 16px; }
+.ins-list-skeleton span { height: 12px; border-radius: 6px; background: linear-gradient(90deg, #edf2f7 0%, #f7fafc 50%, #edf2f7 100%) 0 0 / 200% 100%; animation: ins-skeleton 1.2s ease-in-out infinite; }
+.ins-list-skeleton span:nth-child(1) { width: 18%; }
+.ins-list-skeleton span:nth-child(2) { width: 34%; }
+.ins-list-skeleton span:nth-child(3) { width: 14%; }
+
+.ins-list-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 10px 16px; border-top: 1px solid var(--ins-divider); color: var(--ins-text-3); font-size: 13px; font-variant-numeric: tabular-nums; }
+.ins-list-foot > span { margin-right: auto; }
+.ins-list-size { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.ins-module .ins-list-size select { height: 32px; min-height: 32px; padding: 0 8px; border: 1px solid #cfdce8; border-radius: 8px; background: #fff; color: var(--ins-text); font-size: 13px; }
+.ins-list-pager { display: inline-flex; align-items: center; gap: 8px; }
+.ins-module .ins-list-pager button { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 1px solid #cfdce8; border-radius: 9px; background: #fff; color: var(--ins-text); cursor: pointer; }
+.ins-list-pager button:hover:not(:disabled) { border-color: var(--ins-primary); color: var(--ins-primary); }
+.ins-list-pager button:disabled { opacity: .4; cursor: not-allowed; }
+.ins-list-pager .app-icon { width: 16px; height: 16px; }
+
+/* Columnas que caen según el ancho real del listado. */
+@container ins-list (max-width: 1240px) { .ins-col-print { display: none; } }
+@container ins-list (max-width: 1060px) { .ins-col-barrio { display: none; } }
+@container ins-list (max-width: 900px) { .ins-col-go { display: none; } .ins-list-sub { max-width: 26ch; } }
+
+/* Teléfono o columna angosta: cada inspección es una tarjeta de tres líneas. */
+@container ins-list (max-width: 720px) {
+  .ins-list-filters { padding: 10px 12px; }
+  .ins-list-search { flex-basis: 100%; }
+  .ins-module .ins-list-filters select, .ins-module .ins-list-barrio { flex: 1 1 150px; }
+  .ins-list-range { flex: 1 1 100%; }
+  .ins-module .ins-list-range input { flex: 1; width: auto; min-width: 0; }
+  .ins-list-table thead { display: none; }
+  .ins-list-table, .ins-list-table tbody { display: block; }
+  .ins-list-table tbody tr { display: grid; grid-template-columns: auto minmax(0,1fr) auto; grid-template-areas: "check ins estado" "check clave clave" "check tec fecha"; gap: 4px 10px; padding: 12px 14px; border-bottom: 1px solid var(--ins-divider); }
+  .ins-list-table tbody tr:last-child { border-bottom: 0; }
+  .ins-list-table td { display: block; padding: 0; border: 0; min-width: 0; max-width: none; }
+  .ins-list-table .ins-col-barrio, .ins-list-table .ins-col-print, .ins-list-table .ins-col-go { display: none; }
+  .ins-list-table .ins-col-check { grid-area: check; width: auto; padding: 2px 0 0; }
+  .ins-col-ins { grid-area: ins; }
+  .ins-col-ins .ins-list-sub { display: none; }
+  .ins-col-estado { grid-area: estado; justify-self: end; text-align: right; }
+  .ins-col-clave { grid-area: clave; }
+  .ins-col-clave .ins-list-sub { max-width: none; }
+  .ins-col-tec { grid-area: tec; align-self: center; color: var(--ins-text-3); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ins-col-fecha { grid-area: fecha; justify-self: end; color: var(--ins-text-3); font-size: 13px; }
+  .ins-col-fecha .ins-list-sub { display: none; }
+  .ins-list-empty, .ins-list-skeleton td { grid-column: 1 / -1; }
+  .ins-list-bulk { padding: 10px 12px; }
+  .ins-list-foot { padding: 10px 12px; }
+}
+
+/* Impresión en lote */
+.ins-seg { display: inline-flex; padding: 3px; border: 1px solid #d3e0ec; border-radius: 10px; background: #f4f8fb; }
+.ins-seg button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 8px; background: none; color: var(--text); font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.ins-seg button.is-active { background: #fff; color: var(--navy); box-shadow: 0 1px 3px rgba(16,42,67,.12); }
+.ins-lote-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; max-height: 132px; overflow: auto; }
+.ins-lote-list li { display: inline-flex; align-items: center; gap: 8px; padding: 5px 6px 5px 10px; border: 1px solid #dbe5ee; border-radius: 9px; background: #fff; font-size: 12.5px; }
+.ins-lote-list li .ins-mono { font-size: 12px; font-weight: 500; color: var(--muted); }
+.ins-lote-list li.is-error { border-color: #f1c6cb; background: #fdf1f2; }
+.ins-lote-list li em { color: #a61b29; font-style: normal; font-weight: 600; }
+.ins-lote-drawer .ins-badge.is-sm { height: 22px; padding: 0 8px; font-size: 11.5px; }
+.ins-lote-drawer .is-asignada { --ins-state-text: #1d4fa3; --ins-state-bg: #e9f0fb; }
+.ins-lote-drawer .is-en_proceso { --ins-state-text: #7a4e00; --ins-state-bg: #fbf1dd; }
+.ins-lote-drawer .is-seguimiento { --ins-state-text: #5b3494; --ins-state-bg: #f1eafa; }
+.ins-lote-drawer .is-finalizada { --ins-state-text: #176541; --ins-state-bg: #e5f3eb; }
+.ins-lote-aviso { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 12px; border: 1px solid #f0d9a8; border-radius: 9px; background: #fff8ea; color: #6b4a0f; font-size: 13px; }
+.ins-lote-aviso .app-icon { width: 16px; height: 16px; margin-right: 0; }
+
+/* Reabrir (cajón de detalle) */
+.ins-reabrir-ayuda { margin: 0 0 10px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.ins-reabrir-motivos { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.ins-reabrir-motivos button { min-height: 34px; padding: 0 12px; border: 1px solid #c9dbec; border-radius: 999px; background: #fff; color: var(--navy); font-size: 13px; font-weight: 600; cursor: pointer; }
+.ins-reabrir-motivos button.is-active { border-color: var(--primary); background: #eef5ff; color: var(--primary); }
+@media (max-width: 767px) { .ins-reabrir-motivos button { min-height: 44px; } }
+
+/* Resumen: la tarjeta de Finalizadas abre las últimas cerradas en el listado. */
+.ins-estado-go { display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; color: var(--ins-primary); font-size: 12.5px; font-weight: 600; }
+.ins-estado-go .app-icon { width: 14px; height: 14px; margin-right: 0; }

@@ -9,13 +9,13 @@ const itemLabels = {
   planos: "Planos y croquis",
   pozos: "Pozos",
   executiveReport: "Mapa de operaciones",
-  requests: "Consultas del padrón",
+  requests: "Consultas",
   barriosSinAguas: "Barrios sin Aguas",
   logs: "Auditoría",
   notes: "Apuntes",
   railwayUsage: "Uso en Railway",
-  teamActivity: "Actividad del equipo",
-  fallas: "Fallas del equipo"
+  teamActivity: "Actividad",
+  fallas: "Fallas"
 };
 
 const routeViews = {

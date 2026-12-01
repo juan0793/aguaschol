@@ -15,6 +15,7 @@ import {
   printData,
   printEvent,
   printHistory,
+  reabrir,
   reasignar,
   remove,
   removeTecnico,
@@ -43,6 +44,7 @@ router.patch("/:id", update);
 router.delete("/:id", requireRoles("admin"), remove);
 router.patch("/:id/estado", estado);
 router.patch("/:id/finalizar", finalizar);
+router.patch("/:id/reabrir", requireRoles("admin"), reabrir);
 router.patch("/:id/reasignar", requireRoles("admin"), reasignar);
 router.get("/:id/tecnicos", tecnicosDeInspeccion);
 router.post("/:id/tecnicos", addTecnico);

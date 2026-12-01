@@ -5,6 +5,7 @@ import {
   createInspeccion,
   deleteInspeccion,
   finalizarInspeccion,
+  reabrirInspeccion,
   getBitacora,
   getInspeccionDetail,
   getInspeccionesConfig,
@@ -125,6 +126,14 @@ export const estado = async (req, res, next) => {
 export const finalizar = async (req, res, next) => {
   try {
     res.json(await finalizarInspeccion(req.params.id, req.body || {}, req.authUser));
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const reabrir = async (req, res, next) => {
+  try {
+    res.json(await reabrirInspeccion(req.params.id, req.body || {}, req.authUser));
   } catch (error) {
     next(error);
   }
