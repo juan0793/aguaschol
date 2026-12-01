@@ -29,9 +29,26 @@ self.addEventListener("activate", (event) => {
             .map((key) => caches.delete(key))
         )
       )
+      .then(purgeHtmlAssets)
       .then(() => self.clients.claim())
   );
 });
+
+// Un archivo con hash que ya no existía en el servidor se respondía con index.html
+// (200): quedaba guardado como si fuera el código y esa pantalla no abría más.
+// Lo que sea de /assets/ y venga como HTML se borra al activar esta versión.
+const isHtml = (response) => /text\/html/i.test(response?.headers?.get("Content-Type") || "");
+const isUsableAsset = (response) => Boolean(response) && response.ok && response.type === "basic" && !isHtml(response);
+
+async function purgeHtmlAssets() {
+  for (const name of APP_CACHES) {
+    const cache = await caches.open(name);
+    for (const request of await cache.keys()) {
+      if (!new URL(request.url).pathname.startsWith("/assets/")) continue;
+      if (isHtml(await cache.match(request))) await cache.delete(request);
+    }
+  }
+}
 
 self.addEventListener("fetch", (event) => {
   const { request } = event;
@@ -95,17 +112,29 @@ self.addEventListener("notificationclick", (event) => {
 async function cacheAppShell() {
   const response = await fetch("/", { cache: "reload" });
   if (!response.ok) throw new Error("No fue posible guardar la app para uso sin conexión.");
-  const cache = await caches.open(SHELL_CACHE);
-  await cache.put("/", response.clone());
-  await precacheBuild(await response.text());
+  const switched = await precacheAndSwitch(await response.text());
+  // Sin una copia completa, la instalación falla y sigue la versión anterior (si la hay).
+  if (!switched && (await caches.match("/"))) throw new Error("La versión nueva no quedó completa en el celular.");
   await self.skipWaiting();
 }
+
+// Una versión nueva se guarda de una en una: dos guardados a la vez (dos despliegues
+// seguidos) se borraban los archivos el uno al otro.
+let precacheQueue = Promise.resolve(false);
+const queuePrecache = (html) => {
+  precacheQueue = precacheQueue.catch(() => false).then(() => precacheAndSwitch(html));
+  return precacheQueue;
+};
 
 // Guarda todo lo que la versión publicada necesita para abrir sin red: el arranque y
 // también los módulos que se cargan al entrar a cada pantalla (import() dinámico).
 // Se repite cuando llega un index.html nuevo, porque cada despliegue cambia los
-// nombres con hash sin cambiar este archivo; al final borra lo de versiones viejas.
-async function precacheBuild(html) {
+// nombres con hash sin cambiar este archivo.
+// Solo cuando todos sus archivos quedaron guardados, el index.html nuevo reemplaza al
+// anterior y se borra lo de versiones viejas. Si la descarga se corta (poca señal, el
+// celular se apaga), la copia anterior queda intacta y sigue abriendo sin red; el
+// próximo uso con señal completa lo que falte.
+async function precacheAndSwitch(html) {
   const cache = await caches.open(SHELL_CACHE);
   const entryAssets = [...html.matchAll(/(?:src|href)="([^"]+)"/g)]
     .map((match) => new URL(match[1], self.location.origin))
@@ -117,10 +146,22 @@ async function precacheBuild(html) {
     ...entryAssets.map((url) => cacheAsset(cache, url.href, visitedAssets))
   ]);
 
+  const required = [...visitedAssets].filter((href) => new URL(href).pathname.startsWith("/assets/"));
+  const present = await Promise.all(required.map(async (href) => {
+    const stored = await cache.match(href);
+    return Boolean(stored) && !isHtml(stored);
+  }));
+  if (!entryAssets.length || present.includes(false)) return false;
+
+  await cache.put("/", new Response(html, {
+    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" }
+  }));
+
   const keys = await cache.keys();
   await Promise.all(keys
     .filter((request) => new URL(request.url).pathname.startsWith("/assets/") && !visitedAssets.has(request.url))
     .map((request) => cache.delete(request)));
+  return true;
 }
 
 const assetReferences = (source, isScript) => isScript
@@ -138,9 +179,18 @@ async function cacheAsset(cache, url, visitedAssets) {
     // Lo ya guardado no se vuelve a bajar: solo se lee para seguir sus dependencias.
     let response = await cache.match(assetUrl.href);
     const stored = Boolean(response);
+    // Lo que la pantalla ya bajó al usarse no se descarga dos veces.
+    if (response && isHtml(response)) {
+      await cache.delete(assetUrl.href);
+      response = null;
+    }
+    if (!response) {
+      const used = await (await caches.open(ASSET_CACHE)).match(assetUrl.href);
+      response = isUsableAsset(used) ? used : null;
+    }
     if (!response) {
       response = await fetch(assetUrl.href);
-      if (!response.ok) return;
+      if (!isUsableAsset(response)) return;
     }
 
     const isScript = assetUrl.pathname.endsWith(".js");
@@ -166,21 +216,39 @@ async function cacheAsset(cache, url, visitedAssets) {
   }
 }
 
+// Con poca señal (barras pero sin datos) la red puede tardar minutos en fallar y la
+// pantalla quedaba en blanco esperando. Si hay copia guardada, se espera a la red solo
+// NAVIGATION_TIMEOUT_MS; después abre la copia y la red sigue en segundo plano.
+const NAVIGATION_TIMEOUT_MS = 3500;
+
 async function fetchNavigation(request, event) {
-  try {
-    const response = await fetch(request);
+  const cache = await caches.open(SHELL_CACHE);
+  const cached = await cache.match("/");
+  let precache = Promise.resolve();
+
+  const network = fetch(request).then(async (response) => {
     if (response.ok && !/private|no-store/i.test(response.headers.get("Cache-Control") || "")) {
-      const cache = await caches.open(SHELL_CACHE);
-      const previous = await cache.match("/");
       const html = await response.clone().text();
-      await cache.put("/", response.clone());
-      // Versión nueva publicada: deja listos sus módulos para el próximo uso sin señal.
-      if (!previous || (await previous.text()) !== html) event.waitUntil(precacheBuild(html).catch(() => {}));
+      const current = await cache.match("/");
+      // Versión nueva publicada: guarda sus archivos y, al tenerlos todos, la deja
+      // como copia para el próximo uso sin señal.
+      if (!current || (await current.text()) !== html) precache = queuePrecache(html).catch(() => false);
     }
     return response;
+  });
+  event.waitUntil(network.then(() => precache, () => {}));
+
+  if (!cached) return network.catch(() => Response.error());
+
+  const timeout = new Promise((resolve) => setTimeout(() => resolve(null), NAVIGATION_TIMEOUT_MS));
+  try {
+    const response = await Promise.race([network, timeout]);
+    // Un 502/503 (servidor reiniciando) tampoco debe dejar al técnico sin app.
+    if (response && response.status < 500) return response;
   } catch {
-    return (await caches.match(request)) || (await caches.match("/")) || Response.error();
+    // Sin red: se usa la copia guardada.
   }
+  return cached;
 }
 
 async function fetchAsset(request) {
@@ -192,7 +260,7 @@ async function fetchAsset(request) {
   if (new URL(request.url).pathname.startsWith("/icons/")) {
     try {
       const response = await fetch(request);
-      if (response.ok && response.type === "basic") await cache.put(request, response.clone());
+      if (isUsableAsset(response)) await cache.put(request, response.clone());
       return response;
     } catch {
       return (await findCached()) || Response.error();
@@ -200,10 +268,10 @@ async function fetchAsset(request) {
   }
 
   const cached = await findCached();
-  if (cached) return cached;
+  if (cached && !isHtml(cached)) return cached;
 
   const response = await fetch(request);
-  if (response.ok && response.type === "basic") {
+  if (isUsableAsset(response)) {
     await cache.put(request, response.clone());
     await trimAssetCache(cache);
   }

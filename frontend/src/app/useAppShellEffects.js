@@ -10,6 +10,8 @@ import { MANAGER_NAVIGATION } from "../utils/roleAccess.js";
 import { sessionMode } from "../utils/rolePreview.js";
 import { PRESENCE_REFRESH_MS } from "../constants/workspace";
 
+const SESSION_CHECK_TIMEOUT_MS = 6000;
+
 export function useAppShellEffects({
   apiFetch,
   clearSession,
@@ -62,11 +64,18 @@ export function useAppShellEffects({
 
     let cancelled = false;
     let verifiedOnce = false;
+    // Sin señal se entra con la sesión guardada (salvo administración y vista previa de
+    // rol). Con poca señal la consulta podía tardar minutos en fallar y la app quedaba
+    // en "Validando sesión…": se espera SESSION_CHECK_TIMEOUT_MS y se trata como sin red.
+    const entrarSinValidar = () => setSessionVerified(verifiedOnce || (!session.user?.preview && session.user?.role !== "admin"));
     const refreshStoredSession = async () => {
+      const controller = new AbortController();
+      const timeout = window.setTimeout(() => controller.abort(), SESSION_CHECK_TIMEOUT_MS);
       try {
         const response = await fetch(`${API_URL}/auth/me`, {
           cache: "no-store",
           credentials: "include",
+          signal: controller.signal,
           headers: {
             Authorization: `Bearer ${session.token}`
           }
@@ -80,7 +89,9 @@ export function useAppShellEffects({
           return;
         }
         if (!response.ok) {
-          if (!verifiedOnce) setSessionVerified(false);
+          // Servidor caído o reiniciando (502/503): igual que sin red.
+          if (response.status >= 500) entrarSinValidar();
+          else if (!verifiedOnce) setSessionVerified(false);
           return;
         }
 
@@ -102,7 +113,9 @@ export function useAppShellEffects({
         verifiedOnce = true;
         setSessionVerified(true);
       } catch {
-        setSessionVerified(verifiedOnce || (!session.user?.preview && session.user?.role !== "admin"));
+        if (!cancelled) entrarSinValidar();
+      } finally {
+        window.clearTimeout(timeout);
       }
     };
 

@@ -108,6 +108,15 @@ const server = http.createServer(async (req, res) => {
       // Fall through to SPA entry.
     }
 
+    // Un archivo de una versión anterior (otro hash) ya no existe tras un despliegue.
+    // Responder con index.html y 200 hacía que el service worker lo guardara como si
+    // fuera el código, y esa pantalla quedaba rota en el celular (en blanco sin señal).
+    if (/^\/(assets|icons)\//.test(urlPath) || path.extname(urlPath)) {
+      res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
+      res.end("No encontrado");
+      return;
+    }
+
     await sendFile(path.resolve(distDir, "index.html"), res);
   } catch (error) {
     res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
