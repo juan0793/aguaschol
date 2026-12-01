@@ -83,7 +83,9 @@ export function useApiSession({ clearSession, intentionalLogoutRef, session, ses
       headers.set("Authorization", `Bearer ${session.token}`);
     }
 
-    const { revalidate, ...fetchOptions } = options;
+    // `sinAnotarFalla`: quien llama ya guarda lo enviado y lo reintenta solo (cola de puntos
+    // GPS), así que un intento sin señal no es una falla que alguien deba revisar.
+    const { revalidate, sinAnotarFalla, ...fetchOptions } = options;
     const cacheKey = revalidate && !session?.user?.preview ? `${session?.token} ${session?.user?.role} ${fetchOptions.method ?? "GET"} ${path}` : "";
     const cached = cacheKey ? apiRevalidateCacheRef.current.get(cacheKey) : null;
 
@@ -103,7 +105,7 @@ export function useApiSession({ clearSession, intentionalLogoutRef, session, ses
         });
       } catch (error) {
         // La petición ni siquiera salió (sin señal): queda anotada para "Fallas del equipo".
-        if (error?.name !== "AbortError") anotarFallaSinSenal(usuarioRef.current, { metodo: fetchOptions.method || "GET", ruta: path, mensaje: "Sin conexión con el servidor." });
+        if (error?.name !== "AbortError" && !sinAnotarFalla) anotarFallaSinSenal(usuarioRef.current, { metodo: fetchOptions.method || "GET", ruta: path, mensaje: "Sin conexión con el servidor." });
         throw error;
       }
       if (response.ok) enviarFallas();

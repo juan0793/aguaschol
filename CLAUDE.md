@@ -439,3 +439,9 @@ Rules:
 - Impresión en lote: casillas por fila (la selección se conserva entre páginas y filtros) → "Imprimir órdenes" / "Imprimir reportes" (`InspeccionesLotePrint.jsx`). Un documento por hoja (`break-before: page`), Carta/A4 y "Mapa y GPS"; los mapas se capturan uno por inspección con puntos. Registra `IMPRESO` en cada una. Los textos salen con `polishInspectionText`; para editarlos a mano sigue la impresión individual. Los constructores de documentos viven ahora en `utils/inspeccionPrintDocs.js`.
 - Menú: en Gestión, "Consultas del padrón" → "Consultas", "Actividad del equipo" → "Actividad", "Fallas del equipo" → "Fallas" (solo `itemLabels` de `sidebarConfig.js`; los títulos de cada pantalla no cambian).
 - Banco: `qa-inspecciones.html#inspecciones/ver` ahora simula listado, conteos, detalle, GPS y reabrir. Verificado a 1366 y 390 px; `npm test` del backend (373), pruebas de utils y sidebar, eslint del módulo y `npm run build`. No se probó con sesión iniciada ni se envió una impresión real.
+
+## Nota para Claude: la cola de Puntos GPS ya no llena "Fallas del equipo" (2026-12-01)
+
+- Síntoma: un punto marcado sin señal aparecía en Fallas como "Guardar punto GPS · Sin conexión · N veces", aunque seguía guardado en el celular y se enviaba solo al volver la señal.
+- `apiFetch` (`useApiSession.js`) acepta `sinAnotarFalla: true` y no anota el intento sin señal. Solo lo usa el envío de la cola (`useMapPointOutbox.js`). Lo que el servidor rechaza (4xx/5xx) se sigue anotando desde el backend (`fallasCapture.js`). Una edición de punto ya enviado, o un punto de Reportes, sin señal sí se sigue anotando, porque no tiene cola.
+- Verificado: pruebas de `modules/campo` y `fallasPendientes` (21), eslint y `npm run build`. No se probó en un teléfono.

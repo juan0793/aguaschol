@@ -55,10 +55,13 @@ export function useMapPointOutbox({ apiFetch, session, setMapPoints, setMapDiary
         let response = null;
         let data = {};
         try {
+          // Sin señal el punto sigue en el celular y se reintenta: no va a "Fallas del equipo".
+          // Lo que el servidor rechaza sí queda allí (lo anota el backend).
           response = await apiFetch("/map-points", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(item.payload)
+            body: JSON.stringify(item.payload),
+            sinAnotarFalla: true
           });
           data = await response.json().catch(() => ({}));
         } catch {
