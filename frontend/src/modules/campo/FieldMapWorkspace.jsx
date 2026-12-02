@@ -2,6 +2,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import {
   ChevronUp,
   Copy,
+  Crosshair,
   Download,
   ExternalLink,
   Layers,
@@ -13,6 +14,7 @@ import {
   Printer,
   RefreshCw,
   Trash2,
+  Users,
   X
 } from "lucide-react";
 import { API_URL } from "../../config/api";
@@ -29,9 +31,21 @@ import { useGpsWatch } from "./useGpsWatch";
 import OfflineZonesPanel from "./OfflineZonesPanel";
 import GuiaSinSenal from "./GuiaSinSenal";
 import { guiaSinSenalVista, marcarGuiaSinSenalVista } from "./guiaSinSenalPasos";
+import SupervisionPanel from "./SupervisionPanel";
+import { FILTRO_VACIO, claveTecnico, filtrarPuntos, hayFiltro, nombreTecnico, tecnicosDeJornada, textoHora, textoRangoHoras } from "./supervisionDatos";
 import "./puntos-gps.css";
+import "./supervision.css";
 
 const LAST_TYPE_KEY = "aguaschol.campo.ultimoTipo";
+// Administración entra en "Supervisar" (quién marcó qué y a qué hora); "Marcar" es la vista del técnico.
+const MODO_KEY = "controlaguas.campo.modoAdmin";
+const readModo = () => {
+  try {
+    return window.localStorage.getItem(MODO_KEY) === "marcar" ? "marcar" : "supervisar";
+  } catch {
+    return "supervisar";
+  }
+};
 const esTelefono = () => typeof window !== "undefined" && Boolean(window.matchMedia?.("(pointer: coarse)").matches);
 const ignoreDraftChange = () => {};
 const readLastType = () => {
@@ -111,8 +125,10 @@ export default function FieldMapWorkspace({ model }) {
     setMapStatus,
     setShowMapPrintDialog,
     setWorkspaceView,
+    showAlert,
     showMapPrintDialog,
     syncOutboxNow,
+    userName = "",
     visibleMapPoints,
     workspaceView
   } = model;
@@ -134,6 +150,19 @@ export default function FieldMapWorkspace({ model }) {
   const [baseLayer, setBaseLayer] = useState(false);
   // La mira la movió el técnico con el dedo (si no, sigue al GPS).
   const [manualAim, setManualAim] = useState(false);
+  const [modo, setModoState] = useState(readModo);
+  const supervising = Boolean(isAdmin) && modo === "supervisar";
+  const setModo = (next) => {
+    setModoState(next);
+    try {
+      window.localStorage.setItem(MODO_KEY, next);
+    } catch {
+      // Sin almacenamiento: solo no se recuerda.
+    }
+  };
+  const [filtro, setFiltro] = useState(FILTRO_VACIO);
+  // Cada jornada empieza sin filtro.
+  useEffect(() => setFiltro(FILTRO_VACIO), [activeMapDiaryDateKey]);
 
   // La primera vez que se abre Puntos GPS en un celular sale la guía de trabajo sin señal.
   const [showGuia, setShowGuia] = useState(() => esTelefono() && !guiaSinSenalVista());
@@ -283,7 +312,56 @@ export default function FieldMapWorkspace({ model }) {
     () => outboxPoints.filter((point) => point.diary_date === activeMapDiaryDateKey),
     [activeMapDiaryDateKey, outboxPoints]
   );
-  const canvasPoints = useMemo(() => [...pendingForDay, ...mapPointsForCanvas], [mapPointsForCanvas, pendingForDay]);
+  const dayPoints = useMemo(() => [...pendingForDay, ...visibleMapPoints], [pendingForDay, visibleMapPoints]);
+  const tecnicosDia = useMemo(() => (isAdmin ? tecnicosDeJornada(dayPoints) : []), [dayPoints, isAdmin]);
+  const coloresTecnico = useMemo(() => new Map(tecnicosDia.map((tecnico) => [tecnico.clave, tecnico.color])), [tecnicosDia]);
+  const puntosFiltro = useMemo(() => (supervising ? filtrarPuntos(dayPoints, filtro) : dayPoints), [dayPoints, filtro, supervising]);
+  const tecnicosFiltro = useMemo(() => (supervising ? tecnicosDeJornada(puntosFiltro, coloresTecnico) : []), [coloresTecnico, puntosFiltro, supervising]);
+  const colorTecnico = useCallback((point) => coloresTecnico.get(claveTecnico(point)) || "#55657a", [coloresTecnico]);
+  const tituloMarcador = useCallback(
+    (point) => `${nombreTecnico(point)} · ${textoHora(new Date(point.created_at))} · ${getPointTypeStyle(point.point_type).short}`,
+    []
+  );
+  const canvasPoints = useMemo(
+    () => (supervising ? puntosFiltro : [...pendingForDay, ...mapPointsForCanvas]),
+    [mapPointsForCanvas, pendingForDay, puntosFiltro, supervising]
+  );
+  // Al elegir técnico u horas (o cambiar de jornada) el mapa encuadra esos puntos. Las
+  // actualizaciones automáticas no lo mueven: solo cambia si cambia la selección.
+  const fitKeyRef = useRef("");
+  useEffect(() => {
+    if (!supervising || !mapApi?.fitPoints || !puntosFiltro.length) return;
+    const key = `${activeMapDiaryDateKey}|${filtro.tecnicos.join(",")}|${filtro.desde}|${filtro.hasta}`;
+    if (fitKeyRef.current === key) return;
+    fitKeyRef.current = key;
+    mapApi.fitPoints(puntosFiltro);
+  }, [activeMapDiaryDateKey, filtro, mapApi, puntosFiltro, supervising]);
+  useEffect(() => {
+    if (!supervising) fitKeyRef.current = "";
+  }, [supervising]);
+
+  const generarInforme = async ({ imprimir, mapas, detalle, onProgreso }) => {
+    try {
+      const { generarInformeTecnicos } = await import("./informeTecnicos");
+      await generarInformeTecnicos({
+        tecnicos: tecnicosFiltro,
+        fechaClave: activeMapDiaryDateKey,
+        jornada: formatMapDiaryLabel(activeMapDiaryDateKey),
+        rango: textoRangoHoras(filtro),
+        todosLosTecnicos: !filtro.tecnicos.length,
+        mapas,
+        detalle,
+        imprimir,
+        generadoPor: userName,
+        onProgreso
+      });
+    } catch (error) {
+      const mensaje = error?.message || "No fue posible generar el informe.";
+      if (showAlert) showAlert(mensaje);
+      else window.alert(mensaje);
+    }
+  };
+
   const listPoints = useMemo(() => [...pendingForDay, ...listedMapPoints], [listedMapPoints, pendingForDay]);
   const selected = outboxPoints.find((point) => point.id === selectedMapPointId) ?? selectedMapPoint ?? null;
   const dayTotal = visibleMapPoints.length + pendingForDay.length;
@@ -307,9 +385,23 @@ export default function FieldMapWorkspace({ model }) {
     handleSelectMapPoint(pointId);
     setSheetOpen(false);
   };
+  const selectedTecnico = selected && isAdmin ? tecnicosDia.find((tecnico) => tecnico.clave === claveTecnico(selected)) : null;
+  const dayNav = (
+    <nav className="pg-days" aria-label="Elegir jornada">
+      {primaryMapDiaryGroups.map((group) => (
+        <button key={group.key} type="button" className={activeMapDiaryDateKey === group.key ? "is-active" : ""} aria-pressed={activeMapDiaryDateKey === group.key} onClick={() => setMapDiaryDateKey(group.key)}>
+          <strong>{formatMapDiaryLabel(group.key)}</strong><small>{group.total}</small>
+        </button>
+      ))}
+      {archivedMapDiaryGroups.length ? (
+        <button type="button" onClick={openMapDiaryArchiveModal}><strong>Anteriores</strong><small>{archivedMapDiaryGroups.length} días</small></button>
+      ) : null}
+      {!mapDiaryGroups.length ? <span className="pg-note">Todavía no hay jornadas.</span> : null}
+    </nav>
+  );
 
   return (
-    <main ref={rootRef} className={`pg no-print ${sheetOpen ? "is-sheet-open" : ""}`}>
+    <main ref={rootRef} className={`pg no-print ${sheetOpen ? "is-sheet-open" : ""} ${supervising ? "is-supervising" : ""}`}>
       <h2 className="pg-visually-hidden">Puntos GPS</h2>
       {showGuia ? (
         <GuiaSinSenal
@@ -351,6 +443,8 @@ export default function FieldMapWorkspace({ model }) {
                 onStatusChange={setMapStatus}
                 selectedMapPointId={selectedMapPointId}
                 visor
+                getMarkerRing={supervising ? colorTecnico : undefined}
+                getMarkerTitle={isAdmin ? tituloMarcador : undefined}
                 onAimChange={handleAim}
                 aimRef={reticleRef}
                 onReady={handleReady}
@@ -405,7 +499,18 @@ export default function FieldMapWorkspace({ model }) {
           <ChevronUp size={18} aria-hidden="true" />
         </button>
 
-        {!isEditing ? (
+        {isAdmin ? (
+          <div className="sv-mode" role="tablist" aria-label="Vista de Puntos GPS">
+            <button type="button" role="tab" aria-selected={supervising} className={supervising ? "is-active" : ""} onClick={() => setModo("supervisar")}>
+              <Users size={16} aria-hidden="true" />Supervisar equipo
+            </button>
+            <button type="button" role="tab" aria-selected={!supervising} className={!supervising ? "is-active" : ""} onClick={() => setModo("marcar")}>
+              <Crosshair size={16} aria-hidden="true" />Marcar puntos
+            </button>
+          </div>
+        ) : null}
+
+        {!isEditing && !supervising ? (
           <div className="pg-capture">
             <div className="pg-types" role="radiogroup" aria-label="Tipo de punto">
               {POINT_TYPE_ORDER.map((type) => {
@@ -494,6 +599,18 @@ export default function FieldMapWorkspace({ model }) {
                 <div><dt>Precisión</dt><dd>{selected.accuracy_meters ? `±${selected.accuracy_meters} m` : "Colocado en el mapa"}</dd></div>
                 <div><dt>Viviendas</dt><dd>{getMapPointHousingUnits(selected)}</dd></div>
                 <div><dt>Hora</dt><dd>{formatDateTime(selected.created_at)}</dd></div>
+                {isAdmin ? (
+                  <div>
+                    <dt>Técnico</dt>
+                    <dd className="sv-fact-tech">
+                      {selectedTecnico ? <span className="sv-dot" style={{ "--sv-tec": selectedTecnico.color }} aria-hidden="true" /> : null}
+                      {nombreTecnico(selected)}
+                      {supervising && selectedTecnico && !(filtro.tecnicos.length === 1 && filtro.tecnicos[0] === selectedTecnico.clave) ? (
+                        <button type="button" className="sv-inline-link" onClick={() => setFiltro({ ...FILTRO_VACIO, tecnicos: [selectedTecnico.clave] })}>Ver solo sus puntos</button>
+                      ) : null}
+                    </dd>
+                  </div>
+                ) : null}
               </dl>
               <div className="pg-detail-actions">
                 <button type="button" className="pg-button is-primary" onClick={() => openDetails(selected.id)}><Pencil size={16} />Detalles</button>
@@ -508,22 +625,39 @@ export default function FieldMapWorkspace({ model }) {
             </article>
           ) : null}
 
+          {supervising ? (
+            <section className="pg-day" aria-labelledby="pg-day-title">
+              <header className="pg-section-head">
+                <h3 id="pg-day-title">Jornada del {formatMapDiaryLabel(activeMapDiaryDateKey)}</h3>
+                <span className="pg-count" title={hayFiltro(filtro) ? `${puntosFiltro.length} de ${dayTotal} en la selección` : undefined}>
+                  {hayFiltro(filtro) ? `${puntosFiltro.length}/${dayTotal}` : dayTotal}
+                </span>
+              </header>
+              {dayNav}
+              {loadingMapPoints && !dayPoints.length ? <p className="pg-note">Cargando puntos…</p> : null}
+              <SupervisionPanel
+                tecnicosDia={tecnicosDia}
+                tecnicosFiltro={tecnicosFiltro}
+                puntosFiltro={puntosFiltro}
+                filtro={filtro}
+                onFiltro={setFiltro}
+                selectedMapPointId={selectedMapPointId}
+                onSelectPoint={selectFromList}
+                onRefresh={() => loadMapPoints?.()}
+                loading={loadingMapPoints}
+                onExcel={handleDownloadMapReport}
+                onOperaciones={() => setWorkspaceView?.("executiveReport")}
+                onInforme={generarInforme}
+                colorDe={colorTecnico}
+              />
+            </section>
+          ) : (
           <section className="pg-day" aria-labelledby="pg-day-title">
             <header className="pg-section-head">
               <h3 id="pg-day-title">Jornada del {formatMapDiaryLabel(activeMapDiaryDateKey)}</h3>
               <span className="pg-count">{dayTotal}</span>
             </header>
-            <nav className="pg-days" aria-label="Elegir jornada">
-              {primaryMapDiaryGroups.map((group) => (
-                <button key={group.key} type="button" className={activeMapDiaryDateKey === group.key ? "is-active" : ""} aria-pressed={activeMapDiaryDateKey === group.key} onClick={() => setMapDiaryDateKey(group.key)}>
-                  <strong>{formatMapDiaryLabel(group.key)}</strong><small>{group.total}</small>
-                </button>
-              ))}
-              {archivedMapDiaryGroups.length ? (
-                <button type="button" onClick={openMapDiaryArchiveModal}><strong>Anteriores</strong><small>{archivedMapDiaryGroups.length} días</small></button>
-              ) : null}
-              {!mapDiaryGroups.length ? <span className="pg-note">Todavía no hay jornadas.</span> : null}
-            </nav>
+            {dayNav}
             <div className="pg-day-actions">
               <button type="button" className="pg-link-button" onClick={() => loadMapPoints?.()} disabled={loadingMapPoints}><RefreshCw size={15} />{loadingMapPoints ? "Actualizando…" : "Actualizar"}</button>
               <button type="button" className="pg-link-button" onClick={handleDownloadMapReport}><Download size={15} />Reporte</button>
@@ -561,6 +695,7 @@ export default function FieldMapWorkspace({ model }) {
               </button>
             ) : null}
           </section>
+          )}
         </div>
       </aside>
 

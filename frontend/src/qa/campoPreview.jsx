@@ -33,19 +33,32 @@ const DESCRIPTIONS = [
   ""
 ];
 
+// Técnicos de mentira: cada uno trabaja su propio sector y su propio horario.
+const TECNICOS = [
+  { id: 11, name: "Carlos Mejía", start: 7, span: 8, dLat: -0.004, dLng: -0.003 },
+  { id: 12, name: "María López Castillo", start: 8, span: 7, dLat: 0.003, dLng: 0.004 },
+  { id: 13, name: "José Ramírez", start: 7, span: 9, dLat: 0.004, dLng: -0.004 },
+  { id: 14, name: "Ana Paz", start: 9, span: 4, dLat: -0.003, dLng: 0.003 }
+];
+
 const makePoints = (dateKey, count, offset) => Array.from({ length: count }, (_, index) => {
   const type = TYPES[(index + offset) % TYPES.length];
+  const tecnico = TECNICOS[(index * 7 + offset) % (index % 5 === 0 ? 4 : 3)];
+  const hour = tecnico.start + (index % tecnico.span);
   return {
     id: 4800 + offset * 50 + index,
     point_type: type,
-    latitude: 13.3017 + ((index * 37 + offset * 11) % 40 - 20) / 2200,
-    longitude: -87.1889 + ((index * 53 + offset * 7) % 40 - 20) / 2200,
+    latitude: 13.3017 + tecnico.dLat + ((index * 37 + offset * 11) % 40 - 20) / 9000,
+    longitude: -87.1889 + tecnico.dLng + ((index * 53 + offset * 7) % 40 - 20) / 9000,
+    created_by: tecnico.id,
+    created_by_name: tecnico.name,
+    validation_status: ["pending", "approved", "pending", "needs_correction"][index % 4],
     accuracy_meters: index % 5 === 3 ? null : 3 + (index % 4) * 2,
     reference_note: REFERENCES[(index + offset) % REFERENCES.length],
     description: DESCRIPTIONS[(index + offset) % DESCRIPTIONS.length],
     housing_units: 1 + (index % 3),
     marker_color: COLORS[type] || "#1576d1",
-    created_at: `${dateKey}T${String(8 + (index % 9)).padStart(2, "0")}:${String((index * 7) % 60).padStart(2, "0")}:00-06:00`,
+    created_at: `${dateKey}T${String(hour).padStart(2, "0")}:${String((index * 7) % 60).padStart(2, "0")}:00-06:00`,
     is_terminal_point: index === count - 1
   };
 });
@@ -56,7 +69,7 @@ const diary = state === "vacio"
       { key: "2026-08-31", points: makePoints("2026-08-31", 14, 1) }
     ]
   : [
-      { key: "2026-09-28", points: makePoints("2026-09-28", 9, 0) },
+      { key: "2026-09-28", points: makePoints("2026-09-28", 86, 0) },
       { key: "2026-08-31", points: makePoints("2026-08-31", 14, 1) },
       { key: "2026-08-27", points: makePoints("2026-08-27", 1, 2) },
       { key: "2026-08-13", points: makePoints("2026-08-13", 6, 3) },

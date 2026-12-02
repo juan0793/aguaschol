@@ -1040,7 +1040,9 @@ function App() {
             ...mapDataLoaders,
             ...appShellState,
             ...mapPointOutbox,
-            isAdmin
+            isAdmin,
+            showAlert,
+            userName: session?.user?.full_name || session?.user?.username || ""
           }}
         />
       ) : workspaceView === "planos" ? (

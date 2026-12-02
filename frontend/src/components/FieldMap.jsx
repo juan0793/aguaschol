@@ -45,6 +45,8 @@ const getAimOffset = (map, aimRef) => {
 // Centro que deja `latlng` justo bajo la mira con el zoom indicado.
 const centerForAim = (map, aimRef, latlng, zoom = map.getZoom()) =>
   map.unproject(map.project(L.latLng(latlng), zoom).subtract(getAimOffset(map, aimRef)), zoom);
+const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+const escapeAttr = (value) => escapeHtml(value).replace(/[;{}]/g, "");
 const getDraftMarkerColor = (draft = {}) => {
   if (draft.point_type === COMMERCIAL_MAP_POINT_TYPE) return COMMERCIAL_MAP_POINT_COLOR;
   if (draft.point_type === ALERT_MAP_POINT_TYPE) return ALERT_MAP_POINT_COLOR;
@@ -74,7 +76,10 @@ function FieldMap({
   onBaseLayerChange,
   onUserAim,
   userLocation = null,
-  flashPointId = null
+  flashPointId = null,
+  // Supervisión (administración): anillo del color del técnico y su nombre al pasar el cursor.
+  getMarkerRing,
+  getMarkerTitle
 }) {
   const onAimChangeRef = useRef(onAimChange);
   const onReadyRef = useRef(onReady);
@@ -283,6 +288,20 @@ function FieldMap({
           map.setView([latitude, longitude], map.getZoom(), { animate: false });
         }
       },
+      // Encuadra una lista de puntos (supervisión: al elegir técnico u hora).
+      fitPoints: (points = []) => {
+        if (!map._mapPane) return;
+        const latLngs = points
+          .filter((point) => isFiniteCoordinate(point.latitude) && isFiniteCoordinate(point.longitude))
+          .map((point) => [Number(point.latitude), Number(point.longitude)]);
+        if (!latLngs.length) return;
+        try {
+          if (latLngs.length === 1) map.flyTo(latLngs[0], Math.max(map.getZoom(), 18), { duration: 0.5 });
+          else map.flyToBounds(L.latLngBounds(latLngs), { padding: [48, 48], maxZoom: 18, duration: 0.5 });
+        } catch {
+          map.fitBounds(L.latLngBounds(latLngs), { padding: [48, 48], maxZoom: 18, animate: false });
+        }
+      },
       getZoom: () => map.getZoom(),
       getBounds: () => {
         const bounds = map.getBounds();
@@ -351,17 +370,22 @@ function FieldMap({
       const isSelected = point.id === selectedMapPointId;
       const isTerminalPoint = Boolean(point.is_terminal_point);
       if (visor) {
-        const size = isSelected ? 34 : 24;
+        const ring = getMarkerRing?.(point);
+        const glyph = isSelected ? 34 : 24;
+        const size = ring ? glyph + 8 : glyph;
+        const svg = pointShapeSvg(point.point_type, { size: ring ? glyph - 4 : glyph, pending: point.pending, selected: isSelected && !ring });
         const visorMarker = L.marker([Number(point.latitude), Number(point.longitude)], {
           keyboard: false,
           zIndexOffset: isSelected ? 1000 : point.pending ? 500 : 0,
           icon: L.divIcon({
-            className: `pg-marker${point.id === flashPointId ? " is-new" : ""}${point.pending ? " is-pending" : ""}`,
-            html: pointShapeSvg(point.point_type, { size, pending: point.pending, selected: isSelected }),
+            className: `pg-marker${point.id === flashPointId ? " is-new" : ""}${point.pending ? " is-pending" : ""}${ring ? " has-ring" : ""}${ring && isSelected ? " is-selected" : ""}`,
+            html: ring ? `<span class="pg-marker-ring" style="--pg-ring:${escapeAttr(ring)}">${svg}</span>` : svg,
             iconSize: [size, size],
             iconAnchor: [size / 2, size / 2]
           })
         });
+        const title = getMarkerTitle?.(point);
+        if (title) visorMarker.bindTooltip(escapeHtml(title), { direction: "top", offset: [0, -size / 2], className: "pg-marker-tip" });
         visorMarker.on("click", () => onSelectPoint(point.id));
         visorMarker.addTo(pointLayerRef.current);
         return;
@@ -395,7 +419,7 @@ function FieldMap({
       });
       marker.addTo(pointLayerRef.current);
     });
-  }, [flashPointId, getMarkerColor, mapPoints, onEditPoint, onSelectPoint, selectedMapPointId, visor]);
+  }, [flashPointId, getMarkerColor, getMarkerRing, getMarkerTitle, mapPoints, onEditPoint, onSelectPoint, selectedMapPointId, visor]);
 
   // GPS en vivo: punto azul y círculo de precisión.
   useEffect(() => {
