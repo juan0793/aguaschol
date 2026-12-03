@@ -54,6 +54,16 @@ test("una clave con ficha activa se marca como existente para el lote de avisos"
   const filas = resolverLista(leerLista("89-13-15"), { index, abonados, fichaDe: () => ({ id: 9, estado_operativo: "visit" }) });
   assert.equal(filas[0].estado, "existente");
   assert.equal(filas[0].ficha_id, 9);
+  assert.equal(filas[0].ficha.aviso_impreso, null);
+});
+
+test("la ficha existente dice si su ficha y su aviso ya se imprimieron, con fecha", () => {
+  const ficha = { id: 12, estado_operativo: "confirmed", created_at: new Date("2026-11-02T15:00:00Z"), printed_at: "2026-11-05T16:30:00Z", aviso_impreso_at: new Date("2026-11-20T14:00:00Z"), fecha_limite_aviso: "2026-11-27", barrio_colonia: "Bo. de Prueba" };
+  const [fila] = resolverLista(leerLista("89-13-15"), { index, abonados, fichaDe: () => ficha });
+  assert.equal(fila.ficha.ficha_impresa, "2026-11-05T16:30:00.000Z");
+  assert.equal(fila.ficha.aviso_impreso, "2026-11-20T14:00:00.000Z");
+  assert.equal(fila.ficha.fecha_limite_aviso, "2026-11-27");
+  assert.match(fila.motivo, /aviso ya se imprimió/);
 });
 
 test("solo administración usa la ficha rápida; crea las marcadas y devuelve las existentes", async () => {

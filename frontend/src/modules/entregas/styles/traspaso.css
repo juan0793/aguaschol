@@ -1,0 +1,62 @@
+/* Pasar barrios a otro técnico (Reparto por barrio y Planos y croquis). Se monta en
+   <body>, fuera de .ent-module. Mundo plano de Fichas: filetes #dfe5ec, tinta
+   #16283b, azul #1465d9, radio 6px. A la izquierda lo que se va; a la derecha cómo
+   queda la ruta de quien recibe. */
+.ent-traspaso-fondo.cl-drawer-backdrop { z-index: 140; backdrop-filter: none; background: rgba(22, 40, 59, 0.42); }
+.cl-drawer.ent-traspaso { width: min(560px, calc(100vw - 32px)); height: auto; max-height: min(88vh, 760px); border: 1px solid #dfe5ec; border-radius: 6px; box-shadow: 0 12px 32px rgba(22, 40, 59, 0.16); color: #16283b; font-family: var(--font-sans); }
+.cl-drawer.ent-traspaso:has(.is-doble) { width: min(880px, calc(100vw - 32px)); }
+.ent-traspaso :is(.cl-primary, .cl-secondary, .cl-icon-button) { border-radius: 6px; box-shadow: none; }
+.ent-traspaso .cl-primary { background: #1465d9; }
+.ent-traspaso .cl-primary:not(:disabled):hover { background: #0f56bd; transform: none; }
+.ent-traspaso > header h2 { margin: 0; color: #16283b; font-size: 19px; font-weight: 750; line-height: 1.25; }
+.ent-traspaso > header p { max-width: 60ch; margin: 2px 0 0; color: #5f6b78; font-size: 13px; line-height: 1.45; }
+.ent-traspaso-cuerpo { display: grid; gap: 14px; align-content: start; }
+.ent-traspaso-quien { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: 10px; }
+.ent-traspaso-quien > .app-icon { margin-bottom: 12px; color: #5f6b78; }
+.ent-traspaso-quien label { display: grid; gap: 4px; min-width: 0; }
+.ent-traspaso-quien label > span { color: #5f6b78; font-size: 12px; font-weight: 700; }
+.ent-traspaso-quien select { width: 100%; min-height: 42px; padding: 0 10px; border: 1px solid #d3dae2; border-radius: 6px; background: #fff; color: #16283b; font: inherit; }
+.ent-traspaso-quien select:focus-visible { outline: 2px solid #1465d9; outline-offset: 1px; }
+
+.ent-traspaso-columnas { display: grid; gap: 22px; }
+.ent-traspaso-columnas.is-doble { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+.ent-traspaso-columnas > section { display: grid; align-content: start; min-width: 0; }
+.ent-traspaso-col-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; padding-bottom: 6px; border-bottom: 1px solid #16283b; }
+.ent-traspaso-col-head h3 { margin: 0; color: #16283b; font-size: 14px; font-weight: 750; }
+.ent-traspaso-col-head span { color: #5f6b78; font-size: 12.5px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.ent-traspaso-lista-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; border-bottom: 1px solid #dfe5ec; color: #5f6b78; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.ent-traspaso-lista-head label { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; color: #16283b; font-size: 13px; font-weight: 700; cursor: pointer; }
+.ent-traspaso input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: #1465d9; cursor: pointer; }
+.ent-traspaso-lista, .ent-traspaso-ruta-lista { margin: 0; padding: 0; list-style: none; }
+.ent-traspaso-lista label { display: grid; grid-template-columns: 18px 2.6em minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 42px; padding: 0 4px; border-bottom: 1px solid #eef1f4; cursor: pointer; }
+.ent-traspaso-lista label:hover { background: #f7f9fb; }
+.ent-traspaso-lista label:has(input:not(:checked)) .ent-traspaso-nombre { color: #5f6b78; font-weight: 550; }
+.ent-traspaso-codigo { color: #5f6b78; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ent-traspaso-nombre { overflow: hidden; color: #16283b; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.ent-traspaso-claves { color: #5f6b78; font-size: 12.5px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.ent-traspaso-ruta-lista li { display: grid; grid-template-columns: 2em minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 40px; padding: 0 4px; border-bottom: 1px solid #eef1f4; }
+.ent-traspaso-ruta-lista b { color: #5f6b78; font-size: 13px; font-weight: 750; font-variant-numeric: tabular-nums; text-align: right; }
+.ent-traspaso-ruta-lista .is-nuevo { background: #f2f7fe; animation: ent-traspaso-llega .26s cubic-bezier(.2, .7, .2, 1); }
+.ent-traspaso-ruta-lista .is-nuevo b { color: #1465d9; }
+.ent-traspaso-ruta-lista em { color: #1465d9; font-size: 12px; font-style: normal; font-weight: 750; }
+@keyframes ent-traspaso-llega { from { opacity: 0; transform: translateX(-6px); } }
+
+.ent-traspaso-vacio { margin: 0; padding: 10px 0; color: #5f6b78; }
+.ent-traspaso-sin { display: flex; gap: 8px; margin: 0; color: #7a5300; font-size: 13px; }
+.ent-traspaso-sin .app-icon { flex: none; width: 16px; height: 16px; margin: 2px 0 0; }
+.ent-traspaso-nota { margin: 0; color: #5f6b78; font-size: 12.5px; line-height: 1.45; }
+.ent-traspaso-error { display: flex; gap: 8px; margin: 0; color: #b8323e; font-size: 13px; font-weight: 650; }
+.ent-traspaso-pie.ent-traspaso-pie { display: flex; justify-content: flex-end; gap: 8px; padding-bottom: max(14px, env(safe-area-inset-bottom)); box-shadow: none; border-top: 1px solid #dfe5ec; }
+.ent-traspaso-pie button { min-height: 42px; }
+@media (prefers-reduced-motion: reduce) { .ent-traspaso-ruta-lista .is-nuevo { animation: none; } }
+
+@media (max-width: 760px) {
+  .cl-drawer.ent-traspaso, .cl-drawer.ent-traspaso:has(.is-doble) { width: 100%; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
+  .ent-traspaso-quien { grid-template-columns: minmax(0, 1fr); }
+  .ent-traspaso-quien > .app-icon { display: none; }
+  .ent-traspaso-quien select { min-height: 46px; }
+  .ent-traspaso-columnas.is-doble { grid-template-columns: minmax(0, 1fr); }
+  .ent-traspaso-pie.ent-traspaso-pie { display: grid; grid-template-columns: 1fr 2fr; }
+  .ent-traspaso-pie button { height: auto; padding-block: 8px; line-height: 1.25; }
+}

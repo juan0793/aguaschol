@@ -570,3 +570,10 @@ Prompt interno sugerido:
 - Resumen en una frase ("90 de 140 abonados en 6 barrios · Saldo L … · Tarifa mensual L …") con la primera cifra a 24 px; no se usan fichas de cifras ni etiquetas numeradas.
 - Orden "Por clave" / "Mayor saldo" con el control segmentado del módulo. El índice de barrios aparece solo desde 9 barrios.
 - Teléfono: controles de 40 px o más, atajos en una fila deslizable, sin las columnas # y Tarifa, y Saldo fija a la derecha.
+
+### Ficha rápida, Planos › Por técnico y Pasar barrios (desde 2026-12-03)
+
+- Mundo plano de la bandeja de Fichas: Plus Jakarta Sans, radio 6px, filetes `#dfe5ec`, tinta `#16283b`, sombra de capa `0 12px 32px rgba(22,40,59,.16)`, fondo de capa `rgba(22,40,59,.42)` sin desenfoque, primario `#1465d9` plano.
+- Ficha rápida › Revisión: franja de despacho fija (barra de 6px con segmentos separados 2px y grupos que filtran, con cifra tabular y cuadrito de color). Tonos: clandestino `#b8323e`, sin determinar `#986211`, en Aguas `#8a96a3`, ya tiene ficha `#1465d9`, aviso ya impreso `#7fa8e6`, fuera `#c9d3dd`. Plazo vencido en rojo, por vencer en ocre.
+- Por técnico: minibarra de 4px por técnico y franja de ruta proporcional a las claves (fondo al 13 % del tono y filete inferior de 4px). Mapa actualizado teal `#18a689`, plano base azul `#1465d9`, sin plano ocre `#d59124`; siempre con leyenda.
+- Pasar barrios: dos columnas con encabezado de filete tinta; los barrios recibidos se marcan en azul claro `#f2f7fe` con "Recibe".

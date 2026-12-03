@@ -10,6 +10,7 @@ import { CroquisToolHint } from "./CroquisToolHint";
 import { cloneEditorElement, completePlacementTool, finishLineDraft, moveElementInStack, nextLineDraft, patchEditorLayer, pushEditorHistory, redoEditorHistory, shouldPlaceFromPointerUp, undoEditorHistory } from "./planosEditorHistory";
 import { buildCroquisSvg } from "./planosVectorExport";
 import { buildCroquisPdf } from "./planosPdfExport";
+import MapasPorTecnico from "./MapasPorTecnico";
 import "./planosEditor.css";
 
 const pdfBackgroundCache = new Map();
@@ -1437,26 +1438,32 @@ export default function PlanosWorkspace({ apiFetch, isAdmin = false, users = [],
     await load();
   };
 
+  // PDF de una versión aprobada o publicada: el guardado al aprobar o, si no hay, el
+  // plano base con sus correcciones encima.
+  const versionBlob = async (version, sourceBarrio = {}) => {
+    if (version.archivo_pdf_final) {
+      const stored = await apiFetch(version.archivo_pdf_final);
+      if (!stored.ok) throw new Error("No se pudo descargar el PDF guardado.");
+      return stored.blob();
+    }
+    const response = await apiFetch(`/planos/${version.barrio_id}/elementos?versionId=${version.id}`);
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || "No se pudieron cargar las correcciones.");
+    return buildCroquisPdfBlob({
+      barrio: { ...sourceBarrio, ...version, archivo_pdf: version.archivo_pdf || sourceBarrio.archivo_pdf },
+      elements: normalizeElements(data.elements || []),
+      apiFetch
+    });
+  };
+
+  // Mapa de un barrio para "Por técnico": la versión vigente o el plano base solo.
+  const mapaDeBarrio = (plano, version) => (version ? versionBlob(version, plano) : buildCroquisPdfBlob({ barrio: plano, elements: [], apiFetch }));
+
   const downloadUpdatedMap = async (version) => {
     try {
       const sourceBarrio = barrios.find((barrio) => Number(barrio.id) === Number(version.barrio_id)) || mios.find((barrio) => Number(barrio.id) === Number(version.barrio_id)) || {};
       const filename = croquisFileName({ ...sourceBarrio, ...version }, version.numero_version || 1, "pdf");
-      if (version.archivo_pdf_final) {
-        const stored = await apiFetch(version.archivo_pdf_final);
-        if (!stored.ok) throw new Error("No se pudo descargar el PDF guardado.");
-        triggerDownload(await stored.blob(), filename);
-        toast.success("PDF actualizado descargado.");
-        return;
-      }
-      const response = await apiFetch(`/planos/${version.barrio_id}/elementos?versionId=${version.id}`);
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.message || "No se pudieron cargar las correcciones.");
-      const blob = await buildCroquisPdfBlob({
-        barrio: { ...sourceBarrio, ...version, archivo_pdf: version.archivo_pdf || sourceBarrio.archivo_pdf },
-        elements: normalizeElements(data.elements || []),
-        apiFetch
-      });
-      triggerDownload(blob, filename);
+      triggerDownload(await versionBlob(version, sourceBarrio), filename);
       toast.success("PDF actualizado descargado.");
     } catch (error) {
       toast.error(error.message || "No se pudo descargar el mapa actualizado.");
@@ -1481,9 +1488,9 @@ export default function PlanosWorkspace({ apiFetch, isAdmin = false, users = [],
           <p>{readOnly ? "Versiones aprobadas y publicadas para consulta institucional." : "PDF base + capa editable JSON para revision y publicacion."}</p>
         </div>
         <div className="planos-tabs">
-          {(readOnly ? ["mapas", "historial"] : ["mios", "barrios", "revision", "mapas", "historial"]).map((key) => (
+          {(readOnly ? ["mapas", "historial"] : ["mios", "barrios", ...(isAdmin ? ["tecnicos"] : []), "revision", "mapas", "historial"]).map((key) => (
             <button key={key} type="button" className={tab === key ? "is-active" : ""} onClick={() => setTab(key)}>
-              {key === "mios" ? "Mis Croquis" : key === "barrios" ? "Barrios" : key === "revision" ? "Planos finalizados" : key === "mapas" ? "Mapas Actualizados" : "Historial"}
+              {key === "mios" ? "Mis Croquis" : key === "barrios" ? "Barrios" : key === "tecnicos" ? "Por técnico" : key === "revision" ? "Planos finalizados" : key === "mapas" ? "Mapas Actualizados" : "Historial"}
             </button>
           ))}
         </div>
@@ -1519,6 +1526,10 @@ export default function PlanosWorkspace({ apiFetch, isAdmin = false, users = [],
           ) : null}
           {!currentList.length ? <p>No hay barrios para mostrar.</p> : null}
         </div>
+      ) : null}
+
+      {tab === "tecnicos" && isAdmin ? (
+        <MapasPorTecnico apiFetch={apiFetch} planos={barrios} versiones={historial} mapaDeBarrio={mapaDeBarrio} puedeEditar={!readOnly} />
       ) : null}
 
       {tab === "revision" ? (

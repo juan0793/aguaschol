@@ -74,6 +74,33 @@ const indiceAbonados = (aguasRows = []) => {
 //   existente   ya hay una ficha activa con esa clave (va al lote de avisos)
 //   repetida    la misma clave ya salió en un renglón anterior
 //   sin_clave   no se reconoció una clave o el abonado no está en el padrón
+const fechaIso = (valor) => {
+  if (!valor) return null;
+  const fecha = valor instanceof Date ? valor : new Date(valor);
+  return Number.isNaN(fecha.getTime()) ? null : fecha.toISOString();
+};
+const fechaDia = (valor) => {
+  if (!valor) return null;
+  if (valor instanceof Date) return Number.isNaN(valor.getTime()) ? null : valor.toISOString().slice(0, 10);
+  return String(valor).slice(0, 10) || null;
+};
+
+// Lo que administración necesita ver de una ficha que ya existe (doble clic en la
+// revisión): en qué etapa va y si la ficha y el aviso ya se imprimieron, con fecha.
+export const resumenFicha = (ficha = {}) => ({
+  id: Number(ficha.id),
+  etapa: ficha.estado_operativo || "pending",
+  creada: fechaIso(ficha.created_at),
+  actualizada: fechaIso(ficha.updated_at),
+  ficha_impresa: fechaIso(ficha.printed_at),
+  aviso_impreso: fechaIso(ficha.aviso_impreso_at),
+  fecha_aviso: fechaDia(ficha.fecha_aviso),
+  fecha_limite_aviso: fechaDia(ficha.fecha_limite_aviso),
+  barrio: String(ficha.barrio_colonia || "").trim(),
+  nombre: String(ficha.nombre_catastral || ficha.inquilino || "").trim(),
+  comentarios: String(ficha.comentarios || "").trim().slice(0, 240)
+});
+
 export const resolverLista = (renglones = [], { index, abonados, fichaDe = () => null } = {}) => {
   const vistas = new Map();
   return renglones.map((renglon) => {
@@ -111,7 +138,18 @@ export const resolverLista = (renglones = [], { index, abonados, fichaDe = () =>
     };
     const ficha = fichaDe(clave);
     if (ficha) {
-      return { ...datos, estado: "existente", incluir: true, ficha_id: ficha.id, ficha_etapa: ficha.estado_operativo || "pending", motivo: `Ya tiene ficha (#${ficha.id}); se suma al lote de avisos.` };
+      const avisoImpreso = fechaIso(ficha.aviso_impreso_at);
+      return {
+        ...datos,
+        estado: "existente",
+        incluir: true,
+        ficha_id: ficha.id,
+        ficha_etapa: ficha.estado_operativo || "pending",
+        ficha: resumenFicha(ficha),
+        motivo: avisoImpreso
+          ? `Ya tiene ficha (#${ficha.id}); su aviso ya se imprimió. Si la dejas marcada, se imprime otra vez.`
+          : `Ya tiene ficha (#${ficha.id}); se suma al lote de avisos.`
+      };
     }
     // Lo escrito por abonado ya se sabe que tiene cuenta: quien lo anotó en papel lo
     // quiere en ficha (p. ej. tiene agua y no alcantarillado). Una clave registrada en

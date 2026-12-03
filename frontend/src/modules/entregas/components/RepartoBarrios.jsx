@@ -4,6 +4,7 @@ import { Icon } from "../../../components/Icon";
 import LatticeLoader from "../../../components/micro/LatticeLoader";
 import RepartoMapa, { RAMPA_CLAVES } from "./RepartoMapa";
 import RepartoPlantillaDialog from "./RepartoPlantillaDialog";
+import TraspasoBarrios from "./TraspasoBarrios";
 import RepartoPrint from "../print/RepartoPrint";
 import { formatDateTime, formatNumber } from "../utils/entregasFormatters";
 import {
@@ -32,6 +33,7 @@ export default function RepartoBarrios({ model, personal = [], permissions, noti
   const [seleccionado, setSeleccionado] = useState("");
   const [filtros, setFiltros] = useState({ q: "", responsable: "" });
   const [plantillaAbierta, setPlantillaAbierta] = useState(false);
+  const [traspaso, setTraspaso] = useState(null);
   const [impresion, setImpresion] = useState(null);
   const [aImprimir, setAImprimir] = useState("");
   const puedeEditar = Boolean(permissions?.can_manage_reparto);
@@ -125,6 +127,12 @@ export default function RepartoBarrios({ model, personal = [], permissions, noti
           </p>
         </div>
         <div className="ent-reparto-acciones">
+          {puedeEditar ? (
+            <button type="button" className="cl-secondary" onClick={() => setTraspaso({ origen: filtros.responsable && filtros.responsable !== SIN_ASIGNAR ? filtros.responsable : "" })} disabled={guardando === "lote" || !barrios.some((barrio) => barrio.responsable_id)}>
+              <Icon name="users" />
+              Pasar barrios
+            </button>
+          ) : null}
           {puedeEditar ? (
             <button type="button" className="cl-secondary" onClick={() => setPlantillaAbierta(true)} disabled={guardando === "lote"}>
               <Icon name="clipboard" />
@@ -366,6 +374,17 @@ export default function RepartoBarrios({ model, personal = [], permissions, noti
           personal={personal}
           notify={notify}
           onClose={() => setPlantillaAbierta(false)}
+        />
+      ) : null}
+
+      {traspaso ? (
+        <TraspasoBarrios
+          barrios={barrios}
+          personal={personal}
+          origenInicial={traspaso.origen}
+          onAplicar={(asignaciones, origen) => model.aplicarLote(asignaciones, origen)}
+          onClose={() => setTraspaso(null)}
+          notify={notify}
         />
       ) : null}
 

@@ -18,7 +18,12 @@ const leer = (texto) => {
     if (vistas.has(final)) return { ...fila, clave: final, estado: "repetida", motivo: `Ya está en el renglón ${[...vistas].indexOf(final) + 1}.` };
     vistas.add(final);
     const n = Number(final.replace(/\D/g, "")) % 7;
-    if (n === 0) return { ...fila, clave: final, estado: "existente", ficha_etapa: "pending", nombre: "Propietario de prueba", barrio: "Bo. de Prueba", incluir: true, motivo: "Ficha #812 abierta" };
+    if (n === 0 || n === 5) {
+      const impresa = n === 0;
+      return { ...fila, clave: final, estado: "existente", ficha_etapa: impresa ? "confirmed" : "pending", nombre: "Propietario de prueba", barrio: "Bo. de Prueba", incluir: true,
+        motivo: impresa ? "Ya tiene ficha (#812); su aviso ya se imprimió. Si la dejas marcada, se imprime otra vez." : "Ya tiene ficha (#813); se suma al lote de avisos.",
+        ficha: { id: impresa ? 812 : 813, etapa: impresa ? "confirmed" : "pending", creada: "2026-11-02T15:10:00Z", ficha_impresa: impresa ? "2026-11-05T16:30:00Z" : null, aviso_impreso: impresa ? "2026-11-20T14:05:00Z" : null, fecha_aviso: impresa ? "2026-11-20" : null, fecha_limite_aviso: impresa ? "2026-11-27" : null, comentarios: impresa ? "Conexión directa sin medidor, portón negro" : "" } };
+    }
     const dictamen = DICTAMENES[n % DICTAMENES.length];
     return { ...fila, clave: final, abonado: abonado || "", origen: abonado ? "abonado" : "clave", estado: "nueva", dictamen, incluir: dictamen !== "registrado", nombre: n % 3 ? `Propietario ficticio ${n}` : "", barrio: "Col. Ejemplo", nota: fila.texto.replace(clave, "").trim(), motivo: dictamen === "registrado" ? "La clave tiene cuenta en Aguas" : dictamen === "clandestino" ? "Sin cuenta en Aguas" : "El propietario tiene cuenta en la misma manzana" };
   });
