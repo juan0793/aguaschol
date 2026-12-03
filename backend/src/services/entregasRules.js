@@ -28,7 +28,8 @@ export const MOTIVOS_BASE = [
   { codigo: "ABONADO_NO_LOCALIZADO", etiqueta: "Abonado no localizado", requiere_observacion: false, orden: 4 },
   { codigo: "DATOS_INCONSISTENTES", etiqueta: "Datos inconsistentes", requiere_observacion: false, orden: 5 },
   { codigo: "RECHAZO_RECEPCION", etiqueta: "Rechazo de recepción", requiere_observacion: false, orden: 6 },
-  { codigo: "OTRO", etiqueta: "Otro", requiere_observacion: true, orden: 7 }
+  { codigo: "SOLAR_BALDIO", etiqueta: "Solar baldío", requiere_observacion: false, orden: 7 },
+  { codigo: "OTRO", etiqueta: "Otro", requiere_observacion: true, orden: 8 }
 ];
 
 export const UMBRAL_PENDIENTE_ATENCION = 3;

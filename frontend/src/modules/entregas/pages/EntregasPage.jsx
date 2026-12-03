@@ -19,6 +19,7 @@ import NoEntregadasTable from "../components/NoEntregadasTable";
 import NoEntregadaDetalle from "../components/NoEntregadaDetalle";
 import ControlDescartes from "../components/ControlDescartes";
 import ExclusionesEntrega from "../components/ExclusionesEntrega";
+import SolaresBaldios from "../components/SolaresBaldios";
 import PersonalCampoTable from "../components/PersonalCampoTable";
 import RepartoBarrios from "../components/RepartoBarrios";
 import ReportesSemanales from "../components/ReportesSemanales";
@@ -45,7 +46,8 @@ const SUBVISTAS = [
   { key: "prioridad", label: "Barrios por prioridad", corto: "Prioridad", hint: "Lo que falta, por urgencia", icon: "barChart" },
   { key: "personal", label: "Personal de campo", corto: "Personal", hint: "Técnicos", icon: "users" },
   { key: "reportes", label: "Reportes semanales", corto: "Reportes", hint: "Informes", icon: "archive" },
-  { key: "exclusiones", label: "Exclusiones", corto: "Exclusiones", hint: "Otro departamento entrega", icon: "flag" }
+  { key: "exclusiones", label: "Exclusiones", corto: "Exclusiones", hint: "Otro departamento entrega", icon: "flag" },
+  { key: "solares", label: "Solares baldíos", corto: "Solares", hint: "Lotes sin casa y su mora", icon: "home" }
 ];
 
 // Sin sección en el enlace, quien ve todo entra al Resumen y el técnico directo a
@@ -356,7 +358,7 @@ export default function EntregasPage({ apiFetch, session, showAlert }) {
     if (item.key === "reportes") return config.permissions.can_generate_report;
     if (item.key === "reparto") return config.permissions.can_manage_reparto;
     if (item.key === "prioridad") return Boolean(config.permissions.can_view_prioridad);
-    if (item.key === "descartes" || item.key === "exclusiones") return config.permissions.can_view_descartes;
+    if (["descartes", "exclusiones", "solares"].includes(item.key)) return config.permissions.can_view_descartes;
     return true;
   });
   // En la barra inferior del celular caben 5 pestañas con su nombre completo; si hay
@@ -389,7 +391,7 @@ export default function EntregasPage({ apiFetch, session, showAlert }) {
               type="button"
               className={`ent-menu-card ${vista === item.key ? "is-active" : ""}`}
               aria-current={vista === item.key ? "page" : undefined}
-              data-group={["reparto", "prioridad", "personal", "reportes", "exclusiones"].includes(item.key) ? "gestion" : "operacion"}
+              data-group={["reparto", "prioridad", "personal", "reportes", "exclusiones", "solares"].includes(item.key) ? "gestion" : "operacion"}
               onClick={() => ir(item.key)}
             >
               <Icon name={item.icon} />
@@ -639,6 +641,10 @@ export default function EntregasPage({ apiFetch, session, showAlert }) {
           notify={notify}
           onCambio={(lista) => setConfig((actual) => ({ ...actual, exclusiones: lista.map(({ id, tipo, valor, llave, nota }) => ({ id, tipo, valor, llave, nota })) }))}
         />
+      ) : null}
+
+      {vista === "solares" && config.permissions.can_view_descartes ? (
+        <SolaresBaldios api={api} config={config} notify={notify} onOpenDocumento={(documento) => setDocumentoAbierto(documento.id)} />
       ) : null}
 
       {vista === "descartes" && config.permissions.can_view_descartes ? (

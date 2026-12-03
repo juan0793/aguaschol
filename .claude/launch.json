@@ -22,11 +22,31 @@
       "env": { "FRONTEND_URLS": "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174" }
     },
     {
+      "name": "backend-demo",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "backend", "run", "start"],
+      "port": 4000,
+      "env": { "DB_NAME": "controlaguas_demo", "FRONTEND_URLS": "http://localhost:5173,http://127.0.0.1:5173" }
+    },
+    {
       "name": "frontend-prod",
       "runtimeExecutable": "node",
       "runtimeArgs": ["frontend/server.js"],
       "port": 3000,
       "env": { "PORT": "3000", "BACKEND_URL": "http://127.0.0.1:4000" }
+    },
+    {
+      "name": "operadores-backend",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "../operadores/backend", "run", "start"],
+      "port": 4001
+    },
+    {
+      "name": "operadores-frontend",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "../operadores/frontend", "run", "dev", "--", "--port", "5174", "--strictPort"],
+      "port": 5174,
+      "url": "http://localhost:5174"
     },
     {
       "name": "graphify",

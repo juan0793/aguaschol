@@ -36,6 +36,21 @@
         ],
         "createdAt": "2026-09-27T21:00:09.276Z",
         "reason": "Claude: falso positivo en .cl-donut-segment, que anima stroke-width de un trazo SVG (solo repintado, sin layout). Las transiciones de width reales de este archivo se pasaron a transform el 2026-09-27."
+      },
+      {
+        "rule": "overused-font",
+        "value": "plus jakarta sans",
+        "createdAt": "2026-10-26T16:56:35.422Z",
+        "reason": "project design system: DESIGN.md line 69 sets Plus Jakarta Sans as the app typeface; pre-existing in reclamosImpresion.css"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "frontend/mockup-tablero.html"
+        ],
+        "createdAt": "2026-11-16T02:23:20.518Z",
+        "reason": "Agent: remaining finding is the .switch segmented-control track (2px inset); its buttons carry their own 8-10px padding. field-row padding was raised to 12/14px."
       }
     ]
   }

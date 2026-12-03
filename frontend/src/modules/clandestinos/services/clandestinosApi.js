@@ -15,6 +15,8 @@ export const createClandestinosApi = (apiFetch) => ({
   fichaByClave: (clave) => apiFetch(`/inmuebles/clave/${encodeURIComponent(clave)}`).then((response) => response.status === 404 ? null : json(response)),
   // Avisos en lote: fichas frescas por id y fecha/plazo/firma de una vez.
   fichasPorIds: (ids) => apiFetch("/clandestinos/fichas/por-ids", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) }).then(json),
+  // Ficha rápida (administración): revisa una lista en papel y, con crear: true, crea las fichas.
+  fichasRapidas: (payload) => apiFetch("/clandestinos/fichas/rapidas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }).then(json),
   avisoLote: (payload) => apiFetch("/clandestinos/fichas/aviso-lote", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }).then(json),
   compareFichas: (ids) => apiFetch("/clandestinos/fichas/compare-padrones", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) }).then(json),
   saveFicha: (record) => apiFetch(record.id ? `/inmuebles/${record.id}` : "/inmuebles", { method: record.id ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(record) }).then(json),

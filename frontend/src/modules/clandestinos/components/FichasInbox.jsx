@@ -42,7 +42,7 @@ const lecturaPlazo = (meta) => {
   return { titulo: meta.label, restante, detalle: `${fuente} · ${meta.deadlineDate ? fechaCorta(meta.deadlineDate, true) : meta.deadlineLabel}` };
 };
 
-export default function FichasInbox({ model, selectedIds, onToggle, onToggleVisible, onSelectAll, onClearSelection, onCompare, onPrintSummary, onOpenLote = null, comparison, bulkLoading, onOpen, onNew, canCreate = false, readOnly = false }) {
+export default function FichasInbox({ model, selectedIds, onToggle, onToggleVisible, onSelectAll, onClearSelection, onCompare, onPrintSummary, onOpenLote = null, comparison, bulkLoading, onOpen, onNew, onRapida = null, canCreate = false, readOnly = false }) {
   // Con fichas marcadas y la barra de lote fuera de la vista, sale una barra
   // flotante abajo (como en el Banco) para no tener que subir a buscar las acciones.
   const [bulkNode, setBulkNode] = useState(null);
@@ -162,6 +162,7 @@ export default function FichasInbox({ model, selectedIds, onToggle, onToggleVisi
       </div>
       <div className="fb-head-actions">
         <button type="button" className="fb-btn is-quiet" aria-expanded={guia} aria-controls="fb-guia" onClick={() => setGuia((actual) => !actual)}><Icon name="clipboard" /><span>Guía<span className="fb-hide-sm"> del proceso</span></span></button>
+        {canCreate && onRapida ? <button type="button" className="fb-btn" onClick={onRapida} title="Crear varias fichas de una lista en papel"><Icon name="records" /><span>Ficha rápida</span></button> : null}
         {canCreate ? <button type="button" className="fb-btn is-primary" onClick={onNew}><Icon name="plus" />Nueva ficha</button> : null}
       </div>
     </header>

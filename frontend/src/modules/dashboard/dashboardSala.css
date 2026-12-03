@@ -529,3 +529,32 @@ body:has(.dashboard-workspace.dws),
 .dashboard-workspace.dws .dws-rows button.has-serie,
 .dashboard-workspace.dws .dws-campo .dws-rows button { grid-template-columns: minmax(0, 1fr) 76px; }
 .dashboard-workspace.dws .dws-campo .dws-rows button > b { justify-self: end; }
+
+/* ── Ojo de "Cartera en mora" (2026-12-03) ──────────────────────────────────
+   Oculta los montos con un desenfoque breve; el medidor se apaga con ellos para
+   que la proporción tampoco se lea. Los dos iconos se cruzan en el mismo lugar. */
+.dashboard-workspace.dws .dws-head-tools { display: inline-flex; align-items: center; gap: 2px; }
+.dashboard-workspace.dws .dws-ojo { position: relative; }
+.dashboard-workspace.dws .dws-ojo > span { grid-area: 1 / 1; display: inline-grid; place-items: center; transition: opacity 180ms ease-out, transform 240ms cubic-bezier(.2, .8, .2, 1.2); }
+.dashboard-workspace.dws .dws-ojo .dws-ojo-cerrado { opacity: 0; transform: scale(.6) rotate(-20deg); }
+.dashboard-workspace.dws .dws-ojo.is-oculto .dws-ojo-abierto { opacity: 0; transform: scale(.6) rotate(20deg); }
+.dashboard-workspace.dws .dws-ojo.is-oculto .dws-ojo-cerrado { opacity: 1; transform: none; }
+.dashboard-workspace.dws .dws-ojo.is-oculto { color: var(--s-ink); }
+.dashboard-workspace.dws .dws-velo :is(.dw-amount, .dws-exact, .dws-delta b, .dws-legend .dw-figure, .dws-reading b) {
+  transition: filter 260ms ease-out, opacity 260ms ease-out;
+}
+.dashboard-workspace.dws .dws-velo.is-oculto :is(.dw-amount, .dws-exact, .dws-delta b, .dws-legend .dw-figure, .dws-reading b) {
+  filter: blur(9px);
+  opacity: .55;
+  user-select: none;
+}
+.dashboard-workspace.dws .dws-velo .dws-gauge > span { transform-origin: left center; transition: transform 320ms cubic-bezier(.2, .8, .2, 1), opacity 260ms ease-out; }
+.dashboard-workspace.dws .dws-velo.is-oculto .dws-gauge > span { transform: scaleX(0); opacity: 0; }
+.dashboard-workspace.dws .dws-velo.is-oculto .dws-gauge > em { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-workspace.dws .dws-ojo > span,
+  .dashboard-workspace.dws .dws-velo :is(.dw-amount, .dws-exact, .dws-delta b, .dws-legend .dw-figure, .dws-reading b),
+  .dashboard-workspace.dws .dws-velo .dws-gauge > span { transition: none; }
+}
+.dashboard-workspace.dws .dws-velo .dws-scale { transition: opacity 260ms ease-out; }
+.dashboard-workspace.dws .dws-velo.is-oculto .dws-scale { opacity: 0; }

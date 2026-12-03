@@ -130,12 +130,65 @@ const exclusionesApi = (metodo, camino, cuerpo) => {
 };
 const CICLO_EXCLUSIONES = { desde: "2026-10-03", hasta: HOY, declarado: true };
 
+// Solares baldíos (#entregas/solares): 46 solares ficticios con la forma de
+// GET /api/entregas/solares (claves 99-…, saldo solo con ?saldo=1).
+const FUENTES_SOLAR = [["motivo"], ["motivo", "campo"], ["texto"], ["campo"], ["manual"], ["motivo", "texto"]];
+let solaresMock = Array.from({ length: 46 }, (_, i) => {
+  const barrio = barrios[azar(6)];
+  const detectado_por = FUENTES_SOLAR[azar(FUENTES_SOLAR.length)];
+  const enPadron = azar(9) > 0;
+  const capital = enPadron ? [0, 320, 1450, 4800, 12600, 26400][azar(6)] : 0;
+  const mora = Math.round(capital * (azar(60) / 100) * 100) / 100;
+  const clave = `99-${barrio.codigo}-${String(10 + azar(40)).padStart(2, "0")}-${String(1 + i).padStart(2, "0")}`;
+  const tecnico = tecnicos[azar(tecnicos.length)].nombre;
+  const entregas = detectado_por.some((f) => f === "motivo" || f === "texto") ? Array.from({ length: 1 + azar(3) }, (_, k) => ({
+    id: items[(i * 3 + k) % items.length].id, lote_id: 50 + k, fecha: dias[k * 2 % dias.length], tecnico,
+    motivo: detectado_por.includes("motivo") ? "SOLAR_BALDIO" : "PREDIO_DESHABITADO", observacion: detectado_por.includes("texto") ? "Es un solar, no hay casa construida" : "", estado: "PENDIENTE", detecta: true
+  })) : [];
+  return {
+    llave: clave.replace(/\D/g, ""), clave, abonado: enPadron ? String(40000 + i * 37) : "", nombre: enPadron ? `Propietario de prueba ${i + 1}` : "", barrio: barrio.nombre, barrio_codigo: barrio.codigo,
+    cuentas: enPadron ? [{ abonado: String(40000 + i * 37), clave_catastral: clave, nombre: `Propietario de prueba ${i + 1}` }] : [],
+    saldo: config.permissions.can_view_saldo ? { capital, mora, total: Math.round((capital + mora) * 100) / 100 } : undefined,
+    servicios: { agua: enPadron && azar(3) === 0, alcantarillado: false, recoleccion: enPadron && azar(2) === 0, barrido: enPadron && azar(2) === 0 },
+    certeza: detectado_por.length === 1 && detectado_por[0] === "texto" ? "por_revisar" : "confirmado", detectado_por,
+    manual: detectado_por.includes("manual") ? { id: 700 + i, quien: "Administración de prueba", fecha: "2026-11-30", nota: "Recorrido de prueba" } : null,
+    entregas, campo: detectado_por.includes("campo") ? [{ id: 900 + i, fecha: "2026-10-14", comentario: "Lote baldío con monte", latitude: 13.3 + i / 1000, longitude: -87.19 - i / 1000 }] : [],
+    veces_sin_entregar: entregas.length, ultima_vez: entregas[0]?.fecha || "", tecnicos: entregas.length ? [tecnico] : []
+  };
+});
+let solaresDescartados = [{ id: 801, tipo: "CLAVE", valor: "99-81-20-05", nota: "Ya construyeron", quien: "Administración de prueba", fecha: "2026-11-20" }];
+const solaresApi = (metodo, camino, cuerpo) => {
+  const datos = () => ({ solares: solaresMock, descartados: solaresDescartados, generado: new Date().toISOString() });
+  const body = cuerpo ? JSON.parse(cuerpo) : {};
+  if (metodo === "POST" && camino.endsWith("/descartar")) {
+    solaresMock = solaresMock.filter((solar) => solar.clave !== body.valor && solar.abonado !== body.valor);
+    solaresDescartados = [...solaresDescartados, { id: 802 + solaresDescartados.length, tipo: body.tipo, valor: body.valor, nota: "", quien: "Administración de prueba", fecha: HOY }];
+    return datos();
+  }
+  if (metodo === "DELETE") {
+    const id = Number(camino.split("/").pop());
+    solaresDescartados = solaresDescartados.filter((item) => item.id !== id);
+    solaresMock = solaresMock.filter((solar) => solar.manual?.id !== id || solar.detectado_por.length > 1);
+    return datos();
+  }
+  if (metodo === "POST") {
+    const valores = String(body.valores || "").split(/[\s,;]+/).map((v) => v.trim()).filter(Boolean);
+    const nuevos = valores.filter((valor) => !solaresMock.some((solar) => solar.clave === valor));
+    solaresMock = [...nuevos.map((valor, k) => ({ llave: valor.replace(/\D/g, ""), clave: body.tipo === "CLAVE" ? valor : "", abonado: body.tipo === "ABONADO" ? valor : "", nombre: "", barrio: "", barrio_codigo: valor.split("-")[0],
+      cuentas: [], saldo: { capital: 0, mora: 0, total: 0 }, servicios: {}, certeza: "confirmado", detectado_por: ["manual"], manual: { id: 750 + k, quien: "Administración de prueba", fecha: HOY, nota: body.nota || "" },
+      entregas: [], campo: [], veces_sin_entregar: 0, ultima_vez: "", tecnicos: [] })), ...solaresMock];
+    return { agregadas: nuevos.length, repetidas: valores.length - nuevos.length, invalidos: [], ...datos() };
+  }
+  return datos();
+};
+
 window.__registro = { descartes: 0, otras: [] };
 const respuesta = (cuerpo) => new Response(JSON.stringify(cuerpo), { status: 200, headers: { "Content-Type": "application/json" } });
 const apiFetch = async (ruta = "", opciones = {}) => {
   await new Promise((resolve) => window.setTimeout(resolve, 120));
   const [camino, consulta = ""] = String(ruta).split("?");
   if (camino === "/entregas/config") return respuesta({ ...config, exclusiones });
+  if (camino.startsWith("/entregas/solares")) return respuesta(solaresApi(opciones.method || "GET", camino, opciones.body));
   if (camino.startsWith("/entregas/exclusiones")) return respuesta(exclusionesApi(opciones.method || "GET", camino, opciones.body));
   if (camino === "/entregas/descartes") {
     window.__registro.descartes += 1;

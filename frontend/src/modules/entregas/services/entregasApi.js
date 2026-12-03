@@ -34,6 +34,10 @@ export const createEntregasApi = (apiFetch) => ({
   exclusiones: () => apiFetch("/entregas/exclusiones").then(json),
   agregarExclusiones: (payload) => apiFetch("/entregas/exclusiones", { method: "POST", ...jsonBody(payload) }).then(json),
   quitarExclusion: (id) => apiFetch(`/entregas/exclusiones/${id}`, { method: "DELETE" }).then(json),
+  solares: () => apiFetch("/entregas/solares").then(json),
+  agregarSolares: (payload) => apiFetch("/entregas/solares", { method: "POST", ...jsonBody(payload) }).then(json),
+  descartarSolar: (payload) => apiFetch("/entregas/solares/descartar", { method: "POST", ...jsonBody(payload) }).then(json),
+  quitarSolar: (id) => apiFetch(`/entregas/solares/${id}`, { method: "DELETE" }).then(json),
 
   personal: (params = {}) => apiFetch(`/entregas/personal${query(params)}`).then(json),
   crearPersonal: (payload) => apiFetch("/entregas/personal", { method: "POST", ...jsonBody(payload) }).then(json),

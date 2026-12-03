@@ -7,6 +7,7 @@ import { escapeHtml } from "../../utils/html";
 import { printDocument } from "../../utils/printDocument";
 import { claveAviso, clampSplit, debtRankingAll, diasDesde, escalaRedonda, severidadAviso, filterBarriosByQuery, formatCompactCurrency, interestPerCapital, ofEachTen, SPLIT_DEFAULT, selectedRankedRows, sumSelectedDebt, sumSelectedServices } from "./dashboardSelectors";
 import { buildDebtRankingPrintMarkup } from "./debtRankingPrint";
+import { buildCarteraMoraMarkup, carteraMoraEstilos } from "./carteraMoraPrint";
 import ServiceDotPlot from "./ServiceDotPlot";
 import EntregasAvance from "./EntregasAvance";
 import { CambiosDelLote, deltaCuentas, deltaMonto, fechaCorta, imprimirComparacionLotes, nivelesPrevios, useLotesComparacion } from "./LotesCambios";
@@ -31,6 +32,7 @@ const LEVEL_ORDER = { Crítico: 0, critical: 0, Atención: 1, pending: 1, Inform
 
 const PANELES_KEY = "aguas.dashboard.paneles-plegados";
 const VISTOS_KEY = "aguas.dashboard.avisos-vistos";
+const MORA_OCULTA_KEY = "aguas.dashboard.mora-oculta";
 const SEVERIDAD_ETIQUETA = { 1: "Crítico", 2: "Atención", 3: "Aviso" };
 // Marcas de la escala del medidor: "50", "100"… y la última con unidad ("250 M").
 const etiquetaEscala = (valor, conUnidad) => {
@@ -256,6 +258,16 @@ export default function DashboardWorkspace({ model }) {
       }
       return siguiente;
     });
+
+  // El ojo de "Cartera en mora": oculta los montos (por ejemplo, al proyectar la
+  // pantalla) y se recuerda en este navegador.
+  const [moraOculta, setMoraOculta] = useState(() => {
+    try { return window.localStorage.getItem(MORA_OCULTA_KEY) === "1"; } catch { return false; }
+  });
+  const alternarMora = () => setMoraOculta((actual) => {
+    try { window.localStorage.setItem(MORA_OCULTA_KEY, actual ? "0" : "1"); } catch { /* sin almacenamiento solo no se recuerda */ }
+    return !actual;
+  });
 
   const [debtMetric, setDebtMetric] = useState("total");
   const [topN, setTopN] = useState(10);
@@ -496,12 +508,25 @@ export default function DashboardWorkspace({ model }) {
       .catch((error) => setCuentasPorServicio((actuales) => ({ ...actuales, [field]: { error: error.message } })));
   };
 
-  const printDebtSummary = () =>
+  // Una sola hoja carta, sin tarjetas: informe de empresa (ver carteraMoraPrint.js).
+  const printDebtSummary = () => {
+    if (model.canExport === false) return;
     printDocument(
-      "Resumen de mora",
-      `${dashboardReportHeader("Resumen de mora", "Situación financiera y mora asociada por servicio")}<section class="print-section">${reportSectionTitle("chart", "Situación financiera")}<div class="print-grid print-grid-five"><div class="print-field"><strong>Mora total</strong><span>${escapeHtml(formatCurrency(debtTotal))}</span></div><div class="print-field"><strong>Capital</strong><span>${escapeHtml(formatCurrency(debt.capital))}</span></div><div class="print-field"><strong>Intereses</strong><span>${escapeHtml(formatCurrency(debt.intereses))}</span></div><div class="print-field"><strong>Cuentas con mora</strong><span>${whole(debt.deudores)}</span></div><div class="print-field"><strong>Cuentas con mora alta</strong><span>${whole(debt.criticos)}</span></div></div></section><section class="print-section">${reportSectionTitle("water", "Mora asociada por servicio")}<table class="field-report-table data-report-table"><thead><tr><th>Servicio</th><th>Activos</th><th>Inactivos</th><th>Sin dato</th><th>Mora asociada</th></tr></thead><tbody>${serviceDebt.map((service) => `<tr><td>${escapeHtml(service.label)}</td><td>${whole(service.active)}</td><td>${whole(service.inactive)}</td><td>${whole(service.unknown)}</td><td>${escapeHtml(formatCurrency(service.debt))}</td></tr>`).join("")}</tbody></table></section>`,
-      { pageSize: "Letter portrait", pageMargin: "10mm", bodyClassName: "field-report-body dashboard-report-body", showPageFooter: true }
+      "Cartera en mora",
+      buildCarteraMoraMarkup({
+        debt,
+        padron: model.padronTotals,
+        servicios: serviceDebt,
+        barrios: barriosCompletos,
+        previos,
+        logoSrc: logoAguasCholuteca,
+        padronFecha: padronDate,
+        loteCodigo: lotes.data?.actual?.codigo || "",
+        generadoEn: new Date().toLocaleString("es-HN", { day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" })
+      }),
+      { pageSize: "Letter portrait", pageMargin: "12mm 13mm", bodyClassName: "cartera-mora-body", extraStyles: carteraMoraEstilos() }
     );
+  };
 
   const printServiceDebt = async (service) => {
     if (model.canExport === false) return;
@@ -686,11 +711,25 @@ export default function DashboardWorkspace({ model }) {
         <article className="dws-mod dws-cartera" aria-labelledby="dws-cartera-titulo">
           <header className="dws-mod-head">
             <h2 id="dws-cartera-titulo">Cartera en mora</h2>
-            <button type="button" className="dws-icon-btn" onClick={printDebtSummary} hidden={model.canExport === false} title="Ver / imprimir resumen PDF" aria-label="Ver o imprimir el resumen de mora en PDF">
-              <Icon name="print" />
-            </button>
+            <span className="dws-head-tools">
+              <button
+                type="button"
+                className={`dws-icon-btn dws-ojo ${moraOculta ? "is-oculto" : ""}`.trim()}
+                onClick={alternarMora}
+                aria-pressed={moraOculta}
+                title={moraOculta ? "Mostrar los montos" : "Ocultar los montos"}
+                aria-label={moraOculta ? "Mostrar los montos de la cartera en mora" : "Ocultar los montos de la cartera en mora"}
+              >
+                <span className="dws-ojo-abierto"><Icon name="eye" /></span>
+                <span className="dws-ojo-cerrado"><Icon name="eyeOff" /></span>
+              </button>
+              <button type="button" className="dws-icon-btn" onClick={printDebtSummary} hidden={model.canExport === false} title="Imprimir la cartera en mora (una hoja)" aria-label="Imprimir la cartera en mora en una hoja">
+                <Icon name="print" />
+              </button>
+            </span>
           </header>
-          <div className="dws-mod-body">
+          {moraOculta ? <p className="sr-only" role="status">Montos ocultos.</p> : null}
+          <div className={`dws-mod-body dws-velo ${moraOculta ? "is-oculto" : ""}`.trim()} aria-hidden={moraOculta || undefined}>
             <div className="dws-readout">
               <Amount value={debtTotal} className="dws-big" compact flash=".dws-cartera" />
               {previos?.total?.cambio ? (

@@ -1,5 +1,6 @@
 import { asignarCandidatos, descartarCandidato, enviarClavesAlcaldiaAlBanco, listarRefsBanco, enviarCandidatoAFicha, importBancoClandestinos, listadoBancoClandestinos, listBancoClandestinos, listTecnicosBanco, quitarAsignacion, restaurarCandidato, verificarBancoClandestinos } from "../services/bancoClandestinosService.js";
 import { attachReportEvidence, changeFichaState, getFichasByIds, markAvisosImpresos, setAvisoLote, changeReportState, compareClandestinosFichas, createTechnicalReport, getClandestinosConfig, linkTechnicalReport, listClandestinosFichas, listStateHistory, listTechnicalReports, ritmoClandestinosFichas, updateFichaInternalNotes } from "../services/clandestinosService.js";
+import { fichaRapida } from "../services/fichaRapidaService.js";
 import { getAjustes, updateAjustes } from "../services/clandestinosAjustesService.js";
 import { resumenCasos } from "../services/seguimientoClandestinosService.js";
 
@@ -35,3 +36,6 @@ export const bancoDiscard = async (req, res, next) => { try { res.json(await des
 export const bancoRestore = async (req, res, next) => { try { res.json(await restaurarCandidato(req.params.id, req.authUser)); } catch (error) { next(error); } };
 export const bancoFromAlcaldia = async (req, res, next) => { try { res.status(201).json(await enviarClavesAlcaldiaAlBanco(req.body || {}, req.authUser)); } catch (error) { next(error); } };
 export const bancoRefs = async (req, res, next) => { try { res.json(await listarRefsBanco({ origen: req.query.origen }, req.authUser)); } catch (error) { next(error); } };
+
+// Ficha rápida: revisa (crear = false) o crea en lote las fichas de una lista en papel.
+export const fichasRapidas = async (req, res, next) => { try { res.json(await fichaRapida(req.body || {}, req.authUser)); } catch (error) { next(error); } };

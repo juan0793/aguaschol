@@ -37,6 +37,7 @@ import {
   previewReporteSemanal
 } from "../services/entregasReportService.js";
 import { agregarExclusiones, eliminarExclusion, listExclusionesConDetalle } from "../services/entregasExclusionesService.js";
+import { agregarSolares, descartarSolar, listSolares, quitarSolar } from "../services/solaresBaldiosService.js";
 import {
   getReparto,
   getRepartoMapa,
@@ -74,6 +75,10 @@ export const descartes = handle(async (req, res) => res.json(await getDescartes(
 export const exclusionesList = handle(async (req, res) => res.json(await listExclusionesConDetalle(req.authUser)));
 export const exclusionesCreate = handle(async (req, res) => res.status(201).json(await agregarExclusiones(req.body, req.authUser)));
 export const exclusionRemove = handle(async (req, res) => res.json(await eliminarExclusion(req.params.id, req.authUser)));
+export const solaresList = handle(async (req, res) => res.json(await listSolares(req.authUser)));
+export const solaresCreate = handle(async (req, res) => res.status(201).json(await agregarSolares(req.body, req.authUser)));
+export const solarDescartar = handle(async (req, res) => res.json(await descartarSolar(req.body, req.authUser)));
+export const solarRemove = handle(async (req, res) => res.json(await quitarSolar(req.params.id, req.authUser)));
 
 export const repartoList = handle(async (req, res) => res.json(await getReparto(req.authUser)));
 export const repartoMapa = handle(async (req, res) => {

@@ -1,0 +1,71 @@
+/* Ficha rápida (2026-12-03): usa el marco del lote de avisos (.cl-notice-editor
+   .cl-lote) y agrega la lista, los pasos y la tabla de revisión. */
+.cl-rapida { width: min(920px, calc(100vw - 32px)); }
+.cl-rapida .cl-notice-editor-body section { border: 0; }
+
+.cl-rapida-pasos { display: flex; gap: 0; margin: 0; padding: 10px 22px; border-bottom: 1px solid #e1ebf3; list-style: none; color: var(--muted); font-size: 12px; font-weight: 700; }
+.cl-rapida-pasos li { display: inline-flex; align-items: center; gap: 7px; }
+.cl-rapida-pasos li + li::before { content: ""; width: 28px; height: 1px; margin: 0 10px; background: #c9d8e6; }
+.cl-rapida-pasos span { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #eef3f8; color: var(--muted); font-size: 11px; }
+.cl-rapida-pasos .is-actual { color: var(--navy); }
+.cl-rapida-pasos .is-actual span { background: var(--primary); color: #fff; }
+.cl-rapida-pasos .is-hecho span { background: #dcebfb; color: var(--primary); }
+
+.cl-rapida-lista { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; gap: 18px; }
+.cl-rapida-campo { display: grid; gap: 6px; color: var(--navy); font-size: 12px; font-weight: 750; }
+.cl-rapida-campo > span small { margin-left: 6px; color: var(--muted); font-weight: 600; }
+.cl-rapida-campo input,
+.cl-rapida-campo textarea { width: 100%; padding: 10px 12px; border: 1px solid #bfd5eb; border-radius: 10px; background: #fff; color: var(--navy); font: inherit; font-weight: 500; }
+.cl-rapida-campo input { min-height: 42px; }
+.cl-rapida-texto textarea { min-height: 268px; resize: vertical; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 14px; line-height: 1.6; }
+.cl-rapida-campo :is(input, textarea):focus { border-color: var(--primary); outline: none; box-shadow: 0 0 0 1px var(--primary); }
+.cl-rapida-ayuda { color: var(--muted); font-size: 12px; font-weight: 500; line-height: 1.45; }
+.cl-rapida-ayuda kbd { padding: 0 4px; border: 1px solid #c9d8e6; border-bottom-width: 2px; border-radius: 4px; background: #f8fbfe; font: 11px/1.5 inherit; }
+.cl-rapida-opciones { display: grid; gap: 14px; }
+.cl-rapida .cl-rapida-etapas { grid-template-columns: 1fr; padding: 0; }
+.cl-rapida .cl-rapida-etapas button { min-height: 52px; }
+
+.cl-rapida-revision { grid-auto-rows: max-content; }
+.cl-rapida-cifras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; border-block: 1px solid #e1ebf3; }
+.cl-rapida-cifras div { padding: 8px 0 9px; }
+.cl-rapida-cifras div + div { padding-left: 16px; border-left: 1px solid #e1ebf3; }
+.cl-rapida-cifras dt { color: var(--muted); font-size: 12px; font-weight: 650; }
+.cl-rapida-cifras dd { margin: 0; color: var(--navy); font-size: 22px; font-weight: 750; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.cl-rapida-cifras .is-aviso dd { color: #9a6518; }
+
+.cl-rapida-tabla { width: 100%; border-collapse: collapse; font-size: 13px; }
+.cl-rapida-tabla th { position: sticky; top: -18px; z-index: 1; padding: 7px 8px; border-bottom: 1px solid #c9d8e6; background: #fff; color: var(--muted); font-size: 11px; font-weight: 750; letter-spacing: .03em; text-align: left; text-transform: uppercase; }
+.cl-rapida-tabla td { padding: 8px; border-bottom: 1px solid #edf2f7; vertical-align: top; }
+.cl-rapida-tabla td small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; line-height: 1.35; }
+.cl-rapida-tabla td strong { display: block; color: var(--navy); font-weight: 650; }
+.cl-rapida-tabla .is-check { width: 34px; padding-right: 0; }
+.cl-rapida-tabla .is-check input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--primary); cursor: pointer; }
+.cl-rapida-tabla .is-num { width: 30px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.cl-rapida-clave { display: block; color: var(--navy); font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.cl-rapida-escrito { color: var(--danger); font-weight: 600; white-space: normal; }
+.cl-rapida-tabla tr { transition: opacity .15s ease; }
+.cl-rapida-tabla tr.is-fuera { opacity: .55; }
+.cl-rapida-tabla tr.is-inerte td { background: #fbfcfd; }
+.cl-rapida-estado { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; white-space: nowrap; }
+.cl-rapida-estado::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: currentColor; }
+.cl-rapida-estado.is-clandestino { color: #b8323e; }
+.cl-rapida-estado.is-duda { color: #9a6518; }
+.cl-rapida-estado.is-aguas { color: #17845b; }
+.cl-rapida-estado.is-existe { color: var(--primary); }
+.cl-rapida-estado.is-repetida,
+.cl-rapida-estado.is-error { color: var(--muted); }
+.cl-rapida-estado.is-error::before { background: var(--danger); }
+
+@media (max-width: 760px) {
+  .cl-rapida-lista { grid-template-columns: 1fr; }
+  .cl-rapida-texto textarea { min-height: 180px; }
+  .cl-rapida-pasos { padding: 8px 16px; }
+  .cl-rapida-tabla thead { display: none; }
+  .cl-rapida-tabla tr { display: grid; grid-template-columns: 34px minmax(0, 1fr); padding: 8px 0; border-bottom: 1px solid #edf2f7; }
+  .cl-rapida-tabla td { border: 0; padding: 2px 0; }
+  .cl-rapida-tabla td.is-check { grid-row: span 3; }
+  .cl-rapida-tabla td.is-num { display: none; }
+  .cl-rapida-cifras dd { font-size: 18px; }
+  .cl-rapida > footer div { grid-template-columns: 1fr 1fr; }
+  .cl-rapida > footer div .cl-primary { grid-column: 1 / -1; }
+}
