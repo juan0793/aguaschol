@@ -113,7 +113,7 @@ const describirLote = (lote) => lote && ({
 
 // Los registros de un lote ya aplicado: del detalle en MySQL si todavía lo conserva (los
 // últimos lotes) y si no, de su copia histórica en R2.
-const cargarLote = async (lote, { pool, r2 }) => {
+export const cargarLote = async (lote, { pool, r2 }) => {
   const [rows] = await pool.query(
     "SELECT * FROM importacion_padron_registros WHERE lote_id=? AND estado NOT IN ('ERROR','DESCARTADO') ORDER BY numero_fila",
     [lote.id]

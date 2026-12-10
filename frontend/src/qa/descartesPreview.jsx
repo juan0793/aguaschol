@@ -132,7 +132,17 @@ const CICLO_EXCLUSIONES = { desde: "2026-10-03", hasta: HOY, declarado: true };
 
 // Solares baldíos (#entregas/solares): 46 solares ficticios con la forma de
 // GET /api/entregas/solares (claves 99-…, saldo solo con ?saldo=1).
-const FUENTES_SOLAR = [["motivo"], ["motivo", "campo"], ["texto"], ["campo"], ["manual"], ["motivo", "texto"]];
+const FUENTES_SOLAR = [["motivo"], ["texto"], ["motivo", "campo"], ["texto"], ["campo"], ["manual"], ["motivo", "texto"], ["texto"]];
+// Franja de los últimos 6 ciclos (jul–dic): los sin entregar al final, el resto entregado
+// o sin lote, y diciembre en curso.
+const MESES_FRANJA = ["jul", "ago", "sep", "oct", "nov", "dic"];
+const franjaMock = (i, sinEntregar, tecnico) => MESES_FRANJA.map((mes, k) => {
+  const desdeFin = MESES_FRANJA.length - 1 - k;
+  const estado = k === 5 && i % 4 === 0 ? "en_reparto"
+    : desdeFin < sinEntregar + (i % 3 === 0 ? 1 : 0) && (desdeFin % 2 === 0 || i % 2) ? "sin_entregar"
+      : (i + k) % 5 === 0 ? "sin_lote" : "entregada";
+  return { mes, etiqueta: `${mes} 2026${k === 5 ? " (en curso)" : ""}`, estado, en_curso: k === 5, tecnico: estado === "sin_lote" ? "" : tecnico, fecha: `2026-${String(7 + k).padStart(2, "0")}-1${k}`, como_solar: estado === "sin_entregar" };
+});
 let solaresMock = Array.from({ length: 46 }, (_, i) => {
   const barrio = barrios[azar(6)];
   const detectado_por = FUENTES_SOLAR[azar(FUENTES_SOLAR.length)];
@@ -153,33 +163,92 @@ let solaresMock = Array.from({ length: 46 }, (_, i) => {
     certeza: detectado_por.length === 1 && detectado_por[0] === "texto" ? "por_revisar" : "confirmado", detectado_por,
     manual: detectado_por.includes("manual") ? { id: 700 + i, quien: "Administración de prueba", fecha: "2026-11-30", nota: "Recorrido de prueba" } : null,
     entregas, campo: detectado_por.includes("campo") ? [{ id: 900 + i, fecha: "2026-10-14", comentario: "Lote baldío con monte", latitude: 13.3 + i / 1000, longitude: -87.19 - i / 1000 }] : [],
-    veces_sin_entregar: entregas.length, ultima_vez: entregas[0]?.fecha || "", tecnicos: entregas.length ? [tecnico] : []
+    veces_sin_entregar: entregas.length, ultima_vez: entregas[0]?.fecha || "", tecnicos: entregas.length ? [tecnico] : [],
+    franja: franjaMock(i, entregas.length, tecnico)
   };
 });
 let solaresDescartados = [{ id: 801, tipo: "CLAVE", valor: "99-81-20-05", nota: "Ya construyeron", quien: "Administración de prueba", fecha: "2026-11-20" }];
+// Lo descartado se aparta para que "Deshacer" lo devuelva tal como estaba.
+const solaresApartados = new Map();
+let siguienteIdSolar = 900;
 const solaresApi = (metodo, camino, cuerpo) => {
   const datos = () => ({ solares: solaresMock, descartados: solaresDescartados, generado: new Date().toISOString() });
   const body = cuerpo ? JSON.parse(cuerpo) : {};
   if (metodo === "POST" && camino.endsWith("/descartar")) {
+    solaresMock.filter((solar) => solar.clave === body.valor || solar.abonado === body.valor).forEach((solar) => solaresApartados.set(body.valor, solar));
     solaresMock = solaresMock.filter((solar) => solar.clave !== body.valor && solar.abonado !== body.valor);
-    solaresDescartados = [...solaresDescartados, { id: 802 + solaresDescartados.length, tipo: body.tipo, valor: body.valor, nota: "", quien: "Administración de prueba", fecha: HOY }];
+    solaresDescartados = [{ id: siguienteIdSolar++, tipo: body.tipo, valor: body.valor, nota: body.nota || "", quien: "Administración de prueba", fecha: HOY }, ...solaresDescartados];
     return datos();
   }
   if (metodo === "DELETE") {
     const id = Number(camino.split("/").pop());
-    solaresDescartados = solaresDescartados.filter((item) => item.id !== id);
-    solaresMock = solaresMock.filter((solar) => solar.manual?.id !== id || solar.detectado_por.length > 1);
+    const descartado = solaresDescartados.find((item) => item.id === id);
+    if (descartado) {
+      solaresDescartados = solaresDescartados.filter((item) => item.id !== id);
+      const apartado = solaresApartados.get(descartado.valor);
+      if (apartado) { solaresMock = [apartado, ...solaresMock]; solaresApartados.delete(descartado.valor); }
+      return datos();
+    }
+    solaresMock = solaresMock.filter((solar) => solar.manual?.id !== id || solar.detectado_por.length > 1).map((solar) => {
+      if (solar.manual?.id !== id) return solar;
+      const detectado_por = solar.detectado_por.filter((fuente) => fuente !== "manual");
+      return { ...solar, manual: null, detectado_por, certeza: detectado_por.some((fuente) => fuente !== "texto") ? "confirmado" : "por_revisar" };
+    });
     return datos();
   }
   if (metodo === "POST") {
     const valores = String(body.valores || "").split(/[\s,;]+/).map((v) => v.trim()).filter(Boolean);
-    const nuevos = valores.filter((valor) => !solaresMock.some((solar) => solar.clave === valor));
-    solaresMock = [...nuevos.map((valor, k) => ({ llave: valor.replace(/\D/g, ""), clave: body.tipo === "CLAVE" ? valor : "", abonado: body.tipo === "ABONADO" ? valor : "", nombre: "", barrio: "", barrio_codigo: valor.split("-")[0],
-      cuentas: [], saldo: { capital: 0, mora: 0, total: 0 }, servicios: {}, certeza: "confirmado", detectado_por: ["manual"], manual: { id: 750 + k, quien: "Administración de prueba", fecha: HOY, nota: body.nota || "" },
-      entregas: [], campo: [], veces_sin_entregar: 0, ultima_vez: "", tecnicos: [] })), ...solaresMock];
-    return { agregadas: nuevos.length, repetidas: valores.length - nuevos.length, invalidos: [], ...datos() };
+    const existentes = valores.filter((valor) => solaresMock.some((solar) => (solar.clave === valor || solar.abonado === valor) && !solar.manual));
+    solaresMock = solaresMock.map((solar) => (existentes.includes(solar.clave) || existentes.includes(solar.abonado)
+      ? { ...solar, certeza: "confirmado", detectado_por: [...solar.detectado_por, "manual"], manual: { id: siguienteIdSolar++, quien: "Administración de prueba", fecha: HOY, nota: body.nota || "" } }
+      : solar));
+    const nuevos = valores.filter((valor) => !solaresMock.some((solar) => solar.clave === valor || solar.abonado === valor));
+    solaresMock = [...nuevos.map((valor) => ({ llave: valor.replace(/\D/g, ""), clave: body.tipo === "CLAVE" ? valor : "", abonado: body.tipo === "ABONADO" ? valor : "", nombre: "", barrio: "", barrio_codigo: valor.split("-")[0],
+      cuentas: [], saldo: { capital: 0, mora: 0, total: 0 }, servicios: {}, certeza: "confirmado", detectado_por: ["manual"], manual: { id: siguienteIdSolar++, quien: "Administración de prueba", fecha: HOY, nota: body.nota || "" },
+      entregas: [], campo: [], veces_sin_entregar: 0, ultima_vez: "", tecnicos: [], franja: [] })), ...solaresMock];
+    return { agregadas: nuevos.length + existentes.length, repetidas: valores.length - nuevos.length - existentes.length, invalidos: [], ...datos() };
   }
   return datos();
+};
+
+// Ficha de un solar (GET /entregas/solares/ficha?llave=): diez ciclos mensuales con la
+// factura del reporte de entregas y la deuda del padrón de cada ciclo, que crece mes a mes.
+const fichaSolarMock = (llave) => {
+  const solar = solaresMock.find((item) => item.llave === llave);
+  if (!solar) return { error: "Ese solar ya no está en la lista." };
+  const meses = ["2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"];
+  const nombres = ["mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+  const total = Number(solar.saldo?.total || 0);
+  const capitalHoy = Number(solar.saldo?.capital || 0);
+  const tecnico = solar.tecnicos[0] || tecnicos[0].nombre;
+  let anterior = null;
+  const ciclos = meses.map((mes, k) => {
+    const enCurso = k === meses.length - 1;
+    const factor = (k + 3) / (meses.length + 2);
+    const deuda = !solar.cuentas.length ? null : enCurso ? { ...solar.saldo } : k === 2 ? null : { capital: Math.round(capitalHoy * factor * 100) / 100, mora: Math.round((total - capitalHoy) * factor * factor * 100) / 100, total: 0 };
+    if (deuda && !enCurso) deuda.total = Math.round((deuda.capital + deuda.mora) * 100) / 100;
+    const sinEntregar = k >= 4 && k % 2 === 0 || enCurso;
+    const comoSolar = sinEntregar && k >= 6;
+    const fecha = `${mes}-${enCurso ? "09" : "18"}`;
+    const fila = {
+      clave: mes, etiqueta: `${nombres[k]} 2026${enCurso ? " (en curso)" : ""}`, inicio: `${mes}-01`, fin: fecha, en_curso: enCurso,
+      estado: sinEntregar ? "SOBRANTE" : k === 1 ? "SIN_LOTE" : "ENTREGADA", tecnico: k === 1 ? "" : k < 6 ? "Técnico anterior de prueba" : tecnico, fecha: k === 1 ? "" : fecha, lote_id: k === 1 ? null : 60 + k,
+      documentos: sinEntregar ? [{ id: 9900 + k, fecha, tecnico: k < 6 ? "Técnico anterior de prueba" : tecnico, motivo: comoSolar ? "SOLAR_BALDIO" : "CASA_CERRADA", observacion: comoSolar ? "Solar baldío, no hay casa" : "", estado: "PENDIENTE", detecta: comoSolar ? "motivo" : "", lote_id: 60 + k }] : [],
+      deuda, padron: enCurso ? "vigente" : deuda ? `${mes}-02` : "", aumento: deuda && anterior ? Math.round((deuda.total - anterior.total) * 100) / 100 : null
+    };
+    if (deuda) anterior = deuda;
+    return fila;
+  });
+  const sin = ciclos.filter((ciclo) => ciclo.estado === "SOBRANTE");
+  const conDeuda = ciclos.filter((ciclo) => ciclo.deuda);
+  const punto = solar.campo[0];
+  return {
+    solar, ciclos,
+    resumen: { ciclos: ciclos.length, sin_entregar: sin.length, como_solar: ciclos.filter((c) => c.documentos.some((d) => d.detecta)).length, tecnicos: [...new Set(sin.map((c) => c.tecnico))],
+      deuda_inicial: conDeuda[0]?.deuda || null, deuda_final: conDeuda.at(-1)?.deuda || null, crecimiento: conDeuda.length > 1 ? Math.round((conDeuda.at(-1).deuda.total - conDeuda[0].deuda.total) * 100) / 100 : null },
+    ubicacion: punto ? { lat: punto.latitude, lng: punto.longitude, fuente: "campo", aproximada: false } : { lat: 13.3021, lng: -87.1893, fuente: "sig_lote", aproximada: true, predio: solar.clave.split("-").slice(0, 3).join("-") },
+    padron: { copias: 9, primera: "2026-03-02", sin_copia: 1 }, generado: new Date().toISOString()
+  };
 };
 
 window.__registro = { descartes: 0, otras: [] };
@@ -188,6 +257,10 @@ const apiFetch = async (ruta = "", opciones = {}) => {
   await new Promise((resolve) => window.setTimeout(resolve, 120));
   const [camino, consulta = ""] = String(ruta).split("?");
   if (camino === "/entregas/config") return respuesta({ ...config, exclusiones });
+  if (camino === "/entregas/solares/ficha") {
+    await new Promise((resolve) => window.setTimeout(resolve, 500));
+    return respuesta(fichaSolarMock(new URLSearchParams(consulta).get("llave")));
+  }
   if (camino.startsWith("/entregas/solares")) return respuesta(solaresApi(opciones.method || "GET", camino, opciones.body));
   if (camino.startsWith("/entregas/exclusiones")) return respuesta(exclusionesApi(opciones.method || "GET", camino, opciones.body));
   if (camino === "/entregas/descartes") {

@@ -10,6 +10,7 @@ import {
   solaresList,
   solaresCreate,
   solarDescartar,
+  solarFicha,
   solarRemove,
   intentoCreate,
   avisoDocumentoCreate,
@@ -60,6 +61,7 @@ router.post("/exclusiones", requireRoles("admin"), exclusionesCreate);
 router.delete("/exclusiones/:id", requireRoles("admin"), exclusionRemove);
 router.get("/solares", requireRoles("admin", "gerente"), solaresList);
 router.post("/solares", requireRoles("admin"), solaresCreate);
+router.get("/solares/ficha", requireRoles("admin", "gerente"), solarFicha);
 router.post("/solares/descartar", requireRoles("admin"), solarDescartar);
 router.delete("/solares/:id", requireRoles("admin"), solarRemove);
 

@@ -132,3 +132,40 @@ export const cuentaLinea = (solar = {}) => {
     otras.length ? `y ${plural(otras.length, "cuenta más", "cuentas más")}` : ""
   ].filter(Boolean).join(" · ");
 };
+
+// Pestañas de la lista (rediseño 2026-12-10): el trabajo pendiente es "Por revisar".
+export const PESTANAS = [
+  { codigo: "por_revisar", etiqueta: "Por revisar", certeza: "por_revisar" },
+  { codigo: "confirmado", etiqueta: "Confirmados", certeza: "confirmado" },
+  { codigo: "descartados", etiqueta: "Descartados", certeza: "" },
+  { codigo: "todos", etiqueta: "Todos", certeza: "" }
+];
+
+// Por qué se toma como baldío, en una línea: el origen y una cita corta (lo que escribió
+// el técnico, el comentario de campo o la nota de administración).
+export const motivoFila = (solar = {}) => {
+  const revisar = solar.certeza === "por_revisar";
+  const fuentes = (solar.detectado_por || []).map((codigo) => FUENTES.find((fuente) => fuente.codigo === codigo)?.corta).filter(Boolean);
+  const documento = (solar.entregas || []).find((item) => item.detecta && item.observacion) || (solar.entregas || []).find((item) => item.detecta);
+  const punto = (solar.campo || []).find((item) => item.comentario);
+  const corta = (texto) => (texto.length > 70 ? `${texto.slice(0, 69)}…` : texto);
+  let cita = "";
+  if (documento?.observacion) cita = `«${corta(documento.observacion)}»${documento.tecnico ? ` · ${documento.tecnico}` : ""}`;
+  else if (punto) cita = `Campo: «${corta(punto.comentario)}»`;
+  else if (solar.manual) cita = [solar.manual.nota, solar.manual.quien].filter(Boolean).join(" · ") || "Agregado por administración";
+  else if (documento) cita = `Motivo del técnico${documento.tecnico ? ` · ${documento.tecnico}` : ""}`;
+  return { revisar, origen: revisar ? "Solo una observación" : fuentes.join(" · ") || "Sin origen", cita };
+};
+
+// Franja de los últimos ciclos (la manda el servidor en `franja`).
+export const ESTADOS_CICLO = {
+  sin_entregar: "Sin entregar",
+  entregada: "Entregada",
+  en_reparto: "En reparto",
+  sin_lote: "El barrio no tuvo lote"
+};
+export const tituloCiclo = (ciclo = {}) => [ciclo.etiqueta || ciclo.mes, ESTADOS_CICLO[ciclo.estado] || "", ciclo.como_solar ? "anotada como solar" : "", ciclo.tecnico].filter(Boolean).join(" · ");
+export const resumenFranja = (franja = []) => {
+  const sin = franja.filter((ciclo) => ciclo.estado === "sin_entregar").length;
+  return { sin, texto: franja.length ? `${formatNumber(sin)} de ${formatNumber(franja.length)} ciclos sin entregar` : "Sin historial de entregas" };
+};

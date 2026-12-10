@@ -163,6 +163,7 @@ export const armarSolares = ({ manuales = [], documentos = [], campo = [], indic
       lote_id: documento.lote_id == null ? null : Number(documento.lote_id),
       fecha: fecha(documento.fecha),
       tecnico: clean(documento.tecnico),
+      tipo_documento: clean(documento.tipo_documento),
       motivo: clean(documento.motivo),
       observacion: clean(documento.observacion),
       estado: clean(documento.estado),

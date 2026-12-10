@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { filtrarSolares, ordenarSolares, sabemosDe, serviciosTexto, totalesSolares } from "./solares.js";
+import { filtrarSolares, motivoFila, ordenarSolares, resumenFranja, sabemosDe, serviciosTexto, tituloCiclo, totalesSolares } from "./solares.js";
 
 const solares = [
   { llave: "25110803", clave: "25-11-08-03", abonado: "4314", nombre: "María López", barrio: "Barrio El Centro", certeza: "confirmado", detectado_por: ["motivo"], cuentas: [{ abonado: "4314" }], servicios: { agua: 1 }, saldo: { capital: 100, mora: 50, total: 150 }, veces_sin_entregar: 2, ultima_vez: "2026-11-02", tecnicos: ["Karen"], entregas: [{ detecta: "motivo", fecha: "2026-11-02", tecnico: "Karen", observacion: "solar con monte" }, { detecta: "", fecha: "2026-10-01" }], campo: [] },
@@ -46,4 +46,20 @@ test("textos de lo que se sabe y de los servicios", () => {
   assert.equal(serviciosTexto(solares[0]), "Agua");
   assert.equal(serviciosTexto(solares[1]), "No está en el padrón");
   assert.equal(serviciosTexto(solares[2]), "Sin servicios activos");
+});
+
+test("motivoFila dice el origen y una cita corta", () => {
+  const revisar = motivoFila({ certeza: "por_revisar", detectado_por: ["texto"], entregas: [{ detecta: true, observacion: "Solar baldío con monte", tecnico: "Técnica Dos" }] });
+  assert.deepEqual(revisar, { revisar: true, origen: "Solo una observación", cita: "«Solar baldío con monte» · Técnica Dos" });
+  const campo = motivoFila({ certeza: "confirmado", detectado_por: ["motivo", "campo"], entregas: [{ detecta: true, tecnico: "Técnico Uno" }], campo: [{ comentario: "Lote con monte" }] });
+  assert.equal(campo.origen, "Motivo del técnico · Campo");
+  assert.equal(campo.cita, "Campo: «Lote con monte»");
+  assert.equal(motivoFila({ certeza: "confirmado", detectado_por: ["manual"], manual: { nota: "Recorrido", quien: "Ana" } }).cita, "Recorrido · Ana");
+});
+
+test("la franja se resume y cada ciclo tiene su título", () => {
+  const franja = [{ mes: "oct", etiqueta: "oct 2026", estado: "sin_entregar", como_solar: true, tecnico: "Técnica" }, { mes: "nov", estado: "entregada" }];
+  assert.equal(resumenFranja(franja).texto, "1 de 2 ciclos sin entregar");
+  assert.equal(resumenFranja([]).texto, "Sin historial de entregas");
+  assert.equal(tituloCiclo(franja[0]), "oct 2026 · Sin entregar · anotada como solar · Técnica");
 });

@@ -1264,68 +1264,6 @@
   .ent-exc-tabla .ent-exc-accion .cl-quiet { min-height: 44px; }
 }
 
-/* Solares baldíos: misma familia plana que Exclusiones (cifras con filete, tabla sin
-   tarjetas). Las barras de las estadísticas filtran la lista; su largo es
-   transform: scaleX(--escala) para no recalcular la página al filtrar. */
-.ent-sol-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 20px; margin-bottom: 10px; }
-.ent-sol-head > div:first-child { flex: 1 1 420px; min-width: 0; }
-.ent-sol-head h2 { margin: 0; color: var(--navy); font-size: 20px; font-weight: 750; line-height: 1.2; }
-.ent-sol-head p { max-width: 78ch; margin: 4px 0 0; color: #52677c; font-size: 13px; line-height: 1.45; }
-.ent-sol-head q { color: #8a5a0c; font-weight: 650; quotes: "“" "”"; }
-.ent-sol-cifras .is-saldo dd:not(.ent-exc-desglose) { color: #8a2f1d; }
-.ent-sol-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 6px 28px; margin: 4px 0 14px; padding-bottom: 12px; border-bottom: 1px solid var(--ent-borde); }
-.ent-sol-stat h4 { margin: 0 0 4px; color: #52677c; font-size: 12px; font-weight: 700; letter-spacing: .02em; }
-.ent-sol-stat ul { margin: 0; padding: 0; list-style: none; }
-.ent-sol-stat button { display: grid; grid-template-columns: minmax(0, 9.5em) minmax(40px, 1fr) 3ch auto; align-items: center; gap: 8px; width: 100%; min-height: 30px; padding: 2px 6px; border: 0; border-radius: 6px; background: transparent; color: var(--navy); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; transition: background-color .15s ease; }
-.ent-sol-stat button:hover:not(:disabled) { background: #f1f5f9; }
-.ent-sol-stat button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
-.ent-sol-stat button[aria-pressed="true"] { background: #e8f0fa; font-weight: 700; }
-.ent-sol-stat button:disabled { color: #8496a8; cursor: default; }
-.ent-sol-stat-nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ent-sol-stat-barra { display: block; height: 8px; overflow: hidden; border-radius: 4px; background: #edf2f7; }
-.ent-sol-stat-barra i { display: block; height: 100%; border-radius: 4px; background: #5f88b3; transform: scaleX(var(--escala, 0)); transform-origin: left center; transition: transform .35s cubic-bezier(.2, .7, .2, 1); animation: ent-sol-crece .5s cubic-bezier(.2, .7, .2, 1) backwards; }
-.ent-sol-stat button[aria-pressed="true"] .ent-sol-stat-barra i { background: #12518d; }
-@keyframes ent-sol-crece { from { transform: scaleX(0); } }
-.ent-sol-stat-n { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
-.ent-sol-stat-monto { min-width: 8.5em; color: #52677c; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ent-sol-agregar { margin: 0 0 14px; border-bottom: 1px solid var(--ent-borde); }
-.ent-sol-agregar summary { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; color: #12518d; font-size: 13.5px; font-weight: 700; cursor: pointer; list-style: none; }
-.ent-sol-agregar summary::-webkit-details-marker { display: none; }
-.ent-sol-agregar summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
-.ent-sol-agregar[open] summary { margin-bottom: 8px; }
-.ent-sol-agregar .ent-exc-form { padding-bottom: 14px; }
-.ent-sol-revisar { display: inline-block; margin-left: 8px; padding: 1px 6px; border: 1px solid #e6c27e; border-radius: 999px; color: #8a5a0c; font-size: 11px; font-weight: 700; vertical-align: 1px; }
-.ent-sol-servicios { color: #52677c; font-size: 12.5px; }
-.ent-sol-servicios.is-agua { color: #8a5a0c; font-weight: 650; }
-.ent-sol-sabemos { min-width: 260px; }
-.ent-sol-sabemos small + small { margin-top: 2px; }
-.ent-sol-mas { min-height: 28px; margin-top: 2px; padding: 0; border: 0; background: none; color: #12518d; font: inherit; font-size: 12.5px; font-weight: 650; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
-.ent-sol-historial { margin: 6px 0 2px; padding: 0 0 0 10px; border-left: 1px solid #c9d8e6; list-style: none; color: #38536b; font-size: 12.5px; line-height: 1.4; }
-.ent-sol-historial li { padding: 3px 0; }
-.ent-sol-historial li > span { display: inline-block; min-width: 6.2em; color: #6b7d8f; font-variant-numeric: tabular-nums; }
-.ent-sol-historial b { margin-right: 6px; color: #0f6e57; font-weight: 700; }
-.ent-sol-doc { min-height: 28px; margin-right: 6px; padding: 0; border: 0; background: none; color: #12518d; font: inherit; font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
-.ent-sol-confirmar { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
-.ent-module .cl-quiet.is-peligro { color: var(--danger); }
-.ent-sol-descartados { margin-top: 18px; color: #52677c; font-size: 13px; }
-.ent-sol-descartados summary { min-height: 36px; cursor: pointer; font-weight: 650; }
-.ent-sol-descartados ul { margin: 4px 0 0; padding: 0; list-style: none; }
-.ent-sol-descartados li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 6px 0; border-bottom: 1px solid #e6edf3; }
-.ent-sol-descartados li small { flex: 1 1 200px; }
-
-@media (prefers-reduced-motion: reduce) {
-  .ent-sol-stat-barra i { animation: none; transition: none; }
-}
-
-@media (max-width: 760px) {
-  .ent-sol-stats { grid-template-columns: minmax(0, 1fr); }
-  .ent-sol-stat button { grid-template-columns: minmax(0, 8em) minmax(30px, 1fr) 3ch auto; min-height: 40px; }
-  .ent-sol-stat-monto { min-width: 7em; }
-  .ent-sol-tabla .ent-sol-sabemos { min-width: 0; }
-  .ent-sol-tabla .ent-sol-servicios { font-size: 12px; }
-  .ent-sol-mas, .ent-sol-doc { min-height: 40px; }
-}
-
 /* Avance del mes: un tramo por barrio del reparto, agrupado por técnico. */
 .ent-mes { margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--ent-borde); }
 .ent-mes-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 6px 16px; }

@@ -9,6 +9,10 @@ import { getMasterRecords, getMasterVersion } from "./claveLookupService.js";
 import { indexarCuentas } from "./entregasExclusionesRules.js";
 import { armarSolares, identidadSolar, llaveSolar, MOTIVO_SOLAR, normalizarEnvioSolares, SQL_TEXTO_SOLAR } from "./solaresBaldiosRules.js";
 import { assertOperationalWrite } from "../utils/permissions.js";
+import { isGisConfigured } from "../config/gisDb.js";
+import { ubicarClaves } from "../modules/gis/gis.repository.js";
+import { armarCiclosSolar, franjaSolar, resumenCiclos, versionHasta } from "./solaresFichaRules.js";
+import { saldosEnVersiones, versionesPadron } from "./padronSaldosHistoricos.js";
 
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 const PUEDEN_VER = ["admin", "gerente"];
@@ -32,7 +36,7 @@ const indiceCuentas = () => {
 const oNada = (valores) => (valores.length ? valores : ["\u0000"]);
 
 const DOCUMENTO_SQL = `SELECT documento.id, documento.lote_id, documento.numero_abonado, documento.clave_catastral, documento.motivo,
-    documento.observacion, documento.estado, entrega_lotes.fecha, personal_campo.nombre_completo AS tecnico
+    documento.observacion, documento.estado, entrega_lotes.fecha, entrega_lotes.tipo_documento, personal_campo.nombre_completo AS tecnico
   FROM entrega_no_entregadas AS documento
   INNER JOIN entrega_lotes ON entrega_lotes.id = documento.lote_id
   LEFT JOIN personal_campo ON personal_campo.id = entrega_lotes.responsable_id
@@ -72,6 +76,29 @@ const historial = async (solares) => {
   return filas;
 };
 
+// Lotes de los barrios de la lista (últimos 8 meses) y cortes, para la franja de ciclos.
+const lotesDeBarrios = async (solares) => {
+  if (env.useMemoryDb) return { porBarrio: new Map(), cortes: [] };
+  const barrios = [...new Set(solares.map((solar) => solar.barrio_codigo).filter(Boolean))];
+  const pool = getPool();
+  const [[lotes], [cortes]] = await Promise.all([
+    barrios.length
+      ? pool.query(`SELECT entrega_lotes.id, entrega_lotes.fecha, entrega_lotes.estado, entrega_lotes.barrio_codigo, entrega_lotes.tipo_documento,
+            personal_campo.nombre_completo AS tecnico
+          FROM entrega_lotes LEFT JOIN personal_campo ON personal_campo.id = entrega_lotes.responsable_id
+          WHERE entrega_lotes.barrio_codigo IN (?) AND entrega_lotes.fecha >= DATE_SUB(CURDATE(), INTERVAL 8 MONTH)`, [barrios])
+      : [[]],
+    pool.query("SELECT fecha_corte FROM entrega_ciclos ORDER BY fecha_corte")
+  ]);
+  const porBarrio = new Map();
+  for (const lote of lotes) {
+    const codigo = String(lote.barrio_codigo);
+    if (!porBarrio.has(codigo)) porBarrio.set(codigo, []);
+    porBarrio.get(codigo).push(lote);
+  }
+  return { porBarrio, cortes: cortes.map((fila) => fila.fecha_corte) };
+};
+
 export const listSolares = async (user) => {
   if (!PUEDEN_VER.includes(user?.role)) throw fail("Solo administración y Gerencia ven los solares baldíos.", 403);
   const indice = indiceCuentas();
@@ -79,7 +106,10 @@ export const listSolares = async (user) => {
   const { manuales, detectados, campo } = await leerOrigenes();
   const primera = armarSolares({ manuales, documentos: detectados, campo, indice, conSaldo });
   const otros = await historial(primera);
-  const solares = otros.length ? armarSolares({ manuales, documentos: [...detectados, ...otros], campo, indice, conSaldo }) : primera;
+  const armados = otros.length ? armarSolares({ manuales, documentos: [...detectados, ...otros], campo, indice, conSaldo }) : primera;
+  const { porBarrio, cortes } = await lotesDeBarrios(armados);
+  const hoy = new Date().toISOString().slice(0, 10);
+  const solares = armados.map((solar) => ({ ...solar, franja: franjaSolar({ solar, lotes: porBarrio.get(String(solar.barrio_codigo)) || [], cortes, hoy }) }));
   const descartados = manuales.filter((fila) => fila.estado === "DESCARTADO").map((fila) => ({
     id: Number(fila.id), tipo: fila.tipo, valor: fila.valor, nota: fila.nota || "", quien: fila.created_by_nombre || "", fecha: fila.updated_at || fila.created_at
   }));
@@ -152,4 +182,69 @@ export const quitarSolar = async (id, user) => {
   await pool.query("DELETE FROM solares_baldios WHERE id = ?", [numero]);
   await auditar({ user, action: "SOLAR_QUITADO", entityId: numero, summary: `${filas[0].tipo === "CLAVE" ? "Clave" : "Abonado"} ${filas[0].valor}: se quitó de solares (${filas[0].estado === "DESCARTADO" ? "vuelve a detectarse" : "alta manual"})`, details: filas[0] });
   return listSolares(user);
+};
+
+// Ubicación del solar: el punto marcado en campo y, si no hay, el SIG (punto de catastro
+// o lote; "aproximada" si solo se conoce el predio). El SIG es opcional.
+const ubicacionSolar = async (solar) => {
+  const punto = solar.campo.find((item) => Number.isFinite(item.latitude) && Number.isFinite(item.longitude));
+  if (punto) return { lat: punto.latitude, lng: punto.longitude, fuente: "campo", aproximada: false, fecha: punto.fecha };
+  if (!solar.clave || !isGisConfigured()) return null;
+  try {
+    const encontrada = (await ubicarClaves([solar.clave]))[solar.clave];
+    return encontrada ? { ...encontrada, fuente: encontrada.fuente === "lote" ? "sig_lote" : "sig_catastro" } : null;
+  } catch (error) {
+    console.error("Ubicación del solar en el SIG fallida:", error.message);
+    return null;
+  }
+};
+
+// Ficha de un solar: ciclo por ciclo, la factura (sin entregar, con técnico y motivo, o
+// entregada en el lote del barrio) y la deuda de la cuenta en el padrón de ese ciclo.
+export const fichaSolar = async (query = {}, user) => {
+  const llave = String(query.llave || "").trim();
+  if (!llave) throw fail("Falta el solar.");
+  const { solares } = await listSolares(user);
+  const solar = solares.find((item) => item.llave === llave);
+  if (!solar) throw fail("Ese solar ya no está en la lista.", 404);
+  const abonados = solar.cuentas.map((cuenta) => llaveSolar("ABONADO", cuenta.abonado)).filter(Boolean);
+  const hoy = new Date().toISOString().slice(0, 10);
+
+  let lotes = [];
+  let cortes = [];
+  let versiones = [];
+  if (!env.useMemoryDb) {
+    const pool = getPool();
+    const [[filasLotes], [filasCortes], todas] = await Promise.all([
+      solar.barrio_codigo
+        ? pool.query(`SELECT entrega_lotes.id, entrega_lotes.fecha, entrega_lotes.estado, entrega_lotes.tipo_documento, personal_campo.nombre_completo AS tecnico
+            FROM entrega_lotes LEFT JOIN personal_campo ON personal_campo.id = entrega_lotes.responsable_id
+            WHERE entrega_lotes.barrio_codigo = ? AND entrega_lotes.fecha >= DATE_SUB(CURDATE(), INTERVAL 18 MONTH)`, [solar.barrio_codigo])
+        : [[]],
+      pool.query("SELECT fecha_corte FROM entrega_ciclos ORDER BY fecha_corte"),
+      versionesPadron({ pool })
+    ]);
+    lotes = filasLotes;
+    cortes = filasCortes.map((fila) => fila.fecha_corte);
+    versiones = todas;
+  }
+
+  // Primero se arman los ciclos sin montos para saber qué copias del padrón hacen falta;
+  // se bajan con las cuentas de todos los solares, así la siguiente ficha sale de la caché.
+  const base = armarCiclosSolar({ solar, lotes, cortes, versiones, hoy });
+  const necesarias = [...new Map(base.filter((ciclo) => !ciclo.en_curso)
+    .map((ciclo) => versionHasta(versiones, ciclo.fin)).filter(Boolean)
+    .map((version) => [version.codigo_lote, version])).values()];
+  const todasLasCuentas = solares.flatMap((item) => item.cuentas.map((cuenta) => llaveSolar("ABONADO", cuenta.abonado)));
+  const saldos = abonados.length && necesarias.length ? await saldosEnVersiones(necesarias, [...abonados, ...todasLasCuentas]) : new Map();
+  const ciclos = armarCiclosSolar({ solar, lotes, cortes, versiones, hoy, abonados, saldosDe: (version) => saldos.get(version.codigo_lote) || null });
+
+  return {
+    solar,
+    ciclos,
+    resumen: resumenCiclos(ciclos),
+    ubicacion: await ubicacionSolar(solar),
+    padron: { copias: versiones.length, primera: versiones[0]?.fecha || "", sin_copia: ciclos.filter((ciclo) => !ciclo.en_curso && !ciclo.deuda).length },
+    generado: new Date().toISOString()
+  };
 };
