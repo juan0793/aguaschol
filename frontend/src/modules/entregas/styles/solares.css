@@ -137,6 +137,15 @@ button.ent-sol-celda:hover .ent-sol-ir .app-icon, button.ent-sol-ir:hover .app-i
 .ent-sol-elegir { width: 36px; padding-right: 0 !important; }
 .ent-sol-elegir input { width: 16px; height: 16px; margin: 0; accent-color: var(--sol-azul); cursor: pointer; vertical-align: middle; }
 
+/* Columnas fijas: los nombres y barrios largos se recortan en lugar de ensanchar la
+   tabla (antes se metía debajo de la columna lateral). "Solar" y "Por qué" se reparten
+   lo que queda. */
+.ent-sol-solares { table-layout: fixed; }
+.ent-sol-solares th { overflow: hidden; text-overflow: ellipsis; }
+.ent-sol-solares .ent-sol-c-ciclos { width: 178px; }
+.ent-sol-solares .ent-sol-c-servicios { width: 118px; }
+.ent-sol-solares .ent-sol-c-deuda { width: 138px; }
+.ent-sol-solares .ent-sol-acc-th { width: 272px; }
 .ent-sol-fila { outline: none; }
 .ent-sol-fila:hover td { background: #f8fafc; }
 .ent-sol-fila:focus-visible td { background: #f5f9fe; box-shadow: inset 0 1px 0 #9ab7d6, inset 0 -1px 0 #9ab7d6; }
@@ -148,9 +157,8 @@ button.ent-sol-celda:hover .ent-sol-ir .app-icon, button.ent-sol-ir:hover .app-i
 .ent-sol-fila.is-decidida.is-no :is(.ent-sol-solar, .ent-sol-motivo, .ent-sol-ciclos, .ent-sol-deuda) { opacity: .5; transition: opacity .25s ease; }
 .ent-sol-fila.is-saliendo td { opacity: 0; }
 
-.ent-sol-solar strong { display: block; max-width: 230px; margin-top: 1px; overflow: hidden; font-size: 13.5px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
-.ent-sol-solar small { white-space: nowrap; }
-.ent-sol-motivo { max-width: 270px; }
+.ent-sol-solar strong { display: block; margin-top: 1px; overflow: hidden; font-size: 13.5px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.ent-sol-solar small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ent-sol-origen { display: inline-flex; align-items: center; gap: 7px; color: var(--sol-tinta); font-size: 12.5px; font-weight: 650; }
 .ent-sol-origen::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: #5b7896; }
 .ent-sol-origen.is-revisar { color: var(--sol-ocre); }
@@ -200,7 +208,7 @@ button.ent-sol-celda:hover .ent-sol-ir .app-icon, button.ent-sol-ir:hover .app-i
 .ent-sol-abrir:hover { background: #f1f5f9; color: var(--sol-tinta); }
 .ent-sol-abrir .app-icon { width: 15px; height: 15px; margin: 0; transition: transform .22s var(--sol-salida); }
 .ent-sol-abrir[aria-expanded="true"] .app-icon { transform: rotate(180deg); }
-.ent-sol-decidido { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 650; animation: ent-sol-entra .22s var(--sol-salida); }
+.ent-sol-decidido { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px 8px; font-size: 12.5px; font-weight: 650; animation: ent-sol-entra .22s var(--sol-salida); }
 .ent-sol-decidido .app-icon { width: 16px; height: 16px; margin: 0; }
 .is-si .ent-sol-decidido { color: var(--sol-verde); }
 .is-no .ent-sol-decidido { color: var(--sol-suave); }
@@ -287,21 +295,26 @@ button.ent-sol-celda:hover .ent-sol-ir .app-icon, button.ent-sol-ir:hover .app-i
   .ent-solares *, .ent-solares *::before, .ent-solares *::after { animation: none !important; transition: none !important; }
 }
 
-@container solares (max-width: 1420px) {
+@container solares (max-width: 1560px) {
   .ent-sol-franja em { display: none; }
-  .ent-sol-motivo { max-width: 210px; }
-  .ent-sol-solar strong { max-width: 190px; }
+  .ent-sol-solares .ent-sol-c-ciclos { width: 118px; }
 }
 @container solares (max-width: 1040px) {
-  .ent-sol-panorama, .ent-sol-panorama.sin-saldo { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .ent-sol-panorama { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ent-sol-panorama.sin-saldo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ent-sol-celda.is-servicios { order: -1; grid-column: 1 / -1; padding-right: 0; padding-left: 0; border-bottom: 1px solid var(--sol-filete-suave); }
   .ent-sol-celda + .ent-sol-celda.is-servicios { border-left: 0; }
 }
 /* Sin espacio para la columna lateral (el menú de la app ocupa su parte): los totales
    van después de la lista, en columnas. */
-@container solares (max-width: 1279px) {
+@container solares (max-width: 1399px) {
   .ent-sol-cuerpo { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .ent-sol-lateral { position: static; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px 28px; padding-top: 14px; border-top: 1px solid var(--sol-filete); }
+}
+
+/* Tableta: los ciclos y los servicios quedan en el detalle de cada solar. */
+@container solares (max-width: 900px) {
+  .ent-sol-solares :is(.ent-sol-c-ciclos, .ent-sol-ciclos, .ent-sol-c-servicios, .ent-sol-servicios) { display: none; }
 }
 
 /* Teléfono: cada solar es una tarjeta de cuatro líneas; los totales van al final. */
@@ -347,14 +360,14 @@ button.ent-sol-celda:hover .ent-sol-ir .app-icon, button.ent-sol-ir:hover .app-i
   .ent-sol-elegir input { width: 22px; height: 22px; }
   .ent-sol-fila .ent-sol-solar { grid-column: 2; }
   .ent-sol-fila .ent-sol-deuda { grid-column: 3; grid-row: 1; }
-  .ent-sol-fila .ent-sol-motivo, .ent-sol-fila .ent-sol-ciclos, .ent-sol-fila .ent-sol-servicios, .ent-sol-fila .ent-sol-acc { grid-column: 2 / -1; max-width: none; }
+  .ent-sol-fila .ent-sol-motivo, .ent-sol-fila .ent-sol-ciclos, .ent-sol-fila .ent-sol-servicios, .ent-sol-fila .ent-sol-acc { display: block; grid-column: 2 / -1; }
   .ent-sol-motivo small { white-space: normal; }
-  .ent-sol-solar strong { max-width: none; white-space: normal; }
+  .ent-sol-solar strong { white-space: normal; }
   .ent-sol-fila .ent-sol-acc { display: flex; gap: 8px; margin-top: 6px; text-align: left; }
   .ent-sol-acc > * + * { margin-left: 0; }
   .ent-sol-btn { flex: 1 1 0; justify-content: center; min-height: 44px; }
   .ent-sol-abrir { flex: none; width: 44px; height: 44px; }
-  .ent-sol-decidido { flex-wrap: wrap; min-height: 44px; }
+  .ent-sol-decidido { justify-content: flex-start; min-height: 44px; }
   .ent-sol-detalle { display: block !important; padding: 0 0 14px !important; }
   .ent-sol-detalle td { padding: 0 0 4px; }
   .ent-sol-det { grid-template-columns: minmax(0, 1fr); gap: 16px; }

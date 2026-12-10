@@ -591,9 +591,9 @@ export default function SolaresBaldios({ api, config, notify, onOpenDocumento, o
             <th className="ent-sol-elegir"><input type="checkbox" checked={paginaElegida} ref={(nodo) => { if (nodo) nodo.indeterminate = paginaParcial; }} onChange={alternarPagina} aria-label={paginaElegida ? "Quitar los solares de esta página" : "Elegir los solares de esta página"} /></th>
             <th>Solar</th>
             <th>Por qué se toma como baldío</th>
-            <th>Últimos 6 ciclos</th>
-            <th>Servicios</th>
-            {verSaldo ? <th className="is-num">Deuda</th> : null}
+            <th className="ent-sol-c-ciclos">Últimos 6 ciclos</th>
+            <th className="ent-sol-c-servicios">Servicios</th>
+            {verSaldo ? <th className="is-num ent-sol-c-deuda">Deuda</th> : null}
             <th className="ent-sol-acc-th">{modoInspeccion ? "Inspección" : puedeEditar ? "Decisión" : <span className="sr-only">Detalle</span>}</th>
           </tr></thead>
           <tbody>
@@ -609,8 +609,8 @@ export default function SolaresBaldios({ api, config, notify, onOpenDocumento, o
                   <td className="ent-sol-elegir"><input type="checkbox" checked={elegido} onChange={() => alternar(solar.llave)} aria-label={`Elegir ${etiquetaSolar(solar)}`} tabIndex={-1} /></td>
                   <td className="ent-sol-solar">
                     <span className="ent-sol-clave">{etiquetaSolar(solar)}</span>
-                    <strong>{solar.nombre || (solar.cuentas.length ? "Sin nombre en el padrón" : "No está en el padrón")}</strong>
-                    <small>{cuentaLinea(solar)}</small>
+                    <strong title={solar.nombre || undefined}>{solar.nombre || (solar.cuentas.length ? "Sin nombre en el padrón" : "No está en el padrón")}</strong>
+                    <small title={cuentaLinea(solar)}>{cuentaLinea(solar)}</small>
                   </td>
                   <td className="ent-sol-motivo">
                     <span className={`ent-sol-origen${motivo.revisar ? " is-revisar" : ""}`}>{motivo.origen}</span>

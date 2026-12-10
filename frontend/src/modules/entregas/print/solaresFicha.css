@@ -53,7 +53,7 @@
 .ent-solf-nota { margin-top: 5px !important; color: var(--hoja-tinta-suave); font-size: 8px; line-height: 1.35; }
 
 /* Hoja de los solares elegidos. */
-.ent-sole-aviso { margin-bottom: 10px !important; padding: 6px 10px; border-left: 3px solid var(--hoja-azul-profundo); background: var(--hoja-fondo); font-size: 9.5px; line-height: 1.4; }
+.ent-sole-aviso { margin-bottom: 10px !important; padding: 6px 10px; border-radius: 3px; background: var(--hoja-fondo); font-size: 9.5px; line-height: 1.4; }
 .ent-sole-tabla td { font-size: 9.5px; line-height: 1.3; vertical-align: top; }
 .ent-sole-tabla td small { display: block; color: var(--hoja-tinta-suave); font-size: 8px; }
 .ent-sole-tabla td.ent-sole-tomado { width: 42mm; color: var(--hoja-azul-profundo); font-weight: 650; }
