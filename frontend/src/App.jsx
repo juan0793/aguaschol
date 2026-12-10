@@ -956,7 +956,7 @@ function App() {
       </Suspense>
       ) : workspaceView === "entregas" ? (
       <Suspense fallback={<ModuleSkeleton title="Control de entregas" />}>
-        <EntregasPage apiFetch={apiFetch} session={session} showAlert={showAlert} />
+        <EntregasPage apiFetch={apiFetch} session={session} showAlert={showAlert} navigate={navigateWithFocus} />
       </Suspense>
       ) : workspaceView === "reclamos" && !isTransport ? (
       <main className="reclamos-layout">

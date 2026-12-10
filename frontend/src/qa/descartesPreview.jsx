@@ -155,11 +155,15 @@ let solaresMock = Array.from({ length: 46 }, (_, i) => {
     id: items[(i * 3 + k) % items.length].id, lote_id: 50 + k, fecha: dias[k * 2 % dias.length], tecnico,
     motivo: detectado_por.includes("motivo") ? "SOLAR_BALDIO" : "PREDIO_DESHABITADO", observacion: detectado_por.includes("texto") ? "Es un solar, no hay casa construida" : "", estado: "PENDIENTE", detecta: true
   })) : [];
+  const servicios = { agua: enPadron && azar(3) === 0, alcantarillado: enPadron && azar(4) === 0, recoleccion: enPadron && azar(2) === 0, barrido: enPadron && azar(2) === 0 };
+  const inspeccion = !servicios.agua || i % 3 ? null : i % 2
+    ? { id: 500 + i, numero: `INS-2026-0${500 + i}`, estado: "EN_PROCESO", abierta: true, fecha: "2026-12-02", tecnico, hallazgo: "", total: 1 }
+    : { id: 500 + i, numero: `INS-2026-0${500 + i}`, estado: "FINALIZADA", abierta: false, fecha: "2026-11-24", tecnico, hallazgo: "No hay casa; la llave está cerrada y el medidor no gira.", total: 1 };
   return {
     llave: clave.replace(/\D/g, ""), clave, abonado: enPadron ? String(40000 + i * 37) : "", nombre: enPadron ? `Propietario de prueba ${i + 1}` : "", barrio: barrio.nombre, barrio_codigo: barrio.codigo,
-    cuentas: enPadron ? [{ abonado: String(40000 + i * 37), clave_catastral: clave, nombre: `Propietario de prueba ${i + 1}` }] : [],
+    cuentas: enPadron ? [{ abonado: String(40000 + i * 37), clave_catastral: clave, nombre: `Propietario de prueba ${i + 1}`, servicios }] : [],
     saldo: config.permissions.can_view_saldo ? { capital, mora, total: Math.round((capital + mora) * 100) / 100 } : undefined,
-    servicios: { agua: enPadron && azar(3) === 0, alcantarillado: false, recoleccion: enPadron && azar(2) === 0, barrido: enPadron && azar(2) === 0 },
+    servicios, inspeccion,
     certeza: detectado_por.length === 1 && detectado_por[0] === "texto" ? "por_revisar" : "confirmado", detectado_por,
     manual: detectado_por.includes("manual") ? { id: 700 + i, quien: "Administración de prueba", fecha: "2026-11-30", nota: "Recorrido de prueba" } : null,
     entregas, campo: detectado_por.includes("campo") ? [{ id: 900 + i, fecha: "2026-10-14", comentario: "Lote baldío con monte", latitude: 13.3 + i / 1000, longitude: -87.19 - i / 1000 }] : [],
@@ -288,6 +292,6 @@ const apiFetch = async (ruta = "", opciones = {}) => {
 
 if (!location.hash) location.hash = "#entregas/descartes";
 const raiz = ReactDOM.createRoot(document.getElementById("root"));
-const dibujar = () => raiz.render(<EntregasPage apiFetch={apiFetch} session={{ user: { id: 1, role: "admin", full_name: "Administración de prueba" } }} showAlert={(mensaje) => console.log("[aviso]", mensaje)} />);
+const dibujar = () => raiz.render(<EntregasPage apiFetch={apiFetch} session={{ user: { id: 1, role: "admin", full_name: "Administración de prueba" } }} showAlert={(mensaje) => console.log("[aviso]", mensaje)} navigate={(vista, datos) => { window.__navegacion = { vista, datos }; }} />);
 window.__redibujar = dibujar;
 dibujar();

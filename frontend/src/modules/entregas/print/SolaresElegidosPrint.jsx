@@ -1,5 +1,5 @@
 import logoAguasCholuteca from "../../../assets/logo-aguas-choluteca.png";
-import { barrioDe, etiquetaSolar } from "../utils/solares";
+import { barrioDe, etiquetaSolar, serviciosTexto } from "../utils/solares";
 import { descripcionSolar, tomadoCorto, totalesElegidos } from "../utils/solaresFicha";
 import { formatDateTime, formatLempiras, formatNumber } from "../utils/entregasFormatters";
 import "./weeklyReportStyles.css";
@@ -53,6 +53,7 @@ export default function SolaresElegidosPrint({ hoja }) {
                 <td>
                   <strong>{descripcion.nombre}</strong>
                   {descripcion.cuenta ? <small>{descripcion.cuenta}</small> : null}
+                  {solar.cuentas.length ? <small>Servicios: {serviciosTexto(solar)}</small> : null}
                   {descripcion.observacion ? <small>{descripcion.observacion}</small> : null}
                 </td>
                 <td>{barrioDe(solar)}</td>

@@ -28,7 +28,36 @@ export const RANGOS = [
   { codigo: "r3", etiqueta: "L 5,000 a 20,000", hasta: 20000 },
   { codigo: "r4", etiqueta: "Más de L 20,000", hasta: Infinity }
 ];
-const SERVICIOS = [["agua", "Agua"], ["alcantarillado", "Alcantarillado"], ["recoleccion", "Recolección"], ["barrido", "Barrido"]];
+// Servicios del padrón en posición fija (mismos iconos que Consultas del padrón).
+export const SERVICIOS = [["agua", "Agua", "water"], ["alcantarillado", "Alcantarillado", "sewer"], ["recoleccion", "Recolección", "waste"], ["barrido", "Barrido", "broom"]];
+
+// Situaciones: cada cifra de arriba es una lista de trabajo. `guia` dice qué significa y
+// qué sigue; `inspeccionar` pone en cada fila el paso a Inspecciones.
+export const SITUACIONES = [
+  { codigo: "agua", inspeccionar: true, titulo: "con agua activa", guia: "Hay agua activa en un predio anotado sin casa: o sí hay casa, o se factura agua que nadie usa. Manda a verificar la conexión." },
+  { codigo: "alcantarillado", inspeccionar: true, titulo: "con alcantarillado activo", guia: "Se factura alcantarillado en un predio anotado sin casa. Manda a verificar si hay descarga." },
+  { codigo: "recoleccion", inspeccionar: true, titulo: "con recolección activa", guia: "Se factura recolección donde no debería haber quien saque basura. Verifica si hay casa o si el cobro corresponde." },
+  { codigo: "barrido", inspeccionar: true, titulo: "con barrido activo", guia: "Se factura barrido a un predio anotado sin casa. Verifica si el cobro corresponde." },
+  { codigo: "con_deuda", titulo: "con deuda", guia: "Van del que más debe al que menos. Lo que sigue por revisar conviene confirmarlo antes de gestionar el cobro." },
+  { codigo: "sin_cuenta", titulo: "sin cuenta en el padrón", guia: "No se les factura. Vale vigilarlos: si construyen y se conectan sin contrato, serían clandestinos." }
+];
+export const cumpleSituacion = (solar = {}, codigo = "") => {
+  if (!codigo) return true;
+  if (codigo === "con_deuda") return Number(solar.saldo?.total || 0) > 0.005;
+  if (codigo === "sin_cuenta") return !solar.cuentas?.length;
+  return Boolean(solar.servicios?.[codigo]);
+};
+// Con qué se abre "Nueva inspección": la cuenta que tiene el servicio y qué verificar.
+export const datosInspeccion = (solar = {}) => {
+  const activos = SERVICIOS.filter(([clave]) => solar.servicios?.[clave]);
+  const cuenta = (solar.cuentas || []).find((item) => activos.some(([clave]) => item.servicios?.[clave])) || solar.cuentas?.[0];
+  return {
+    clave_catastral: solar.clave,
+    abonado: cuenta?.abonado || solar.abonado || "",
+    referencia: "Solares baldíos",
+    trabajo_solicitado: `Predio anotado como solar baldío${activos.length ? `, con servicio activo de ${activos.map(([, etiqueta]) => etiqueta.toLowerCase()).join(", ")}` : ""}. Verificar si hay casa, si hay conexión en uso y el estado del medidor.`
+  };
+};
 
 const sinAcentos = (texto) => String(texto ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 const plural = (n, uno, varios) => `${formatNumber(n)} ${n === 1 ? uno : varios}`;
@@ -60,7 +89,7 @@ export const sabemosDe = (solar = {}) => {
   return renglones;
 };
 
-export const filtrarSolares = (lista = [], { buscar = "", barrio = "", fuente = "", certeza = "", rango = "" } = {}) => {
+export const filtrarSolares = (lista = [], { buscar = "", barrio = "", fuente = "", certeza = "", rango = "", situacion = "", inspeccion = "" } = {}) => {
   const texto = sinAcentos(buscar);
   const cifras = texto.replace(/\D/g, "");
   return lista.filter((solar) => {
@@ -68,6 +97,8 @@ export const filtrarSolares = (lista = [], { buscar = "", barrio = "", fuente = 
     if (fuente && !(solar.detectado_por || []).includes(fuente)) return false;
     if (certeza && solar.certeza !== certeza) return false;
     if (rango && rangoDe(solar.saldo?.total).codigo !== rango) return false;
+    if (!cumpleSituacion(solar, situacion)) return false;
+    if (inspeccion && Boolean(solar.inspeccion) !== (inspeccion === "con")) return false;
     if (!texto) return true;
     const campos = [solar.clave, solar.abonado, solar.nombre, solar.barrio, solar.manual?.nota, ...(solar.tecnicos || []), ...(solar.cuentas || []).flatMap((cuenta) => [cuenta.nombre, cuenta.abonado, cuenta.clave_catastral])];
     if (campos.some((campo) => sinAcentos(campo).includes(texto))) return true;
@@ -91,7 +122,8 @@ const redondear = (valor) => Number(Number(valor || 0).toFixed(2));
 // Cifras y estadísticas de lo que se ve.
 export const totalesSolares = (lista = []) => {
   const totales = {
-    total: lista.length, confirmados: 0, por_revisar: 0, con_saldo: 0, sin_padron: 0, con_agua: 0,
+    total: lista.length, confirmados: 0, por_revisar: 0, con_saldo: 0, sin_padron: 0, con_agua: 0, con_inspeccion: 0,
+    por_servicio: Object.fromEntries(SERVICIOS.map(([clave]) => [clave, 0])),
     capital: 0, mora: 0, saldo: 0,
     por_fuente: Object.fromEntries(FUENTES.map((fuente) => [fuente.codigo, 0])),
     por_rango: RANGOS.map((rango) => ({ ...rango, n: 0, saldo: 0 })),
@@ -102,6 +134,8 @@ export const totalesSolares = (lista = []) => {
     totales[solar.certeza === "confirmado" ? "confirmados" : "por_revisar"] += 1;
     if (!solar.cuentas?.length) totales.sin_padron += 1;
     if (solar.servicios?.agua) totales.con_agua += 1;
+    if (solar.inspeccion) totales.con_inspeccion += 1;
+    SERVICIOS.forEach(([clave]) => { if (solar.servicios?.[clave]) totales.por_servicio[clave] += 1; });
     (solar.detectado_por || []).forEach((fuente) => { if (fuente in totales.por_fuente) totales.por_fuente[fuente] += 1; });
     const total = Number(solar.saldo?.total || 0);
     if (total > 0.005) totales.con_saldo += 1;

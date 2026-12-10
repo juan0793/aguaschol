@@ -34,20 +34,53 @@
 .ent-sol-salidas .cl-secondary { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; }
 .ent-sol-form { margin-top: 16px; animation: ent-sol-entra .22s var(--sol-salida); }
 
-/* Cifras planas */
-.ent-sol-cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin: 18px 0 0; border-top: 1px solid var(--sol-filete); border-bottom: 1px solid var(--sol-filete); }
-.ent-sol-cifras > div { min-width: 0; padding: 12px 18px 12px 0; }
-.ent-sol-cifras > div + div { padding-left: 18px; border-left: 1px solid var(--sol-filete-suave); }
-.ent-sol-cifras > div.is-ancha { grid-column: span 2; }
-.ent-sol-cifras dt { color: var(--sol-suave); font-size: 12px; font-weight: 650; }
-.ent-sol-cifras dd { margin: 2px 0 0; color: var(--sol-suave); font-size: 12px; font-weight: 550; font-variant-numeric: tabular-nums; }
-.ent-sol-cifras dd.ent-sol-cifra { color: var(--sol-tinta); font-size: 22px; font-weight: 750; line-height: 1.2; }
-.ent-sol-cifras .is-ocre { color: var(--sol-ocre); font-weight: 650; }
-.ent-sol-cifras dd.ent-sol-cifra.is-ocre { color: var(--sol-ocre); }
+/* Panorama: cada cifra es una lista de trabajo (tocar filtra) */
+.ent-sol-panorama { display: grid; grid-template-columns: minmax(130px, .7fr) minmax(400px, 2.1fr) minmax(220px, 1.2fr) minmax(170px, .9fr); margin-top: 18px; border-top: 1px solid var(--sol-filete); border-bottom: 1px solid var(--sol-filete); }
+.ent-sol-panorama.sin-saldo { grid-template-columns: minmax(130px, .7fr) minmax(400px, 2.1fr) minmax(170px, .9fr); }
+.ent-sol-celda { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; padding: 14px 18px 12px; border: 0; background: none; color: var(--sol-suave); font: inherit; font-size: 12.5px; font-weight: 550; line-height: 1.4; text-align: left; font-variant-numeric: tabular-nums; }
+.ent-sol-celda:first-child { padding-left: 0; }
+.ent-sol-celda + .ent-sol-celda { border-left: 1px solid var(--sol-filete-suave); }
+.ent-sol-rotulo { color: var(--sol-suave); font-size: 12px; font-weight: 650; }
+.ent-sol-cifra { color: var(--sol-tinta); font-size: 22px; font-weight: 750; line-height: 1.2; }
+button.ent-sol-celda { cursor: pointer; transition: background-color .15s ease; }
+button.ent-sol-celda:hover:not(:disabled) { background: #f8fafc; }
+button.ent-sol-celda:disabled { cursor: default; }
+button.ent-sol-celda:disabled .ent-sol-ir { display: none; }
+button.ent-sol-celda::after { content: ""; position: absolute; right: 0; bottom: -1px; left: 0; height: 2px; background: var(--sol-azul); transform: scaleX(0); transition: transform .25s var(--sol-salida); }
+button.ent-sol-celda[aria-pressed="true"] { background: var(--sol-azul-claro); }
+button.ent-sol-celda[aria-pressed="true"]::after { transform: scaleX(1); }
+.ent-sol-ir { display: inline-flex; align-items: center; gap: 5px; margin-top: auto; padding: 4px 0 0; border: 0; background: none; color: var(--sol-azul); font: inherit; font-size: 12.5px; font-weight: 650; }
+button.ent-sol-ir { min-height: 28px; cursor: pointer; }
+.ent-sol-ir.is-ocre { color: var(--sol-ocre); }
+.ent-sol-ir .app-icon { width: 13px; height: 13px; margin: 0; transition: transform .2s var(--sol-salida); }
+button.ent-sol-celda:hover .ent-sol-ir .app-icon, button.ent-sol-ir:hover .app-icon { transform: translateX(3px); }
 .ent-solares .is-mora { color: var(--sol-rojo); font-weight: 650; }
-.ent-sol-cm { position: relative; max-width: 240px; height: 4px; margin-top: 7px !important; overflow: hidden; border-radius: 2px; background: #e9a83f; }
+.ent-sol-cm { position: relative; display: block; width: 100%; max-width: 240px; height: 4px; margin: 4px 0 2px; overflow: hidden; border-radius: 2px; background: #e9a83f; }
 .ent-sol-cm i { position: absolute; inset: 0; background: #2f6db0; transform: scaleX(var(--escala, 0)); transform-origin: left center; transition: transform .45s var(--sol-salida); }
-.ent-sol-cifras.is-cargando .ent-sol-cifra { color: transparent; border-radius: 4px; background: var(--sol-filete-suave); }
+.ent-sol-celda.is-servicios > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; width: 100%; margin-top: 6px; }
+.ent-sol-servicio { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 1px 8px; min-width: 0; min-height: 60px; padding: 8px 10px; border: 1px solid var(--sol-filete); border-radius: 7px; background: #fff; color: var(--sol-suave); font: inherit; text-align: left; cursor: pointer; transition: background-color .15s ease, border-color .15s ease; }
+.ent-sol-servicio .app-icon { width: 17px; height: 17px; margin: 0; color: #5b7896; }
+.ent-sol-servicio strong { color: var(--sol-tinta); font-size: 18px; font-weight: 750; line-height: 1.2; }
+.ent-sol-servicio > span:last-child { grid-column: 1 / -1; overflow: hidden; font-size: 12px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.ent-sol-servicio.is-agua:not(:disabled) :is(strong, .app-icon) { color: var(--sol-ocre); }
+.ent-sol-servicio:hover:not(:disabled) { border-color: #9ab7d6; background: #f8fafc; }
+.ent-sol-servicio[aria-pressed="true"] { border-color: var(--sol-azul); background: var(--sol-azul-claro); box-shadow: inset 0 0 0 1px var(--sol-azul); }
+.ent-sol-servicio:disabled { cursor: default; opacity: .6; }
+.ent-sol-panorama button:focus-visible { z-index: 1; outline: 2px solid var(--primary); outline-offset: 1px; }
+.ent-sol-panorama.is-cargando .ent-sol-cifra { color: transparent; border-radius: 4px; background: var(--sol-filete-suave); }
+
+/* Guía de la cifra elegida: qué significa y qué sigue */
+.ent-sol-guia { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 12px 0; border-bottom: 1px solid var(--sol-filete); animation: ent-sol-entra .24s var(--sol-salida); }
+.ent-sol-guia > div:first-child { flex: 1 1 380px; min-width: 0; }
+.ent-sol-guia strong { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ent-sol-guia p { max-width: 78ch; margin: 2px 0 0; color: var(--sol-suave); font-size: 13px; line-height: 1.5; }
+.ent-sol-guia-acc { display: flex; flex-wrap: wrap; gap: 6px; }
+.ent-sol-guia-acc button { min-height: 34px; }
+.ent-sol-avance { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--sol-filete); border-radius: 7px; background: #f8fafc; }
+.ent-sol-avance button { min-height: 30px; padding: 0 10px; border: 0; border-radius: 5px; background: transparent; color: var(--sol-suave); font: inherit; font-size: 12.5px; font-weight: 650; white-space: nowrap; cursor: pointer; }
+.ent-sol-avance button[aria-pressed="true"] { background: #fff; color: var(--sol-tinta); box-shadow: 0 1px 2px rgba(15, 23, 42, .1); }
+.ent-sol-avance b { font-variant-numeric: tabular-nums; }
+.ent-sol-avance button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 
 /* Pestañas de trabajo y "Ver" */
 .ent-sol-bandeja { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 20px; margin-top: 18px; border-bottom: 1px solid var(--sol-filete); }
@@ -134,6 +167,19 @@
 .ent-solares .is-entregada { background: var(--sol-entregada); }
 .ent-solares .is-en_reparto { background: repeating-linear-gradient(135deg, var(--sol-entregada) 0 3px, #fff 3px 6px); box-shadow: inset 0 0 0 1px var(--sol-entregada); }
 .ent-solares .is-sin_lote { background: var(--sol-sin-lote); box-shadow: inset 0 0 0 1px #dde4ec; }
+
+/* Servicios de cada solar, en posición fija */
+.ent-sol-srv { display: inline-flex; gap: 3px; }
+.ent-sol-srv i { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 5px; color: #c3ced9; }
+.ent-sol-srv i .app-icon { width: 13px; height: 13px; margin: 0; }
+.ent-sol-srv i.is-activo { background: #e8eff6; color: #2c5478; }
+.ent-sol-srv i.is-activo:first-child { background: var(--sol-ocre-fondo); color: var(--sol-ocre); }
+.ent-sol-srv i.is-activo.is-foco { box-shadow: inset 0 0 0 1.5px currentColor; }
+.ent-sol-insp { display: inline-block; max-width: 210px; text-align: left; vertical-align: middle; }
+.ent-sol-insp b { display: block; color: var(--sol-verde); font-size: 12.5px; font-weight: 650; }
+.ent-sol-insp b.is-abierta { color: var(--sol-azul); }
+.ent-sol-insp small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ent-sol-btn .app-icon { width: 14px; height: 14px; margin: 0 6px 0 0; }
 
 .ent-sol-deuda { text-align: right; white-space: nowrap; font-size: 13.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ent-sol-deuda small { color: var(--sol-rojo); font-weight: 600; }
@@ -241,26 +287,40 @@
   .ent-solares *, .ent-solares *::before, .ent-solares *::after { animation: none !important; transition: none !important; }
 }
 
+@container solares (max-width: 1420px) {
+  .ent-sol-franja em { display: none; }
+  .ent-sol-motivo { max-width: 210px; }
+  .ent-sol-solar strong { max-width: 190px; }
+}
+@container solares (max-width: 1040px) {
+  .ent-sol-panorama, .ent-sol-panorama.sin-saldo { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .ent-sol-celda.is-servicios { order: -1; grid-column: 1 / -1; padding-right: 0; padding-left: 0; border-bottom: 1px solid var(--sol-filete-suave); }
+  .ent-sol-celda + .ent-sol-celda.is-servicios { border-left: 0; }
+}
 /* Sin espacio para la columna lateral (el menú de la app ocupa su parte): los totales
    van después de la lista, en columnas. */
 @container solares (max-width: 1279px) {
   .ent-sol-cuerpo { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .ent-sol-lateral { position: static; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px 28px; padding-top: 14px; border-top: 1px solid var(--sol-filete); }
 }
-@container solares (max-width: 1100px) {
-  .ent-sol-franja em { display: none; }
-  .ent-sol-motivo { max-width: 220px; }
-  .ent-sol-solar strong { max-width: 190px; }
-}
 
 /* Teléfono: cada solar es una tarjeta de cuatro líneas; los totales van al final. */
 @media (max-width: 760px) {
   .ent-sol-salidas { width: 100%; }
   .ent-sol-salidas .cl-secondary { flex: 1 1 auto; justify-content: center; min-height: 44px; white-space: nowrap; }
-  .ent-sol-cifras { grid-template-columns: 1fr 1fr; }
-  .ent-sol-cifras > div, .ent-sol-cifras > div + div { padding: 10px 10px 10px 0; border-left: 0; }
-  .ent-sol-cifras > div.is-ancha { order: -1; grid-column: 1 / -1; border-bottom: 1px solid var(--sol-filete-suave); }
-  .ent-sol-cifras dd.ent-sol-cifra { font-size: 20px; }
+  .ent-solares .ent-sol-panorama { grid-template-columns: 1fr 1fr; }
+  .ent-sol-celda { padding: 12px 10px; }
+  .ent-sol-celda.is-servicios > div { grid-template-columns: 1fr 1fr; }
+  .ent-sol-celda.is-deuda { order: -1; grid-column: 1 / -1; padding-left: 0; border-bottom: 1px solid var(--sol-filete-suave); }
+  .ent-sol-celda + .ent-sol-celda.is-deuda { border-left: 0; }
+  .ent-sol-cifra { font-size: 20px; }
+  button.ent-sol-ir { min-height: 44px; }
+  .ent-sol-guia-acc { width: 100%; }
+  .ent-sol-guia-acc button { flex: 1 1 auto; min-height: 44px; }
+  .ent-sol-avance { width: 100%; }
+  .ent-sol-avance button { flex: 1 1 auto; min-height: 40px; padding: 0 4px; white-space: normal; }
+  .ent-sol-insp { flex: 1 1 auto; max-width: none; }
+  .ent-sol-insp small { white-space: normal; }
   .ent-sol-bandeja { flex-direction: column; align-items: stretch; gap: 0; }
   .ent-sol-pestanas { gap: 18px; margin-right: -16px; padding-right: 16px; overflow-x: auto; scrollbar-width: none; }
   .ent-sol-pestanas button { min-height: 46px; }
@@ -283,11 +343,11 @@
   .ent-sol-fila.is-elegido, .ent-sol-fila.is-decidida.is-si { margin: 0 -16px; padding-right: 16px; padding-left: 16px; }
   .ent-sol-fila.is-elegido { background: #f3f7fd; }
   .ent-sol-fila.is-decidida.is-si { background: var(--sol-verde-fondo); }
-  .ent-sol-fila .ent-sol-elegir { grid-row: 1 / span 4; width: auto; padding-top: 2px !important; }
+  .ent-sol-fila .ent-sol-elegir { grid-row: 1 / span 5; width: auto; padding-top: 2px !important; }
   .ent-sol-elegir input { width: 22px; height: 22px; }
   .ent-sol-fila .ent-sol-solar { grid-column: 2; }
   .ent-sol-fila .ent-sol-deuda { grid-column: 3; grid-row: 1; }
-  .ent-sol-fila .ent-sol-motivo, .ent-sol-fila .ent-sol-ciclos, .ent-sol-fila .ent-sol-acc { grid-column: 2 / -1; max-width: none; }
+  .ent-sol-fila .ent-sol-motivo, .ent-sol-fila .ent-sol-ciclos, .ent-sol-fila .ent-sol-servicios, .ent-sol-fila .ent-sol-acc { grid-column: 2 / -1; max-width: none; }
   .ent-sol-motivo small { white-space: normal; }
   .ent-sol-solar strong { max-width: none; white-space: normal; }
   .ent-sol-fila .ent-sol-acc { display: flex; gap: 8px; margin-top: 6px; text-align: left; }

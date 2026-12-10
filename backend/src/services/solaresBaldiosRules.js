@@ -208,3 +208,30 @@ export const armarSolares = ({ manuales = [], documentos = [], campo = [], indic
     };
   });
 };
+
+// Inspección de cada solar, por las cifras de la clave: la abierta más reciente o, si no
+// hay, la última cerrada con lo que encontró el técnico. `filas`: inspecciones con `tecnico`.
+export const inspeccionesPorClave = (filas = []) => {
+  const grupos = new Map();
+  for (const fila of filas) {
+    const llave = llaveSolar("CLAVE", fila.clave_catastral);
+    if (!llave) continue;
+    if (!grupos.has(llave)) grupos.set(llave, []);
+    grupos.get(llave).push(fila);
+  }
+  return new Map([...grupos].map(([llave, lista]) => {
+    const abierta = (fila) => fila.estado !== "FINALIZADA";
+    const cuando = (fila) => fecha(fila.fecha_finalizacion || fila.fecha_asignacion);
+    const [primera] = [...lista].sort((a, b) => Number(abierta(b)) - Number(abierta(a)) || cuando(b).localeCompare(cuando(a)) || Number(b.id) - Number(a.id));
+    return [llave, {
+      id: Number(primera.id),
+      numero: clean(primera.numero_inspeccion),
+      estado: clean(primera.estado),
+      abierta: abierta(primera),
+      fecha: cuando(primera),
+      tecnico: clean(primera.tecnico),
+      hallazgo: clean(primera.informacion_encontrada).slice(0, 240),
+      total: lista.length
+    }];
+  }));
+};

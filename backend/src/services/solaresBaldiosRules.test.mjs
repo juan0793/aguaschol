@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { indexarCuentas } from "./entregasExclusionesRules.js";
-import { armarSolares, esTextoSolar, identidadSolar, normalizarEnvioSolares } from "./solaresBaldiosRules.js";
+import { armarSolares, esTextoSolar, identidadSolar, inspeccionesPorClave, normalizarEnvioSolares } from "./solaresBaldiosRules.js";
 
 const indice = indexarCuentas([
   { abonado: "4314", clave_catastral: "25-11-08-03", inquilino: "MARIA LOPEZ", barrio_colonia: "Barrio El Centro", valor: 100, intereses: 50, total: 150, agua: "S", alcantarillado: "N" },
@@ -68,4 +68,17 @@ test("el alta acepta varias claves y avisa las que no reconoce", () => {
   assert.equal(items[0].nota, "Catastro");
   assert.deepEqual(invalidos, ["1-2"]);
   assert.throws(() => normalizarEnvioSolares({ tipo: "X", valores: "1" }), /Elige/);
+});
+
+test("la inspección del solar es la abierta o, si no hay, la última cerrada", () => {
+  const porClave = inspeccionesPorClave([
+    { id: 1, numero_inspeccion: "INS-1", clave_catastral: "25-11-08-03", estado: "FINALIZADA", fecha_finalizacion: "2026-11-20", informacion_encontrada: "Hay una casa" },
+    { id: 2, numero_inspeccion: "INS-2", clave_catastral: "25110803", estado: "EN_PROCESO", fecha_asignacion: "2026-11-02", tecnico: "Karen" },
+    { id: 3, numero_inspeccion: "INS-3", clave_catastral: "18-21-04-01", estado: "FINALIZADA", fecha_finalizacion: "2026-10-01" },
+    { id: 4, numero_inspeccion: "INS-4", clave_catastral: "18-21-04-01", estado: "FINALIZADA", fecha_finalizacion: "2026-11-01", informacion_encontrada: "Sin conexión" },
+    { id: 5, numero_inspeccion: "INS-5", clave_catastral: "", estado: "ASIGNADA" }
+  ]);
+  assert.equal(porClave.size, 2);
+  assert.deepEqual([porClave.get("25110803").numero, porClave.get("25110803").abierta, porClave.get("25110803").total], ["INS-2", true, 2]);
+  assert.deepEqual([porClave.get("18210401").numero, porClave.get("18210401").abierta, porClave.get("18210401").hallazgo], ["INS-4", false, "Sin conexión"]);
 });

@@ -64,7 +64,7 @@ function Contador({ valor }) {
   </span>;
 }
 
-export default function EntregasPage({ apiFetch, session, showAlert }) {
+export default function EntregasPage({ apiFetch, session, showAlert, navigate }) {
   const api = useMemo(() => createEntregasApi(apiFetch), [apiFetch]);
   const notify = useCallback((mensaje) => showAlert?.(mensaje), [showAlert]);
 
@@ -644,7 +644,7 @@ export default function EntregasPage({ apiFetch, session, showAlert }) {
       ) : null}
 
       {vista === "solares" && config.permissions.can_view_descartes ? (
-        <SolaresBaldios api={api} config={config} notify={notify} onOpenDocumento={(documento) => setDocumentoAbierto(documento.id)} />
+        <SolaresBaldios api={api} config={config} notify={notify} onOpenDocumento={(documento) => setDocumentoAbierto(documento.id)} onInspeccionar={navigate ? (datos) => navigate("inspecciones", datos) : null} />
       ) : null}
 
       {vista === "descartes" && config.permissions.can_view_descartes ? (

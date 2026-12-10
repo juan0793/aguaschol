@@ -7,7 +7,7 @@ import { env } from "../config/env.js";
 import { createAuditLog } from "./auditService.js";
 import { getMasterRecords, getMasterVersion } from "./claveLookupService.js";
 import { indexarCuentas } from "./entregasExclusionesRules.js";
-import { armarSolares, identidadSolar, llaveSolar, MOTIVO_SOLAR, normalizarEnvioSolares, SQL_TEXTO_SOLAR } from "./solaresBaldiosRules.js";
+import { armarSolares, identidadSolar, inspeccionesPorClave, llaveSolar, MOTIVO_SOLAR, normalizarEnvioSolares, SQL_TEXTO_SOLAR } from "./solaresBaldiosRules.js";
 import { assertOperationalWrite } from "../utils/permissions.js";
 import { isGisConfigured } from "../config/gisDb.js";
 import { ubicarClaves } from "../modules/gis/gis.repository.js";
@@ -99,6 +99,19 @@ const lotesDeBarrios = async (solares) => {
   return { porBarrio, cortes: cortes.map((fila) => fila.fecha_corte) };
 };
 
+// Inspecciones de esas claves: dice cuáles ya se mandaron a verificar y qué se encontró.
+const inspeccionesDe = async (solares) => {
+  const claves = [...new Set(solares.flatMap((solar) => [solar.clave, ...solar.cuentas.map((cuenta) => cuenta.clave_catastral)])
+    .map((clave) => llaveSolar("CLAVE", clave)).filter(Boolean))];
+  if (env.useMemoryDb || !claves.length) return new Map();
+  const [filas] = await getPool().query(
+    `SELECT inspecciones.id, inspecciones.numero_inspeccion, inspecciones.clave_catastral, inspecciones.estado, inspecciones.fecha_asignacion,
+        inspecciones.fecha_finalizacion, inspecciones.informacion_encontrada, app_users.full_name AS tecnico
+      FROM inspecciones LEFT JOIN app_users ON app_users.id = inspecciones.tecnico_responsable_id
+      WHERE REPLACE(REPLACE(inspecciones.clave_catastral, '-', ''), ' ', '') IN (?)`, [claves]);
+  return inspeccionesPorClave(filas);
+};
+
 export const listSolares = async (user) => {
   if (!PUEDEN_VER.includes(user?.role)) throw fail("Solo administración y Gerencia ven los solares baldíos.", 403);
   const indice = indiceCuentas();
@@ -107,9 +120,9 @@ export const listSolares = async (user) => {
   const primera = armarSolares({ manuales, documentos: detectados, campo, indice, conSaldo });
   const otros = await historial(primera);
   const armados = otros.length ? armarSolares({ manuales, documentos: [...detectados, ...otros], campo, indice, conSaldo }) : primera;
-  const { porBarrio, cortes } = await lotesDeBarrios(armados);
+  const [{ porBarrio, cortes }, inspecciones] = await Promise.all([lotesDeBarrios(armados), inspeccionesDe(armados)]);
   const hoy = new Date().toISOString().slice(0, 10);
-  const solares = armados.map((solar) => ({ ...solar, franja: franjaSolar({ solar, lotes: porBarrio.get(String(solar.barrio_codigo)) || [], cortes, hoy }) }));
+  const solares = armados.map((solar) => ({ ...solar, inspeccion: inspecciones.get(llaveSolar("CLAVE", solar.clave)) || null, franja: franjaSolar({ solar, lotes: porBarrio.get(String(solar.barrio_codigo)) || [], cortes, hoy }) }));
   const descartados = manuales.filter((fila) => fila.estado === "DESCARTADO").map((fila) => ({
     id: Number(fila.id), tipo: fila.tipo, valor: fila.valor, nota: fila.nota || "", quien: fila.created_by_nombre || "", fecha: fila.updated_at || fila.created_at
   }));

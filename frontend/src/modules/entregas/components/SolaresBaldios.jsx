@@ -12,7 +12,7 @@ import { formatDate, formatLempiras, formatNumber } from "../utils/entregasForma
 import { indicePaginas, paginar } from "../utils/descartes";
 import { llaveExclusion } from "../utils/cierreLoteUtils";
 import {
-  ESTADOS_CICLO, FUENTES, ORDENES, PESTANAS, RANGOS, barrioDe, cuentaLinea, etiquetaSolar, filtrarSolares,
+  ESTADOS_CICLO, FUENTES, ORDENES, PESTANAS, RANGOS, SERVICIOS, SITUACIONES, barrioDe, cuentaLinea, datosInspeccion, etiquetaSolar, filtrarSolares,
   motivoFila, ordenarSolares, resumenFranja, serviciosTexto, tituloCiclo, totalesSolares
 } from "../utils/solares";
 import "../styles/solares.css";
@@ -22,6 +22,8 @@ import "../styles/solares.css";
 // administración, con su saldo en el padrón. El trabajo es "Por revisar": cada solar
 // que solo dice una observación se confirma o se descarta, con "Deshacer" unos
 // segundos y con el teclado (flechas, S, N, Enter). Administración decide; Gerencia consulta.
+// Las cifras de arriba son listas de trabajo: tocar "Agua" deja los solares con agua
+// activa, dice qué sigue y en cada fila se manda la inspección.
 const TIPOS = [
   { codigo: "CLAVE", etiqueta: "Claves catastrales", una: "clave", varias: "claves", ejemplo: "25-11-08-03\n18-21-04-01" },
   { codigo: "ABONADO", etiqueta: "Números de abonado", una: "abonado", varias: "abonados", ejemplo: "5838\n9417" }
@@ -30,7 +32,13 @@ const POR_PAGINA = 25;
 const VENTANA_DESHACER = 5000;
 const SALIDA_MS = 240;
 const plural = (n, uno, varios) => `${formatNumber(n)} ${n === 1 ? uno : varios}`;
-const FILTROS_VACIOS = { buscar: "", barrio: "", fuente: "", rango: "" };
+const FILTROS_VACIOS = { buscar: "", barrio: "", fuente: "", rango: "", situacion: "", inspeccion: "" };
+const ESTADO_INSPECCION = { ASIGNADA: "Asignada", EN_PROCESO: "En proceso", SEGUIMIENTO: "En seguimiento", FINALIZADA: "Finalizada" };
+// Al ir a Inspecciones se guarda la vista para volver a la misma lista.
+const LLAVE_VISTA = "controlaguas.solares.vista";
+const vistaGuardada = () => {
+  try { return JSON.parse(sessionStorage.getItem(LLAVE_VISTA)) || {}; } catch { return {}; }
+};
 const DECISIONES = {
   si: { texto: "Confirmado como solar baldío", tono: "is-si" },
   no: { texto: "Marcado: no es solar", tono: "is-no" },
@@ -65,6 +73,15 @@ function Franja({ franja = [], grande = false }) {
   </div>;
 }
 
+// Los cuatro servicios en posición fija: se leen como columna. Agua activa en ocre.
+function Servicios({ solar, foco = "" }) {
+  if (!solar.cuentas.length) return <span className="ent-sol-sin-dato">Sin cuenta</span>;
+  return <span className="ent-sol-srv" role="img" aria-label={`Servicios: ${serviciosTexto(solar)}`}>
+    {SERVICIOS.map(([clave, etiqueta, icono]) => <i key={clave} title={`${etiqueta}: ${solar.servicios?.[clave] ? "activo" : "no"}`}
+      className={[solar.servicios?.[clave] ? "is-activo" : "", foco === clave ? "is-foco" : ""].filter(Boolean).join(" ")}><Icon name={icono} /></i>)}
+  </span>;
+}
+
 // Totales de la columna lateral: tocar una fila filtra la lista (otra vez, lo quita).
 function Totales({ titulo, filas, activa, onElegir, monto = false }) {
   const mayor = Math.max(1, ...filas.map((fila) => fila.n));
@@ -83,15 +100,15 @@ function Totales({ titulo, filas, activa, onElegir, monto = false }) {
   </section>;
 }
 
-export default function SolaresBaldios({ api, config, notify, onOpenDocumento }) {
+export default function SolaresBaldios({ api, config, notify, onOpenDocumento, onInspeccionar }) {
   const puedeEditar = Boolean(config.permissions.can_manage_exclusiones);
   const verSaldo = Boolean(config.permissions.can_view_saldo);
   const [datos, setDatos] = useState(null);
   const [error, setError] = useState("");
-  const [filtros, setFiltrosEstado] = useState(FILTROS_VACIOS);
-  const [pestana, setPestanaEstado] = useState(null);
-  const [orden, setOrden] = useState(verSaldo ? "saldo" : "veces");
-  const [pagina, setPagina] = useState(1);
+  const [filtros, setFiltrosEstado] = useState(() => ({ ...FILTROS_VACIOS, ...vistaGuardada().filtros }));
+  const [pestana, setPestanaEstado] = useState(() => vistaGuardada().pestana ?? null);
+  const [orden, setOrden] = useState(() => vistaGuardada().orden || (verSaldo ? "saldo" : "veces"));
+  const [pagina, setPagina] = useState(() => vistaGuardada().pagina || 1);
   // "solares": un renglón por solar. "facturas": cada factura no entregada de los
   // solares filtrados (por ejemplo, las de un barrio), la más reciente primero.
   const [ver, setVer] = useState("solares");
@@ -113,6 +130,19 @@ export default function SolaresBaldios({ api, config, notify, onOpenDocumento })
 
   const setFiltros = (cambio) => { setFiltrosEstado((previo) => ({ ...previo, ...cambio })); setPagina(1); setAbierto(null); };
   const setPestana = (codigo) => { setPestanaEstado(codigo); setPagina(1); setAbierto(null); if (codigo === "descartados") setVer("solares"); };
+  // Tocar una cifra deja solo esos solares, confirmados o no, para que el número cuadre.
+  const elegirSituacion = (codigo) => {
+    const quitar = filtros.situacion === codigo;
+    setFiltros({ situacion: quitar ? "" : codigo, inspeccion: "" });
+    setPestanaEstado(quitar ? null : "todos");
+    setVer("solares");
+    if (codigo === "con_deuda" && !quitar) setOrden("saldo");
+  };
+  useEffect(() => { try { sessionStorage.removeItem(LLAVE_VISTA); } catch { /* sin almacenamiento */ } }, []);
+  const inspeccionar = (solar) => {
+    try { sessionStorage.setItem(LLAVE_VISTA, JSON.stringify({ filtros, pestana, orden, pagina })); } catch { /* sin almacenamiento */ }
+    onInspeccionar(datosInspeccion(solar));
+  };
 
   useEffect(() => {
     let vigente = true;
@@ -136,12 +166,19 @@ export default function SolaresBaldios({ api, config, notify, onOpenDocumento })
   }, [lista, retenidos]);
 
   const resumen = useMemo(() => totalesSolares(filtrarSolares(lista, filtros)), [filtros, lista]);
+  // Cifras de arriba: siguen al barrio y la búsqueda, pero no a la cifra elegida.
+  const panorama = useMemo(() => totalesSolares(filtrarSolares(lista, { ...filtros, situacion: "", inspeccion: "" })), [filtros, lista]);
+  const situacion = SITUACIONES.find((item) => item.codigo === filtros.situacion) || null;
+  const deSituacion = useMemo(() => totalesSolares(situacion ? filtrarSolares(lista, { ...filtros, inspeccion: "" }) : []), [filtros, lista, situacion]);
   const descartados = useMemo(() => {
     const texto = sinAcentos(filtros.buscar.trim());
     return (datos?.descartados || []).filter((item) => !texto || sinAcentos([item.valor, item.nota, item.quien].join(" ")).includes(texto));
   }, [datos, filtros.buscar]);
   const pestanaActiva = pestana ?? (resumen.por_revisar ? "por_revisar" : "todos");
   const enDescartados = pestanaActiva === "descartados";
+  // Con un servicio elegido la última columna deja de ser la decisión y pasa a la inspección.
+  const modoInspeccion = Boolean(situacion?.inspeccionar) && pestanaActiva !== "por_revisar";
+  const puedeInspeccionar = (solar) => puedeEditar && Boolean(onInspeccionar) && Boolean(solar.clave) && solar.cuentas.length > 0;
   const certeza = PESTANAS.find((item) => item.codigo === pestanaActiva)?.certeza || "";
   const visibles = useMemo(() => ordenarSolares(filtrarSolares(listaVista, { ...filtros, certeza }), orden), [certeza, filtros, listaVista, orden]);
   const totales = useMemo(() => totalesSolares(visibles), [visibles]);
@@ -265,6 +302,8 @@ export default function SolaresBaldios({ api, config, notify, onOpenDocumento })
     { rotulo: "Lista", valor: PESTANAS.find((item) => item.codigo === pestanaActiva)?.etiqueta },
     filtros.buscar.trim() ? { rotulo: "Búsqueda", valor: filtros.buscar.trim() } : null,
     filtros.barrio ? { rotulo: "Barrio", valor: filtros.barrio } : null,
+    situacion ? { rotulo: "Situación", valor: `Solares ${situacion.titulo}` } : null,
+    filtros.inspeccion ? { rotulo: "Inspección", valor: filtros.inspeccion === "con" ? "Ya mandados a inspección" : "Sin inspección" } : null,
     filtros.fuente ? { rotulo: "Identificado por", valor: FUENTES.find((item) => item.codigo === filtros.fuente)?.etiqueta } : null,
     filtros.rango ? { rotulo: "Saldo", valor: RANGOS.find((item) => item.codigo === filtros.rango)?.etiqueta } : null
   ].filter(Boolean);
@@ -347,7 +386,7 @@ export default function SolaresBaldios({ api, config, notify, onOpenDocumento })
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     const enFila = event.target === event.currentTarget;
     const tecla = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-    const pendiente = puedeEditar && solar.certeza === "por_revisar" && !retenidos.has(solar.llave);
+    const pendiente = puedeEditar && !modoInspeccion && solar.certeza === "por_revisar" && !retenidos.has(solar.llave);
     const acciones = {
       ArrowDown: () => enfocar(indice + 1),
       ArrowUp: () => enfocar(indice - 1),
@@ -366,7 +405,7 @@ export default function SolaresBaldios({ api, config, notify, onOpenDocumento })
   const hayFiltros = Object.values(filtros).some(Boolean);
   const barriosStat = totales.por_barrio.slice(0, 8).map((fila) => ({ codigo: fila.barrio, etiqueta: fila.barrio, n: fila.n, saldo: fila.saldo }));
   if (filtros.barrio && !barriosStat.some((fila) => fila.codigo === filtros.barrio)) barriosStat.push({ codigo: filtros.barrio, etiqueta: filtros.barrio, n: 0, saldo: 0 });
-  const columnas = 5 + (verSaldo ? 1 : 0);
+  const columnas = 6 + (verSaldo ? 1 : 0);
   const etiquetaRango = RANGOS.find((item) => item.codigo === filtros.rango)?.etiqueta;
   const etiquetaFuente = FUENTES.find((item) => item.codigo === filtros.fuente)?.corta;
 
@@ -421,29 +460,51 @@ export default function SolaresBaldios({ api, config, notify, onOpenDocumento })
 
     {error ? <p className="cl-alert" role="alert">{error}</p> : null}
 
-    <dl className={`ent-sol-cifras${datos ? "" : " is-cargando"}`} aria-busy={!datos}>
-      <div>
-        <dt>Solares</dt>
-        <dd className="ent-sol-cifra"><Cifra valor={resumen.total} /></dd>
-        <dd>{plural(resumen.confirmados, "confirmado", "confirmados")} · <span className={resumen.por_revisar ? "is-ocre" : ""}>{formatNumber(resumen.por_revisar)} por revisar</span></dd>
+    <div className={`ent-sol-panorama${datos ? "" : " is-cargando"}${verSaldo ? "" : " sin-saldo"}`} aria-busy={!datos} role="group" aria-label="Situación de los solares">
+      <div className="ent-sol-celda">
+        <span className="ent-sol-rotulo">Solares</span>
+        <strong className="ent-sol-cifra"><Cifra valor={panorama.total} /></strong>
+        <span>{plural(panorama.confirmados, "confirmado", "confirmados")}</span>
+        {panorama.por_revisar ? <button type="button" className="ent-sol-ir is-ocre" onClick={() => { setFiltros({ situacion: "", inspeccion: "" }); setPestana("por_revisar"); }}>Revisar {formatNumber(panorama.por_revisar)}<Icon name="arrowRight" /></button> : null}
       </div>
-      {verSaldo ? <div className="is-ancha">
-        <dt>Deuda de estos predios</dt>
-        <dd className="ent-sol-cifra"><Cifra valor={resumen.saldo} formato={formatLempiras} /></dd>
-        <dd>{formatLempiras(resumen.capital)} capital + <span className="is-mora">{formatLempiras(resumen.mora)} mora</span></dd>
-        <dd className="ent-sol-cm" aria-hidden="true"><i style={{ "--escala": resumen.saldo > 0 ? resumen.capital / resumen.saldo : 0 }} /></dd>
+      <div className="ent-sol-celda is-servicios">
+        <span className="ent-sol-rotulo">Servicios activos donde no hay casa</span>
+        <div>
+          {SERVICIOS.map(([clave, etiqueta, icono]) => <button key={clave} type="button" className={`ent-sol-servicio is-${clave}`} aria-pressed={filtros.situacion === clave} disabled={!panorama.por_servicio[clave] && filtros.situacion !== clave} onClick={() => elegirSituacion(clave)}>
+            <Icon name={icono} />
+            <strong><Cifra valor={panorama.por_servicio[clave]} /></strong>
+            <span>{etiqueta}</span>
+          </button>)}
+        </div>
+      </div>
+      {verSaldo ? <button type="button" className="ent-sol-celda is-deuda" aria-pressed={filtros.situacion === "con_deuda"} disabled={!panorama.con_saldo && filtros.situacion !== "con_deuda"} onClick={() => elegirSituacion("con_deuda")}>
+        <span className="ent-sol-rotulo">Deuda acumulada</span>
+        <strong className="ent-sol-cifra"><Cifra valor={panorama.saldo} formato={formatLempiras} /></strong>
+        <span className="ent-sol-cm" aria-hidden="true"><i style={{ "--escala": panorama.saldo > 0 ? panorama.capital / panorama.saldo : 0 }} /></span>
+        <span><span className="is-mora">{formatLempiras(panorama.mora)}</span> es mora</span>
+        <span className="ent-sol-ir">Ver los {formatNumber(panorama.con_saldo)} que deben<Icon name="arrowRight" /></span>
+      </button> : null}
+      <button type="button" className="ent-sol-celda" aria-pressed={filtros.situacion === "sin_cuenta"} disabled={!panorama.sin_padron && filtros.situacion !== "sin_cuenta"} onClick={() => elegirSituacion("sin_cuenta")}>
+        <span className="ent-sol-rotulo">Sin cuenta en el padrón</span>
+        <strong className="ent-sol-cifra"><Cifra valor={panorama.sin_padron} /></strong>
+        <span>No se les factura</span>
+        <span className="ent-sol-ir">Ver cuáles<Icon name="arrowRight" /></span>
+      </button>
+    </div>
+
+    {situacion ? <div className="ent-sol-guia" role="status" key={situacion.codigo}>
+      <div>
+        <strong>{plural(deSituacion.total, "solar", "solares")} {situacion.titulo}{verSaldo && situacion.codigo !== "sin_cuenta" ? ` · deben ${formatLempiras(deSituacion.saldo)}` : ""}</strong>
+        <p>{situacion.guia}</p>
+      </div>
+      {situacion.inspeccionar ? <div className="ent-sol-avance" role="group" aria-label="Inspección">
+        {[["", "Todos", deSituacion.total], ["sin", "Sin inspección", deSituacion.total - deSituacion.con_inspeccion], ["con", "Con inspección", deSituacion.con_inspeccion]].map(([codigo, texto, n]) => <button key={codigo} type="button" aria-pressed={filtros.inspeccion === codigo} onClick={() => setFiltros({ inspeccion: codigo })}>{texto} <b>{formatNumber(n)}</b></button>)}
       </div> : null}
-      <div>
-        <dt>Con agua activa</dt>
-        <dd className={`ent-sol-cifra${resumen.con_agua ? " is-ocre" : ""}`}><Cifra valor={resumen.con_agua} /></dd>
-        <dd>se factura agua a un predio sin casa</dd>
+      <div className="ent-sol-guia-acc">
+        <button type="button" className="cl-secondary" onClick={() => setElegidos((previo) => new Set([...previo, ...visibles.map((solar) => solar.llave)]))} disabled={!visibles.length || enDescartados}>{visibles.length === 1 ? "Elegir este" : `Elegir estos ${formatNumber(visibles.length)}`}</button>
+        <button type="button" className="cl-quiet" onClick={() => elegirSituacion(situacion.codigo)}>Ver todos los solares</button>
       </div>
-      <div>
-        <dt>Fuera del padrón</dt>
-        <dd className="ent-sol-cifra"><Cifra valor={resumen.sin_padron} /></dd>
-        <dd>no tienen cuenta</dd>
-      </div>
-    </dl>
+    </div> : null}
 
     <div className="ent-sol-bandeja">
       <div className="ent-sol-pestanas" role="tablist" aria-label="Listas de solares">
@@ -531,8 +592,9 @@ export default function SolaresBaldios({ api, config, notify, onOpenDocumento })
             <th>Solar</th>
             <th>Por qué se toma como baldío</th>
             <th>Últimos 6 ciclos</th>
+            <th>Servicios</th>
             {verSaldo ? <th className="is-num">Deuda</th> : null}
-            <th className="ent-sol-acc-th">{puedeEditar ? "Decisión" : <span className="sr-only">Detalle</span>}</th>
+            <th className="ent-sol-acc-th">{modoInspeccion ? "Inspección" : puedeEditar ? "Decisión" : <span className="sr-only">Detalle</span>}</th>
           </tr></thead>
           <tbody>
             {pag.items.map((solar, indice) => {
@@ -555,13 +617,19 @@ export default function SolaresBaldios({ api, config, notify, onOpenDocumento })
                     {motivo.cita ? <small title={motivo.cita}>{motivo.cita}</small> : null}
                   </td>
                   <td className="ent-sol-ciclos"><Franja franja={solar.franja} /></td>
+                  <td className="ent-sol-servicios"><Servicios solar={solar} foco={filtros.situacion} /></td>
                   {verSaldo ? <td className="ent-sol-deuda">{solar.cuentas.length ? <>{formatLempiras(solar.saldo?.total)}{Number(solar.saldo?.mora) > 0 ? <small>mora {formatLempiras(solar.saldo?.mora)}</small> : null}</> : <span className="ent-sol-sin-dato">Sin cuenta</span>}</td> : null}
                   <td className="ent-sol-acc">
                     {decision ? <span className="ent-sol-decidido" role="status">
                       <Icon name={retenido.accion === "si" ? "checkCircle" : "close"} /><span>{decision.texto}</span>
                       <button type="button" className="ent-sol-enlace" onClick={() => deshacer(solar.llave)} disabled={ocupado === solar.llave}>{ocupado === solar.llave ? "Deshaciendo…" : "Deshacer"}</button>
                     </span> : <>
-                      {puedeEditar && solar.certeza === "por_revisar" ? <>
+                      {modoInspeccion ? (solar.inspeccion ? <span className="ent-sol-insp" title={solar.inspeccion.hallazgo || undefined}>
+                        <b className={solar.inspeccion.abierta ? "is-abierta" : ""}>{solar.inspeccion.abierta ? ESTADO_INSPECCION[solar.inspeccion.estado] || "Abierta" : `Verificada ${formatDate(solar.inspeccion.fecha)}`}</b>
+                        <small>{[solar.inspeccion.numero, solar.inspeccion.abierta ? solar.inspeccion.tecnico : solar.inspeccion.hallazgo].filter(Boolean).join(" · ")}</small>
+                      </span> : puedeInspeccionar(solar)
+                        ? <button type="button" className="ent-sol-btn" onClick={() => inspeccionar(solar)} tabIndex={-1}><Icon name="clipboard" />Mandar a inspección</button>
+                        : <span className="ent-sol-sin-dato">Sin inspección</span>) : puedeEditar && solar.certeza === "por_revisar" ? <>
                         <button type="button" className="ent-sol-btn is-si" onClick={() => decidir(solar, "si")} disabled={Boolean(ocupado)} tabIndex={-1}>{ocupado === solar.llave ? "Guardando…" : "Sí es solar"}</button>
                         <button type="button" className="ent-sol-btn" onClick={() => decidir(solar, "no")} disabled={Boolean(ocupado)} tabIndex={-1}>No es solar</button>
                       </> : puedeEditar ? (solar.manual && solar.detectado_por.length === 1
@@ -594,6 +662,7 @@ export default function SolaresBaldios({ api, config, notify, onOpenDocumento })
                       <section>
                         <dl>
                           <div><dt>Servicios</dt><dd className={solar.servicios?.agua ? "is-ocre" : ""}>{serviciosTexto(solar)}</dd></div>
+                          {solar.inspeccion ? <div><dt>Inspección</dt><dd>{solar.inspeccion.numero} · {ESTADO_INSPECCION[solar.inspeccion.estado] || solar.inspeccion.estado} · {formatDate(solar.inspeccion.fecha)}{solar.inspeccion.hallazgo ? <small>«{solar.inspeccion.hallazgo}»</small> : null}</dd></div> : null}
                           {verSaldo && solar.cuentas.length ? <div><dt>Deuda hoy</dt><dd>{formatLempiras(solar.saldo?.capital)} capital + <span className="is-mora">{formatLempiras(solar.saldo?.mora)} mora</span></dd></div> : null}
                           <div><dt>Responsable</dt><dd>{solar.tecnicos?.join(", ") || "—"}</dd></div>
                           {solar.cuentas.length > 1 ? <div><dt>Cuentas</dt><dd>{solar.cuentas.map((cuenta) => cuenta.abonado).join(", ")}</dd></div> : null}
@@ -601,6 +670,11 @@ export default function SolaresBaldios({ api, config, notify, onOpenDocumento })
                           {solar.campo[0]?.latitude != null ? <div><dt>Ubicación</dt><dd className="ent-sol-coords">{solar.campo[0].latitude.toFixed(6)}, {solar.campo[0].longitude.toFixed(6)}</dd></div> : null}
                         </dl>
                         <div className="ent-sol-det-acc">
+                          {modoInspeccion && puedeEditar && solar.certeza === "por_revisar" ? <>
+                            <button type="button" className="ent-sol-btn is-si" onClick={() => decidir(solar, "si")} disabled={Boolean(ocupado)}>Sí es solar</button>
+                            <button type="button" className="ent-sol-btn" onClick={() => decidir(solar, "no")} disabled={Boolean(ocupado)}>No es solar</button>
+                          </> : null}
+                          {puedeInspeccionar(solar) && !solar.inspeccion?.abierta && (!modoInspeccion || solar.inspeccion) ? <button type="button" className="cl-secondary" onClick={() => inspeccionar(solar)}><Icon name="clipboard" />{solar.inspeccion ? "Inspeccionar otra vez" : "Mandar a inspección"}</button> : null}
                           <button type="button" className="cl-secondary" onClick={() => ficha(solar, "imprimir")} disabled={Boolean(preparando) || Boolean(hoja)}><Icon name="print" />{preparando === `imprimir-${solar.llave}` ? "Preparando…" : "Imprimir ficha"}</button>
                           <button type="button" className="cl-secondary" onClick={() => ficha(solar, "pdf")} disabled={Boolean(preparando)}><Icon name="download" />{preparando === `pdf-${solar.llave}` ? "Preparando…" : "PDF"}</button>
                         </div>

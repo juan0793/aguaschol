@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { filtrarSolares, motivoFila, ordenarSolares, resumenFranja, sabemosDe, serviciosTexto, tituloCiclo, totalesSolares } from "./solares.js";
+import { cumpleSituacion, datosInspeccion, filtrarSolares, motivoFila, ordenarSolares, resumenFranja, sabemosDe, serviciosTexto, tituloCiclo, totalesSolares } from "./solares.js";
 
 const solares = [
   { llave: "25110803", clave: "25-11-08-03", abonado: "4314", nombre: "María López", barrio: "Barrio El Centro", certeza: "confirmado", detectado_por: ["motivo"], cuentas: [{ abonado: "4314" }], servicios: { agua: 1 }, saldo: { capital: 100, mora: 50, total: 150 }, veces_sin_entregar: 2, ultima_vez: "2026-11-02", tecnicos: ["Karen"], entregas: [{ detecta: "motivo", fecha: "2026-11-02", tecnico: "Karen", observacion: "solar con monte" }, { detecta: "", fecha: "2026-10-01" }], campo: [] },
@@ -62,4 +62,27 @@ test("la franja se resume y cada ciclo tiene su título", () => {
   assert.equal(resumenFranja(franja).texto, "1 de 2 ciclos sin entregar");
   assert.equal(resumenFranja([]).texto, "Sin historial de entregas");
   assert.equal(tituloCiclo(franja[0]), "oct 2026 · Sin entregar · anotada como solar · Técnica");
+});
+
+test("cada cifra de arriba es un filtro con el mismo conteo", () => {
+  const totales = totalesSolares(solares);
+  assert.equal(filtrarSolares(solares, { situacion: "agua" }).length, totales.por_servicio.agua);
+  assert.equal(filtrarSolares(solares, { situacion: "con_deuda" }).length, totales.con_saldo);
+  assert.equal(filtrarSolares(solares, { situacion: "sin_cuenta" }).length, totales.sin_padron);
+  assert.equal(totales.por_servicio.barrido, 0);
+  assert.equal(cumpleSituacion(solares[0], ""), true);
+});
+
+test("el filtro de inspección separa lo que ya se mandó a verificar", () => {
+  const lista = [{ ...solares[0], inspeccion: { numero: "INS-1", abierta: true } }, solares[2]];
+  assert.deepEqual(filtrarSolares(lista, { inspeccion: "con" }).map((s) => s.llave), ["25110803"]);
+  assert.deepEqual(filtrarSolares(lista, { inspeccion: "sin" }).map((s) => s.llave), ["18210401"]);
+  assert.equal(totalesSolares(lista).con_inspeccion, 1);
+});
+
+test("la inspección se abre con la cuenta que tiene el servicio", () => {
+  const datos = datosInspeccion({ clave: "25-11-08-03", servicios: { agua: 1 }, cuentas: [{ abonado: "10", servicios: { agua: 0 } }, { abonado: "20", servicios: { agua: 1 } }] });
+  assert.equal(datos.clave_catastral, "25-11-08-03");
+  assert.equal(datos.abonado, "20");
+  assert.match(datos.trabajo_solicitado, /servicio activo de agua\./);
 });

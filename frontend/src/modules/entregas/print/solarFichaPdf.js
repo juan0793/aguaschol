@@ -263,7 +263,7 @@ export const descargarElegidosPdf = async (hoja) => {
       return [
         String(indice + 1),
         etiquetaSolar(solar),
-        limpio([descripcion.nombre, descripcion.cuenta, descripcion.observacion].filter(Boolean).join("\n")),
+        limpio([descripcion.nombre, descripcion.cuenta, solar.cuentas.length ? `Servicios: ${serviciosTexto(solar)}` : "", descripcion.observacion].filter(Boolean).join("\n")),
         limpio(barrioDe(solar)),
         limpio(`${tomadoCorto(solar) || "-"}${solar.certeza === "por_revisar" ? "\nPor revisar" : ""}`),
         ...(verSaldo ? [solar.cuentas.length ? limpio(`${formatLempiras(solar.saldo?.total)}\nmora ${formatLempiras(solar.saldo?.mora)}`) : "-"] : [])
