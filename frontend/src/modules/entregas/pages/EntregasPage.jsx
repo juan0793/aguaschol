@@ -323,6 +323,12 @@ export default function EntregasPage({ apiFetch, session, showAlert, navigate })
 
   const cerrarAviso = useCallback(() => setLoteCerrado(null), []);
   const cerrarPlanDe = useCallback(() => setPlanDe(null), []);
+  // Desde "Mi día", #entregas/lotes?plan=1 abre de una vez el plan del técnico.
+  useEffect(() => {
+    if (!config || !/[?&]plan=1/.test(window.location.hash)) return;
+    window.history.replaceState(null, "", "#entregas/lotes");
+    if (config.permissions?.can_close_own_lote && config.personal_vinculado?.id) setPlanDe({ id: config.personal_vinculado.id });
+  }, [config]);
   const planGuardado = useCallback(() => {
     setPlanVersion((valor) => valor + 1);
     avance.reload();

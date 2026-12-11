@@ -5,9 +5,9 @@ const restore = () => { try { return JSON.parse(sessionStorage.getItem(STORAGE_K
 // La campana (aviso de asignación) abre el banco en "Mis asignaciones" aunque el
 // módulo todavía no esté montado: deja el filtro guardado y avisa con un evento.
 export const BANCO_MIS_ASIGNACIONES = "aguas:banco-mis-asignaciones";
-export const abrirMisAsignaciones = () => {
-  try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ ...restore(), asignado: "mine", estado: "pendiente", dictamen: "", barrio: "", query: "", page: 1 })); } catch { /* sin almacenamiento */ }
-  dispatchEvent(new CustomEvent(BANCO_MIS_ASIGNACIONES));
+export const abrirMisAsignaciones = ({ barrio = "" } = {}) => {
+  try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ ...restore(), asignado: "mine", estado: "pendiente", dictamen: "", barrio, query: "", page: 1 })); } catch { /* sin almacenamiento */ }
+  dispatchEvent(new CustomEvent(BANCO_MIS_ASIGNACIONES, { detail: { barrio } }));
 };
 
 // fijo: el técnico siempre ve "mine"; un filtro guardado de antes no lo cambia.
@@ -46,7 +46,7 @@ export const useBanco = (api, active = true, { defaultAsignado = "", fijo = fals
   useEffect(() => { const timer = setTimeout(load, 180); return () => clearTimeout(timer); }, [load]);
   useEffect(() => { sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ query, dictamen, estado, barrio, asignado, page })); }, [asignado, barrio, dictamen, estado, page, query]);
   useEffect(() => {
-    const abrir = () => { setAsignado("mine"); setEstado("pendiente"); setDictamen(""); setBarrio(""); setQuery(""); setPage(1); };
+    const abrir = (event) => { setAsignado("mine"); setEstado("pendiente"); setDictamen(""); setBarrio(event.detail?.barrio || ""); setQuery(""); setPage(1); };
     addEventListener(BANCO_MIS_ASIGNACIONES, abrir);
     return () => removeEventListener(BANCO_MIS_ASIGNACIONES, abrir);
   }, []);

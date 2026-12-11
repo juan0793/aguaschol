@@ -61,6 +61,8 @@ export const InspeccionesPage = lazyWithRetry(() => import("../modules/inspeccio
 
 export const EntregasPage = lazyWithRetry(() => import("../modules/entregas/pages/EntregasPage"));
 
+export const MiDiaWorkspace = lazyWithRetry(() => import("../modules/midia/MiDiaWorkspace"));
+
 export const ReclamosWorkspace = lazyWithRetry(() => import("../modules/reclamos/ReclamosWorkspace"));
 
 export const NotesPage = lazyWithRetry(() => import("../modules/notes/pages/NotesPage"));
@@ -73,6 +75,7 @@ export const MODULE_LOADERS = {
   notes: () => import("../modules/notes/pages/NotesPage"),
   inspecciones: () => import("../modules/inspecciones/pages/InspeccionesPage"),
   entregas: () => import("../modules/entregas/pages/EntregasPage"),
+  midia: () => import("../modules/midia/MiDiaWorkspace"),
   reclamos: () => import("../modules/reclamos/ReclamosWorkspace"),
   records: () => import("../modules/clandestinos/pages/ClandestinosPage"),
   importacion: () => import("../components/ImportacionWorkspace"),

@@ -1,4 +1,5 @@
-import { canOpenWorkspace } from "./utils/roleAccess.js";
+import { ROLES_CAMPO, canOpenWorkspace } from "./utils/roleAccess.js";
+import { abrirMisAsignaciones } from "./modules/clandestinos/hooks/useBanco";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "@blossom-carousel/core/style.css";
 import { Toaster } from "sonner";
@@ -13,6 +14,7 @@ import {
   AUTH_STORAGE_KEY,
   DRAFT_STORAGE_KEY,
   DRAFT_SAVED_AT_STORAGE_KEY,
+  MI_DIA_STORAGE_KEY,
   SIDEBAR_COLLAPSED_STORAGE_KEY,
 } from "./constants/storageKeys";
 import {
@@ -51,6 +53,7 @@ import {
   ClandestinosPage,
   InspeccionesPage,
   EntregasPage,
+  MiDiaWorkspace,
   ReclamosWorkspace,
   NotesPage,
   prefetchModule
@@ -167,6 +170,22 @@ function App() {
     showMobileModuleMenu,
     closeMobileModuleMenu
   } = appShellState;
+  // De "Mi día" a la pantalla que toca, ya con el reclamo, lote, inspección o barrio abierto.
+  const irDesdeMiDia = (destino) => {
+    const conHash = (hash, view) => { window.location.hash = hash; setWorkspaceView(view); };
+    if (destino.tipo === "reclamo") return navigateWithFocus("reclamos", { reclamoId: destino.id });
+    if (destino.tipo === "reclamos") return setWorkspaceView("reclamos");
+    if (destino.tipo === "lote") return conHash(`entregas/lotes?lote=${Number(destino.id)}`, "entregas");
+    if (destino.tipo === "plan") return conHash("entregas/lotes?plan=1", "entregas");
+    if (destino.tipo === "entregas") return conHash("entregas/lotes", "entregas");
+    if (destino.tipo === "inspeccion") return conHash(`inspecciones/resumen?inspeccion=${Number(destino.id)}`, "inspecciones");
+    if (destino.tipo === "inspecciones") return conHash("inspecciones/resumen", "inspecciones");
+    if (destino.tipo === "banco") {
+      abrirMisAsignaciones({ barrio: destino.barrio === "Sin barrio" ? "" : destino.barrio });
+      return conHash("clandestinos/banco", "records");
+    }
+    return setWorkspaceView(destino.vista);
+  };
   const navigateWithFocus = (view, focus) => { setCrossModuleFocus(focus ? { view, requestId: Date.now(), ...focus } : null); setWorkspaceView(view); };
   // Abre el registro de un evento de la actividad del equipo (campana o pantalla).
   const abrirActividadEquipo = (activity) => {
@@ -315,6 +334,8 @@ function App() {
     window.localStorage.removeItem(AUTH_STORAGE_KEY);
     window.localStorage.removeItem(DRAFT_STORAGE_KEY);
     window.localStorage.removeItem(DRAFT_SAVED_AT_STORAGE_KEY);
+    window.localStorage.removeItem(MI_DIA_STORAGE_KEY);
+    window.sessionStorage.removeItem(MI_DIA_STORAGE_KEY);
     setSession(null);
     setSessionVerified(true);
     setLoginForm({ username: "", password: "" });
@@ -949,10 +970,22 @@ function App() {
       <Suspense fallback={<ModuleSkeleton title="Control de entregas" />}>
         <EntregasPage apiFetch={apiFetch} session={session} showAlert={showAlert} navigate={navigateWithFocus} />
       </Suspense>
+      ) : workspaceView === "midia" && ROLES_CAMPO.includes(session?.user?.role) ? (
+      <main className="midia-layout">
+        <Suspense fallback={<ModuleSkeleton title="tu día" toolbar={false} rows={5} />}>
+          <MiDiaWorkspace apiFetch={apiFetch} session={session} onIr={irDesdeMiDia} />
+        </Suspense>
+      </main>
       ) : workspaceView === "reclamos" && !isTransport ? (
       <main className="reclamos-layout">
         <Suspense fallback={<ModuleSkeleton title="los reclamos de entrega" toolbar={false} rows={6} />}>
-          <ReclamosWorkspace apiFetch={apiFetch} session={session} showAlert={showAlert} />
+          <ReclamosWorkspace
+            apiFetch={apiFetch}
+            session={session}
+            showAlert={showAlert}
+            focusRequest={crossModuleFocus?.view === "reclamos" ? crossModuleFocus : null}
+            onFocusConsumed={() => setCrossModuleFocus(null)}
+          />
         </Suspense>
       </main>
       ) : workspaceView === "notes" && isAdmin ? (

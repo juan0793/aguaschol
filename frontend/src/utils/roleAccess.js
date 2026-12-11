@@ -13,4 +13,6 @@ export const MANAGER_NAVIGATION = [
   { key: "fallas", label: "Fallas del equipo", icon: "fallas", helper: "Lo que no se pudo guardar" }
 ];
 
-export const canOpenWorkspace = (role, view) => role !== "gerente" || view === "dashboard" || MANAGER_NAVIGATION.some((item) => item.key === view);
+// "Mi día" es la portada del equipo de campo; administración y Gerencia tienen su tablero.
+export const ROLES_CAMPO = ["operator", "validadora_campo"];
+export const canOpenWorkspace = (role, view) => view === "midia" ? ROLES_CAMPO.includes(role) : role !== "gerente" || view === "dashboard" || MANAGER_NAVIGATION.some((item) => item.key === view);

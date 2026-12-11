@@ -277,6 +277,7 @@ export function useAppNavigation({
             { key: "notes", label: "Apuntes", icon: "notes", group: "administracion", helper: "Notas internas" }
           ]
         : [
+            { key: "midia", label: "Mi día", icon: "home", group: "principal", helper: "Todo lo que tienes pendiente" },
             { key: "reclamos", label: "Reclamos de entrega", icon: "reclamos", group: "principal", helper: "Facturas que no llegaron" },
             { key: "profile", label: "Mi perfil", icon: "users", group: "principal", helper: "Estadisticas y mensajes" },
             { key: "inspecciones", label: "Inspecciones", icon: "activity", group: "operacion", helper: "Asignación y seguimiento" },
@@ -307,7 +308,7 @@ export function useAppNavigation({
     ]
   );
   const mobilePrimaryModuleKeys = useMemo(
-    () => ["reclamos", "inspecciones", "records", "lookup", "map"],
+    () => ["midia", "reclamos", "inspecciones", "records", "lookup", "map"],
     []
   );
   const primaryModuleNavigationItems = useMemo(

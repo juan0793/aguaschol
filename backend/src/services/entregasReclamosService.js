@@ -15,6 +15,8 @@ import { emitProfileMessage } from "./profileRealtimeService.js";
 import { leerRepartoBarrios } from "./entregasRepartoService.js";
 import { codigoBarrioDeClave } from "./entregasRepartoRules.js";
 import { getCicloVigente } from "./entregasService.js";
+import { TECNICO_ROLES } from "./bancoClandestinosService.js";
+import { tecnicoObservado, personalDe } from "./tecnicoObservado.js";
 import { fail, toEntero, toIsoDate } from "./entregasRules.js";
 import {
   MAX_COINCIDENCIAS,
@@ -221,6 +223,18 @@ const mapReclamo = (fila) => ({
   created_at: iso(fila.created_at)
 });
 
+// Lo pendiente del técnico y lo que ya respondió en el ciclo.
+export const contarMios = async (personalId, desde) => {
+  if (!personalId) return { pendientes: 0, respondidos: 0 };
+  const inicio = new Date(`${desde}T06:00:00Z`); // medianoche de Honduras
+  const [[fila]] = await getPool().query(
+    `SELECT SUM(estado = 'SIN_RESPUESTA') AS pendientes, SUM(COALESCE(respuesta, '') <> '') AS respondidos
+     FROM entrega_reclamos WHERE responsable_id = ? AND (estado = 'SIN_RESPUESTA' OR created_at >= ? OR respondido_en >= ?)`,
+    [personalId, inicio, inicio]
+  );
+  return { pendientes: toEntero(fila?.pendientes), respondidos: toEntero(fila?.respondidos) };
+};
+
 export const listReclamos = async (query = {}, user) => {
   assertVer(user);
   const pagina = Math.max(toEntero(query.pagina), 1);
@@ -247,15 +261,21 @@ export const listReclamos = async (query = {}, user) => {
   const donde = filtros.length ? `WHERE ${filtros.join(" AND ")}` : "";
   const pool = getPool();
   const desde = await inicioDelCiclo();
+  // Al equipo de campo se le marca lo suyo y le sale primero; la oficina y Gerencia ven el
+  // orden de siempre. En la vista previa, "lo suyo" es lo del técnico que se está mirando.
+  const enCampo = TECNICO_ROLES.includes(user?.role);
+  const observado = enCampo ? await tecnicoObservado(query, user) : null;
+  const propio = observado ? (await personalDe(observado.tecnico.id))?.id || 0 : 0;
   // Lo sin respuesta primero y, dentro, lo mas viejo arriba: es lo que mas espera.
   const [[filas], [[{ total }]], [estados], [porTecnico]] = await Promise.all([
     pool.query(
       `${SELECT_RECLAMO} ${donde}
        ORDER BY FIELD(reclamo.estado, 'SIN_RESPUESTA', 'RESPONDIDO', 'CERRADO'),
+         COALESCE(reclamo.responsable_id, 0) = ? DESC,
          CASE WHEN reclamo.estado = 'CERRADO' THEN 0 ELSE UNIX_TIMESTAMP(reclamo.created_at) END ASC,
          reclamo.cerrado_en DESC, reclamo.id DESC
        LIMIT ? OFFSET ?`,
-      [...params, POR_PAGINA, (pagina - 1) * POR_PAGINA]
+      [...params, propio || -1, POR_PAGINA, (pagina - 1) * POR_PAGINA]
     ),
     pool.query(`SELECT COUNT(*) AS total FROM entrega_reclamos AS reclamo ${donde}`, params),
     pool.query(
@@ -283,7 +303,9 @@ export const listReclamos = async (query = {}, user) => {
   }
   const porEstado = Object.fromEntries(estados.map((fila) => [fila.estado, fila]));
   return {
-    items: filas.map(mapReclamo),
+    items: filas.map((fila) => (enCampo ? { ...mapReclamo(fila), mio: Boolean(propio) && toEntero(fila.responsable_id) === propio } : mapReclamo(fila))),
+    // Los reclamos propios del técnico en el ciclo: el nivel de agua de su pantalla.
+    ...(enCampo ? { mios: await contarMios(propio, desde), tecnico: observado.tecnico } : {}),
     total: toEntero(total),
     pagina,
     por_pagina: POR_PAGINA,

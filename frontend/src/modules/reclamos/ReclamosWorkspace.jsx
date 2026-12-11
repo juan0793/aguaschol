@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../../components/Icon";
 import BuscarEntrega from "./BuscarEntrega";
+import ReclamosCampo from "./ReclamosCampo";
 import ReclamosImpresion from "./ReclamosImpresion";
+import { leerTecnicoVisto } from "../midia/miDiaMemoria";
 import {
   DIAS_ATRASO,
   ESTADOS,
@@ -20,19 +22,22 @@ import {
   origenTexto,
   periodoHn,
   plural,
-  textoLegible,
   tituloPeriodo
 } from "./reclamosFormato";
 import "./reclamos.css";
 
 const REFRESCO_MS = 60000;
 const FILTRO_INICIAL = { estado: "ABIERTOS", responsable: "", q: "", pagina: 1, agrupar: "dia" };
+// El técnico entra directo a lo que falta responder.
+const FILTRO_CAMPO = { ...FILTRO_INICIAL, estado: "SIN_RESPUESTA" };
 
-// Reclamos de entrega: pantalla de inicio de los técnicos. Todo el equipo ve todos los
-// reclamos; el técnico escribe qué pasó y la oficina los registra y los cierra.
-export default function ReclamosWorkspace({ apiFetch, session, showAlert }) {
+// Reclamos de entrega. Todo el equipo ve todos los reclamos; el técnico escribe qué pasó
+// (ReclamosCampo) y la oficina los registra y los cierra.
+export default function ReclamosWorkspace({ apiFetch, session, showAlert, focusRequest, onFocusConsumed }) {
   const user = session?.user;
-  const [filtros, setFiltros] = useState(FILTRO_INICIAL);
+  // La oficina se sabe por la sesión, para que el técnico nunca vea el tablero mientras carga.
+  const oficina = user?.role === "admin" && !user?.preview;
+  const [filtros, setFiltros] = useState(oficina ? FILTRO_INICIAL : FILTRO_CAMPO);
   const [busqueda, setBusqueda] = useState("");
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -52,6 +57,8 @@ export default function ReclamosWorkspace({ apiFetch, session, showAlert }) {
       if (filtros.responsable) params.set("responsable", filtros.responsable);
       if (filtros.q) params.set("q", filtros.q);
       if (filtros.estado === "CERRADO") params.set("agrupar", filtros.agrupar);
+      // En la vista previa, lo "suyo" es lo del técnico elegido en Mi día.
+      if (user?.preview && leerTecnicoVisto()) params.set("tecnico", leerTecnicoVisto());
       const cuerpo = await leerJson(await apiFetch(`/entregas/reclamos?${params}`), "No se pudieron cargar los reclamos.");
       if (numero !== pedido.current) return;
       setData(cuerpo);
@@ -61,7 +68,7 @@ export default function ReclamosWorkspace({ apiFetch, session, showAlert }) {
     } finally {
       if (numero === pedido.current) setCargando(false);
     }
-  }, [apiFetch, filtros]);
+  }, [apiFetch, filtros, user?.preview]);
 
   useEffect(() => { cargar(); }, [cargar]);
   // Los reclamos nuevos llegan solos mientras la pestaña está a la vista.
@@ -157,9 +164,6 @@ export default function ReclamosWorkspace({ apiFetch, session, showAlert }) {
 
   const permisos = data?.permisos || {};
   const resumen = data?.resumen || {};
-  // La oficina se sabe por la sesión, para que el técnico nunca vea el tablero mientras carga.
-  const oficina = user?.role === "admin" && !user?.preview;
-  const esTecnico = ["operator", "validadora_campo"].includes(user?.role);
   const antiguo = resumen.mas_antiguo_sin_respuesta;
   const diasAntiguo = antiguo ? diasDesde(antiguo) : 0;
   const enArchivo = filtros.estado === "CERRADO";
@@ -177,7 +181,7 @@ export default function ReclamosWorkspace({ apiFetch, session, showAlert }) {
   ];
 
   const filtroPersona = data?.por_tecnico?.find((fila) => String(fila.id ?? "sin") === filtros.responsable);
-  const titulosLista = { ABIERTOS: oficina ? "Reclamos abiertos" : "Reclamos activos", SIN_RESPUESTA: "Sin respuesta", RESPONDIDO: "Respondidos", CERRADO: "Archivo" };
+  const titulosLista = { ABIERTOS: "Reclamos abiertos", SIN_RESPUESTA: "Sin respuesta", RESPONDIDO: "Respondidos", CERRADO: "Archivo" };
   const total = data?.total || 0;
   const desde = total ? (filtros.pagina - 1) * (data?.por_pagina || 30) + 1 : 0;
   const hasta = Math.min(filtros.pagina * (data?.por_pagina || 30), total);
@@ -187,8 +191,6 @@ export default function ReclamosWorkspace({ apiFetch, session, showAlert }) {
     reclamo={reclamo}
     userId={user?.id}
     permisos={permisos}
-    esTecnico={esTecnico}
-    campo={!oficina}
     resaltado={resaltado === reclamo.id}
     elegido={seleccion.has(reclamo.id)}
     onElegir={() => alternar(reclamo)}
@@ -197,49 +199,77 @@ export default function ReclamosWorkspace({ apiFetch, session, showAlert }) {
   />);
   const sinElegirEnPagina = (data?.items || []).filter((item) => !seleccion.has(item.id));
 
-  return <section className={`rc${oficina ? "" : " is-campo"}`} aria-labelledby="rc-titulo" aria-busy={cargando}>
+  const paginas = total > (data?.por_pagina || 30) ? <nav className="rc-paginas" aria-label="Páginas">
+      <span>{desde}–{hasta} de {total}</span>
+      <button type="button" onClick={() => cambiar({ pagina: filtros.pagina - 1 })} disabled={filtros.pagina === 1} aria-label="Página anterior"><Icon name="arrowLeft" /></button>
+      <button type="button" onClick={() => cambiar({ pagina: filtros.pagina + 1 })} disabled={hasta >= total} aria-label="Página siguiente"><Icon name="arrowRight" /></button>
+    </nav> : null;
+  const portalImpresion = impresion?.ubicaciones ? createPortal(
+    <div className="rc-imp-portal">
+      <ReclamosImpresion reclamos={impresion.reclamos} ubicaciones={impresion.ubicaciones} sobrantes={impresion.sobrantes} onListo={fichaLista}
+        impresoEn={impresion.en} impresoPor={user?.full_name || user?.username || ""} />
+    </div>,
+    document.body
+  ) : null;
+
+  if (!oficina) return <>
+    <ReclamosCampo
+      apiFetch={apiFetch}
+      userId={user?.id}
+      vistaPrevia={Boolean(user?.preview)}
+      data={data}
+      error={error}
+      cargando={cargando}
+      filtros={filtros}
+      busqueda={busqueda}
+      onBuscar={setBusqueda}
+      onCambiar={cambiar}
+      onRecargar={() => cargar()}
+      onAccion={accion}
+      seleccion={seleccion}
+      onElegir={(reclamo) => (reclamo ? alternar(reclamo) : setSeleccion(new Map()))}
+      onImprimir={imprimir}
+      paginas={paginas}
+      focoId={focusRequest?.reclamoId || null}
+      onFocoUsado={onFocusConsumed}
+    />
+    {portalImpresion}
+  </>;
+
+  return <section className="rc" aria-labelledby="rc-titulo" aria-busy={cargando}>
     <header className="rc-head">
       <div>
         <h1 id="rc-titulo">Reclamos de entrega</h1>
-        <p>{oficina
-          ? "Escribe la clave o el abonado que reclama: el sistema dice qué técnico entregó ese barrio y el reclamo le llega a todo el equipo."
-          : "Facturas y notas de cobro que el abonado dice que no recibió. Revisa el reclamo y escribe qué pasó con esa entrega."}</p>
-        {!oficina && data ? <p className={`rc-pendientes is-${!resumen.sin_respuesta ? "verde" : diasAntiguo > DIAS_ATRASO ? "rojo" : "ocre"}`} role="status">
-          {resumen.sin_respuesta
-            ? <><strong>{resumen.sin_respuesta === 1 ? "1 reclamo espera" : `${resumen.sin_respuesta} reclamos esperan`} respuesta</strong><span>El más antiguo, {haceCuanto(antiguo)}</span></>
-            : <strong>Ningún reclamo espera respuesta</strong>}
-        </p> : null}
+        <p>Escribe la clave o el abonado que reclama: el sistema dice qué técnico entregó ese barrio y el reclamo le llega a todo el equipo.</p>
       </div>
       <button type="button" className="rc-icono-boton" onClick={() => cargar()} disabled={cargando} aria-label="Actualizar" title="Actualizar"><Icon name="refresh" /></button>
     </header>
 
-    {oficina ? <>
-      <div className="rc-franja" role="group" aria-label="Filtrar por estado">
-        {franja.map((celda) => {
-          const activa = filtros.estado === celda.clave;
-          return <button type="button" key={celda.clave} className={`is-${celda.tono}${activa ? " is-activo" : ""}`} aria-pressed={activa} onClick={() => cambiar({ estado: activa ? "ABIERTOS" : celda.clave })}>
-            <strong>{data ? celda.cifra ?? 0 : "—"}</strong>
-            <span>{celda.label}</span>
-            <small>{data ? celda.detalle : "Cargando…"}</small>
-          </button>;
-        })}
-      </div>
+    <div className="rc-franja" role="group" aria-label="Filtrar por estado">
+      {franja.map((celda) => {
+        const activa = filtros.estado === celda.clave;
+        return <button type="button" key={celda.clave} className={`is-${celda.tono}${activa ? " is-activo" : ""}`} aria-pressed={activa} onClick={() => cambiar({ estado: activa ? "ABIERTOS" : celda.clave })}>
+          <strong>{data ? celda.cifra ?? 0 : "—"}</strong>
+          <span>{celda.label}</span>
+          <small>{data ? celda.detalle : "Cargando…"}</small>
+        </button>;
+      })}
+    </div>
 
-      <BuscarEntrega
-        apiFetch={apiFetch}
-        puedeRegistrar={Boolean(permisos.registrar)}
-        motivos={data?.motivos || []}
-        onVerReclamo={verReclamo}
-        onRegistrado={(reclamo) => {
-          showAlert?.(`Reclamo #${reclamo.id} registrado${reclamo.responsable ? ` para ${reclamo.responsable.nombre}` : ""}.`);
-          setResaltado(reclamo.id);
-          setBusqueda("");
-          setFiltros(FILTRO_INICIAL);
-          cargar({ silencioso: true });
-        }}
-      />
-      <PorTecnico filas={data?.por_tecnico} activo={filtros.responsable} onElegir={(id) => cambiar({ responsable: filtros.responsable === id ? "" : id })} />
-    </> : null}
+    <BuscarEntrega
+      apiFetch={apiFetch}
+      puedeRegistrar={Boolean(permisos.registrar)}
+      motivos={data?.motivos || []}
+      onVerReclamo={verReclamo}
+      onRegistrado={(reclamo) => {
+        showAlert?.(`Reclamo #${reclamo.id} registrado${reclamo.responsable ? ` para ${reclamo.responsable.nombre}` : ""}.`);
+        setResaltado(reclamo.id);
+        setBusqueda("");
+        setFiltros(FILTRO_INICIAL);
+        cargar({ silencioso: true });
+      }}
+    />
+    <PorTecnico filas={data?.por_tecnico} activo={filtros.responsable} onElegir={(id) => cambiar({ responsable: filtros.responsable === id ? "" : id })} />
 
     <section className="rc-lista-zona" aria-labelledby="rc-lista-titulo">
       <div className="rc-lista-head">
@@ -257,12 +287,12 @@ export default function ReclamosWorkspace({ apiFetch, session, showAlert }) {
             <input value={busqueda} onChange={(event) => setBusqueda(event.target.value)} placeholder="Clave, abonado o barrio" />
           </label>
           <select value={filtros.estado} onChange={(event) => cambiar({ estado: event.target.value })} aria-label="Estado">
-            <option value="ABIERTOS">{oficina ? "Abiertos" : "Activos"}</option>
+            <option value="ABIERTOS">Abiertos</option>
             <option value="SIN_RESPUESTA">Sin respuesta</option>
             <option value="RESPONDIDO">Respondidos</option>
-            {oficina ? <option value="CERRADO">Archivados</option> : null}
+            <option value="CERRADO">Archivados</option>
           </select>
-          {oficina && (filtros.responsable || filtros.q || filtros.estado !== "ABIERTOS")
+          {filtros.responsable || filtros.q || filtros.estado !== "ABIERTOS"
             ? <button type="button" className="rc-enlace" onClick={() => { setBusqueda(""); setFiltros(FILTRO_INICIAL); }}>Quitar filtros</button> : null}
         </div>
       </div>
@@ -278,9 +308,7 @@ export default function ReclamosWorkspace({ apiFetch, session, showAlert }) {
           ? "Prueba con otra clave o quita los filtros."
           : enArchivo
             ? "Cuando archives un reclamo, se guarda aquí por día, mes y año."
-            : oficina
-              ? "Cuando un abonado reclame, busca su clave arriba y registra el reclamo."
-              : "Cuando la oficina registre un reclamo aparecerá aquí, con el técnico que entregó esa factura."}</span>
+            : "Cuando un abonado reclame, busca su clave arriba y registra el reclamo."}</span>
       </div> : null}
 
       {grupos?.length ? <div className="rc-archivo">
@@ -303,19 +331,9 @@ export default function ReclamosWorkspace({ apiFetch, session, showAlert }) {
         <button type="button" className="rc-boton is-primario" onClick={() => imprimir([...seleccion.values()])}><Icon name="print" />Imprimir {seleccion.size}</button>
       </div> : null}
 
-      {total > (data?.por_pagina || 30) ? <nav className="rc-paginas" aria-label="Páginas">
-        <span>{desde}–{hasta} de {total}</span>
-        <button type="button" onClick={() => cambiar({ pagina: filtros.pagina - 1 })} disabled={filtros.pagina === 1} aria-label="Página anterior"><Icon name="arrowLeft" /></button>
-        <button type="button" onClick={() => cambiar({ pagina: filtros.pagina + 1 })} disabled={hasta >= total} aria-label="Página siguiente"><Icon name="arrowRight" /></button>
-      </nav> : null}
+      {paginas}
     </section>
-    {impresion?.ubicaciones ? createPortal(
-      <div className="rc-imp-portal">
-        <ReclamosImpresion reclamos={impresion.reclamos} ubicaciones={impresion.ubicaciones} sobrantes={impresion.sobrantes} onListo={fichaLista}
-          impresoEn={impresion.en} impresoPor={user?.full_name || user?.username || ""} />
-      </div>,
-      document.body
-    ) : null}
+    {portalImpresion}
   </section>;
 }
 
@@ -367,13 +385,12 @@ function PorTecnico({ filas, activo, onElegir }) {
   </section>;
 }
 
-function ReclamoFila({ reclamo, userId, permisos, esTecnico, campo, resaltado, elegido, onElegir, onImprimir, onAccion }) {
+function ReclamoFila({ reclamo, userId, permisos, resaltado, elegido, onElegir, onImprimir, onAccion }) {
   const [editando, setEditando] = useState(false);
   const [texto, setTexto] = useState("");
   const [ocupado, setOcupado] = useState("");
   const [error, setError] = useState("");
   const [confirmarBorrar, setConfirmarBorrar] = useState(false);
-  const [verDetalle, setVerDetalle] = useState(false);
   const areaRef = useRef(null);
 
   const dias = diasDesde(reclamo.created_at);
@@ -412,41 +429,10 @@ function ReclamoFila({ reclamo, userId, permisos, esTecnico, campo, resaltado, e
   };
 
   const nombre = reclamo.abonado_nombre ? nombrePropio(reclamo.abonado_nombre) : "Sin nombre en el padrón";
-  const detalle = textoLegible(reclamo.detalle);
-  // En el teléfono del técnico el estado y la antigüedad van arriba, en palabras.
-  const estadoCampo = atrasado ? `Atrasado · ${dias} días sin respuesta` : estado.label;
   const clase = ["rc-fila", `is-${reclamo.estado.toLowerCase()}`, atrasado ? "is-atrasado" : "", resaltado ? "is-nuevo" : "", elegido ? "is-elegido" : ""].filter(Boolean).join(" ");
 
   return <li className={clase}>
-    {campo ? <div className="rc-tarjeta">
-      <div className="rc-tarjeta-estado">
-        <span className={`rc-chip is-${atrasado ? "rojo" : estado.tono}`}>{estadoCampo}</span>
-        <time dateTime={reclamo.created_at} title={`Registrado el ${fechaHora(reclamo.created_at)} por ${reclamo.created_by_nombre || "la oficina"}`}>Registrado {haceCuanto(reclamo.created_at)}</time>
-      </div>
-      <div className="rc-tarjeta-abonado">
-        <p className="rc-fila-nombre">{nombre}</p>
-        <p className="rc-fila-ident">
-          {reclamo.clave_catastral ? <span>{reclamo.clave_catastral}</span> : null}
-          {reclamo.numero_abonado ? <span>Abonado {reclamo.numero_abonado}</span> : null}
-          {reclamo.barrio_nombre ? <span>{reclamo.barrio_nombre}</span> : null}
-        </p>
-      </div>
-      <div className="rc-tarjeta-motivo">
-        <p className="rc-tarjeta-que"><strong>{reclamo.motivo_etiqueta}</strong> · {documentos(reclamo.cantidad, reclamo.tipo_documento)}</p>
-        {detalle ? <>
-          <p className={`rc-tarjeta-detalle${verDetalle ? " is-completo" : ""}`}>{detalle}</p>
-          {detalle.length > 120 ? <button type="button" className="rc-enlace rc-ver-mas" aria-expanded={verDetalle} onClick={() => setVerDetalle((valor) => !valor)}>{verDetalle ? "Ver menos" : "Ver todo"}</button> : null}
-        </> : null}
-      </div>
-      <div className="rc-tarjeta-tecnico">
-        <span className="rc-avatar is-chico" aria-hidden="true">{reclamo.responsable ? inicial(reclamo.responsable.nombre) : "?"}</span>
-        <p>
-          <span className="rc-tarjeta-rol">Responsable</span>
-          <strong>{reclamo.responsable?.nombre || "Sin técnico"}</strong>
-          <small>{origenTexto({ origen: reclamo.responsable_origen, lote: reclamo.lote })}</small>
-        </p>
-      </div>
-    </div> : <div className="rc-fila-principal">
+    <div className="rc-fila-principal">
       <div className="rc-fila-abonado">
         <p className="rc-fila-nombre">{nombre}</p>
         <p className="rc-fila-ident">
@@ -470,7 +456,7 @@ function ReclamoFila({ reclamo, userId, permisos, esTecnico, campo, resaltado, e
         <span className={`rc-estado is-${atrasado ? "rojo" : estado.tono}`}>{atrasado ? `Sin respuesta · ${dias} días` : estado.label}</span>
         <time dateTime={reclamo.created_at} title={`Registrado el ${fechaHora(reclamo.created_at)} por ${reclamo.created_by_nombre || "la oficina"}`}>Registrado {haceCuanto(reclamo.created_at)}</time>
       </div>
-    </div>}
+    </div>
 
     {reclamo.respuesta && !editando ? <div className="rc-respuesta">
       <p className="rc-respuesta-quien"><Icon name="send" />{reclamo.respondido_por_nombre || "El técnico"} respondió <time dateTime={reclamo.respondido_en} title={fechaHora(reclamo.respondido_en)}>{haceCuanto(reclamo.respondido_en)}</time></p>
@@ -508,7 +494,7 @@ function ReclamoFila({ reclamo, userId, permisos, esTecnico, campo, resaltado, e
           <Icon name="print" /><span className="rc-texto-imprimir">Imprimir</span>
         </button>
       </span>
-      {puedeResponder ? <button type="button" className={`rc-boton${reclamo.respuesta ? "" : esTecnico ? " is-primario" : ""}`} onClick={abrir}>
+      {puedeResponder ? <button type="button" className="rc-boton" onClick={abrir}>
         <Icon name={reclamo.respuesta ? "edit" : "send"} />{reclamo.respuesta ? "Cambiar respuesta" : borrador ? "Seguir respuesta" : "Responder"}
       </button> : null}
       {permisos.cerrar && reclamo.estado !== "CERRADO" ? <button type="button" className={`rc-boton${reclamo.estado === "RESPONDIDO" ? " is-primario" : ""}`} disabled={Boolean(ocupado)}

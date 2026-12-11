@@ -13,6 +13,7 @@ import LatticeLoader from "../../../components/micro/LatticeLoader";
 import "../styles/inspecciones.css";
 
 // La ruta vive en el hash: #inspecciones/resumen?estado=proceso&mes=2026-08
+// #inspecciones/resumen?inspeccion=12 abre además esa inspección (así llega "Mi día").
 const parseHash = () => {
   const match = location.hash.match(/^#inspecciones\/(\w+)(?:\?(.*))?/);
   const params = new URLSearchParams(match?.[2] || "");
@@ -21,7 +22,8 @@ const parseHash = () => {
   return {
     tab: match?.[1] || "resumen",
     filtro: BANDEJA_FILTROS.some((f) => f.key === estado) ? estado : "",
-    mes: /^\d{4}-\d{2}$/.test(mes) ? mes : ""
+    mes: /^\d{4}-\d{2}$/.test(mes) ? mes : "",
+    inspeccion: Number(params.get("inspeccion")) || null
   };
 };
 const tabFromHash = () => parseHash().tab;
@@ -39,7 +41,7 @@ export default function InspeccionesPage({ apiFetch, session, showAlert, focusRe
   const [tecnicos, setTecnicos] = useState([]);
   const [showNueva, setShowNueva] = useState(false);
   const [initialNueva, setInitialNueva] = useState(null);
-  const [selectedId, setSelectedId] = useState(null);
+  const [selectedId, setSelectedId] = useState(() => parseHash().inspeccion);
   const [statsRefreshToken, setStatsRefreshToken] = useState(0);
   const [filtro, setFiltro] = useState(() => parseHash().filtro);
   const [mes, setMes] = useState(() => parseHash().mes);
@@ -59,6 +61,7 @@ export default function InspeccionesPage({ apiFetch, session, showAlert, focusRe
     const change = () => {
       const route = parseHash();
       setTab(route.tab);
+      if (route.inspeccion) setSelectedId(route.inspeccion);
       if (route.tab === "resumen") {
         setFiltro(route.filtro);
         setMes(route.mes);
@@ -232,7 +235,11 @@ export default function InspeccionesPage({ apiFetch, session, showAlert, focusRe
           id={selectedId}
           tecnicosElegibles={tecnicos}
           notify={showAlert}
-          onClose={() => { setSelectedId(null); refreshAll(); }}
+          onClose={() => {
+            setSelectedId(null);
+            if (location.hash.includes("inspeccion=")) history.replaceState(null, "", `#inspecciones/${tab}`);
+            refreshAll();
+          }}
           onChanged={refreshAll}
         />
       ) : null}

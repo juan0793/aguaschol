@@ -111,3 +111,19 @@ export const textoLegible = (texto = "") => {
     .toLocaleLowerCase("es")
     .replace(/(^|[.!?¡¿]\s*)(\p{L})/gu, (_, borde, letra) => borde + letra.toLocaleUpperCase("es"));
 };
+
+// Respuestas de un toque para el técnico. Tocar una la escribe en el cuadro (se puede
+// completar); tocarla otra vez la quita.
+export const RESPUESTAS_RAPIDAS = [
+  "La entregué en la casa del abonado.",
+  "La dejé con un vecino.",
+  "Ya la volví a entregar.",
+  "No había nadie en la casa.",
+  "No encontré la dirección.",
+  "Paso a entregarla mañana."
+];
+export const sumarRespuesta = (texto = "", frase = "") => {
+  const actual = String(texto);
+  if (actual.includes(frase)) return actual.replace(frase, "").replace(/ {2,}/g, " ").trim();
+  return [actual.trim(), frase].filter(Boolean).join(" ");
+};

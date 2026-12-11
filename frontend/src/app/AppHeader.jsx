@@ -148,7 +148,7 @@ export default function AppHeader({ model }) {
           ))}
         </div>
         <div className="app-topbar-session">
-          {!isManager && !["dashboard", "entregas"].includes(workspaceView) ? <span className={`app-save-state ${isDirty ? "is-live" : ""}`}>
+          {!isManager && !["dashboard", "entregas", "midia", "reclamos"].includes(workspaceView) ? <span className={`app-save-state ${isDirty ? "is-live" : ""}`}>
             {["lookup", "padron"].includes(workspaceView)
               ? workspaceView === "padron"
                 ? uploadingPadron

@@ -8,8 +8,8 @@ import "./rolePreview.css";
 
 const ROLES = [
   ["gerente", "Gerente General", "Tablero de supervisión, cartera e informes."],
-  ["operator", "Técnico / Operador", "Empieza en Inspecciones, con permisos de operador."],
-  ["validadora_campo", "Validación de campo", "Empieza en Inspecciones, con permisos de validación."],
+  ["operator", "Técnico / Operador", "Empieza en Mi día, con permisos de operador."],
+  ["validadora_campo", "Validación de campo", "Empieza en Mi día, con permisos de validación."],
   ["transport", "Transporte", "Empieza en Transporte."]
 ];
 const roleName = (role) => ROLES.find(([key]) => key === role)?.[1] || role;

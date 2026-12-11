@@ -1,0 +1,42 @@
+/* Banda del técnico: depósito con agua y regla de nivel. El agua va de 8 % a 78 % del alto,
+   la misma escala de las rayas. --nivel (0–1) se mueve solo con transform. */
+.ba {
+  --ba-azul: #0a3157; --ba-agua: #1a68ad; --ba-fondo: #114b85; --ba-claro: #e3eefa;
+  --ba-curva: cubic-bezier(0.22, 1, 0.36, 1);
+  position: relative; overflow: hidden; color: #fff; background: linear-gradient(180deg, #072a50 0%, var(--ba-azul) 100%);
+}
+.ba ::selection { background: #fff; color: var(--ba-azul); }
+.ba-agua { position: absolute; inset: 0; }
+.ba-cuerpo { position: absolute; inset: 0; color: var(--ba-agua); background: currentColor; transform: translateY(calc(92% - var(--nivel) * 70%)); transition: transform 1.5s var(--ba-curva); }
+.ba-cuerpo.is-fondo { color: var(--ba-fondo); transform: translateY(calc(92% - var(--nivel) * 70% - 7px)); transition-duration: 1.9s; }
+.ba-cuerpo svg { position: absolute; bottom: calc(100% - 1px); left: 0; width: 200%; height: 20px; overflow: visible; fill: currentColor; animation: ba-ola 6s cubic-bezier(0.16, 0.6, 0.3, 1) 1 both; }
+/* El brillo de la superficie se apaga donde está el texto, para no tacharlo. */
+.is-brillo { -webkit-mask-image: linear-gradient(90deg, transparent 52%, #000 82%); mask-image: linear-gradient(90deg, transparent 52%, #000 82%); }
+.is-brillo .ba-cuerpo { background: none; }
+.is-brillo path { fill: none; stroke: #9fd0f7; stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.ba-cuerpo.is-fondo svg { animation-duration: 8s; animation-direction: reverse; }
+@keyframes ba-ola { from { transform: translateX(-50%); } to { transform: translateX(0); } }
+
+.ba-contenido { position: relative; padding: 26px 250px 26px 30px; }
+/* En ancho, la regla ya lo dice; la frase del nivel queda para el teléfono. */
+.ba .ba-nivel { display: none; color: var(--ba-claro); font-size: 13px; }
+
+.ba-regla { position: absolute; z-index: 1; top: 0; right: 0; bottom: 0; width: 96px; pointer-events: none; }
+.ba-regla i { position: absolute; right: 0; width: 13px; height: 2px; background: rgba(255, 255, 255, .5); }
+.ba-regla i.is-larga { width: 22px; background: #fff; }
+/* Con poca agua la cifra se queda dentro de la banda. */
+.ba-marca { position: absolute; inset: 0; transform: translateY(min(92% - var(--nivel) * 70%, 100% - 84px)); transition: transform 1.5s var(--ba-curva); }
+.ba-marca strong { position: absolute; right: 34px; top: 18px; font-size: 30px; font-weight: 700; line-height: 1; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ba-marca small { font-size: 16px; font-weight: 600; }
+.ba-marca em { display: block; margin-top: 4px; color: var(--ba-claro); font-size: 13px; font-style: normal; font-weight: 500; }
+
+@container tecnico (max-width: 640px) {
+  .ba-contenido { padding: 20px 46px 18px 18px; }
+  .ba .ba-nivel { display: block; font-size: 14px; }
+  .ba-marca { display: none; }
+  .is-brillo { -webkit-mask-image: linear-gradient(90deg, transparent 70%, #000 96%); mask-image: linear-gradient(90deg, transparent 70%, #000 96%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ba-cuerpo, .ba-marca { transition: none; }
+  .ba-cuerpo svg { animation: none; }
+}

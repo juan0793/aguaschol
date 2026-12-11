@@ -1,6 +1,7 @@
 // Banco de prueba del armazón (encabezado y menú lateral) con datos de mentira:
 // monta la App real con una sesión falsa y respuestas vacías, sin backend.
 // ?rol=admin|operator|validadora_campo|transport elige el perfil y ?vista= la pantalla.
+// ?rol=operator&vista=/mi-dia abre la portada del técnico (más parámetros en campoQa.js).
 import "../styles.css";
 import "../components/sidebar/sidebar.css";
 import "../styles/audit-console.css";
@@ -8,13 +9,14 @@ import { Component } from "react";
 import { API_URL } from "../config/api";
 import { AUTH_STORAGE_KEY } from "../constants/storageKeys";
 import { computeFechaLimite } from "../modules/clandestinos/avisoPlazo";
+import { responderCampo } from "./campoQa";
 import { responderUsuarios } from "./usuariosQa";
 
 const params = new URLSearchParams(window.location.search);
 const rol = params.get("rol") || "admin";
 // ?vista=/entregas abre esa pantalla: la App elige la vista por la ruta.
 if (params.get("vista")) window.history.replaceState(null, "", params.get("vista"));
-const usuario = { id: 1, username: "qa", full_name: "Usuario QA", email: "qa@local.test", role: rol, force_password_change: false };
+const usuario = { id: 1, username: "qa", full_name: "Usuario QA", email: "qa@local.test", role: rol, force_password_change: false, ...(params.get("previa") ? { preview: true } : {}) };
 window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ token: "qa-token", user: usuario }));
 
 // "Vacío universal": una lista vacía que además acepta cualquier campo (y el
@@ -188,6 +190,12 @@ window.fetch = (input, init) => {
   }
   if (params.get("banco") && /\/clandestinos\/banco(\?|$)/.test(url)) {
     return Promise.resolve(respuesta({ items: bancoQa, counts: { clandestino: 2, sin_determinar: 1, registrado: 0 }, estados: { pendiente: 3, enviado: 0, descartado: 2 }, total: bancoQa.length, page: 1, total_pages: 1, barrios: ["Barrio El Centro"], barrio_counts: [], asignaciones: [], sin_asignar: 3 }));
+  }
+  if (["operator", "validadora_campo"].includes(rol)) {
+    try {
+      const deCampo = responderCampo(url.slice(API_URL.length), init);
+      if (deCampo) return Promise.resolve(deCampo);
+    } catch (sinRed) { return Promise.reject(sinRed); }
   }
   if (params.get("entregas") && url.includes("/entregas/")) return Promise.resolve(respuesta(entregasQa(url, init)));
   // Las listas paginadas se copian con {...datos}: necesitan sus campos de verdad.

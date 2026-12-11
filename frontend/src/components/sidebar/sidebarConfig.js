@@ -1,4 +1,5 @@
 const itemLabels = {
+  midia: "Mi día",
   inspecciones: "Inspecciones",
   entregas: "Control de entregas",
   reclamos: "Reclamos de entrega",
@@ -19,6 +20,7 @@ const itemLabels = {
 };
 
 const routeViews = {
+  "/mi-dia": "midia",
   "/dashboard": "dashboard",
   "/tablero": "dashboard",
   "/operaciones": "executiveReport",
@@ -60,7 +62,7 @@ export const buildSidebarSections = (items = [], dashboardItem = null) => {
 
   return [
     { key: "dashboard", title: "Dashboard", helper: "Vista general", icon: "home", collapsible: true, items: [dashboardItem, ...take(["notes"])].filter(Boolean) },
-    { key: "operacion", title: "Operación", helper: "Procesos diarios", icon: "activity", collapsible: true, items: take(["reclamos", "inspecciones", "entregas", "records", "lookup"]) },
+    { key: "operacion", title: "Operación", helper: "Procesos diarios", icon: "activity", collapsible: true, items: take(["midia", "reclamos", "inspecciones", "entregas", "records", "lookup"]) },
     { key: "gestion", title: "Gestión", helper: "Datos y administración", icon: "records", collapsible: true, items: take(["requests", "barriosSinAguas", "barrioCodes", "padron", "importacion", "teamActivity", "fallas", "logs", "users"]) },
     { key: "territorio", title: "Territorio", helper: "Mapas y zonas", icon: "map", collapsible: true, items: take(["sigTerritorial", "map", "fieldValidation", "mapReports", "planos", "pozos"]) },
     { key: "sistema", title: "Sistema", helper: "Cuenta y configuración", icon: "settings", collapsible: true, items: take(["profile", "railwayUsage"]) }

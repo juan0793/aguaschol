@@ -5,7 +5,9 @@ export const READ_ROUTES = {
   "/api/clandestinos": /^\/(?:config|seguimiento|fichas(?:\/ritmo)?|reportes|history\/[^/]+\/\d+|banco(?:\/(?:listado|refs))?)\/?$/,
   "/api/inspecciones": /^\/(?:config|tecnicos|resumen|stats(?:\/tablero)?|\d+(?:\/(?:tecnicos|gps|historial|print-data|print-history))?)?\/?$/,
   "/api/entregas": /^\/(?:config|resumen|avance-mes|plan|prioridad|descartes|exclusiones|solares(?:\/ficha)?|personal|reparto(?:\/mapa)?|lotes(?:\/\d+)?|no-entregadas(?:\/\d+)?|reportes\/semanales(?:\/(?:preview|\d+))?)\/?$/,
-  "/api/entregas/reclamos": /^\/(?:buscar)?\/?$/,
+  "/api/entregas/reclamos": /^\/(?:buscar|ubicaciones)?\/?$/,
+  // Portada del técnico: entra aquí por la vista previa de perfil; a Gerencia la rechaza el servicio.
+  "/api/mi-dia": /^\/?$/,
   "/api/claves": /^\/(?:meta|alcaldia\/(?:meta|compare|search(?:\/[^/]+)?)|requests\/meta|services\/(?:report|accounts)|search(?:\/[^/]+)?)\/?$/,
   "/api/field-validation": /^\/(?:findings)?\/?$/,
   "/api/map-points": /^\/(?:diary-groups)?\/?$/,
