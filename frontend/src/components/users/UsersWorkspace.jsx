@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Icon } from "../Icon";
 import HoldButton from "../micro/HoldButton";
 import AccesosAdicionales from "./AccesosAdicionales";
+import TelegramConsultas from "./TelegramConsultas";
 import {
   Dialog,
   DialogContent,
@@ -14,6 +15,7 @@ function TelegramAccessPanel({ apiFetch, formatDateTime, showAlert }) {
   const [chats, setChats] = useState([]);
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState(null);
+  const [recarga, setRecarga] = useState(0);
   const [form, setForm] = useState({ chat_id: "", display_name: "" });
 
   const loadChats = async () => {
@@ -105,11 +107,13 @@ function TelegramAccessPanel({ apiFetch, formatDateTime, showAlert }) {
         <div className="telegram-access-stats">
           <span><strong>{counts.pending}</strong> Pendientes</span>
           <span className="is-allowed"><strong>{counts.allowed}</strong> Autorizados</span>
-          <button type="button" className="button-secondary" onClick={loadChats} disabled={loading}>
+          <button type="button" className="button-secondary" onClick={() => { loadChats(); setRecarga((valor) => valor + 1); }} disabled={loading}>
             <Icon name="refresh" />Actualizar
           </button>
         </div>
       </div>
+
+      <TelegramConsultas apiFetch={apiFetch} formatDateTime={formatDateTime} recarga={recarga} />
 
       <form className="telegram-add-form" onSubmit={addChat}>
         <label>

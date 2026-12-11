@@ -1,0 +1,115 @@
+/* Consultas al bot de Telegram: tabla persona × día dentro de Accesos de Telegram. */
+.tg-consultas {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.9rem;
+  border: 1px solid rgba(21, 118, 209, 0.12);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.tg-consultas-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.tg-consultas-head h3 { margin: 0; color: #123f66; font-size: 1rem; }
+.tg-consultas-head p { margin: 0.15rem 0 0; color: #486581; font-size: 0.88rem; }
+.tg-consultas-head p strong { color: #123f66; }
+
+.tg-consultas-periodo {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid #cfdeeb;
+  border-radius: 9px;
+}
+
+.tg-consultas-periodo button {
+  min-height: 40px;
+  margin: 0;
+  padding: 0 0.8rem;
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+  box-shadow: none;
+  color: #486581;
+  font-size: 0.82rem;
+  font-weight: 700;
+  transform: none;
+}
+
+.tg-consultas-periodo button + button { border-left: 1px solid #cfdeeb; }
+.tg-consultas-periodo button:hover { background: #f2f8fd; }
+.tg-consultas-periodo button[aria-pressed="true"] { background: #e3f0fc; color: #0f4fa8; }
+.tg-consultas-periodo button:focus-visible,
+.tg-consultas-marco:focus-visible { outline: 2px solid #1465d9; outline-offset: -2px; }
+
+.tg-consultas-marco { max-width: 100%; overflow-x: auto; }
+
+.tg-consultas table {
+  width: 100%;
+  margin: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.tg-consultas th,
+.tg-consultas td {
+  min-width: 46px;
+  padding: 0.5rem 0.4rem;
+  border: 0;
+  border-bottom: 1px solid #e6eef5;
+  background: #fff;
+  color: #183b5a;
+  font-weight: 600;
+  text-align: center;
+  text-transform: none;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.tg-consultas thead th { color: #5b748c; font-size: 0.76rem; line-height: 1.3; }
+.tg-consultas thead th span { display: block; }
+.tg-consultas thead th.is-hoy { color: #0f4fa8; font-weight: 800; }
+
+.tg-consultas .is-persona {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 190px;
+  max-width: 240px;
+  padding-left: 0.2rem;
+  text-align: left;
+}
+
+.tg-consultas tbody .is-persona span,
+.tg-consultas tbody .is-persona small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tg-consultas tbody .is-persona span { color: #123f66; font-weight: 700; }
+.tg-consultas tbody .is-persona small { color: #5b748c; font-size: 0.74rem; font-weight: 500; }
+.tg-consultas .is-total { color: #123f66; font-weight: 800; }
+.tg-consultas td.is-activo { background: color-mix(in srgb, #1576d1 var(--fuerza), #fff); color: #0b2f52; font-weight: 700; }
+.tg-consultas td.is-cero { color: #8496a8; font-weight: 500; }
+.tg-consultas tfoot th,
+.tg-consultas tfoot td { border-bottom: 0; color: #123f66; font-weight: 800; }
+
+.tg-consultas-nota,
+.tg-consultas-aviso { margin: 0; color: #5b748c; font-size: 0.8rem; }
+.tg-consultas-aviso.is-error { color: #9f1d2f; }
+
+@media (max-width: 760px) {
+  .tg-consultas-periodo { width: 100%; }
+  .tg-consultas-periodo button { flex: 1; min-height: 44px; }
+  .tg-consultas .is-persona { min-width: 132px; max-width: 132px; }
+  .tg-consultas tbody .is-persona small { white-space: normal; }
+}

@@ -7,6 +7,15 @@ import {
   listTelegramChats,
   updateTelegramChatStatus
 } from "../services/telegramChatService.js";
+import { consultasTelegram } from "../services/telegramConsultasService.js";
+
+export const telegramConsultasHandler = async (req, res, next) => {
+  try {
+    res.json(await consultasTelegram({ dias: req.query.dias }));
+  } catch (error) {
+    next(error);
+  }
+};
 
 export const listTelegramChatsHandler = async (_req, res, next) => {
   try {

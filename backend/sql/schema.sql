@@ -195,6 +195,16 @@ CREATE TABLE IF NOT EXISTS telegram_chat_access (
     ON DELETE SET NULL
 );
 
+-- Consultas al bot por persona y día. Solo se cuentan; lo buscado no se guarda.
+CREATE TABLE IF NOT EXISTS telegram_consultas_dia (
+  dia DATE NOT NULL,
+  persona_id VARCHAR(32) NOT NULL,
+  nombre VARCHAR(180) NOT NULL DEFAULT '',
+  total INT UNSIGNED NOT NULL DEFAULT 0,
+  ultima_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (dia, persona_id)
+);
+
 CREATE TABLE IF NOT EXISTS profile_general_messages (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   sender_user_id INT UNSIGNED NULL,

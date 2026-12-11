@@ -11,6 +11,7 @@ import {
   listUsersHandler,
   listTelegramChatsHandler,
   resetUserPasswordHandler,
+  telegramConsultasHandler,
   updateTelegramChatHandler,
   updateUserNameHandler,
   updateUserRoleHandler,
@@ -22,6 +23,7 @@ import {
 const router = Router();
 
 router.get("/telegram-chats", listTelegramChatsHandler);
+router.get("/telegram-chats/consultas", telegramConsultasHandler);
 router.post("/telegram-chats", createTelegramChatHandler);
 router.patch("/telegram-chats/:id", updateTelegramChatHandler);
 router.delete("/telegram-chats/:id", deleteTelegramChatHandler);

@@ -4,6 +4,7 @@ import { readStoredFile } from "./fileStorageService.js";
 import { searchClaveCatastral } from "./claveLookupService.js";
 import { findByAbonadoOrClave } from "./inmuebleService.js";
 import { touchTelegramChat } from "./telegramChatService.js";
+import { registrarConsultaTelegram } from "./telegramConsultasService.js";
 
 const fields = [
   ["id", "Registro"],
@@ -154,6 +155,8 @@ const handleMessage = async (message) => {
     await sendText(chatId, "La consulta es demasiado larga.");
     return;
   }
+
+  await registrarConsultaTelegram(message).catch((error) => console.error("No se pudo contar la consulta de Telegram:", error.message));
 
   const padronRecords = await findPadronForTelegram(query);
   const records = await findByAbonadoOrClave(query).catch(() => []);

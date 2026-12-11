@@ -516,3 +516,12 @@ Rules:
 - Arreglo: `net.setDefaultAutoSelectFamilyAttemptTimeout(4000)` en `backend/src/server.js` (vale para todas las conexiones salientes del backend). El registro del bot ahora dice el motivo: "fetch failed (ETIMEDOUT)" (`describeTelegramError`).
 - Los "Conflict: terminated by other getUpdates request" que salen al desplegar son normales: el contenedor viejo y el nuevo conviven unos segundos.
 - Verificado: falla reproducida en local con una dirección que no responde (475 ms por defecto, 4 s con el ajuste) y `npm test` del backend (391). La recuperación del paquete perdido solo se puede confirmar en producción, contando los errores después de desplegar.
+
+## Nota para Claude: consultas al bot de Telegram por persona y día (2026-12-11)
+
+- Pedido del usuario: ver cuántas peticiones hacen al día los técnicos al bot y quiénes. Antes solo se guardaba `last_seen_at`; no hay historial anterior al despliegue.
+- Tabla `telegram_consultas_dia` (día de Honduras + persona, total, última; `schema.sql` y `migrations/20261211_telegram_consultas_dia.sql`). Es un conteo: lo que buscaron no se guarda. Cuenta cada abonado o clave que escribe un chat autorizado; no cuenta `/start`, `/help` ni textos de más de 100 caracteres. En un grupo cuenta quien escribe. Si el conteo falla, el bot responde igual.
+- `GET /api/users/telegram-chats/consultas?dias=7|14|30` (solo admin): `services/telegramConsultasService.js` (4 pruebas). Los autorizados sin consultas salen en cero; un chat eliminado conserva su nombre.
+- Usuarios › Accesos de Telegram: `components/users/TelegramConsultas.jsx`, tabla persona × día (hoy primero); los días anteriores al conteo salen con "–".
+- Tarjetas de chats: los botones van debajo de los datos; al lado tapaban el ID.
+- Verificado: `npm test` del backend (395), conteo contra MySQL local, `npm run build` y `tests/users.html` (`?telegram=nuevo` para el estado sin datos) a 1366 y 390 px. No se probó con sesión iniciada ni con mensajes reales del bot.
