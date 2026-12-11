@@ -3,9 +3,9 @@ import { useState } from "react";
 export function useUsersState() {
   const [users, setUsers] = useState([]);
   const [selectedUserId, setSelectedUserId] = useState(null);
-  const [pendingDeleteUser, setPendingDeleteUser] = useState(null);
   const [pendingDeleteRecord, setPendingDeleteRecord] = useState(null);
   const [loadingUsers, setLoadingUsers] = useState(false);
+  const [usersError, setUsersError] = useState("");
   const [creatingUser, setCreatingUser] = useState(false);
   const [savingUserRoleId, setSavingUserRoleId] = useState(null);
   const [userForm, setUserForm] = useState({
@@ -20,12 +20,12 @@ export function useUsersState() {
     setUsers,
     selectedUserId,
     setSelectedUserId,
-    pendingDeleteUser,
-    setPendingDeleteUser,
     pendingDeleteRecord,
     setPendingDeleteRecord,
     loadingUsers,
     setLoadingUsers,
+    usersError,
+    setUsersError,
     creatingUser,
     setCreatingUser,
     savingUserRoleId,

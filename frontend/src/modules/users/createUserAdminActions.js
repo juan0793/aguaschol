@@ -8,7 +8,6 @@ export function createUserAdminActions({
   loadUsers,
   setCreatingUser,
   setLatestUserResult,
-  setPendingDeleteUser,
   setSavingUserRoleId,
   setSelectedUserId,
   setUserForm,
@@ -38,7 +37,7 @@ export function createUserAdminActions({
       if (!response.ok) {
         if (response.status === 401) {
           clearSession();
-          showAlert("La sesion vencio. Ingresa nuevamente.");
+          showAlert("La sesión venció. Ingresa nuevamente.");
           return;
         }
 
@@ -74,7 +73,7 @@ export function createUserAdminActions({
       if (!response.ok) {
         if (response.status === 401) {
           clearSession();
-          showAlert("La sesion vencio. Ingresa nuevamente.");
+          showAlert("La sesión venció. Ingresa nuevamente.");
           return;
         }
 
@@ -86,7 +85,6 @@ export function createUserAdminActions({
       if (latestUserResult?.user?.id === user.id) {
         setLatestUserResult(null);
       }
-      setPendingDeleteUser(null);
       showAlert(`Usuario ${user.username} eliminado.`);
       loadUsers();
       loadAuditLogs();
@@ -107,11 +105,11 @@ export function createUserAdminActions({
       if (!response.ok) {
         if (response.status === 401) {
           clearSession();
-          showAlert("La sesion vencio. Ingresa nuevamente.");
+          showAlert("La sesión venció. Ingresa nuevamente.");
           return;
         }
 
-        throw new Error(data.message || "No se pudo regenerar la contrasena temporal.");
+        throw new Error(data.message || "No se pudo regenerar la contraseña temporal.");
       }
 
       setLatestUserResult(data);
@@ -126,10 +124,10 @@ export function createUserAdminActions({
             : item
         )
       );
-      showAlert(`Se genero una nueva contrasena temporal para ${data.user?.username || user.username}.`);
+      showAlert(`Se generó una nueva contraseña temporal para ${data.user?.username || user.username}.`);
       loadAuditLogs();
     } catch (error) {
-      showAlert(error.message || "No se pudo regenerar la contrasena temporal.");
+      showAlert(error.message || "No se pudo regenerar la contraseña temporal.");
     }
   };
 
@@ -151,7 +149,7 @@ export function createUserAdminActions({
       if (!response.ok) {
         if (response.status === 401) {
           clearSession();
-          showAlert("La sesion vencio. Ingresa nuevamente.");
+          showAlert("La sesión venció. Ingresa nuevamente.");
           return;
         }
 
@@ -193,7 +191,7 @@ export function createUserAdminActions({
       if (!response.ok) {
         if (response.status === 401) {
           clearSession();
-          showAlert("La sesion vencio. Ingresa nuevamente.");
+          showAlert("La sesión venció. Ingresa nuevamente.");
           return false;
         }
         throw new Error(data.message || "No se pudo corregir el nombre.");

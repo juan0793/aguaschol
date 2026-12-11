@@ -6,6 +6,7 @@ export function createUserLoaders({
   setLoadingUsers,
   setSelectedUserId,
   setUsers,
+  setUsersError,
   showAlert
 }) {
   const loadUsers = async ({ silent = false } = {}) => {
@@ -21,7 +22,7 @@ export function createUserLoaders({
       if (!response.ok) {
         if (response.status === 401) {
           clearSession();
-          showAlert("La sesion vencio. Ingresa nuevamente.");
+          showAlert("La sesión venció. Ingresa nuevamente.");
           return;
         }
 
@@ -29,6 +30,7 @@ export function createUserLoaders({
       }
 
       setUsers(Array.isArray(data) ? data : []);
+      setUsersError("");
       setSelectedUserId((current) => {
         const nextUsers = Array.isArray(data) ? data : [];
         if (!nextUsers.length) return null;
@@ -36,9 +38,8 @@ export function createUserLoaders({
       });
     } catch (error) {
       if (!silent) {
-        setUsers([]);
-        setSelectedUserId(null);
-        showAlert(error.message || "No fue posible cargar los usuarios.");
+        // Se conserva la lista que había: un fallo de red no es una lista vacía.
+        setUsersError(error.message || "No fue posible cargar los usuarios.");
       }
     } finally {
       if (!silent) {

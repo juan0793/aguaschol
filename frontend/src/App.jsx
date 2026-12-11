@@ -128,7 +128,6 @@ import { useAuditView } from "./modules/audit/useAuditView";
 import { useDashboardRefresh } from "./modules/dashboard/useDashboardRefresh";
 import { useApiSession } from "./app/useApiSession";
 import ConfirmDeleteRecordModal from "./modules/clandestinos/dialogs/ConfirmDeleteRecordModal";
-import ConfirmDeleteUserModal from "./modules/users/ConfirmDeleteUserModal";
 
 function App() {
   const sheetRef = useRef(null);
@@ -230,8 +229,6 @@ function App() {
     users,
     setUsers,
     selectedUserId,
-    pendingDeleteUser,
-    setPendingDeleteUser,
     pendingDeleteRecord,
     setPendingDeleteRecord,
     latestUserResult,
@@ -718,11 +715,6 @@ function App() {
           model={{ ...sessionState, ...authActions, mustChangePassword }}
         />
       ) : null}
-      {pendingDeleteUser ? (
-        <ConfirmDeleteUserModal
-          model={{ handleDeleteUser, pendingDeleteUser, setPendingDeleteUser }}
-        />
-      ) : null}
       {pendingDeleteRecord ? (
         <ConfirmDeleteRecordModal
           model={{ handleDeleteArchivedRecord, pendingDeleteRecord, setPendingDeleteRecord }}
@@ -797,7 +789,6 @@ function App() {
           headerStats,
           isAdmin,
           isDirty,
-          loadUsers,
           onlineUsers,
           safeAuditLogs,
           safeMapPoints,
@@ -1091,6 +1082,7 @@ function App() {
             ...appShellState,
             ...fieldMapPoints,
             handleDownloadRegulatorEvidencePdf,
+            loadUsers,
             safeAuditLogs,
             safeBarrioCodes,
             safeUsers,

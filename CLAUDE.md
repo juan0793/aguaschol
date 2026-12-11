@@ -525,3 +525,14 @@ Rules:
 - Usuarios › Accesos de Telegram: `components/users/TelegramConsultas.jsx`, tabla persona × día (hoy primero); los días anteriores al conteo salen con "–".
 - Tarjetas de chats: los botones van debajo de los datos; al lado tapaban el ID.
 - Verificado: `npm test` del backend (395), conteo contra MySQL local, `npm run build` y `tests/users.html` (`?telegram=nuevo` para el estado sin datos) a 1366 y 390 px. No se probó con sesión iniciada ni con mensajes reales del bot.
+
+## Nota para Claude: rediseño de Usuarios y accesos (2026-12-11)
+
+- Pedido del usuario: la pantalla se veía apretada, plana, sin orden y muy larga. Eligió "lista y ficha al lado" (pestañas Usuarios / Telegram, todo en una pantalla) y un carácter "sobrio con más profundidad". Detalle visual en DESIGN.md (Usuarios y accesos); dirección en `.impeccable/surfaces/frontend-src-components-users-usersworkspace-jsx.md`.
+- `UsersWorkspace.jsx` es ahora un solo componente a todo el ancho (antes `UsersSidebar` + `UsersContent`), con `FichaUsuario.jsx`, `NuevoUsuario.jsx`, `TelegramAccesos.jsx` (`useChatsTelegram`), `piezas.jsx` (Lista, Hoja, MantenerParaEliminar, FalloDeCarga) y reglas puras en `usuariosDatos.js` (`npm run test:usuarios`, 5 pruebas). Estilos en `usuarios.css`.
+- La franja de la app sobre la pantalla se quitó para Usuarios; "Actualizar" vive en su encabezado. Se quitó `ConfirmDeleteUserModal`: eliminar una cuenta es "Mantener para eliminar", igual que un chat.
+- `createUserLoaders` ya no vacía la lista si falla la consulta: guarda `usersError` y la pantalla ofrece Reintentar. `AccesosAdicionales` dejó de consultar de nuevo en cada redibujo de la app.
+- De `styles.css` se quitaron unas 1,370 líneas de clases `users-*`, `user-*` y `telegram-*` que ya nadie usa.
+- Bancos con datos ficticios compartidos (`src/qa/usuariosQa.js`): `tests/users.html` (`window.__fallar = true` simula fallos, `?telegram=nuevo`) y la app completa en `qa-shell-preview.html?vista=/usuarios`.
+- Verificado en Chrome con datos ficticios de 1600 a 390 px: crear, corregir nombre, cambiar perfil, contraseña temporal, eliminar, autorizar y quitar acceso, fallo y reintento, volver en el teléfono; redibujar no consulta; `npm run build`; detector de impeccable sin hallazgos y dos rondas del agente de diseño. Lo último que señaló (el aviso de fallo quedaba debajo de las filas; ahora es una franja fija arriba, `FalloDeCarga` con `conDatos`) se corrigió y se probó, sin tercera ronda. No se probó con sesión iniciada ni con datos reales.
+- `npm run test:role-preview` ya fallaba en una prueba del service worker (`cache.match is not a function` en el simulacro); no se tocó.

@@ -5,7 +5,7 @@ import { Icon, actionIconName } from "../components/Icon";
 import { ModuleSkeleton } from "../components/ds/Skeleton";
 import { PadronRequestsWorkspace, ReportsWorkspace } from "./lazyModules";
 import { Suspense } from "react";
-import { UsersContent, UsersSidebar } from "../components/users/UsersWorkspace";
+import UsersWorkspace from "../components/users/UsersWorkspace";
 import { actionLabel, roleLabel } from "../utils/formatting";
 import { ensureClaveHasPrefix } from "../utils/barrioCodes";
 import { formatDateTime, formatMapDiaryLabel } from "../utils/datesAndBusiness";
@@ -41,6 +41,7 @@ export default function AdminWorkspace({ model }) {
     handleBarrioCodeFormChange,
     handleCreateUser,
     handleDeleteBarrioCode,
+    handleDeleteUser,
     handleDownloadAguasServicePdf,
     handleDownloadServiceFocusPdf,
     handleDownloadFieldDebtPdf,
@@ -89,6 +90,7 @@ export default function AdminWorkspace({ model }) {
     loadMapPoints,
     loadPadronRequestMeta,
     loadPadronServiceReport,
+    loadUsers,
     loadingAlcaldiaComparison,
     loadingAuditReportId,
     loadingBarrioCodes,
@@ -143,7 +145,7 @@ export default function AdminWorkspace({ model }) {
     setPadronStatsLimit,
     setPadronStatsSortDirection,
     setPadronStatsSortMetric,
-    setPendingDeleteUser,
+    usersError,
     setSelectedAguasServiceBarrios,
     setSelectedAguasServiceField,
     setSelectedPadronServiceField,
@@ -160,18 +162,8 @@ export default function AdminWorkspace({ model }) {
   } = model;
 
   return (
-    <main className={`admin-layout ${["logs", "mapReports", "mapAnalytics", "requests", "barrioCodes"].includes(workspaceView) ? "admin-layout-logs" : ""}`}>
-      {workspaceView === "users" ? (
-        <UsersSidebar
-          loadingUsers={loadingUsers}
-          safeUsers={safeUsers}
-          selectedUser={selectedUser}
-          setSelectedUserId={setSelectedUserId}
-          roleLabel={roleLabel}
-        />
-      ) : null}
-
-      <section className={`admin-content ${["logs", "mapReports", "mapAnalytics", "requests", "barrioCodes"].includes(workspaceView) ? "admin-content-logs" : ""}`}>
+    <main className={`admin-layout ${["logs", "mapReports", "mapAnalytics", "requests", "barrioCodes", "users"].includes(workspaceView) ? "admin-layout-logs" : ""}`}>
+      <section className={`admin-content ${["logs", "mapReports", "mapAnalytics", "requests", "barrioCodes", "users"].includes(workspaceView) ? "admin-content-logs" : ""}`}>
         {workspaceView === "mapReports" ? (
           <Suspense fallback={<ModuleSkeleton title="reportes" />}>
             <ReportsWorkspace
@@ -328,19 +320,23 @@ export default function AdminWorkspace({ model }) {
             onPrepareAdd={handlePrepareAddBarrioCode}
           />
         ) : workspaceView === "users" ? (
-          <UsersContent
+          <UsersWorkspace
             apiFetch={apiFetch}
             creatingUser={creatingUser}
             handleCreateUser={handleCreateUser}
+            handleDeleteUser={handleDeleteUser}
             handleResetUserPassword={handleResetUserPassword}
             handleUpdateUserRole={handleUpdateUserRole}
             handleUpdateUserName={handleUpdateUserName}
             handleUserFormChange={handleUserFormChange}
             latestUserResult={latestUserResult}
+            loadUsers={loadUsers}
+            loadingUsers={loadingUsers}
             savingUserRoleId={savingUserRoleId}
+            setSelectedUserId={setSelectedUserId}
             selectedUser={selectedUser}
             session={session}
-            setPendingDeleteUser={setPendingDeleteUser}
+            usersError={usersError}
             setUserForm={setUserForm}
             userForm={userForm}
             formatDateTime={formatDateTime}

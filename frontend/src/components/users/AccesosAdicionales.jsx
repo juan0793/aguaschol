@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import "./accesosAdicionales.css";
 
 const fechaLegible = (iso) => {
@@ -20,12 +20,16 @@ export default function AccesosAdicionales({ apiFetch, user, disabled = false })
   const [error, setError] = useState("");
   const [guardando, setGuardando] = useState("");
 
+  // apiFetch por ref: si la app lo arma de nuevo, no se vuelve a consultar.
+  const pedirRef = useRef(apiFetch);
+  pedirRef.current = apiFetch;
+
   const pedir = useCallback(async (ruta, opciones) => {
-    const respuesta = await apiFetch(ruta, opciones);
+    const respuesta = await pedirRef.current(ruta, opciones);
     const cuerpo = await respuesta.json().catch(() => ({}));
     if (!respuesta.ok) throw new Error(cuerpo.message || "No se pudo actualizar el acceso.");
     return cuerpo;
-  }, [apiFetch]);
+  }, []);
 
   useEffect(() => {
     let vivo = true;
@@ -67,14 +71,14 @@ export default function AccesosAdicionales({ apiFetch, user, disabled = false })
   };
 
   return (
-    <section className="users-access-section ua-accesos" aria-labelledby="users-access-extra">
-      <h3 id="users-access-extra">Accesos adicionales</h3>
-      {!datos && !error ? <p className="users-access-note">Cargando accesos…</p> : null}
+    <section className="ua-accesos" aria-labelledby="ua-titulo">
+      <h3 id="ua-titulo">Accesos adicionales</h3>
+      {!datos && !error ? <p>Cargando accesos…</p> : null}
       {datos && !datos.catalogo.length ? (
-        <p className="users-access-note">Este perfil no necesita accesos adicionales: ya ve lo que le corresponde o no trabaja en esas pantallas.</p>
+        <p>Su perfil ya ve todo lo que le corresponde.</p>
       ) : null}
       {datos?.catalogo.length ? (
-        <p className="ua-ayuda">Abren a esta persona una pantalla que su perfil no tiene. Los demás de su perfil no la ven y el servidor les niega la consulta.</p>
+        <p className="ua-ayuda">Le abren una pantalla que su perfil no tiene. Los demás de su perfil siguen sin verla.</p>
       ) : null}
       {datos?.catalogo.map((item) => {
         const acceso = datos.accesos.find((fila) => fila.clave === item.clave);

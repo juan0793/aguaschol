@@ -8,6 +8,7 @@ import { Component } from "react";
 import { API_URL } from "../config/api";
 import { AUTH_STORAGE_KEY } from "../constants/storageKeys";
 import { computeFechaLimite } from "../modules/clandestinos/avisoPlazo";
+import { responderUsuarios } from "./usuariosQa";
 
 const params = new URLSearchParams(window.location.search);
 const rol = params.get("rol") || "admin";
@@ -103,12 +104,6 @@ const cuerpo = (init) => { try { return JSON.parse(init?.body || "{}"); } catch 
 const deLasQa = (ids = []) => fichasQa.filter((ficha) => ids.map(Number).includes(ficha.id));
 
 // Usuarios de mentira para la pantalla de Usuarios (uno con solo su nombre).
-const usuariosQa = [
-  { id: 501, full_name: "elmer", username: "elmerprueba", email: "elmer@prueba.test", role: "operator", active_sessions: 1, is_online: true, force_password_change: false, last_login_at: new Date().toISOString(), created_at: "2026-05-11T15:54:00Z", updated_at: "2026-09-30T20:33:00Z" },
-  { id: 502, full_name: "Técnica de Prueba Dos", username: "tecnicados", email: "dos@prueba.test", role: "validadora_campo", active_sessions: 0, is_online: false, force_password_change: true, last_login_at: null, created_at: "2026-06-01T15:00:00Z", updated_at: "2026-06-01T15:00:00Z" },
-  { id: 503, full_name: "Admin de Prueba", username: "adminqa", email: "admin@prueba.test", role: "admin", active_sessions: 2, is_online: true, force_password_change: false, last_login_at: new Date().toISOString(), created_at: "2026-01-10T15:00:00Z", updated_at: "2026-09-01T15:00:00Z" }
-];
-
 // ?entregas=1: Control de entregas con lotes de mentira. El lote #31 es del usuario
 // y está abierto, para probar el cierre (también como técnico con ?rol=tecnico).
 const hoyQa = (() => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); })();
@@ -171,12 +166,9 @@ window.fetch = (input, init) => {
   }
   if (!url.startsWith(API_URL)) return fetchOriginal(input, init);
   if (url.includes("/auth/me")) return Promise.resolve(respuesta({ user: usuario }));
-  if (/\/users(\?|$)/.test(url) && (!init?.method || init.method === "GET")) return Promise.resolve(respuesta(usuariosQa));
-  const renombrar = url.match(/\/users\/(\d+)\/name$/);
-  if (renombrar) {
-    const target = usuariosQa.find((item) => item.id === Number(renombrar[1]));
-    if (target) Object.assign(target, { full_name: cuerpo(init).full_name, updated_at: new Date().toISOString() });
-    return Promise.resolve(respuesta({ user: target, fichas: 3, personal: 1, fichasOmitidas: false }));
+  if (url.startsWith(`${API_URL}/users`)) {
+    const deUsuarios = responderUsuarios(url.slice(API_URL.length), init);
+    if (deUsuarios !== undefined) return Promise.resolve(respuesta(deUsuarios));
   }
   // ?banco=1: candidatos de mentira (con copias y con posible desmembración).
   if (params.get("banco") === "equipo") {

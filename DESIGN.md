@@ -396,12 +396,26 @@ El mapa debe priorizar ubicacion y reporte:
 - Estados de carga y puntos visibles.
 - Reportes de campo deben seguir estilo institucional.
 
-### Usuarios e historial
+### Historial
 
-Administracion y auditoria deben ser densas y sobrias:
+La auditoria debe ser densa y sobria:
 - Tablas/listas con filtros claros.
 - Mostrar actor, accion, entidad y fecha.
 - Evitar decoracion; la trazabilidad debe ser confiable.
+
+### Usuarios y accesos (rediseño del 2026-12-11)
+
+Una bandeja con la lista del equipo y, levantada encima, la hoja de la persona elegida. Vive en `components/users/` (`usuarios.css`, tokens `--us-*`, todo bajo `.us`). Es la única pantalla de administración con sombra de elevación: la lleva la hoja, nada más.
+
+- Encabezado: título de 24px en azul profundo, una frase con las cifras y a la derecha Actualizar y la acción primaria de la pestaña ("Nuevo usuario" / "Autorizar chat"). Sin tarjetas de cifras, ilustración ni etiquetas encima del título.
+- Pestañas Usuarios / Telegram en forma de lengüeta, del mismo color que la bandeja (`#e8eef5`, radio 16px). Telegram avisa en ocre cuántos chats esperan autorización.
+- Lista de 340px sobre la bandeja, agrupada (En línea / Sin conexión; Esperan autorización / Autorizados / Sin acceso). Filas de 58px con iniciales en círculo blanco. La marca azul `#0b3f73` se desliza hasta la fila elegida (340 ms).
+- Hoja blanca, radio 12px, sombra `0 18px 40px -18px rgba(11,47,89,.34)`. Su banda en el mismo azul profundo identifica a la persona; debajo, dos columnas 5/7: cuenta y baja a la izquierda, contraseña y accesos a la derecha. El cuerpo se desplaza por dentro, con una sombra en el borde cuando falta contenido; la página no se alarga.
+- Las altas ocurren en la misma hoja y la banda escribe a la persona mientras se teclea. No hay ventanas emergentes.
+- Eliminar (cuenta o chat) siempre es "Mantener para eliminar": blanco con texto rojo en reposo.
+- Un fallo de carga conserva lo que había y ofrece Reintentar; nunca se muestra como lista vacía.
+- Telegram: primero las consultas de la persona elegida y después la tabla de todo el equipo, con su fila en azul claro `#eaf2fd`.
+- Cortes por el ancho de la pantalla (container query): 1080px la lista se angosta y el perfil baja bajo el correo; 940px la ficha pasa a una columna; 760px (teléfono) se ve la lista o la ficha, con "volver".
 
 ## 6. Fichas catastrales
 

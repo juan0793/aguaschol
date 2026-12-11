@@ -23,7 +23,8 @@
     "test:clandestinos": "node --test src/utils/records.test.mjs src/modules/clandestinos/services/bancoPrint.test.mjs src/modules/clandestinos/services/fichaDraftStorage.test.mjs src/modules/clandestinos/printing/loteImpresion.test.mjs",
     "test:notes": "node --test src/modules/notes/utils/noteContent.test.mjs",
     "test:reclamos": "node --test src/modules/reclamos/reclamosFormato.test.mjs",
-    "test:requests": "node --test src/modules/requests/utils/serviceTable.test.mjs src/modules/requests/utils/alcaldiaClaves.test.mjs src/modules/requests/utils/rangoSaldo.test.mjs"
+    "test:requests": "node --test src/modules/requests/utils/serviceTable.test.mjs src/modules/requests/utils/alcaldiaClaves.test.mjs src/modules/requests/utils/rangoSaldo.test.mjs",
+    "test:usuarios": "node --test src/components/users/usuariosDatos.test.mjs"
   },
   "dependencies": {
     "@blossom-carousel/react": "^1.1.1",

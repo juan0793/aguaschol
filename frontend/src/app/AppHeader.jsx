@@ -26,7 +26,7 @@ const inicialesDe = (nombre = "") => {
 // contraseña en el menú del usuario. Entregas, Importación y Mi perfil solo
 // repetían lo que ya dice la página.
 // Puntos GPS ("map") no lleva franja: el visor ocupa todo el alto y trae sus propias acciones.
-const VISTAS_CON_FRANJA = ["dashboard", "logs", "records", "lookup", "padron", "mapReports", "mapAnalytics", "users"];
+const VISTAS_CON_FRANJA = ["dashboard", "logs", "records", "lookup", "padron", "mapReports", "mapAnalytics"];
 // Franjas de solo texto: en el celular ese párrafo se oculta y la tarjeta quedaría vacía.
 const VISTAS_SOLO_TEXTO = ["lookup"];
 
@@ -60,7 +60,6 @@ export default function AppHeader({ model }) {
     loadMapPointContexts,
     loadMapPoints,
     loadPadronMeta,
-    loadUsers,
     loadingFieldDebtReport,
     loadingLogs,
     loadingMapContexts,
@@ -657,28 +656,17 @@ export default function AppHeader({ model }) {
               </button>
             </div>
           </div>
-        ) : ["users", "logs"].includes(workspaceView) ? (
-          /* Esta barra pertenece a Usuarios y Auditoría. Antes era el tramo
-             comodín del encadenado, así que asomaba en cualquier pantalla que
-             no estuviera contemplada arriba. */
+        ) : workspaceView === "logs" ? (
+          /* Esta barra pertenece a Auditoría. Antes era el tramo comodín del
+             encadenado, así que asomaba en cualquier pantalla que no estuviera
+             contemplada arriba. */
           <div className="workspace-summary">
-            <p className="workspace-title">
-              {workspaceView === "users"
-                ? "Alta de usuarios con envío por correo y perfiles de acceso."
-                : "Bitácora operativa con eventos de acceso, cambios y archivado."}
-            </p>
-            <div className={`search-actions ${workspaceView === "users" ? "users-toolbar-actions" : ""}`}>
-              {workspaceView === "users" ? (
-                <button type="button" className="button-secondary" onClick={loadUsers}>
-                  <Icon name="refresh" />
-                  Refrescar usuarios
-                </button>
-              ) : (
-                <button type="button" className="button-secondary" onClick={loadAuditLogs}>
-                  <Icon name="refresh" />
-                  Refrescar historial
-                </button>
-              )}
+            <p className="workspace-title">Bitácora operativa con eventos de acceso, cambios y archivado.</p>
+            <div className="search-actions">
+              <button type="button" className="button-secondary" onClick={loadAuditLogs}>
+                <Icon name="refresh" />
+                Refrescar historial
+              </button>
             </div>
           </div>
         ) : null}
