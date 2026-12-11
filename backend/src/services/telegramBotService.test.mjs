@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  describeTelegramError,
   findPadronForTelegram,
   formatInmuebleForTelegram,
   formatPadronForTelegram,
@@ -15,6 +16,12 @@ test("formatea la ficha y divide mensajes sin perder contenido", () => {
   assert.ok(chunks.length > 1);
   assert.equal(chunks.join(""), text);
   assert.ok(chunks.every((chunk) => chunk.length <= 120));
+});
+
+test("el error del bot dice el motivo de la red", () => {
+  const error = new TypeError("fetch failed", { cause: Object.assign(new Error(""), { code: "ETIMEDOUT" }) });
+  assert.equal(describeTelegramError(error), "fetch failed (ETIMEDOUT)");
+  assert.equal(describeTelegramError(new Error("Bad Gateway")), "Bad Gateway");
 });
 
 test("consulta el padrón de prueba por abonado o clave", async () => {

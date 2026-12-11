@@ -1,6 +1,7 @@
 import app from "./app.js";
 import fs from "node:fs/promises";
 import http from "node:http";
+import net from "node:net";
 import { startDatabaseReconnectLoop } from "./config/db.js";
 import { env, validateRuntimeEnv } from "./config/env.js";
 import { initializeTransportRealtime } from "./services/transportRealtimeService.js";
@@ -9,6 +10,10 @@ import { startTelegramBot } from "./services/telegramBotService.js";
 import { startEntregasReminders } from "./services/entregasReminderService.js";
 import { startNotesPurge } from "./services/notesService.js";
 import { syncAlcaldiaWithR2 } from "./services/claveLookupService.js";
+
+// Node abandona una conexión saliente a los 250 ms si el destino tiene IPv4 e IPv6. Railway no sale
+// por IPv6 y Telegram está a ~140 ms: un solo paquete perdido daba "fetch failed". TCP lo reenvía a 1 s y a 3 s.
+net.setDefaultAutoSelectFamilyAttemptTimeout(4000);
 
 try {
   validateRuntimeEnv();

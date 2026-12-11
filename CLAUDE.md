@@ -508,3 +508,11 @@ Rules:
   - Los elegidos (impreso y PDF) llevan los servicios de cada cuenta.
   - Verificado en `qa-descartes.html?saldo=1#entregas/solares` a 1600, 1366, 1180 y 390 px; `npm test` del backend (390), `npm run test:entregas` (79), `npm run build`. La consulta de inspecciones corre en MySQL local, pero ahí no hay inspecciones. No se probó el salto a Inspecciones con sesión iniciada ni con datos reales.
   - Encimado en producción (mismo día): con nombres y barrios largos la tabla crecía y sus botones quedaban debajo de "Por barrio". `.ent-sol-solares` ahora lleva `table-layout: fixed` con anchos por columna y recorta lo largo (completo en `title`); la columna lateral va al lado solo desde 1400 px de contenedor, y bajo 900 px los ciclos y servicios quedan en el detalle. El banco tiene uno de cada cuatro solares con nombre y barrio largos; medido sin sobrante a 1560, 1366, 1100, 820 y 390 px.
+
+## Nota para Claude: "fetch failed" del bot de Telegram (2026-12-11)
+
+- Síntoma: unos 120 "Error del bot de Telegram: fetch failed" por día en Railway (de ~3,400 sondeos). El bot se recupera solo a los 5 s.
+- Causa: `api.telegram.org` tiene IPv4 e IPv6, y en ese caso Node abandona cada intento de conexión a los 250 ms (`autoSelectFamilyAttemptTimeout`). Telegram está a ~140 ms y Railway no sale por IPv6: si se pierde el primer paquete, falla antes de que TCP lo reenvíe (1 s). Visto en `network-flow`: un solo paquete de 74 bytes sin respuesta.
+- Arreglo: `net.setDefaultAutoSelectFamilyAttemptTimeout(4000)` en `backend/src/server.js` (vale para todas las conexiones salientes del backend). El registro del bot ahora dice el motivo: "fetch failed (ETIMEDOUT)" (`describeTelegramError`).
+- Los "Conflict: terminated by other getUpdates request" que salen al desplegar son normales: el contenedor viejo y el nuevo conviven unos segundos.
+- Verificado: falla reproducida en local con una dirección que no responde (475 ms por defecto, 4 s con el ajuste) y `npm test` del backend (391). La recuperación del paquete perdido solo se puede confirmar en producción, contando los errores después de desplegar.

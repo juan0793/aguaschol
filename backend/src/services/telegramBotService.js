@@ -174,6 +174,12 @@ const handleMessage = async (message) => {
   }
 };
 
+// fetch solo dice "fetch failed"; el motivo (ETIMEDOUT, ECONNRESET…) viene en `cause`.
+export const describeTelegramError = (error) => {
+  const cause = error.cause?.code || error.cause?.message;
+  return cause ? `${error.message} (${cause})` : error.message;
+};
+
 export const startTelegramBot = () => {
   if (!env.telegramBotToken) return;
 
@@ -190,7 +196,7 @@ export const startTelegramBot = () => {
           );
         }
       } catch (error) {
-        console.error("Error del bot de Telegram:", error.message);
+        console.error("Error del bot de Telegram:", describeTelegramError(error));
         await new Promise((resolve) => setTimeout(resolve, 5000));
       }
     }
