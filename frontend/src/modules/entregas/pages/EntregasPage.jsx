@@ -9,7 +9,7 @@ import EntregasStats from "../components/EntregasStats";
 import HoyJornada from "../components/HoyJornada";
 import LoteForm from "../components/LoteForm";
 import ActaSobrantesConsolidada from "../components/ActaSobrantesConsolidada";
-import LotesTable from "../components/LotesTable";
+import LotesAnteriores from "../components/LotesAnteriores";
 import CierreLoteDialog from "../components/CierreLoteDialog";
 import LoteCerradoAviso from "../components/LoteCerradoAviso";
 import LoteDetalle from "../components/LoteDetalle";
@@ -355,6 +355,11 @@ export default function EntregasPage({ apiFetch, session, showAlert, navigate })
     }
   };
 
+  // El acta de sobrantes sigue al día elegido en la gráfica, si hay uno.
+  const filtrosActa = historial.filters.dia_desde
+    ? { ...historial.filters, fecha_desde: historial.filters.dia_desde, fecha_hasta: historial.filters.dia_hasta || historial.filters.dia_desde }
+    : historial.filters;
+
   // Desde el Resumen, cada cifra abre los lotes de ese periodo en Anteriores.
   const verLotes = (filtros) => {
     historial.setFilters({ ...LOTES_FILTROS_INICIALES, fecha_desde: "", ...filtros });
@@ -362,7 +367,7 @@ export default function EntregasPage({ apiFetch, session, showAlert, navigate })
   };
 
   const verAbiertosPrevios = () => {
-    historial.setFilters({ q: "", responsable_id: "", barrio_codigo: "", tipo_documento: "", estado: "ABIERTO", fecha_desde: "", fecha_hasta: addDaysIso(config.jornada?.fecha || toLocalIsoDate(), -1) });
+    historial.setFilters({ q: "", responsable_id: "", barrio_codigo: "", tipo_documento: "", estado: "ABIERTO", dia_desde: "", dia_hasta: "", fecha_desde: "", fecha_hasta: addDaysIso(config.jornada?.fecha || toLocalIsoDate(), -1) });
     ir("historial");
   };
 
@@ -512,7 +517,7 @@ export default function EntregasPage({ apiFetch, session, showAlert, navigate })
         ) : null}
       </nav>
 
-      {lotesAbiertosPrevios.total > 0 && (vista !== "lotes" || !config.permissions.can_view_all) ? <div className="ent-critical-banner" role="status"><Icon name="warning" /><div><strong>{formatNumber(lotesAbiertosPrevios.total)} lotes de jornadas anteriores siguen abiertos</strong><span>Prioridad de cierre · la justificación no elimina el pendiente.</span></div><button type="button" className="cl-secondary" onClick={verAbiertosPrevios}>Resolver cierres →</button></div> : null}
+      {lotesAbiertosPrevios.total > 0 && (vista !== "lotes" || !config.permissions.can_view_all) ? <div className="ent-critical-banner" role="status"><Icon name="warning" /><div><strong>{formatNumber(lotesAbiertosPrevios.total)} {lotesAbiertosPrevios.total === 1 ? "lote de jornadas anteriores sigue abierto" : "lotes de jornadas anteriores siguen abiertos"}</strong><span>Prioridad de cierre · la justificación no elimina el pendiente.</span></div><button type="button" className="cl-secondary" onClick={verAbiertosPrevios}>Resolver cierres →</button></div> : null}
 
       {vista === "resumen" ? (() => {
         const oficina = Boolean(config.permissions.can_view_all);
@@ -712,18 +717,12 @@ export default function EntregasPage({ apiFetch, session, showAlert, navigate })
       ) : null}
 
       {vista === "historial" ? (
-        <div className="ent-historial-acciones">
-          <ActaSobrantesConsolidada api={api} filtros={historial.filters} motivos={config.motivos} notify={notify} />
-        </div>
-      ) : null}
-
-      {vista === "historial" ? (
-        <LotesTable
-          historial
+        <LotesAnteriores
           model={historial}
           config={config}
           personal={personal}
           permissions={config.permissions}
+          acciones={<ActaSobrantesConsolidada api={api} filtros={filtrosActa} motivos={config.motivos} notify={notify} />}
           onOpen={abrirDetalle}
           onCerrar={abrirCierre}
         />

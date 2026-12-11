@@ -49,7 +49,9 @@ const sinAcentos = (texto) => String(texto ?? "").normalize("NFD").replace(/[̀-
 
 function Cifra({ valor, formato = formatNumber }) {
   const mostrado = useCifraViva(valor);
-  return formato(Math.abs(mostrado - Number(valor)) < 0.005 ? Number(valor) : mostrado);
+  const final = Math.abs(mostrado - Number(valor)) < 0.005 ? Number(valor) : mostrado;
+  // Los conteos no muestran decimales mientras cuentan.
+  return formato(formato === formatNumber ? Math.round(final) : final);
 }
 
 // Los últimos ciclos del solar: un cuadro por ciclo (rojo, sin entregar).

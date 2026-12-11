@@ -479,6 +479,17 @@ export const listLotes = async (query = {}, user) => {
     params.push(`%${clean(query.q)}%`, `%${clean(query.q)}%`);
   }
 
+  // La serie por día (gráfica de Anteriores) se calcula sobre el rango, sin el
+  // día elegido: así la gráfica sigue mostrando todo el rango y marca el día.
+  const whereRango = filtros.length ? `WHERE ${filtros.join(" AND ")}` : "";
+  const paramsRango = [...params];
+  const diaDesde = toIsoDate(query.dia_desde);
+  const diaHasta = toIsoDate(query.dia_hasta) || diaDesde;
+  if (diaDesde) {
+    filtros.push("entrega_lotes.fecha >= ?", "entrega_lotes.fecha <= ?");
+    params.push(diaDesde, diaHasta);
+  }
+
   const where = filtros.length ? `WHERE ${filtros.join(" AND ")}` : "";
   const page = Math.max(toEntero(query.page) || 1, 1);
   const limit = Math.min(Math.max(toEntero(query.limit) || PAGE_SIZE, 1), 100);
@@ -520,8 +531,40 @@ export const listLotes = async (query = {}, user) => {
     [...params, limit, offset]
   );
 
+  let porDia;
+  if (clean(query.por_dia) === "1") {
+    // Como mucho los 400 días más recientes del rango: suficiente para un año.
+    const [dias] = await pool.query(
+      `SELECT DATE_FORMAT(entrega_lotes.fecha, '%Y-%m-%d') AS fecha,
+         COUNT(*) AS lotes,
+         COALESCE(SUM(entrega_lotes.estado = 'ABIERTO'), 0) AS abiertos,
+         COALESCE(SUM(entrega_lotes.total_asignadas), 0) AS asignadas,
+         COALESCE(SUM(CASE WHEN entrega_lotes.estado = 'ABIERTO' THEN entrega_lotes.total_asignadas ELSE 0 END), 0) AS en_ruta,
+         COALESCE(SUM(CASE WHEN entrega_lotes.estado <> 'ABIERTO' THEN entrega_lotes.total_asignadas - entrega_lotes.total_sobrantes ELSE 0 END), 0) AS entregadas,
+         COALESCE(SUM(CASE WHEN entrega_lotes.estado <> 'ABIERTO' THEN entrega_lotes.total_sobrantes ELSE 0 END), 0) AS sobrantes
+       FROM entrega_lotes
+       LEFT JOIN personal_campo ON personal_campo.id = entrega_lotes.responsable_id
+       ${whereRango}
+       GROUP BY entrega_lotes.fecha
+       ORDER BY entrega_lotes.fecha DESC
+       LIMIT 400`,
+      paramsRango
+    );
+    porDia = dias.reverse().map((dia) => ({
+      fecha: dia.fecha,
+      lotes: Number(dia.lotes),
+      abiertos: Number(dia.abiertos),
+      asignadas: Number(dia.asignadas),
+      en_ruta: Number(dia.en_ruta),
+      entregadas: Number(dia.entregadas),
+      sobrantes: Number(dia.sobrantes),
+      efectividad: calcularEfectividad(dia.entregadas, Number(dia.asignadas) - Number(dia.en_ruta))
+    }));
+  }
+
   const total = toEntero(conteo.total);
   return {
+    ...(porDia ? { por_dia: porDia } : {}),
     items: await conSaldoDeLotes(rows.map(mapLoteRow), user),
     resumen: { ...Object.fromEntries(Object.entries(conteo).map(([key, value]) => [key, Number(value)])), efectividad: calcularEfectividad(conteo.entregadas, conteo.asignadas) },
     total,
