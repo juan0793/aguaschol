@@ -1,18 +1,17 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../../../components/Icon";
 import { createEntregasApi } from "../services/entregasApi";
-import { useLotes } from "../hooks/useLotes";
+import { useLotes, LOTES_FILTROS_INICIALES } from "../hooks/useLotes";
 import { useNoEntregadas } from "../hooks/useNoEntregadas";
 import { useAvanceJornada } from "../hooks/useAvanceJornada";
 import { useReparto } from "../hooks/useReparto";
 import EntregasStats from "../components/EntregasStats";
-import AvanceJornada from "../components/AvanceJornada";
+import HoyJornada from "../components/HoyJornada";
 import LoteForm from "../components/LoteForm";
 import ActaSobrantesConsolidada from "../components/ActaSobrantesConsolidada";
 import LotesTable from "../components/LotesTable";
 import CierreLoteDialog from "../components/CierreLoteDialog";
 import LoteCerradoAviso from "../components/LoteCerradoAviso";
-import MisLotesPorCerrar from "../components/MisLotesPorCerrar";
 import LoteDetalle from "../components/LoteDetalle";
 import { NO_ENTREGADAS_FILTROS_INICIALES } from "../hooks/useNoEntregadas";
 import NoEntregadasTable from "../components/NoEntregadasTable";
@@ -36,17 +35,19 @@ import "../styles/entregas.css";
 
 // "Nuevo lote" no vive aqui: es una accion, no una vista a la que se vuelve, asi
 // que su unica entrada es el boton primario del header (ver mas abajo).
+// Las de operación van a la vista; las de gestión, en el menú "Gestión".
+const GESTION = ["reparto", "prioridad", "personal", "reportes", "exclusiones", "solares"];
 const SUBVISTAS = [
   { key: "resumen", label: "Resumen", corto: "Resumen", hint: "Efectividad", icon: "dashboard" },
   { key: "lotes", label: "Lotes diarios", corto: "Hoy", hint: "Reparto y cierre", icon: "records" },
   { key: "historial", label: "Lotes anteriores", corto: "Anteriores", hint: "Historial", icon: "history" },
   { key: "pendientes", label: "No entregadas", corto: "Pendientes", cortoMovil: "Pend.", hint: "Seguimiento", icon: "warning" },
   { key: "descartes", label: "Descartes", corto: "Descartes", hint: "Sin entregar y repetidos", icon: "inbox" },
-  { key: "reparto", label: "Reparto por barrio", corto: "Reparto", hint: "Zonas", icon: "map" },
+  { key: "reparto", label: "Reparto por barrio", corto: "Reparto", hint: "Qué barrios le tocan a cada técnico", icon: "map" },
   { key: "prioridad", label: "Barrios por prioridad", corto: "Prioridad", hint: "Lo que falta, por urgencia", icon: "barChart" },
-  { key: "personal", label: "Personal de campo", corto: "Personal", hint: "Técnicos", icon: "users" },
-  { key: "reportes", label: "Reportes semanales", corto: "Reportes", hint: "Informes", icon: "archive" },
-  { key: "exclusiones", label: "Exclusiones", corto: "Exclusiones", hint: "Otro departamento entrega", icon: "flag" },
+  { key: "personal", label: "Personal de campo", corto: "Personal", hint: "Quién reparte y su usuario en la app", icon: "users" },
+  { key: "reportes", label: "Reportes semanales", corto: "Reportes", hint: "Informe de la semana para imprimir", icon: "archive" },
+  { key: "exclusiones", label: "Exclusiones", corto: "Exclusiones", hint: "Cuentas que entrega otro departamento", icon: "flag" },
   { key: "solares", label: "Solares baldíos", corto: "Solares", hint: "Lotes sin casa y su mora", icon: "home" }
 ];
 
@@ -62,6 +63,64 @@ function Contador({ valor }) {
     <span aria-hidden="true">{valor.n > 99 ? "99+" : valor.n}</span>
     <span className="sr-only">{`${formatNumber(valor.n)} ${valor.etiqueta}`}</span>
   </span>;
+}
+
+// Menú "Gestión": las secciones que se abren de vez en cuando. Si una está abierta,
+// el botón dice cuál.
+function MenuGestion({ opciones, vista, onElegir }) {
+  const [abierto, setAbierto] = useState(false);
+  const raiz = useRef(null);
+  const actual = opciones.find((item) => item.key === vista);
+  useEffect(() => {
+    if (!abierto) return undefined;
+    raiz.current?.querySelector('[role="menuitem"][aria-current="page"], [role="menuitem"]')?.focus();
+    const cerrar = (event) => {
+      if (event.type === "keydown") {
+        if (event.key === "Escape") { setAbierto(false); raiz.current?.querySelector(".ent-gestion-boton")?.focus(); }
+        return;
+      }
+      if (!raiz.current?.contains(event.target)) setAbierto(false);
+    };
+    window.addEventListener("pointerdown", cerrar);
+    window.addEventListener("keydown", cerrar);
+    return () => {
+      window.removeEventListener("pointerdown", cerrar);
+      window.removeEventListener("keydown", cerrar);
+    };
+  }, [abierto]);
+  const mover = (event) => {
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    const items = [...raiz.current.querySelectorAll('[role="menuitem"]')];
+    const i = items.indexOf(document.activeElement);
+    const siguiente = { ArrowDown: (i + 1) % items.length, ArrowUp: (i - 1 + items.length) % items.length, Home: 0, End: items.length - 1 }[event.key];
+    items[siguiente]?.focus();
+  };
+  return (
+    <div className="ent-gestion" ref={raiz}>
+      <button
+        type="button"
+        className={`ent-menu-card ent-gestion-boton ${actual ? "is-active" : ""}`}
+        aria-haspopup="menu"
+        aria-expanded={abierto}
+        onClick={() => setAbierto((valor) => !valor)}
+      >
+        <Icon name={actual ? actual.icon : "settings"} />
+        <span>{actual ? <>Gestión<b> · {actual.corto}</b></> : "Gestión"}</span>
+        <Icon name="chevronDown" className="ent-gestion-flecha" />
+      </button>
+      {abierto ? (
+        <div className="ent-gestion-menu" role="menu" aria-label="Gestión" onKeyDown={mover}>
+          {opciones.map((item) => (
+            <button key={item.key} type="button" role="menuitem" aria-current={item.key === vista ? "page" : undefined} onClick={() => { setAbierto(false); onElegir(item.key); }}>
+              <Icon name={item.icon} />
+              <span><strong>{item.label}</strong><small>{item.hint}</small></span>
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 export default function EntregasPage({ apiFetch, session, showAlert, navigate }) {
@@ -130,13 +189,11 @@ export default function EntregasPage({ apiFetch, session, showAlert, navigate })
   const [planVersion, setPlanVersion] = useState(0);
   const vista = vistaPedida || vistaInicial(config);
 
-  const lotes = useLotes(api, Boolean(config) && ["lotes", "resumen"].includes(vista));
-  // La barra de avance no sigue los filtros de la tabla: siempre mira la jornada
-  // de hoy y, de lo anterior, solo el acumulado del ciclo vigente.
+  // Hoy es solo la jornada de hoy; lo de otros días (con filtros y rangos) es Anteriores.
   const avance = useAvanceJornada(api, {
     activo: Boolean(config) && (vista === "lotes" || (vista === "resumen" && config.permissions.can_view_all)),
     fecha: config?.jornada?.fecha || toLocalIsoDate(),
-    desdeAnterior: config?.ciclo?.fecha_inicio || ""
+    conMes: Boolean(config?.permissions?.can_view_all)
   });
   const historial = useLotes(api, Boolean(config) && vista === "historial", { historial: true });
   const pendientes = useNoEntregadas(api, Boolean(config) && vista === "pendientes");
@@ -267,7 +324,7 @@ export default function EntregasPage({ apiFetch, session, showAlert, navigate })
     cargarResumen();
     cargarPersonal();
     cargarLotesAbiertosPrevios();
-    lotes.reload();
+    historial.reload();
     avance.reload();
   };
 
@@ -296,6 +353,12 @@ export default function EntregasPage({ apiFetch, session, showAlert, navigate })
     } catch (error) {
       notify(error.message);
     }
+  };
+
+  // Desde el Resumen, cada cifra abre los lotes de ese periodo en Anteriores.
+  const verLotes = (filtros) => {
+    historial.setFilters({ ...LOTES_FILTROS_INICIALES, fecha_desde: "", ...filtros });
+    ir("historial");
   };
 
   const verAbiertosPrevios = () => {
@@ -367,6 +430,11 @@ export default function EntregasPage({ apiFetch, session, showAlert, navigate })
     if (["descartes", "exclusiones", "solares"].includes(item.key)) return config.permissions.can_view_descartes;
     return true;
   });
+  // En el escritorio, operación va a la vista y gestión en su menú (si solo hay una
+  // sección de gestión, va como pestaña).
+  const gestionTodas = subvistas.filter((item) => GESTION.includes(item.key));
+  const operacion = gestionTodas.length > 1 ? subvistas.filter((item) => !GESTION.includes(item.key)) : subvistas;
+  const gestion = gestionTodas.length > 1 ? gestionTodas : [];
   // En la barra inferior del celular caben 5 pestañas con su nombre completo; si hay
   // más, van 4 y "Más" abre el resto.
   const movilPrincipales = subvistas.length > 5 ? subvistas.slice(0, 4) : subvistas;
@@ -379,10 +447,7 @@ export default function EntregasPage({ apiFetch, session, showAlert, navigate })
     historial: lotesAbiertosPrevios.total ? { n: lotesAbiertosPrevios.total, etiqueta: lotesAbiertosPrevios.total === 1 ? "lote anterior sin cerrar" : "lotes anteriores sin cerrar", tono: "critico" } : null,
     pendientes: contadores.pendientes ? { n: contadores.pendientes, etiqueta: contadores.pendientes === 1 ? "documento pendiente" : "documentos pendientes" } : null
   })[key] || null;
-  // Lotes de hoy por cerrar a cargo de quien mira: los suyos y, si es técnico, también
-  // los de personal sin usuario en la app (los guarda y cierra cualquier técnico).
   const propioId = config.personal_vinculado?.id;
-  const misLotesAbiertos = propioId ? avance.lotesHoy.filter((lote) => lote.estado === "ABIERTO" && (Number(lote.responsable_id) === Number(propioId) || (!config.permissions.can_view_all && lote.responsable_user_id == null))) : [];
 
   return (
     <main className="cl-module ent-module">
@@ -391,24 +456,22 @@ export default function EntregasPage({ apiFetch, session, showAlert, navigate })
       <header className="cl-module-header ent-head">
         <h1 className="sr-only">Control de entregas</h1>
         <nav ref={refMenu} className="ent-menu" aria-label="Secciones de Control de entregas">
-          {subvistas.map((item) => (
+          {operacion.map((item) => (
             <button
               key={item.key}
               type="button"
               className={`ent-menu-card ${vista === item.key ? "is-active" : ""}`}
               aria-current={vista === item.key ? "page" : undefined}
-              data-group={["reparto", "prioridad", "personal", "reportes", "exclusiones", "solares"].includes(item.key) ? "gestion" : "operacion"}
               onClick={() => ir(item.key)}
             >
               <Icon name={item.icon} />
-              <span>
-                {item.corto}
-              </span>
+              <span>{item.corto}</span>
               <Contador valor={contadorDe(item.key)} />
             </button>
           ))}
         </nav>
         <div className="cl-drawer-main-actions ent-header-action">
+          {gestion.length ? <MenuGestion opciones={gestion} vista={vista} onElegir={ir} /> : null}
           {config.permissions.can_create_lote ? (
             <button type="button" className="cl-primary" onClick={() => ir("nuevo")}>
               <Icon name="plus" />
@@ -449,7 +512,7 @@ export default function EntregasPage({ apiFetch, session, showAlert, navigate })
         ) : null}
       </nav>
 
-      {lotesAbiertosPrevios.total > 0 ? <div className="ent-critical-banner" role="status"><Icon name="warning" /><div><strong>{formatNumber(lotesAbiertosPrevios.total)} lotes de jornadas anteriores siguen abiertos</strong><span>Prioridad de cierre · la justificación no elimina el pendiente.</span></div><button type="button" className="cl-secondary" onClick={verAbiertosPrevios}>Resolver cierres →</button></div> : null}
+      {lotesAbiertosPrevios.total > 0 && (vista !== "lotes" || !config.permissions.can_view_all) ? <div className="ent-critical-banner" role="status"><Icon name="warning" /><div><strong>{formatNumber(lotesAbiertosPrevios.total)} lotes de jornadas anteriores siguen abiertos</strong><span>Prioridad de cierre · la justificación no elimina el pendiente.</span></div><button type="button" className="cl-secondary" onClick={verAbiertosPrevios}>Resolver cierres →</button></div> : null}
 
       {vista === "resumen" ? (() => {
         const oficina = Boolean(config.permissions.can_view_all);
@@ -474,7 +537,7 @@ export default function EntregasPage({ apiFetch, session, showAlert, navigate })
                   <strong>{formatNumber(sinPlan.length)}</strong>
                 </li>
               ) : null}
-              <li className="is-clickable" role="button" tabIndex={0} onClick={() => { lotes.setFilters({ q: "", responsable_id: "", barrio_codigo: "", tipo_documento: "", estado: "ABIERTO", ...filtrosSemana }); ir("lotes"); }}>
+              <li className="is-clickable" role="button" tabIndex={0} onClick={() => verLotes({ estado: "ABIERTO", ...filtrosSemana })}>
                 <span className="ent-fila-etiqueta">
                   <i />
                   Lotes abiertos
@@ -504,10 +567,7 @@ export default function EntregasPage({ apiFetch, session, showAlert, navigate })
         const sobrantes = (
           <GraficoBarriosSobrantes
             rows={resumen?.por_barrio || []}
-            onSelect={(fila) => {
-              lotes.setFilters({ q: "", responsable_id: "", tipo_documento: "", estado: "", barrio_codigo: fila.barrio_codigo, ...filtrosSemana });
-              ir("lotes");
-            }}
+            onSelect={(fila) => verLotes({ barrio_codigo: fila.barrio_codigo, ...filtrosSemana })}
           />
         );
         return (
@@ -543,8 +603,7 @@ export default function EntregasPage({ apiFetch, session, showAlert, navigate })
                   irAPendientes({ estado: { pendientes: "PENDIENTE", reentregadas: "REENTREGADA", no_localizadas: "NO_LOCALIZADA" }[clave], ...filtrosSemana });
                   return;
                 }
-                lotes.setFilters({ q: "", responsable_id: "", barrio_codigo: "", tipo_documento: "", estado: "", ...filtrosSemana });
-                ir("lotes");
+                verLotes(filtrosSemana);
               }}
             />
 
@@ -608,23 +667,18 @@ export default function EntregasPage({ apiFetch, session, showAlert, navigate })
         />
       ) : null}
 
-      {vista === "lotes" && config.permissions.can_close_own_lote && config.personal_vinculado?.id ? (
-        <PlanMananaTarjeta key={`plan-${config.personal_vinculado.id}-${planVersion}`} api={api} responsableId={config.personal_vinculado.id} notify={notify} onGuardado={avance.reload} />
-      ) : null}
-      {vista === "lotes" && config.permissions.can_close_own_lote ? <MisLotesPorCerrar lotes={misLotesAbiertos} propioId={propioId} onCerrar={abrirCierre} onAbrir={abrirDetalle} /> : null}
-
-      {vista === "lotes" && config.permissions.can_view_all ? (
-        <AvanceJornada model={avance} fecha={config.jornada?.fecha || toLocalIsoDate()} onVerAnteriores={() => ir("historial")} onAbrirLote={abrirDetalle} />
-      ) : null}
-
       {vista === "lotes" ? (
-        <LotesTable
-          model={lotes}
-          config={config}
-          personal={personal}
-          permissions={config.permissions}
-          onOpen={abrirDetalle}
+        <HoyJornada
+          model={avance}
+          fecha={config.jornada?.fecha || toLocalIsoDate()}
+          oficina={Boolean(config.permissions.can_view_all)}
+          propioId={propioId}
+          puedeCerrar={Boolean(config.permissions.can_close_own_lote)}
+          onAbrirLote={abrirDetalle}
           onCerrar={abrirCierre}
+          plan={config.permissions.can_close_own_lote && propioId ? (
+            <PlanMananaTarjeta key={`plan-${propioId}-${planVersion}`} api={api} responsableId={propioId} notify={notify} onGuardado={avance.reload} />
+          ) : null}
         />
       ) : null}
 

@@ -76,96 +76,7 @@
 .ent-kpi-trend.is-down { color: var(--danger); }
 .ent-kpi-trend.is-flat { color: var(--muted); }
 
-/* ---------- Avance de la jornada (barra de carga del día) ---------- */
-.ent-avance { margin-bottom: 16px; padding: 16px 18px; border: 1px solid var(--ent-borde); border-radius: 12px; background: var(--ent-superficie); box-shadow: 0 1px 2px rgba(15, 42, 67, .05); }
-.ent-avance .cl-inbox-head { margin-bottom: 14px; }
-.ent-avance .cl-inbox-head p { color: var(--muted); font-size: 12px; }
-.ent-avance-total { padding: 12px 14px; border: 1px solid #dce9f6; border-radius: 10px; background: #f6faff; }
-.ent-avance-total-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.ent-avance-total-head strong { color: var(--navy); font-size: 17px; font-variant-numeric: tabular-nums; }
-.ent-avance-total-head span { color: var(--primary); font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.ent-avance-total small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
-.ent-avance-track { display: flex; height: 10px; margin: 8px 0 6px; border-radius: 999px; overflow: hidden; background: #e4edf5; }
-.ent-avance-track span { display: block; height: 100%; transition: width .18s ease; }
-.ent-avance-track .is-confirmadas { background: var(--primary); }
-.ent-avance-track .is-no-entregadas { background: var(--alert); }
-.ent-avance-track .is-en-ruta { background: repeating-linear-gradient(120deg, #cdd9e5 0 5px, #e6edf4 5px 10px); }
-.ent-avance-lista { display: grid; gap: 0; margin: 6px 0 0; padding: 0; list-style: none; }
-.ent-avance-lista li { display: grid; grid-template-columns: minmax(140px, 1.1fr) minmax(0, 2fr) minmax(96px, auto); gap: 14px; align-items: center; padding: 11px 2px; border-bottom: 1px solid var(--ent-borde); }
-.ent-avance-lista li:last-child { border-bottom: 0; }
-/* La fila pasa a ser un boton: la grilla de tres columnas se muda del <li> al
-   boton y el <li> queda de contenedor, para colgarle debajo los lotes de esa
-   persona sin alterar la alineacion de la lista. */
-.ent-avance-lista li { display: block; padding: 0; }
-.ent-avance-fila {
-  display: grid;
-  grid-template-columns: minmax(140px, 1.1fr) minmax(0, 2fr) minmax(96px, auto) auto;
-  gap: 14px;
-  align-items: center;
-  width: 100%;
-  padding: 11px 2px;
-  border: 0;
-  background: none;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.ent-avance-fila:hover { background: var(--ent-tenue); }
-.ent-avance-fila:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; border-radius: 8px; }
-.ent-avance-chevron { width: 16px; height: 16px; color: var(--muted); transition: transform .16s ease; }
-.ent-avance-fila[aria-expanded="true"] .ent-avance-chevron { transform: rotate(180deg); color: var(--primary); }
 
-/* Los lotes de la persona, con el mismo orden de lectura que la tabla de
-   abajo: numero y fecha, recorrido, resultado y estado. */
-.ent-avance-lotes { display: grid; gap: 4px; margin: 0 0 10px; padding: 0 0 0 10px; border-left: 2px solid var(--primary); list-style: none; }
-.ent-avance-lotes button {
-  display: grid;
-  grid-template-columns: minmax(64px, auto) minmax(0, 1.4fr) minmax(120px, auto) auto;
-  gap: 12px;
-  align-items: center;
-  width: 100%;
-  padding: 8px 10px;
-  border: 1px solid var(--ent-borde);
-  border-radius: 9px;
-  background: #fff;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.ent-avance-lotes button:hover:not(:disabled) { border-color: var(--primary); background: var(--ent-tenue); }
-.ent-avance-lotes button:disabled { cursor: default; }
-.ent-avance-lotes button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
-.ent-avance-lote-id, .ent-avance-lote-ruta, .ent-avance-lote-cifra { display: grid; gap: 1px; min-width: 0; }
-.ent-avance-lote-cifra { text-align: right; }
-.ent-avance-lotes strong { color: var(--navy); font-size: 12.5px; font-variant-numeric: tabular-nums; }
-.ent-avance-lotes small { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
-.ent-avance-lote-ruta strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-@media (max-width: 760px) {
-  .ent-avance-fila { grid-template-columns: 1fr auto; gap: 8px; }
-  .ent-avance-fila .ent-avance-track { grid-column: 1 / -1; }
-  .ent-avance-lotes button { grid-template-columns: 1fr auto; }
-  .ent-avance-lote-cifra { text-align: left; }
-}
-.ent-avance-quien { display: grid; gap: 2px; min-width: 0; }
-.ent-avance-quien strong { color: var(--navy); font-size: 13px; }
-.ent-avance-quien small { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
-.ent-avance-lista .ent-avance-track { margin: 0; }
-.ent-avance-cifra { display: grid; gap: 2px; text-align: right; }
-.ent-avance-cifra strong { color: var(--navy); font-size: 13px; font-variant-numeric: tabular-nums; }
-.ent-avance-cifra span { color: var(--muted); font-size: 11px; font-weight: 700; }
-.ent-avance-lista li.is-en-ruta .ent-avance-cifra span { color: var(--primary); }
-.ent-avance-vacio { display: block !important; padding: 14px 2px !important; color: var(--muted); font-size: 13px; }
-.ent-avance-nota { margin: 6px 0 0; color: var(--muted); font-size: 11px; }
-.ent-avance-anterior { display: grid; grid-template-columns: minmax(140px, 1.1fr) minmax(0, 2fr) minmax(96px, auto) auto; gap: 14px; align-items: center; margin-top: 10px; padding: 12px 12px; border: 1px dashed #cddbe8; border-radius: 10px; background: var(--ent-tenue); }
-.ent-avance-anterior .ent-avance-track { margin: 0; }
-.ent-avance-ver { min-height: 40px; white-space: nowrap; }
-.ent-avance-leyenda { display: flex; flex-wrap: wrap; gap: 14px; margin: 12px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 11px; }
-.ent-avance-leyenda li { display: flex; align-items: center; gap: 6px; }
-.ent-avance-leyenda i { width: 11px; height: 11px; border-radius: 3px; }
-.ent-avance-leyenda i.is-confirmadas { background: var(--primary); }
-.ent-avance-leyenda i.is-no-entregadas { background: var(--alert); }
-.ent-avance-leyenda i.is-en-ruta { background: repeating-linear-gradient(120deg, #cdd9e5 0 4px, #e6edf4 4px 8px); }
 
 /* ---------- Tarjetas y rejillas ---------- */
 .ent-card { padding: 14px; border: 1px solid var(--ent-borde); border-radius: 12px; background: var(--ent-superficie); }
@@ -737,12 +648,6 @@
   .ent-module { padding-bottom: 82px; }
   .ent-critical-banner { display: grid; grid-template-columns: 24px minmax(0, 1fr); }
   .ent-critical-banner button { grid-column: 1 / -1; width: 100%; margin-left: 0; }
-  .ent-avance { padding: 14px; }
-  .ent-avance-lista li, .ent-avance-anterior { grid-template-columns: minmax(0, 1fr) auto; gap: 9px 12px; }
-  .ent-avance-lista .ent-avance-quien, .ent-avance-anterior .ent-avance-quien { grid-area: 1 / 1; }
-  .ent-avance-lista .ent-avance-cifra, .ent-avance-anterior .ent-avance-cifra { grid-area: 1 / 2; }
-  .ent-avance-lista li .ent-avance-track, .ent-avance-anterior .ent-avance-track { grid-area: 2 / 1 / 2 / -1; }
-  .ent-avance-anterior .ent-avance-ver { grid-area: 3 / 1 / 3 / -1; width: 100%; }
   .ent-metrics { grid-template-columns: repeat(3,1fr); gap: 16px 0; }
   .ent-metrics dd { font-size: 23px; }
   .ent-search-row > label { flex: 1 1 140px; }
@@ -925,16 +830,6 @@
 .ent-module .ent-head-compacta p { margin-top: 2px; color: var(--muted); font-size: 12.5px; }
 .ent-module .ent-icon-only { display: inline-grid; width: 40px; min-width: 40px; min-height: 40px; padding: 0; place-items: center; }
 
-/* Tus lotes por cerrar: lo primero de "Hoy" para el técnico, con el botón a mano. */
-.ent-mis-lotes { margin-bottom: 16px; padding: 14px 16px; border: 1px solid #b9d3f3; border-radius: 10px; background: #f3f8ff; }
-.ent-mis-lotes h3 { margin: 0; color: #0b2e4f; font-size: 15px; font-weight: 750; }
-.ent-mis-lotes ul { margin: 8px 0 0; padding: 0; list-style: none; }
-.ent-mis-lotes li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid #d6e5f6; }
-.ent-mis-lotes li:first-child { border-top: 0; padding-top: 4px; }
-.ent-mis-lotes-info { display: grid; gap: 2px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; text-align: left; }
-.ent-mis-lotes-info strong { overflow: hidden; color: #0b2e4f; font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
-.ent-mis-lotes-info small { color: var(--muted); font-size: 12.5px; }
-.ent-mis-lotes .cl-primary { min-height: 48px; }
 
 /* Aviso de lote cerrado: tarjeta al centro en escritorio y hoja abajo en el celular. */
 .ent-exito-capa { position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center; padding: 16px; background: rgba(11, 46, 79, .28); animation: ent-exito-fondo .2s ease-out; }
@@ -986,11 +881,6 @@
   .ent-mobile-tabs .ent-tab-contador.is-critico { background: #b42332; color: #fff; }
   .ent-exito-capa { place-items: end stretch; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); }
   .ent-exito { width: 100%; border-radius: 18px; }
-}
-@media (max-width: 560px) {
-  .ent-mis-lotes { padding: 12px 14px; }
-  .ent-mis-lotes li { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .ent-mis-lotes .cl-primary { width: 100%; justify-content: center; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ent-exito-capa, .ent-exito, .ent-exito-check circle { animation: none; }
@@ -1372,3 +1262,24 @@
   .ent-detail-documents li.has-saldo { grid-template-columns: minmax(0, 1fr); }
   .ent-sobrante-saldo { justify-items: start; text-align: left; }
 }
+
+/* ---------- Menú Gestión (2026-12-11) ----------
+   Operación queda a la vista (Resumen, Hoy, Anteriores, Pendientes, Descartes) y lo
+   que se abre de vez en cuando va en este menú, junto a "Nuevo lote". */
+.ent-module .ent-header-action { display: flex; align-items: center; gap: 8px; }
+.ent-gestion { position: relative; }
+.ent-module .cl-module-header .ent-gestion-boton { gap: 8px !important; color: #3d5267 !important; }
+.ent-gestion-boton b { color: #12518d; font-weight: 750; }
+.ent-gestion-boton .ent-gestion-flecha { width: 14px; height: 14px; transition: transform .16s ease; }
+.ent-gestion-boton[aria-expanded="true"] .ent-gestion-flecha { transform: rotate(180deg); }
+.ent-gestion-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 60; display: grid; min-width: 270px; gap: 2px; padding: 6px; border: 1px solid #dfe5ec; border-radius: 10px; background: #fff; box-shadow: 0 14px 30px -12px rgba(11, 47, 89, .3); animation: entSlideIn .14s ease both; }
+.ent-gestion-menu button { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 48px; padding: 6px 10px; border: 0; border-radius: 8px; background: none; color: #16283b; font: inherit; text-align: left; cursor: pointer; }
+.ent-gestion-menu button:hover, .ent-gestion-menu button:focus-visible { background: #eef3f9; outline: none; }
+.ent-gestion-menu button[aria-current="page"] { background: #e7effb; color: #12518d; }
+.ent-gestion-menu button > .app-icon { color: #5b6878; }
+.ent-gestion-menu button[aria-current="page"] > .app-icon { color: #1465d9; }
+.ent-gestion-menu span { display: grid; gap: 1px; min-width: 0; }
+.ent-gestion-menu strong { font-size: 14px; font-weight: 650; }
+.ent-gestion-menu small { color: #5b6878; font-size: 12px; }
+@media (max-width: 760px) { .ent-gestion { display: none; } }
+@media (prefers-reduced-motion: reduce) { .ent-gestion-menu { animation: none; } .ent-gestion-boton .ent-gestion-flecha { transition: none; } }
