@@ -51,6 +51,7 @@ export default function DashboardAlertsDialog({ model }) {
             { key: "all", label: "Todas", count: dashboardAlertCounts.all },
             { key: "critical", label: "Criticas", count: dashboardAlertCounts.critical },
             { key: "today", label: "Hoy", count: dashboardAlertCounts.today },
+            { key: "upcoming", label: "Por vencer", count: dashboardAlertCounts.upcoming },
             { key: "no-photo", label: "Sin foto", count: dashboardAlertCounts.noPhoto },
             { key: "printable", label: "Para imprimir", count: dashboardAlertCounts.printable }
           ].map((filter) => (

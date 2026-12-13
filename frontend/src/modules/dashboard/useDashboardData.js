@@ -393,9 +393,11 @@ export function useDashboardData({
       };
     });
 
-    return [...deadlineAlerts, ...recordsWithoutPhoto]
-      .filter((item, index, list) => list.findIndex((other) => other.record.id === item.record.id && other.statusKey === item.statusKey) === index)
-      .slice(0, 24);
+    const unicas = new Map();
+    for (const item of [...deadlineAlerts, ...recordsWithoutPhoto]) {
+      unicas.set(`${item.record.id}:${item.statusKey}`, item);
+    }
+    return [...unicas.values()];
   }, [alertRecords, recordDeadlineMetaById, safeRecords]);
   const dashboardAlertCounts = useMemo(() => {
     const overdue = dashboardAlertRecords.filter((item) => item.statusKey === "overdue").length;
@@ -407,6 +409,7 @@ export function useDashboardData({
       all: dashboardAlertRecords.length,
       critical: overdue,
       today: due,
+      upcoming: dashboardAlertRecords.filter(item => item.statusKey === "warning").length,
       noPhoto,
       printable
     };
@@ -439,6 +442,7 @@ export function useDashboardData({
       dashboardAlertRecords.filter((item) => {
         if (dashboardAlertFilter === "critical") return item.statusKey === "overdue";
         if (dashboardAlertFilter === "today") return item.statusKey === "due";
+        if (dashboardAlertFilter === "upcoming") return item.statusKey === "warning";
         if (dashboardAlertFilter === "no-photo") return item.statusKey === "no-photo";
         if (dashboardAlertFilter === "printable") return ["overdue", "due", "warning"].includes(item.statusKey);
         return true;

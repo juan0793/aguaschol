@@ -17,6 +17,7 @@ import {
 } from "../services/claveLookupService.js";
 import { getBarriosSinAguas, getClavesDeBarrioAlcaldia } from "../services/barriosSinAguasService.js";
 import { compararLotesPadron } from "../services/padronLotesService.js";
+import { tableroCortes } from "../services/tableroCortes.js";
 
 const noStore = (res) => {
   res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
@@ -237,6 +238,15 @@ export const getClavesBarrioAlcaldiaHandler = async (req, res, next) => {
   try {
     noStore(res);
     res.json(await getClavesDeBarrioAlcaldia(req.query.barrio));
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getTableroCortes = async (req, res, next) => {
+  try {
+    noStore(res);
+    res.json(await tableroCortes(req.query));
   } catch (error) {
     next(error);
   }

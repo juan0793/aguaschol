@@ -1,0 +1,104 @@
+html:has(.dashboard-workspace.ct-page), body:has(.dashboard-workspace.ct-page),
+.page-shell:has(.dashboard-workspace.ct-page) { background:white !important; }
+.dashboard-workspace.dws.ct-page {
+  --s-ink:#102941; --s-ink-2:#475e72; --s-rule:#d5dfe8; --s-rule-soft:#e4eaf0;
+  --s-panel:white; --s-well:#f6f9fb; --s-ground:white;
+  font-family:"IBM Plex Sans", "Segoe UI", sans-serif;
+  grid-template-columns:minmax(0,1fr);
+}
+.dashboard-workspace.dws.ct-page .dws-pagehead {align-items:center}
+.dashboard-workspace.dws.ct-page .dws-pagehead h1 {font:600 24px/1.2 "IBM Plex Sans",sans-serif}
+.dashboard-workspace.dws.ct-page .dws-source {font-size:12px}
+.dashboard-workspace.dws.ct-page .dws-source strong {font-weight:500}
+.dashboard-workspace.dws.ct-page .dws-btn {font-weight:500;font-size:14px}
+.ct-extra {min-width:0}
+.ct-extra summary {cursor:pointer;padding:12px 0;color:var(--s-ink-2);border-block:1px solid var(--s-rule-soft)}
+.ct-extra[open] > * {margin-bottom:12px}
+.dws:not(.ct-page) .ct-extra summary {display:none}
+.dashboard-workspace.dws .ct {
+  --rule:1px solid #e4eaf0;
+  --blue:#075eae;
+  min-width:0;
+  color:#142d45;
+  font-size:14px;
+  line-height:1.4;
+  & button, & select, & input {
+    min-height:0; min-width:0; width:auto; height:auto;
+    color:inherit; font:inherit; background:none; border:none; box-shadow:none; padding:4px 0; border-radius:0;
+  }
+  & button, & select, & tbody tr {cursor:pointer}
+  & button:disabled {opacity:.55;cursor:default}
+  & button:not(:disabled):hover {color:var(--blue)}
+  & select {font-weight:500;max-width:min(100%,265px);padding-right:6px}
+  & label {display:flex;align-items:center;gap:10px;font:inherit;color:#40556a;margin:0;white-space:nowrap}
+  & h2 {display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;font:600 17px/1.4 "IBM Plex Sans",sans-serif;color:#102941;margin:0}
+  & small {font-size:12px;font-weight:400;color:#506478}
+  & strong {font-weight:600}
+  & .ct-red {color:#ae3824}
+  & .ct-green {color:#087468}
+  & .ct-tools, & .ct-heading, & .ct-tabs, & .ct-value, & .ct-money, & .ct-pages {
+    display:flex;align-items:center;gap:8px 24px;flex-wrap:wrap;
+  }
+  & .ct-tools {border-block:var(--rule);padding:8px 0;margin-bottom:18px}
+  & .ct-tools span, & .ct-pages {font-size:13px;color:#53687c}
+  & .ct-eye {margin-left:auto;padding:6px}
+  & .ct-heading {justify-content:space-between}
+  & .ct-heading select {font-weight:400}
+  & .ct-value {margin-top:8px;font-weight:500;gap:4px 16px}
+  & .ct-value strong {font-size:clamp(24px,2vw,34px);font-weight:500}
+  & .ct-money {border-top:var(--rule);padding:10px 0;color:#43596f}
+  & .ct-money strong {margin-left:8px;color:var(--s-ink)}
+  & #ct-main, & aside {min-width:0;padding-inline:8px}
+  & aside {background:white;position:static;width:auto;display:block;color:inherit}
+  & aside table {margin:8px 0 18px}
+  & aside h2:last-of-type {margin-bottom:6px}
+  & .ct-link {display:flex;justify-content:space-between;align-items:center;width:100%;padding:6px 4px;border-bottom:var(--rule)}
+  & .ct-link span {font-weight:500}
+  & .ct-empty {display:grid;place-items:center;min-height:160px;color:#53687c}
+  & .ct-chart {position:relative;margin:44px 34px 40px 68px;height:clamp(145px,17vh,230px);font-size:12px;color:#52677d}
+  & figcaption {position:absolute;bottom:calc(100% + 14px);left:-64px}
+  & .ct-guide {position:absolute;width:100%;border-top:1px dashed #d8e0e9}
+  & .ct-guide span {position:absolute;right:calc(100% + 8px);transform:translateY(-50%)}
+  & .ct-chart svg {position:absolute;width:100%;height:100%;color:#1067b3;overflow:visible}
+  & .ct-tick {position:absolute;height:100%;top:0}
+  & .ct-tick small {position:absolute;top:calc(100% + 9px);white-space:nowrap;transform:translateX(-50%)}
+  & .ct-tick button {position:absolute;width:10px;height:10px;padding:0;border:2px solid #1067b3;background:white;border-radius:50%;transform:translate(-50%,-50%)}
+  & .ct-tick button span {display:none;position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:#102941;color:white;white-space:nowrap;padding:5px 9px;border-radius:3px}
+  & .ct-tick:last-child button span {left:auto;right:-12px;transform:none}
+  & svg + .ct-tick button span {left:-12px;transform:none}
+  & .ct-tick button:is(:hover,:focus-visible) {z-index:2;background:#1067b3}
+  & .ct-tick button:is(:hover,:focus-visible) span {display:block}
+  & .ct-breakdown {margin-top:14px}
+  & .ct-tabs {border-bottom:var(--rule);gap:0 22px}
+  & .ct-tabs button {padding:10px 0;border-bottom:2px solid transparent}
+  & .ct-tabs button[aria-pressed=true] {border-color:var(--blue);font-weight:600;color:var(--blue)}
+  & .ct-tabs input {margin-left:auto;padding:6px 10px;border-bottom:1px solid #bfcedb;width:225px;max-width:100%}
+  & .ct-breakdown p {margin:12px 0}
+  & .ct-breakdown p button {color:var(--blue);font-weight:500}
+  & .ct-scroll {overflow:auto}
+  & table {width:100%;border-collapse:collapse;white-space:nowrap;font:inherit;color:inherit}
+  & th, & td {padding:6px 8px;border:0;border-bottom:var(--rule);text-align:right;background:white;font:inherit}
+  & th {font-size:13px;color:#51677a;font-weight:500}
+  & td:first-child, & th:first-child {text-align:left;padding-left:4px}
+  & td button {padding:0}
+  & tbody tr:hover td {background:#f3f8fc}
+  & .ct-change {display:flex;justify-content:space-between;align-items:center;gap:10px}
+  & .ct-change span {position:relative;width:clamp(100px,10vw,200px);height:10px}
+  & .ct-change span::after {content:"";position:absolute;left:50%;inset-block:-5px;border-left:1px solid #adbdcc}
+  & .ct-change i {position:absolute;height:100%}
+  & .ct-pages {justify-content:flex-end;margin-top:6px}
+  & .ct-history {white-space:normal;max-width:300px;color:#335772;padding:12px;background:#f4f8fb}
+}
+@media(max-width:780px){
+  .dashboard-workspace.dws .ct {
+    & .ct-tools {gap:6px 14px}
+    & .ct-tabs input {width:100%;margin:0}
+    & .ct-chart {margin-inline:54px 24px}
+    & figcaption {left:-52px}
+    & .ct-tick:not(:nth-child(3n + 2)) small {display:none}
+    & svg + .ct-tick small {display:block}
+    & .ct-tick:last-child small {display:block}
+    & .ct-value strong {font-size:22px}
+    & #ct-main, & aside {padding:0}
+  }
+}

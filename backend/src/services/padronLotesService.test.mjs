@@ -29,8 +29,11 @@ test("resumen del padrón cuenta mora y mora alta", () => {
 
 test("compara el padrón activo con el lote anterior guardado en R2", async () => {
   const { compararLotesPadron } = await import("./padronLotesService.js");
-  const { getMasterRecords } = await import("./claveLookupService.js");
-  const actuales = getMasterRecords();
+  const { activateMasterRecordsInMemory } = await import("./claveLookupService.js");
+  const { records: actuales } = activateMasterRecordsInMemory([
+    cuenta("101", 150, "Centro", { clave_catastral:"01-01-001-001" }),
+    cuenta("102", 220, "Centro", { clave_catastral:"01-01-001-002" })
+  ], { codigoLote:"FOX-NUEVO" });
   const anteriores = actuales.slice(1).map((record, i) => (i === 0 ? { ...record, total: Number(record.total || 0) + 500 } : record));
   const lotes = [
     { id: 2, codigo_lote: "FOX-NUEVO", estado: "APLICADO", fecha_aplicacion: "2026-11-04T10:00:00Z", r2_historico_key: "padron/historico/b" },

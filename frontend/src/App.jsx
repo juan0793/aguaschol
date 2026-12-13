@@ -869,6 +869,11 @@ function App() {
               return data;
             },
             // Diferencias entre el lote FoxPro activo y el anterior (o el que se elija).
+            fetchCorte: async (params, signal) => {
+              const response = await apiFetch(`/claves/padron/lotes/tablero?${new URLSearchParams(params)}`, { signal });
+              if (!response.ok) throw new Error("No se pudo consultar el corte.");
+              return response.json();
+            },
             fetchLotesComparacion: async (anterior = "") => {
               const response = await apiFetch(`/claves/padron/lotes/comparacion${anterior ? `?anterior=${encodeURIComponent(anterior)}` : ""}`);
               const data = await response.json();
@@ -891,6 +896,11 @@ function App() {
             },
             onlineUsers: onlineUsers.map((user) => ({ ...user, roleLabel: roleLabel(user.role) })),
             attention: dashboardPriorityItems,
+            alertas: dashboardData.dashboardAlertCounts,
+            abrirAlertas: filtro => {
+              dashboardState.setDashboardAlertFilter(filtro);
+              recordsState.setShowDashboardAlertsModal(true);
+            },
             feed: dashboardLiveFeed,
             navigate: setWorkspaceView
           }} />

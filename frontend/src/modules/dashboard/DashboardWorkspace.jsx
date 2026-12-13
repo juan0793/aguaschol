@@ -15,6 +15,7 @@ import logoAguasCholuteca from "../../assets/logo-aguas-choluteca.png";
 import "@fontsource-variable/archivo/wdth.css";
 import "./dashboard.css";
 import "./dashboardSala.css";
+import CarteraCortes from "./CarteraCortes";
 
 const QUICK_ACTIONS = [
   ["records", "plus", "Nueva ficha"],
@@ -611,10 +612,46 @@ export default function DashboardWorkspace({ model }) {
   }, [lotes.data]);
 
   const fichasActivas = Number(metricByKey.records?.value || 0);
+  const separador = (
+        <div
+          className="dw-resize-handle"
+          role="separator"
+          tabIndex={0}
+          aria-orientation="vertical"
+          aria-label="Ajustar el ancho de las columnas"
+          aria-controls="dw-col-main ct-main"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(split)}
+          aria-valuetext={`Columna principal al ${Math.round(split)} %`}
+          title="Arrastrá para ajustar el ancho · doble clic para restablecer"
+          onPointerDown={(event) => {
+            if (event.button !== 0) return;
+            event.preventDefault();
+            event.currentTarget.setPointerCapture(event.pointerId);
+            ultimoSplitRef.current = split;
+            setArrastrando(true);
+          }}
+          onPointerMove={(event) => {
+            if (arrastrando) moverSeparador(event.clientX);
+          }}
+          onPointerUp={terminarArrastre}
+          onPointerCancel={terminarArrastre}
+          onLostPointerCapture={terminarArrastre}
+          onDoubleClick={() => fijarSplit(SPLIT_DEFAULT, true)}
+          onKeyDown={tecladoSeparador}
+        >
+          <span className="dw-resize-grip" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </span>
+        </div>
+  );
   const basePlazos = Math.max(alertCount, fichasActivas, 1);
 
   return (
-    <main className="dashboard-workspace dws">
+    <main className={`dashboard-workspace dws ${embebido ? "" : "ct-page"}`}>
       {!embebido ? (
         <header className="dws-pagehead">
           <div className="dws-pagehead-copy">
@@ -622,7 +659,7 @@ export default function DashboardWorkspace({ model }) {
             <p className="dws-source">
               <span>Padrón maestro</span>
               {padronDate ? <strong>Corte del {padronDate}</strong> : <strong className="is-missing">Sin padrón cargado</strong>}
-              {lotes.data?.actual?.codigo ? <span>· lote {lotes.data.actual.codigo}</span> : null}
+
               {diasCorte != null && diasCorte > 7 ? (
                 <span className="dws-stale"><i className="dws-shape is-2" aria-hidden="true" />Hace {diasCorte} días</span>
               ) : null}
@@ -655,6 +692,11 @@ export default function DashboardWorkspace({ model }) {
         </header>
       ) : null}
 
+      {!embebido && <CarteraCortes model={model} separador={separador} activas={fichasActivas} plazos={plazos}
+        columnas={{ "--dw-columns": `minmax(0, ${split}fr) ${HANDLE_PX}px minmax(0, ${100 - split}fr)` }}
+        oculto={moraOculta} alternar={alternarMora} />}
+      <details className="ct-extra" open={embebido || undefined}>
+        <summary>Alertas y detalle del padrón actual · {sinVer} sin ver{lotePendiente && model.canImport !== false ? " · Lote pendiente" : ""}</summary>
       {/* Banda de alarmas: lo que pide atención hoy, por gravedad. «Visto» deja
           el símbolo en contorno; la fila sigue hasta que el problema se resuelve,
           y vuelve a encenderse si cambia su cifra. */}
@@ -869,6 +911,7 @@ export default function DashboardWorkspace({ model }) {
           sin aplicar ya está arriba, en «Requiere atención». */}
       <CambiosDelLote lotes={lotes} ocultarPendiente navigate={model.canImport === false ? null : model.navigate} onPrint={model.canExport === false ? null : (data) => imprimirComparacionLotes(data)} />
 
+      </details>
       {/* Columna ancha para el análisis de la mora; la angosta para el campo y la
           bitácora. El separador reparte el ancho: se arrastra, se mueve con las
           flechas y doble clic (o Enter) lo restablece. */}
@@ -1231,41 +1274,7 @@ export default function DashboardWorkspace({ model }) {
           ) : null}
         </div>
 
-        <div
-          className="dw-resize-handle"
-          role="separator"
-          tabIndex={0}
-          aria-orientation="vertical"
-          aria-label="Ajustar el ancho de las columnas"
-          aria-controls="dw-col-main"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(split)}
-          aria-valuetext={`Columna principal al ${Math.round(split)} %`}
-          title="Arrastrá para ajustar el ancho · doble clic para restablecer"
-          onPointerDown={(event) => {
-            if (event.button !== 0) return;
-            event.preventDefault();
-            event.currentTarget.setPointerCapture(event.pointerId);
-            ultimoSplitRef.current = split;
-            setArrastrando(true);
-          }}
-          onPointerMove={(event) => {
-            if (arrastrando) moverSeparador(event.clientX);
-          }}
-          onPointerUp={terminarArrastre}
-          onPointerCancel={terminarArrastre}
-          onLostPointerCapture={terminarArrastre}
-          onDoubleClick={() => fijarSplit(SPLIT_DEFAULT, true)}
-          onKeyDown={tecladoSeparador}
-        >
-          <span className="dw-resize-grip" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-          </span>
-        </div>
-
+        {separador}
         <aside className="dw-col dw-col-side" aria-label="Campo y bitácora">
           {model.fetchAvanceEntregas ? (
             <EntregasAvance fetchAvance={model.fetchAvanceEntregas} onAbrir={() => model.navigate("entregas")} />

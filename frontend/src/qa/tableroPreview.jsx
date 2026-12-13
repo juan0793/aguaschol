@@ -7,6 +7,7 @@ import AppSidebar from "../components/sidebar/AppSidebar.jsx";
 import { buildSidebarSections } from "../components/sidebar/sidebarConfig.js";
 import logo from "../assets/logo-aguas-choluteca.png";
 import DashboardWorkspace from "../modules/dashboard/DashboardWorkspace";
+import { corteInicial } from "../modules/dashboard/cortes";
 import { Icon } from "../components/Icon";
 import "../styles.css";
 import "../components/sidebar/sidebar.css";
@@ -35,13 +36,32 @@ const relleno = ["COL. VENECIA", "BO. SAN JUAN", "COL. LAS COLINAS", "BO. EL TAM
   .map((nombre, index) => barrio(nombre, 9800000 - index * 900000, 600 - index * 40, 400 - index * 30, 650));
 
 const model = {
+  fetchCorte: async ({codigo, detalle, barrio, filtro}) => {
+    const resumen = corteInicial(model);
+    const sinHistoria = new URLSearchParams(location.search).get("lotes") === "no";
+    const lotes = Array.from({length:sinHistoria ? 1 : 8}, (_,i)=>({
+      codigo:"qa-"+i, fecha:new Date(Date.UTC(2026,10,4-7*i,14)).toISOString()
+    }));
+    if (detalle) {
+      const filas = filtro && !["mora","reincidente"].includes(filtro) ? [] :
+        [{nombre:"000123", barrio:barrio || "BO. CABAÑAS", total:78100, antes:0, serie:[78100,0,65000], reincidente:true}];
+      return {filas,cantidad:filas.length};
+    }
+    const i = Math.max(0,lotes.findIndex(l=>l.codigo===codigo));
+    const cambio = [0,120,63,181,250,201,390,340][i]*1000000;
+    resumen.global.total += cambio;
+    resumen.global.capital += cambio;
+    resumen.global.mora += i*9;
+    resumen.barrios.forEach((b,j)=>{ b.total += i*(j===1 ? -32000000 : j*1250000); });
+    return {lotes,resumen};
+  },
   navigate: () => {},
   refresh: () => {},
   refreshing: false,
   connectionStatus: "live",
   syncLabel: "Sincronizado hace un momento",
   lastUpdatedAt: "2026-11-15T14:42:00Z",
-  padronTotals: { records: 25158, barrios: 127, updatedAt: "2026-09-18T14:05:00Z" },
+  padronTotals: { records: 25158, barrios: 127, updatedAt: "2026-11-04T14:05:00Z" },
   onlineUsers: [
     { id: 1, full_name: "Ana Díaz", roleLabel: "Administradora" },
     { id: 2, full_name: "Diego Andino", roleLabel: "Técnico" },
