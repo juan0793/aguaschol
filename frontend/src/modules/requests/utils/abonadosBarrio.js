@@ -10,6 +10,8 @@ export const ESTADOS_SALDO = [
 
 export const ORDENES = [
   ["saldo", "Mayor saldo"],
+  ["capital", "Mayor capital"],
+  ["intereses", "Mayores intereses"],
   ["nombre", "Nombre"],
   ["clave", "Clave"]
 ];
@@ -39,6 +41,10 @@ export const coincide = (row = {}, consulta = "") => {
 const porClave = (a, b) => String(a.clave_catastral || "").localeCompare(String(b.clave_catastral || ""), "es", { numeric: true });
 
 export const ordenarAbonados = (rows = [], orden = "saldo") => [...rows].sort((a, b) => {
+  if (orden === "capital" || orden === "intereses") {
+    const campo = orden === "capital" ? "tarifa" : "intereses";
+    return Number(b[campo] || 0) - Number(a[campo] || 0) || porClave(a,b);
+  }
   if (orden === "nombre") return String(a.nombre || "").localeCompare(String(b.nombre || ""), "es") || porClave(a, b);
   if (orden === "clave") return porClave(a, b);
   return Number(b.total || 0) - Number(a.total || 0) || porClave(a, b);

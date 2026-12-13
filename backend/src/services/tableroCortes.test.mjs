@@ -37,6 +37,11 @@ test("consulta de cortes y detalle con historial R2 simulado",async()=>{
     r2:{configured:true,loadHistorical:async key=>({records:[fila("101",key==="previo"?0:150)]})}
   };
   const actual = await tableroCortes({},mocks);
+  const consulta = await tableroCortes({fichas:JSON.stringify(["10","101","101"])},mocks);
+  assert.deepEqual(consulta.filas.map(f=>f.nombre),["101"]);
+  assert.deepEqual(consulta.filas[0].serie,[10000,0,15000]);
+  assert.ok(consulta.lotes.every(l=>l.disponible));
+  await assert.rejects(tableroCortes({fichas:JSON.stringify(Array(31).fill("101"))},mocks),{status:400});
   assert.equal(actual.lotes.length,3);
   assert.equal(actual.resumen.global.total,10000);
   assert.equal((await tableroCortes({codigo:"previo"},mocks)).resumen.global.total,0);
@@ -117,4 +122,22 @@ test("un catálogo solo en R2 usa el último corte, omite lotes pendientes y cla
   objetos.push({key:"padron/activo/padron-maestro.json.gz"});
   const lista=unirCortes([{estado:"LISTO",codigo_lote:codigos[2]}],objetos,{});
   assert.deepEqual(lista.map(l=>l.codigo_lote),[codigos[1],codigos[0]]);
+});
+
+test("el historial por grupos aísla fallos y solo acepta códigos del catálogo",async()=>{
+  const { tableroCortes } = await import("./tableroCortes.js");
+  const { buildHistoricalPadronKey } = await import("./r2PadronService.js");
+  const codigos=["FOXPRO-20260701-100000-abc","FOXPRO-20260701-110000-abc"];
+  let cargas=0;
+  const r2={configured:true,listHistorical:async()=>codigos.map(c=>({key:buildHistoricalPadronKey(c)})),
+    loadHistorical:async key=>{
+      cargas++;
+      if (key.includes(codigos[1])) throw new Error("Sin conexión");
+      return {records:[fila("1",12)]};
+    }};
+  const result=await tableroCortes({grupo:codigos.join(",")+",ajeno"},{pool:null,r2});
+  assert.equal(cargas,2);
+  assert.equal(result.resumenes[codigos[0]].global.total,1200);
+  assert.equal(result.resumenes[codigos[1]],null);
+  assert.ok(!("ajeno" in result.resumenes));
 });

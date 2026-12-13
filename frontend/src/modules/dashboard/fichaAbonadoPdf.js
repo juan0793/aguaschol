@@ -11,10 +11,8 @@ const fecha = c => c.etiqueta || (c.fecha ? new Date(c.fecha).toLocaleDateString
 const azul = [13,51,83];
 const gris = [75,99,118];
 
-export function crearFichaPdf({ fila, cortes, actual, anterior, incompleto }) {
-  const doc = new jsPDF({ unit:"pt", format:"letter", compress:true });
+function dibujarFicha(doc,{ fila, cortes, actual, anterior, incompleto }) {
   const titulo = "Ficha de abonado " + fila.nombre;
-  doc.setProperties({ title:titulo });
   const texto = (s,x,y,size=10,bold=false,color=azul,align="left") => {
     doc.setFont("helvetica",bold ? "bold" : "normal").setFontSize(size).setTextColor(...color);
     doc.text(String(s),x,y,{align});
@@ -68,20 +66,45 @@ export function crearFichaPdf({ fila, cortes, actual, anterior, incompleto }) {
     },
     willDrawPage:({pageNumber})=>{ if(pageNumber>1) encabezado(); }
   });
+}
+
+export function crearFichaPdf(datos) {
+  const fichas = Array.isArray(datos) ? datos : [datos];
+  if (!fichas.length) throw new Error("Seleccioná al menos un abonado.");
+  const doc = new jsPDF({ unit:"pt", format:"letter", compress:true });
+  doc.setProperties({title:fichas.length===1 ? "Ficha de abonado "+fichas[0].fila.nombre : "Fichas de abonados"});
+  fichas.forEach((ficha, i)=>{
+    if (i) doc.addPage();
+    dibujarFicha(doc,ficha);
+  });
   const paginas = doc.getNumberOfPages();
+  doc.setFont("helvetica","normal").setFontSize(8).setTextColor(...gris);
   for (let i=1;i<=paginas;i++) {
     doc.setPage(i);
-    texto("Sin dato indica ausencia del abonado en ese corte. El fondo azul identifica el corte elegido.",36,766,8,false,gris);
-    texto(i+" / "+paginas,576,766,9,false,gris,"right");
+    doc.text("Sin dato indica ausencia del abonado en ese corte. El fondo azul identifica el corte elegido.",36,766);
+    doc.text(i+" / "+paginas,576,766,{align:"right"});
   }
   return doc;
 }
 
-export async function exportarFicha(datos, imprimir) {
+export async function exportarFicha(datos, accion) {
   const doc = crearFichaPdf(datos);
-  const nombre = "Ficha-abonado-"+datos.fila.nombre.replace(/[^\w-]/g,"-");
-  if (!imprimir) {
-    saveReportPdf(doc,nombre,{title:"Ficha de abonado "+datos.fila.nombre,reportType:"ficha-abonado"});
+  const varias = Array.isArray(datos);
+  const nombre = varias ? "Fichas-abonados-"+datos.length : "Ficha-abonado-"+datos.fila.nombre.replace(/[^\w-]/g,"-");
+  if (accion === "whatsapp") {
+    const archivo = new File([doc.output("blob")],nombre+".pdf",{type:"application/pdf"});
+    if (navigator.share && navigator.canShare?.({ files:[archivo] })) {
+      try {
+        await navigator.share({files:[archivo]});
+        return;
+      } catch (error) {
+        if (error.name === "AbortError") return;
+      }
+    }
+    return "adjuntar";
+  }
+  if (accion !== "imprimir") {
+    saveReportPdf(doc,nombre,{title:varias ? "Fichas de abonados" : "Ficha de abonado "+datos.fila.nombre,reportType:"ficha-abonado"});
     return;
   }
   const url = URL.createObjectURL(doc.output("blob"));

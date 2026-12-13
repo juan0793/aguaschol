@@ -36,7 +36,13 @@ const relleno = ["COL. VENECIA", "BO. SAN JUAN", "COL. LAS COLINAS", "BO. EL TAM
   .map((nombre, index) => barrio(nombre, 9800000 - index * 900000, 600 - index * 40, 400 - index * 30, 650));
 
 const model = {
-  fetchCorte: async ({codigo, detalle, barrio, filtro, anterior}) => {
+  cacheCortes: {},
+  fetchCorte: async ({codigo, detalle, barrio, filtro, anterior, grupo, pagina, buscar}) => {
+    if (grupo) {
+      const resumenes = {};
+      for (const id of grupo.split(",")) resumenes[id] = (await model.fetchCorte({codigo:id})).resumen;
+      return { resumenes };
+    }
     const resumen = corteInicial(model);
     const sinHistoria = new URLSearchParams(location.search).get("lotes") === "no";
     const lotes = Array.from({length:sinHistoria ? 1 : 20}, (_,i)=>({
@@ -49,7 +55,11 @@ const model = {
       const filas = filtro && !["mora","reincidente"].includes(filtro) ? [] :
         [{nombre:"000123", barrio:barrio || "BO. CABAÑAS", total, antes:serie[lotes.findIndex(l=>l.codigo===anterior)] ?? null, serie, reincidente:i===0,
           titular:"María Elena Rivera", clave:"01-02-003-004", capital:Math.min(68000,total), intereses:Math.max(0,total-68000), servicios:["agua","alcantarillado","recoleccion"]}];
-      return {filas,cantidad:filas.length};
+      const cuentas = filas.flatMap(fila => Array.from({length:14},(_,n)=>({
+        ...fila,nombre:String(123+n).padStart(6,"0"),titular:n ? "Abonado de prueba "+n : fila.titular
+      }))).filter(fila=>fila.nombre.includes(buscar || ""));
+      const inicio = Number(pagina || 0)*10;
+      return {filas:cuentas.slice(inicio,inicio+10),cantidad:cuentas.length};
     }
     const cambio = ([0,120,63,181,250,201,390,340][i] ?? 340+i*10)*1000000;
     resumen.global.total += cambio;

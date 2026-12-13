@@ -256,6 +256,8 @@ function App() {
   const auditState = useAuditState();
   const { auditLogs, setAuditLogs, loadingLogs, auditFilters, auditFiltersQuery } = auditState;
   const isAuthenticated = Boolean(session?.token) && sessionVerified;
+  const cacheCortes = useMemo(() => ({}), [session?.user?.id, session?.user?.role, session?.user?.preview, isAuthenticated]);
+  useEffect(() => () => cacheCortes.control?.abort(), [cacheCortes]);
   const isAdmin = session?.user?.role === "admin";
   const isManager = session?.user?.role === "gerente";
   const isReadOnly = isManager || Boolean(session?.user?.preview);
@@ -843,6 +845,7 @@ function App() {
       ) : workspaceView === "dashboard" ? (
         <Suspense fallback={<ModuleSkeleton title="el tablero" />}>
           <DashboardWorkspace model={{
+            cacheCortes,
             userName: session?.user?.full_name || session?.user?.username || "admin",
             connectionStatus: dashboardConnectionStatus,
             refreshing: dashboardRefreshing,

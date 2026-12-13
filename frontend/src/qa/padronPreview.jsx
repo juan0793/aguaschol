@@ -15,6 +15,7 @@ const azar = (n) => { semilla = (semilla * 16807) % 2147483647; return semilla %
 const base = ["Bo. Ficticio Norte", "Bo. de Prueba", "Col. Ejemplo", "Res. Imaginaria", "Bo. Ensayo Sur", "Col. Muestra", "Bo. Simulado", "Col. Demostración con Nombre Largo", "Bo. Prototipo", "Col. Borrador", "Bo. Maqueta", "Col. Patrón", "Bo. Modelo", "Col. Boceto", "Lot. Ensayo", "Res. Esquema", "Bo. Plantilla", "Col. Croquis"];
 const CANTIDAD = Number(parametros.get("barrios")) || base.length;
 const nombres = Array.from({ length: CANTIDAD }, (_, i) => base[i] || `${["Bo.", "Col.", "Res.", "Lot."][i % 4]} Ficticio ${i + 1}`);
+const cuentas = new Map();
 const barrios = nombres.map((barrio_colonia, b) => {
   const total = b >= base.length ? 1 + azar(8) : 3 + azar(b < 4 ? 600 : 160);
   const grupos = new Map();
@@ -27,6 +28,9 @@ const barrios = nombres.map((barrio_colonia, b) => {
     const debe = azar(10) < 4 ? 100 + azar(4000) : 0;
     const capital = Math.round(debe * 0.85 * 100) / 100;
     const intereses = Math.round((debe - capital) * 100) / 100;
+    const abonado = String(70001 + cuentas.size);
+    cuentas.set(abonado, { abonado, nombre: "ABONADO DE PRUEBA " + abonado, clave_catastral: "99-01-" + abonado,
+      barrio_colonia, tarifa: capital, intereses, total: debe, servicios: Object.fromEntries(CAMPOS.map((c,i) => [c, flags[i]])) });
     const g = grupos.get(clave) || { clave, usuarios: 0, deudores: 0, criticos: 0, capital: 0, intereses: 0, total: 0 };
     g.usuarios += 1; g.capital += capital; g.intereses += intereses; g.total += debe; if (debe) g.deudores += 1; if (debe >= 1000) g.criticos += 1;
     grupos.set(clave, g);
@@ -47,13 +51,18 @@ const services = CAMPOS.map((field, i) => {
 const deudaTotal = { total: barrios.reduce((t, b) => t + b.deuda.total, 0), deudores: barrios.reduce((t, b) => t + b.deuda.deudores, 0) };
 const serviceReport = { source: { file_name: "LOTE-PRUEBA.DBF", updated_at: "2026-11-04T16:30:00Z" }, summary: { total_records: totalRecords, total_barrios: barrios.length, deuda: deudaTotal, profiles: { water_without_sewer: 0, sewer_without_water: 0 }, services }, barrios };
 const apiFetch = async (url) => {
-  const barrio = new URL(url, location.origin).searchParams.get("barrios");
-  const fila = barrios.find((b) => b.barrio_colonia === barrio);
-  let n = 0;
-  const rows = (fila?.combinaciones || []).flatMap((g) => Array.from({ length: g.usuarios }, () => {
-    n += 1;
-    return { clave_catastral: `99-01-${String(n).padStart(2, "0")}`, abonado: String(70000 + n), nombre: `ABONADO DE PRUEBA ${n}`, barrio_colonia: barrio, valor: 0, intereses: 0, total: n % 3 ? 0 : 250, servicios: Object.fromEntries(CAMPOS.map((c, i) => [c, g.clave[i] === "1"])) };
-  }));
+  const params = new URL(url, location.origin).searchParams;
+  if (params.has("fichas")) {
+    const lotes = ["2026-11-04", "2026-10-29"].map(fecha => ({ codigo: fecha, fecha: fecha + "T12:00:00Z", disponible: true }));
+    const filas = JSON.parse(params.get("fichas")).map(id => cuentas.get(id)).filter(Boolean).map(row => ({
+      nombre: row.abonado, titular: row.nombre, clave: row.clave_catastral, barrio: row.barrio_colonia,
+      capital: Math.round(row.tarifa * 100), intereses: Math.round(row.intereses * 100), total: row.total * 100,
+      servicios: CAMPOS.filter(c => row.servicios[c]), serie: [row.total * 100, 0], antes: 0
+    }));
+    return { ok: true, json: async () => ({ filas, lotes }) };
+  }
+  const barrio = params.get("barrios");
+  const rows = Array.from(cuentas.values()).filter(row => row.barrio_colonia === barrio);
   return { ok: true, json: async () => ({ barrios: [{ barrio, rows }] }) };
 };
 

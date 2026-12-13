@@ -25,7 +25,13 @@ export default function ServicesTab({ model }) {
   // Usuarios: cuántos tienen cada servicio. Deuda: cuánto deben esas cuentas.
   const [view, setView] = useState("usuarios");
   const [sort, setSort] = useState({ key: "usuarios", dir: "desc" });
-  const [abonadosDe, setAbonadosDe] = useState("");
+  const [consulta, setConsulta] = useState(null);
+  const abrir = (barrio, opciones = {}) => setConsulta({ barrio, ...opciones });
+  const cifra = (row, etiqueta, valor, opciones = {}) => (
+    <button type="button" className="pq-cifra" aria-haspopup="dialog"
+      aria-label={`${row.name} · ${etiqueta} · ${valor}`} title={etiqueta}
+      onClick={()=>abrir(row.name, opciones)}>{valor}</button>
+  );
   const rows = useMemo(() => buildServiceRows(serviceData.barrios), [serviceData.barrios]);
   const visible = useMemo(() => {
     const text = query.trim().toLowerCase();
@@ -109,29 +115,33 @@ export default function ServicesTab({ model }) {
           </tr>
         </thead>
         <tbody>
-          {visible.map((row) => <tr key={row.name} className={`is-openable ${selected.has(row.name) ? "is-selected" : ""}`.trim()} {...filaAbreAbonados(row.name, setAbonadosDe)}>
+          {visible.map((row) => <tr key={row.name} className={`is-openable ${selected.has(row.name) ? "is-selected" : ""}`.trim()} {...filaAbreAbonados(row.name, abrir)}>
             <td className="pq-check"><input type="checkbox" checked={selected.has(row.name)} onChange={() => model.onToggleBarrio(row.name)} aria-label={`Seleccionar ${row.name}`} /></td>
-            <th scope="row" className="pq-col-name">{row.name}</th>
-            {view === "usuarios" ? <td>{count(row.usuarios)}</td> : <>
-              <td>{count(row.deuda.deudores)}</td>
-              <td>{money(row.deuda.capital)}</td>
-              <td>{money(row.deuda.intereses)}</td>
+            <th scope="row" className="pq-col-name">{cifra(row,"Ver abonados",row.name)}</th>
+            {view === "usuarios" ? <td>{cifra(row,"Todos los abonados",count(row.usuarios))}</td> : <>
+              <td>{cifra(row,"Abonados con deuda",count(row.deuda.deudores),{deuda:true})}</td>
+              <td>{cifra(row,"Ordenar por capital",money(row.deuda.capital),{ordenInicial:"capital"})}</td>
+              <td>{cifra(row,"Ordenar por intereses",money(row.deuda.intereses),{ordenInicial:"intereses"})}</td>
             </>}
-            {SERVICE_COLUMNS.map(([field]) => {
+            {SERVICE_COLUMNS.map(([field,label]) => {
               const service = row.services[field];
               // Un cero se lee en gris y sin barra: así destacan los barrios que sí tienen el servicio.
               const zero = (view === "usuarios" ? service.active : service.deuda) === 0;
               return <td key={field} className={serviceClass(field, zero ? "is-zero" : "")}>
-                {view === "usuarios" ? <span className="pq-cell-service"><b>{count(service.active)}</b><small>{service.percentage}%</small><i aria-hidden="true"><em style={{ width: `${Math.min(100, service.percentage)}%` }} /></i></span> : money(service.deuda)}
+                {view === "usuarios" ? <span className="pq-cell-service">
+                  <b>{cifra(row,`Ver abonados con ${label}`,count(service.active),{field})}</b>
+                  <small>{cifra(row,`Cobertura de ${label}`,service.percentage+"%",{field,cobertura:true})}</small>
+                  <i aria-hidden="true"><em style={{ width: `${Math.min(100, service.percentage)}%` }} /></i>
+                </span> : cifra(row,`Con ${label} y deuda`,money(service.deuda),{field,deuda:true})}
               </td>;
             })}
-            <td className="pq-col-total"><b>{money(row.deuda.total)}</b></td>
+            <td className="pq-col-total"><b>{cifra(row,"Abonados con deuda, de mayor a menor",money(row.deuda.total),{deuda:true})}</b></td>
           </tr>)}
           {!visible.length ? <tr><td colSpan={view === "usuarios" ? 9 : 11} className="pq-table-empty">Ningún barrio coincide con “{query}”.</td></tr> : null}
         </tbody>
       </table>
     </div>
-    <p className="pq-note"><Icon name="notes" />{view === "deuda" ? "Una misma cuenta suma en cada servicio que tiene activo: el archivo maestro no separa la deuda por concepto facturado." : "Para un solo servicio, usa la consulta “Por servicio”."} Doble clic en un barrio para ver sus abonados.</p>
-    {abonadosDe ? <AbonadosBarrio key={abonadosDe} barrio={abonadosDe} model={model} onClose={() => setAbonadosDe("")} /> : null}
+    <p className="pq-note"><Icon name="notes" />{view === "deuda" ? "El saldo completo de una cuenta se incluye en cada servicio activo. Seleccioná un monto para revisar los abonados." : "Seleccioná una cifra para consultar abonados o un porcentaje para ver la cobertura del barrio."}</p>
+    {consulta && <AbonadosBarrio key={consulta.barrio} {...consulta} model={model} onClose={() => setConsulta(null)} />}
   </div>;
 }

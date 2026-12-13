@@ -51,11 +51,13 @@ export function resumirCorte(records) {
 
 // No se infiere un pago ni un saldo cero cuando falta el abonado en un corte.
 const saldoDe = (corte, id) => corte?.totales?.get(id) ?? corte?.saldos?.get(id)?.total ?? null;
-export function listarAbonados(cortes, { barrio, servicio, filtro, buscar, pagina, comparar, historial = cortes }) {
+export function listarAbonados(cortes, { barrio, servicio, filtro, buscar, pagina, comparar, historial = cortes, ids }) {
   const indice = servicios.indexOf(servicio);
   const anterior = cortes[comparar];
   const filas = [];
-  for (const [nombre, cuenta] of cortes[0].saldos) {
+  const cuentas = cortes[0].saldos;
+  for (const [nombre, cuenta] of ids ? ids.map(id=>[id,cuentas.get(id)]) : cuentas) {
+    if (!cuenta) continue;
     if (barrio && cuenta.barrio !== barrio) continue;
     if (indice >= 0 && !(cuenta.servicios & (1 << indice))) continue;
     if (buscar && !nombre.toLowerCase().includes(buscar.toLowerCase())) continue;
@@ -70,9 +72,9 @@ export function listarAbonados(cortes, { barrio, servicio, filtro, buscar, pagin
     filas.push({ nombre, barrio: cuenta.barrio, total: cuenta.total, antes, reincidente });
   }
   const cambio = f => f.antes == null ? -Infinity : f.total - f.antes;
-  filas.sort((a,b) => cambio(b) - cambio(a) || b.total - a.total);
+  if (!ids) filas.sort((a,b) => cambio(b) - cambio(a) || b.total - a.total);
   const inicio = Math.max(0, Math.trunc(Number(pagina) || 0)) * 10;
-  const paginaActual = filas.slice(inicio, inicio + 10).map(fila => {
+  const paginaActual = (ids ? filas : filas.slice(inicio, inicio + 10)).map(fila => {
     const cuenta = cortes[0].saldos.get(fila.nombre);
     const { titular, clave, capital, intereses } = cuenta;
     return { ...fila, titular, clave, capital, intereses, serie: historial.map(c => saldoDe(c, fila.nombre)),
@@ -192,6 +194,36 @@ export async function tableroCortes(query, { pool = env.useMemoryDb ? null : get
     return activos.get(actuales);
   };
   const codigos = lista.map(l => l.codigo_lote);
+  if (query.fichas) {
+    let ids;
+    try { ids = JSON.parse(query.fichas); } catch { ids = null; }
+    if (!Array.isArray(ids) || !ids.length || ids.length > 30 || ids.some(id=>typeof id !== "string" || !id.trim())) {
+      throw Object.assign(new Error("Selección de abonados no válida."), {status:400});
+    }
+    const historial = [await corte(0,true)];
+    if (!historial[0]) throw Object.assign(new Error("Padrón no disponible."), {status:503});
+    for (let j=1; j<lista.length; j++) {
+      historial.push(await corte(j).catch(()=>null));
+    }
+    const { filas } = listarAbonados(historial,{ ids:[...new Set(ids)], comparar:1 });
+    return {
+      filas, incompleto:incompleto || historial.some(c=>!c),
+      lotes:lista.map((l,j)=>({codigo:l.codigo_lote,fecha:l.fecha || null,disponible:Boolean(historial[j])}))
+    };
+  }
+  if (query.grupo) {
+    const pedidos = new Set(String(query.grupo).split(","));
+    const indices = lista.map((_,j)=>j).filter(j=>pedidos.has(codigos[j])).slice(0,5);
+    const resumenes = {};
+    // Acotar las descompresiones simultáneas de copias grandes.
+    for (let p = 0; p < indices.length; p += 2) {
+      await Promise.all(indices.slice(p,p+2).map(async j => {
+        try { resumenes[codigos[j]] = (await corte(j))?.resumen ?? null; }
+        catch { resumenes[codigos[j]] = null; }
+      }));
+    }
+    return { resumenes };
+  }
   const i = query.codigo ? codigos.indexOf(query.codigo) : 0;
   if (i < 0) return { resumen:null, cantidad:0, filas:[] };
   if (query.detalle === "1") {
@@ -202,7 +234,7 @@ export async function tableroCortes(query, { pool = env.useMemoryDb ? null : get
     }
     if (!historial[i]) return { cantidad:0, filas:[] };
     const resultado = listarAbonados(historial.slice(i), {
-      ...query, buscar:String(query.buscar || ""), comparar:codigos.indexOf(query.anterior) - i, historial
+      ...query, ids:undefined, buscar:String(query.buscar || ""), comparar:codigos.indexOf(query.anterior) - i, historial
     });
     return { ...resultado, codigos };
   }

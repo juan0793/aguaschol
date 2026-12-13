@@ -652,3 +652,36 @@
   .pq-workspace .pq-abo-flecha, .pq-workspace .pq-abo-barra em, .pq-workspace .pq-abo-barra b { transition: none; }
   .pq-workspace .pq-bar i, .pq-workspace .pq-table thead th > button .app-icon { transition: none; }
 }
+
+.pq-workspace .pq-table tbody .pq-cifra {
+  display: inline; padding: 0; min-height: 0; width: auto; border: 0; background: transparent;
+  color: inherit; font: inherit; text-align: inherit; box-shadow: none; cursor: pointer;
+}
+.pq-workspace .pq-table tbody .pq-cifra:is(:hover,:focus-visible) {
+  color: #1262c9; text-decoration: underline; text-underline-offset: 3px;
+}
+.pq-workspace .pq-abo-linea { position: relative; }
+.pq-workspace .pq-abo-linea .pq-abo-fila, .pq-workspace .pq-abo-cuerpo .pq-abo-cols { padding-left: 46px; }
+.pq-workspace .pq-abo-linea .pq-abo-marca, .pq-workspace .pq-abo-linea .pq-abo-expandir {
+  position: absolute; top: 50%; transform: translateY(-50%); margin: 0; cursor: pointer;
+}
+.pq-workspace .pq-abo-linea .pq-abo-marca { left: 16px; width: 16px; height: 16px; accent-color: #1465d9; z-index: 1; }
+.pq-workspace .pq-abo-linea .pq-abo-expandir {
+  right: 14px; width: 36px; height: 36px; display: grid; place-items: center; padding: 0;
+  background: transparent; border: 0; box-shadow: none;
+}
+.pq-workspace .pq-abo-linea .pq-abo-expandir:hover { background: #ecf4ff; }
+.pq-workspace .pq-abo-lote {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 24px; background: #eff6ff;
+  color: #173b63; font-size: 13px; border-bottom: 1px solid #dae6f4;
+}
+.pq-workspace .pq-abo-lote strong { margin-right: auto; }
+.pq-workspace .pq-abo-lote button {
+  display: inline-flex; align-items: center; gap: 6px; border: 1px solid #ccdbed;
+  background: white; color: #134d89; padding: 6px 10px; border-radius: 6px; font: inherit; cursor: pointer;
+}
+.pq-workspace .pq-abo-lote button:hover { border-color: #1465d9; }
+@media (max-width: 760px) {
+  .pq-workspace .pq-abo-linea .pq-abo-fila { padding-right: 50px; }
+  .pq-workspace .pq-abo-lote { padding: 6px 12px; gap: 4px; }
+}

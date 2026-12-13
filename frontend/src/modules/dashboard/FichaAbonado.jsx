@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { Download, Printer, X } from "lucide-react";
+import AccionesFicha from "./AccionesFicha";
+import { X } from "lucide-react";
 import { servicios } from "./cortes";
 import "./fichaAbonado.css";
 
@@ -11,20 +12,6 @@ const fecha = corte => corte?.etiqueta || (corte?.fecha ? new Date(corte.fecha).
 }) : corte?.codigo || "Actual");
 
 export default function FichaAbonado({ fila, cortes, actual, anterior, incompleto, cerrar }) {
-  const [procesando, setProcesando] = useState(false);
-  const [error, setError] = useState("");
-  async function exportar(imprimir) {
-    setProcesando(true);
-    setError("");
-    try {
-      const { exportarFicha } = await import("./fichaAbonadoPdf.js");
-      await exportarFicha({ fila, cortes, actual, anterior, incompleto }, imprimir);
-    } catch {
-      setError(imprimir ? "No se pudo imprimir. Descargá el PDF para abrirlo en tu lector." : "No se pudo generar el PDF. Intentá de nuevo.");
-    } finally {
-      setProcesando(false);
-    }
-  }
   const ref = useRef(null);
   useEffect(() => {
     const dialogo = ref.current;
@@ -71,9 +58,7 @@ export default function FichaAbonado({ fila, cortes, actual, anterior, incomplet
           </li>;
         })}</ol>
         <footer>
-          {error && <p role="alert">{error}</p>}
-          <button type="button" disabled={procesando} onClick={()=>exportar(true)}><Printer size={16}/>Imprimir</button>
-          <button type="button" disabled={procesando} onClick={()=>exportar(false)}><Download size={16}/>Descargar PDF</button>
+          <AccionesFicha datos={{fila,cortes,actual,anterior,incompleto}} />
         </footer>
       </article>
     </dialog>, document.body

@@ -1,66 +1,51 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import AccionesFicha from "./AccionesFicha";
 import { Icon } from "../../components/Icon";
-import { fechaCorta } from "./LotesCambios";
 import { compararGrupos, corteInicial, grupo, limiteAtipico, servicios, tiposGrafica, escalaGrafica, serieGrafica } from "./cortes";
 import "@fontsource/ibm-plex-sans/latin-400.css";
 import "@fontsource/ibm-plex-sans/latin-500.css";
 import "@fontsource/ibm-plex-sans/latin-600.css";
 import "./cortes.css";
+import { cargarCortes } from "./cacheCortes.js";
 import FichaAbonado from "./FichaAbonado";
 
-const numero = (n, dec = 0) => n == null ? "—" : n.toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+const formatos = new Map();
+const numero = (n, dec = 0) => {
+  if (n == null) return "—";
+  if (!formatos.has(dec)) formatos.set(dec,new Intl.NumberFormat("en-US",{minimumFractionDigits:dec,maximumFractionDigits:dec}));
+  return formatos.get(dec).format(n);
+};
 const dinero = n => n == null ? "—" : numero(n/100, 2);
 const signo = n => n > 0 ? "+" : "";
 const millones = n => numero(n/1e8,1);
 const variacion = (a,b) => b == null ? "—" : signo(a-b) + numero(a-b);
 const dia = c => c?.etiqueta || fechaCorta(c?.fecha) || "Actual";
-const fechaFiltro = c => c.etiqueta || (c.fecha ? new Date(c.fecha).toLocaleDateString("es-HN", {
-  day:"numeric", month:"short", year:"numeric", timeZone:"America/Tegucigalpa"
-}) : c.codigo || "Actual");
+const formatoFecha = {day:"numeric",month:"short",timeZone:"America/Tegucigalpa"};
+const corto = new Intl.DateTimeFormat("es-HN",formatoFecha);
+const largo = new Intl.DateTimeFormat("es-HN",{...formatoFecha,year:"numeric"});
+function fechaCorta(iso) { return iso ? corto.format(new Date(iso)).replace(".","") : ""; }
+const fechaFiltro = c => c.etiqueta || (c.fecha ? largo.format(new Date(c.fecha)) : c.codigo || "Actual");
 const normalizar = s => s.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase();
 
 function useCortes(model) {
   const fetcher = useRef(model.fetchCorte);
   fetcher.current = model.fetchCorte;
-  const [estado, setEstado] = useState({});
-  const [intento, reintentar] = useState(0);
+  const local = useRef({});
+  const cache = model.cacheCortes || local.current;
+  const [estado, setEstado] = useState(() => cache.estado || {});
   const fecha = model.padronTotals.updatedAt;
+  const manual = useRef(false);
   useEffect(() => {
     if (!fetcher.current) return;
-    const ctrl = new AbortController();
-    const { signal } = ctrl;
-    async function cargar() {
-      setEstado({ cargando:true });
-      const { lotes, resumen, incompleto } = await fetcher.current({},signal);
-      if (!lotes?.length || !resumen) throw new Error("Corte no disponible");
-      const lista = lotes.map((l,i) => {
-        const mismaFecha = lotes.filter(c => fechaFiltro(c) === fechaFiltro(l));
-        const etiqueta = mismaFecha.length > 1 ? fechaFiltro(l)+" · "+new Date(l.fecha).toLocaleTimeString("es-HN", {
-          hour:"2-digit", minute:"2-digit", second:"2-digit", hour12:false, timeZone:"America/Tegucigalpa"
-        }) : undefined;
-        return { ...l, etiqueta, datos: i ? null : resumen };
-      });
-      // El corte actual se puede consultar mientras llegan las copias históricas.
-      let error = Boolean(incompleto);
-      for (let i=1; i<lista.length; i++) {
-        if (signal.aborted) return;
-        setEstado({ lista:[...lista], cargando:true });
-        try {
-          const respuesta = await fetcher.current({ codigo:lista[i].codigo },signal);
-          lista[i] = { ...lista[i], datos:respuesta.resumen };
-          if (!respuesta.resumen) error = true;
-        } catch { error = true; }
-      }
-      if (!signal.aborted) setEstado({ lista, error });
-    }
-    cargar().catch(() => { if (!signal.aborted) setEstado({error:true}); });
-    return () => ctrl.abort();
-  }, [fecha,intento]);
-  return { ...estado, fetcher, recargar:()=>reintentar(n=>n+1),
+    const forzar = manual.current && !model.manualRefreshing;
+    manual.current = model.manualRefreshing;
+    cargarCortes(cache,fecha,fetcher.current,setEstado,forzar);
+    return () => { if (cache.observador === setEstado) cache.observador = null; };
+  }, [cache,fecha,model.manualRefreshing]);
+  return { ...estado, fetcher, recargar:()=>cargarCortes(cache,fecha,fetcher.current,setEstado,true),
     lista:estado.lista || [{ codigo:"", fecha, datos:corteInicial(model) }] };
 }
-
-function Grafica({ serie, seleccionar, tipo, cargando }) {
+const Grafica = memo(function Grafica({ serie, seleccionar, tipo, cargando }) {
   const puntos = serieGrafica(serie, tipo);
   const valores = puntos.map(p=>p.valor).filter(Number.isFinite);
   const linea = tipo === "linea", cambio = tipo === "cambio";
@@ -105,7 +90,7 @@ function Grafica({ serie, seleccionar, tipo, cargando }) {
     </figure>
     {!cargando && ausentes.length>0 && <p className="ct-gap-note">{cambio?"Sin comparación":"Sin dato"} · {ausentes.map(p=>dia(p.corte)).join(", ")}</p>}
   </>;
-}
+});
 
 function useDetalle(fetcher, params) {
   const [estado,setEstado] = useState({});
@@ -125,17 +110,32 @@ function useDetalle(fetcher, params) {
 }
 
 const filtros = { "":"Todos", mora:"En mora", alta:"Mora alta", dia:"Al día", reincidente:"Reincidentes" };
-function Desglose({ cortes, lista, cargando, error, actual, anterior, barrio, seleccionarBarrio, vista, cambiar, fetcher }) {
+const Desglose = memo(function Desglose({ cortes, lista, cargando, error, actual, anterior, barrio, seleccionarBarrio, vista, cambiar, fetcher }) {
   const { tab, filtro, servicio, buscar, pagina } = vista;
   const cuenta = tab==="abonado";
   const porServicio = tab==="servicio";
   const [seleccion, abrir] = useState(null);
+  const [marcados, setMarcados] = useState(()=>new Map());
   const detalle = useDetalle(fetcher, cuenta && !cargando && { detalle:1, codigo:actual.codigo, anterior:anterior?.codigo || "",
     disponibles:lista.filter(c=>c.datos).map(c=>c.codigo).join(","), barrio, servicio, filtro, buscar, pagina });
-  const grupos = cuenta ? [] : compararGrupos(actual.datos,anterior?.datos,barrio,porServicio);
+  const grupos = useMemo(()=>cuenta ? [] : compararGrupos(actual.datos,anterior?.datos,barrio,porServicio),
+    [cuenta,actual,anterior,barrio,porServicio]);
   const limite = porServicio ? Infinity : limiteAtipico(grupos);
   const resultados = grupos.filter(f=>normalizar(f.nombre).includes(normalizar(buscar.trim())));
   const filas = cuenta ? (detalle.filas || []) : resultados.slice(pagina*10,pagina*10+10);
+  const ficha = f => {
+    const serie = lista.map((c,i) => f.serie[detalle.codigos ? detalle.codigos.indexOf(c.codigo) : i] ?? null);
+    return {fila:{...f,serie}, cortes:lista, actual, anterior, incompleto:error};
+  };
+  const marcar = (items, incluir) => {
+    const copia = new Map(marcados);
+    for (const item of items) {
+      if (incluir) copia.set(item.nombre,ficha(item));
+      else copia.delete(item.nombre);
+    }
+    setMarcados(copia);
+  };
+  const enPagina = cuenta ? filas.filter(f=>marcados.has(f.nombre)).length : 0;
   const cantidad = cuenta ? detalle.cantidad || 0 : resultados.length;
   const max = Math.max(1,...(cuenta ? filas : grupos).map(f=>f.antes==null || f.total==null ? 0 : Math.abs(f.total-f.antes)));
   const primero = grupos[0];
@@ -152,13 +152,25 @@ function Desglose({ cortes, lista, cargando, error, actual, anterior, barrio, se
       {servicio && <button onClick={()=>cambiar({...vista,servicio:"",pagina:0})}>{servicios[servicio]} ×</button>}
       <span>Reincidencia en tres cortes consecutivos · en mora → al día → en mora</span>
     </div>}
+    {cuenta && marcados.size>0 && <div className="ct-lote">
+      <div className="ct-elegidos">
+        <strong>{marcados.size} en el PDF</strong>
+        {[...marcados.keys()].map(nombre=><button type="button" key={nombre} aria-label={"Quitar abonado "+nombre}
+          onClick={()=>marcar([{nombre}],false)}>{nombre} ×</button>)}
+        <button type="button" onClick={()=>setMarcados(new Map())}>Limpiar selección</button>
+      </div>
+      <div className="ct-exportar"><AccionesFicha datos={[...marcados.values()]}/></div>
+    </div>}
     {porServicio && <p>Saldo completo de las cuentas con cada servicio activo. Una cuenta puede aparecer en varios servicios.</p>}
     {!barrio && tab==="barrio" && primero?.cambio>0 && <p>
       {descenso ? "La mora bajó en el padrón, pero subió " : "El mayor aumento fue de "}
       <strong className="ct-red">L {dinero(primero.cambio)}</strong> en <button onClick={()=>seleccionarBarrio(primero.id)}>{primero.nombre}</button>.
     </p>}
     <div className="ct-scroll"><table>
-      <thead><tr><th>{cuenta?"Abonado":porServicio?"Servicio":"Barrio o colonia"}</th><th>{cuenta?"Barrio":"En mora"}</th>
+      <thead><tr><th>{cuenta && <input type="checkbox" aria-label="Seleccionar todos los abonados de esta página"
+        disabled={!filas.length} checked={enPagina>0 && enPagina===filas.length}
+        ref={el=>{if(el) el.indeterminate = enPagina>0 && enPagina<filas.length;}}
+        onChange={e=>marcar(filas,e.target.checked)}/>}{cuenta?"Abonado":porServicio?"Servicio":"Barrio o colonia"}</th><th>{cuenta?"Barrio":"En mora"}</th>
         <th>{anterior?"Saldo al "+dia(anterior):"Sin comparar"}</th><th>Saldo al {dia(actual)}</th><th>Variación</th><th>Cambio en L ↓</th></tr></thead>
       <tbody>{filas.map(f=>{
         const delta = f.antes==null || f.total==null ? null : f.total-f.antes;
@@ -166,11 +178,12 @@ function Desglose({ cortes, lista, cargando, error, actual, anterior, barrio, se
         const historial = serie.map((n,i)=>dia(cortes[i])+" · "+(n==null?"Sin dato":"L "+dinero(n))).join("    /    ");
         const accion = ()=>{
           if (!cuenta) return porServicio ? cambiar({tab:"abonado",servicio:f.id}) : seleccionarBarrio(f.id);
-          const saldos = lista.map((c,i) => f.serie[detalle.codigos ? detalle.codigos.indexOf(c.codigo) : i] ?? null);
-          abrir({fila:{...f,serie:saldos}, cortes:lista, actual, anterior, incompleto:error});
+          abrir(ficha(f));
         };
-        return <tr key={f.nombre} title={cuenta ? "Ver ficha del abonado" : historial} onClick={accion}>
-            <td><button type="button" aria-haspopup={cuenta ? "dialog" : undefined}
+        return <tr key={f.nombre} className={cuenta && marcados.has(f.nombre) ? "ct-marcado":""} title={cuenta ? "Ver ficha del abonado" : historial} onClick={accion}>
+            <td>{cuenta && <input type="checkbox" aria-label={"Seleccionar abonado "+f.nombre}
+              checked={marcados.has(f.nombre)} onClick={e=>e.stopPropagation()} onChange={e=>marcar([f],e.target.checked)}/>}
+              <button type="button" aria-haspopup={cuenta ? "dialog" : undefined}
               aria-label={cuenta ? "Ver ficha del abonado "+f.nombre : undefined}>{f.nombre}</button>
               {f.reincidente && <small> · Reincidente</small>}
               {delta>limite && <small className="ct-red" title="Aumento superior al tercer cuartil más 1.5 veces el rango intercuartílico"> · Atípico</small>}
@@ -189,15 +202,19 @@ function Desglose({ cortes, lista, cargando, error, actual, anterior, barrio, se
     </div>}
     {seleccion && <FichaAbonado {...seleccion} cerrar={()=>abrir(null)} />}
   </section>;
-}
+});
 
 const inicio = { tab:"barrio", buscar:"", pagina:0, servicio:"", filtro:"" };
 export default function CarteraCortes({model, separador, columnas, oculto, alternar, activas, plazos}) {
-  const { lista, cargando, error, recargar, fetcher } = useCortes(model);
-  const [codigo, setCodigo] = useState("");
-  const [comparar, setComparar] = useState("");
-  const [zona,setZona] = useState("");
-  const [cantidad,setCantidad] = useState(0);
+  const { lista, cargando, actualizando, progreso, total, error, recargar, fetcher } = useCortes(model);
+  const filtrosPrevios = model.cacheCortes?.filtros;
+  const [codigo, setCodigo] = useState(filtrosPrevios?.codigo || "");
+  const [comparar, setComparar] = useState(filtrosPrevios?.comparar || "");
+  const [zona,setZona] = useState(filtrosPrevios?.zona || "");
+  const [cantidad,setCantidad] = useState(filtrosPrevios?.cantidad || 0);
+  useEffect(()=>{
+    if (model.cacheCortes) model.cacheCortes.filtros = {codigo,comparar,zona,cantidad};
+  },[model.cacheCortes,codigo,comparar,zona,cantidad]);
   const [tipo,setTipo] = useState(()=>{
     try {
       const guardado = localStorage.getItem("aguas.cartera.grafica");
@@ -210,20 +227,20 @@ export default function CarteraCortes({model, separador, columnas, oculto, alter
     try { localStorage.setItem("aguas.cartera.grafica",valor); } catch { /* Preferencia solo en esta sesión. */ }
   };
   const [vista,setVista] = useState(inicio);
-  const cambiar = v => setVista({...inicio,...v});
+  const cambiar = useCallback(v => setVista({...inicio,...v}),[]);
   const indice = Math.max(0,lista.findIndex(c=>c.codigo===codigo && c.datos));
-  const cortes = lista.slice(indice);
+  const cortes = useMemo(()=>lista.slice(indice),[lista,indice]);
   const actual = cortes[0];
   const previos = cortes.slice(1).filter(c=>c.datos);
   const anterior = previos.find(c=>c.codigo===comparar) || previos[0];
-  const barrios = [...new Set(lista.flatMap(c=>c.datos?.barrios.map(b=>b.nombre) || []))].sort((a,b)=>a.localeCompare(b,"es"));
+  const barrios = useMemo(()=>[...new Set(lista.flatMap(c=>c.datos?.barrios.map(b=>b.nombre) || []))].sort((a,b)=>a.localeCompare(b,"es")),[lista]);
   const barrio = barrios.includes(zona) ? zona : "";
-  const seleccionarBarrio = nombre => { setZona(nombre); cambiar({tab:nombre?"abonado":"barrio"}); };
-  const seleccionar = id => { setCodigo(id); setComparar(""); cambiar({tab:vista.tab}); };
+  const seleccionarBarrio = useCallback(nombre => { setZona(nombre); cambiar({tab:nombre?"abonado":"barrio"}); },[cambiar]);
+  const seleccionar = useCallback(id => { setCodigo(id); setComparar(""); setVista(v=>({...inicio,tab:v.tab})); },[]);
   const resumen = c=>grupo(c?.datos,barrio);
   const hoy = resumen(actual), antes = resumen(anterior);
   const delta = antes && hoy ? hoy.total-antes.total : null;
-  const serie = cortes.slice(0,cantidad || cortes.length).reverse().map(corte=>({corte,valor:resumen(corte)?.total}));
+  const serie = useMemo(()=>cortes.slice(0,cantidad || cortes.length).reverse().map(corte=>({corte,valor:grupo(corte.datos,barrio)?.total})),[cortes,cantidad,barrio]);
   const fotos = model.alertas?.noPhoto ?? model.attention?.find(a=>a.title==="Fichas sin foto")?.count;
   const mostrar = filtro => model.abrirAlertas ? model.abrirAlertas(filtro) : model.navigate("records");
   return <section className="ct" aria-label="Análisis del padrón">
@@ -239,7 +256,8 @@ export default function CarteraCortes({model, separador, columnas, oculto, alter
         <option value="">Todos los barrios</option>
         {barrios.map(b=><option key={b}>{b}</option>)}
       </select>
-      {cargando && <span role="status">Cargando cortes · {lista.filter(c=>c.datos).length} de {lista.length}</span>}
+      {cargando && <span role="status">Cargando cortes{total ? ` · ${progreso} de ${total}` : ""}</span>}
+      {actualizando && <span role="status">Actualizando cortes…</span>}
       {error && <button onClick={recargar}>Historial incompleto · Reintentar</button>}
       <button className="ct-eye" onClick={alternar} aria-label={oculto?"Mostrar montos":"Ocultar montos"}><Icon name={oculto?"eyeOff":"eye"}/></button>
     </div>
@@ -284,6 +302,6 @@ export default function CarteraCortes({model, separador, columnas, oculto, alter
         </>}
       </aside>
     </div>
-    {!oculto && <Desglose key={actual.codigo+barrio+vista.tab} {...{cortes,lista,cargando,error,actual,anterior,barrio,seleccionarBarrio,vista,cambiar,fetcher}}/>}
+    {!oculto && <Desglose key={[actual.codigo,anterior?.codigo,vista.tab,model.padronTotals.updatedAt].join("|")} {...{cortes,lista,cargando,error,actual,anterior,barrio,seleccionarBarrio,vista,cambiar,fetcher}}/>}
   </section>;
 }

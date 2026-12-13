@@ -31,3 +31,14 @@ test("los historiales extensos continúan en otras páginas",()=>{
   assert.ok(doc.getNumberOfPages()>1);
   assert.equal(doc.lastAutoTable.body.length,60);
 });
+
+test("cada abonado comienza en página nueva, incluso tras una ficha larga",()=>{
+  const a=ejemplo(60), b=ejemplo(20);
+  b.fila.nombre="000987";
+  b.fila.titular="Segundo abonado";
+  const n=crearFichaPdf(a).getNumberOfPages();
+  const doc=crearFichaPdf([a,b]);
+  assert.equal(doc.getNumberOfPages(),n+1);
+  assert.equal(doc.lastAutoTable.startPageNumber,n+1);
+  if (process.env.LOTE_QA) writeFileSync(process.env.LOTE_QA,Buffer.from(crearFichaPdf([ejemplo(20),b]).output("arraybuffer")));
+});

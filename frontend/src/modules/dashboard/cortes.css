@@ -117,3 +117,27 @@ html:has(.dashboard-workspace.ct-page), body:has(.dashboard-workspace.ct-page),
   & .ct-missing {position:absolute;top:45%;transform:translateX(-50%);color:#708193;background:white}
   & .ct-gap-note {margin:0 0 10px;color:#53687c;font-size:12px}
 }
+
+.dashboard-workspace.dws .ct {
+  & table input[type="checkbox"] {
+    appearance:auto; width:16px; height:16px; margin:0 12px 0 0;
+    vertical-align:middle; cursor:pointer; accent-color:#075eae;
+  }
+  & .ct-marcado td {background:#eef6fd}
+  & .ct-lote, & .ct-exportar, & .ct-elegidos {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+  & .ct-lote {justify-content:space-between;padding:10px 12px;margin-bottom:10px;background:#f1f6fb}
+  & .ct-elegidos {max-height:96px;overflow:auto;font-size:13px}
+  & .ct-elegidos button {color:var(--blue);padding:4px}
+  & .ct-exportar button {
+    display:inline-flex;align-items:center;gap:6px;border:1px solid #cbd9e6;
+    border-radius:4px;padding:7px 10px;background:white;font-weight:500;
+  }
+  & .ct-exportar button:last-child {background:#075eae;color:white;border-color:#075eae}
+  & .ct-exportar button:hover {filter:brightness(.94)}
+  & .ct-exportar p {width:100%;margin:0;font-size:13px}
+}
+.ct-ficha footer p[role="status"] {color:#40556a}
+.ct-ficha footer a, .ct-exportar a {color:#075eae;text-decoration:underline}
+@media (max-width:520px) {
+  .ct-ficha footer button {flex:auto;font-size:13px;padding:7px 8px}
+}
