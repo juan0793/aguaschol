@@ -63,3 +63,58 @@ test("la ficha agregada evita atribuir varias claves a un único inmueble", () =
   assert.equal(ficha.titular,null);
   assert.equal(ficha.total,10000);
 });
+
+test("combina 21 respaldos en 20 cortes y conserva la serie completa al consultar un corte antiguo",async()=>{
+  const { activateMasterRecordsInMemory } = await import("./claveLookupService.js");
+  const { tableroCortes } = await import("./tableroCortes.js");
+  const { buildHistoricalPadronKey } = await import("./r2PadronService.js");
+  const codigos = Array.from({length:20},(_,i)=>"FOXPRO-202607"+String(20-i).padStart(2,"0")+"-092000-abc");
+  codigos[19] = "FOXPRO-20260702-080000-abc";
+  const objetos = codigos.map(c=>({key:buildHistoricalPadronKey(c)}));
+  objetos.push({key:buildHistoricalPadronKey(codigos[19],"2026-07-05")});
+  activateMasterRecordsInMemory([{...fila("101",20),clave_catastral:"01-01-001-001"}],{codigoLote:codigos[0]});
+  let cargas=0, listados=0;
+  const mocks = {
+    pool:{query:async sql=>[sql.includes("importacion_padron_lotes") ? codigos.slice(0,2).map((codigo_lote,id)=>({id,codigo_lote,estado:"APLICADO"})) : []]},
+    r2:{configured:true,listHistorical:async()=>{listados++;return objetos;},loadHistorical:async key=>{
+      cargas++;
+      const i=codigos.findIndex(c=>key.includes(c));
+      return {records:[fila(i===4?"202":"101",20-i)]};
+    }}
+  };
+  const catalogo=await tableroCortes({},mocks);
+  assert.deepEqual(catalogo.lotes.map(l=>l.codigo),codigos);
+  assert.equal(catalogo.lotes[19].fecha,"2026-07-02T14:00:00.000Z");
+  for (const codigo of codigos.slice(1)) assert.ok((await tableroCortes({codigo},mocks)).resumen);
+  assert.equal(cargas,19);
+  const params={codigo:codigos[2],anterior:codigos[19],detalle:"1",disponibles:codigos.join(",")};
+  const {filas:[f]}=await tableroCortes(params,mocks);
+  assert.equal(f.total,1800);
+  assert.equal(f.antes,100);
+  assert.equal(f.serie.length,20);
+  assert.equal(f.serie[0],2000);
+  assert.equal(f.serie[4],null);
+  await tableroCortes(params,mocks);
+  assert.equal(cargas,20);
+  assert.equal(listados,1);
+});
+
+test("una falla de listado R2 conserva el catálogo MySQL y advierte que está incompleto",async()=>{
+  const { tableroCortes } = await import("./tableroCortes.js");
+  const datos=await tableroCortes({},{
+    pool:{query:async()=>[[{id:1,codigo_lote:"anterior",estado:"APLICADO"}]]},
+    r2:{configured:true,listHistorical:async()=>{throw new Error("sin conexión");}}
+  });
+  assert.equal(datos.incompleto,true);
+  assert.ok(datos.lotes.some(l=>l.codigo==="anterior"));
+});
+
+test("un catálogo solo en R2 usa el último corte, omite lotes pendientes y claves ajenas",async()=>{
+  const { unirCortes } = await import("./tableroCortes.js");
+  const { buildHistoricalPadronKey } = await import("./r2PadronService.js");
+  const codigos = ["FOXPRO-20261201-130746-8dd72e33","FOXPRO-20261204-130200-6dc24980","FOXPRO-20261210-145709-dcc675c7"];
+  const objetos = codigos.map(c=>({key:buildHistoricalPadronKey(c)}));
+  objetos.push({key:"padron/activo/padron-maestro.json.gz"});
+  const lista=unirCortes([{estado:"LISTO",codigo_lote:codigos[2]}],objetos,{});
+  assert.deepEqual(lista.map(l=>l.codigo_lote),[codigos[1],codigos[0]]);
+});

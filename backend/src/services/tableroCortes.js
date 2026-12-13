@@ -2,7 +2,7 @@ import { getPool } from "../config/db.js";
 import { env } from "../config/env.js";
 import { getClaveLookupMeta, getMasterRecords } from "./claveLookupService.js";
 import { cargarLote, MORA_ALTA } from "./padronLotesService.js";
-import { r2PadronService } from "./r2PadronService.js";
+import { historicalCodeFromKey, r2PadronService } from "./r2PadronService.js";
 
 const servicios = ["agua", "alcantarillado", "barrido", "recoleccion", "desechos_peligrosos"];
 const vacio = () => ({ cuentas: 0, mora: 0, alta: 0, capital: 0, intereses: 0, total: 0 });
@@ -50,7 +50,8 @@ export function resumirCorte(records) {
 }
 
 // No se infiere un pago ni un saldo cero cuando falta el abonado en un corte.
-export function listarAbonados(cortes, { barrio, servicio, filtro, buscar, pagina, comparar }) {
+const saldoDe = (corte, id) => corte?.totales?.get(id) ?? corte?.saldos?.get(id)?.total ?? null;
+export function listarAbonados(cortes, { barrio, servicio, filtro, buscar, pagina, comparar, historial = cortes }) {
   const indice = servicios.indexOf(servicio);
   const anterior = cortes[comparar];
   const filas = [];
@@ -58,15 +59,15 @@ export function listarAbonados(cortes, { barrio, servicio, filtro, buscar, pagin
     if (barrio && cuenta.barrio !== barrio) continue;
     if (indice >= 0 && !(cuenta.servicios & (1 << indice))) continue;
     if (buscar && !nombre.toLowerCase().includes(buscar.toLowerCase())) continue;
-    const serie = cortes.map(c => c?.saldos.get(nombre)?.total ?? null);
-    const reincidente = serie[0] > 0 && serie[1] != null && serie[1] <= 0 && serie[2] > 0;
+    const previo = saldoDe(cortes[1], nombre);
+    const reincidente = cuenta.total > 0 && previo != null && previo <= 0 && saldoDe(cortes[2], nombre) > 0;
     const alDia = cuenta.total <= 0;
     if (filtro === "reincidente" && !reincidente) continue;
     if (filtro === "dia" && !alDia) continue;
     if (filtro === "mora" && alDia) continue;
     if (filtro === "alta" && cuenta.total < MORA_ALTA * 100) continue;
-    const antes = anterior?.saldos.get(nombre)?.total ?? null;
-    filas.push({ nombre, barrio: cuenta.barrio, total: cuenta.total, antes, serie, reincidente });
+    const antes = saldoDe(anterior, nombre);
+    filas.push({ nombre, barrio: cuenta.barrio, total: cuenta.total, antes, reincidente });
   }
   const cambio = f => f.antes == null ? -Infinity : f.total - f.antes;
   filas.sort((a,b) => cambio(b) - cambio(a) || b.total - a.total);
@@ -74,66 +75,140 @@ export function listarAbonados(cortes, { barrio, servicio, filtro, buscar, pagin
   const paginaActual = filas.slice(inicio, inicio + 10).map(fila => {
     const cuenta = cortes[0].saldos.get(fila.nombre);
     const { titular, clave, capital, intereses } = cuenta;
-    return { ...fila, titular, clave, capital, intereses,
+    return { ...fila, titular, clave, capital, intereses, serie: historial.map(c => saldoDe(c, fila.nombre)),
       servicios: servicios.filter((_, i) => cuenta.servicios & (1 << i)) };
   });
   return { cantidad: filas.length, filas: paginaActual };
 }
 
-// Solo se retienen índices compactos. Las peticiones concurrentes comparten la carga.
-const cache = new Map();
+
+// Las fechas de respaldo pueden ser posteriores a la extracción. El código FoxPro
+// contiene la hora local de Choluteca y distingue cortes del mismo día.
+const fechaFox = codigo => {
+  const partes = /^FOXPRO-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})-[\w-]+$/.exec(codigo);
+  if (!partes) return null;
+  const [, y, m, d, h, min, s] = partes;
+  const fecha = new Date(`${y}-${m}-${d}T${h}:${min}:${s}-06:00`);
+  return Number.isFinite(fecha.getTime()) ? fecha.toISOString() : null;
+};
+
+export function unirCortes(lotes, objetos, meta) {
+  const aplicados = lotes.filter(l => !l.estado || l.estado === "APLICADO");
+  const codigo = meta.last_import_summary?.codigo_lote || aplicados[0]?.codigo_lote;
+  const porCodigo = new Map(aplicados.map(l => [l.codigo_lote, {
+    ...l, fecha:l.fecha_extraccion || fechaFox(l.codigo_lote) || l.fecha_aplicacion || l.fecha_recepcion
+  }]));
+  const excluidos = new Set(lotes.filter(l => l.estado && l.estado !== "APLICADO").map(l => l.codigo_lote));
+  for (const { key } of objetos) {
+    const id = historicalCodeFromKey(key);
+    const fecha = fechaFox(id);
+    if (!fecha || excluidos.has(id)) continue;
+    const lote = porCodigo.get(id) || { codigo_lote:id, fecha };
+    lote.copias ??= [];
+    lote.copias.push(key);
+    porCodigo.set(id, lote);
+  }
+  const ultimo = [...porCodigo.values()].sort((a,b) => new Date(b.fecha) - new Date(a.fecha))[0];
+  const activo = porCodigo.get(codigo) || (!codigo && !meta.total_records && ultimo)
+    || { codigo_lote:codigo || "actual", fecha:fechaFox(codigo) || meta.updated_at };
+  porCodigo.delete(activo.codigo_lote);
+  const historicos = [...porCodigo.values()].filter(l => !activo.fecha || !l.fecha || new Date(l.fecha) <= new Date(activo.fecha));
+  historicos.sort((a,b) => a.fecha && b.fecha ? new Date(b.fecha) - new Date(a.fecha) : 0);
+  return [activo, ...historicos];
+}
+
+const catalogos = new WeakMap();
+async function catalogo(r2, activo) {
+  if (!r2.configured || !r2.listHistorical) return [];
+  const guardado = catalogos.get(r2);
+  if (guardado?.activo === activo && guardado?.vence > Date.now()) return guardado.promesa;
+  const promesa = r2.listHistorical(100);
+  catalogos.set(r2, { activo, vence:Date.now()+60000, promesa });
+  try { return await promesa; }
+  catch (error) { catalogos.delete(r2); throw error; }
+}
+
+// Mantener las series en centavos. Solo los cortes consultados en detalle
+// conservan datos personales y servicios en memoria.
 const activos = new WeakMap();
-async function leer(lote, pool, r2) {
-  const key = lote.id;
-  if (!cache.has(key)) {
-    if (cache.size >= 11) cache.delete(cache.keys().next().value);
-    cache.set(key, cargarLote(lote, { pool, r2 }).then(data => data && resumirCorte(data.records)));
+const cache = new Map();
+const detalles = new Map();
+const pendientes = new Map();
+function guardar(mapa, clave, valor, limite) {
+  mapa.delete(clave);
+  mapa.set(clave, valor);
+  if (mapa.size > limite) mapa.delete(mapa.keys().next().value);
+}
+
+async function recuperar(lote, pool, r2) {
+  const copias = [...new Set([lote.r2_historico_key, ...(lote.copias || [])].filter(Boolean))];
+  if (lote.id != null) {
+    // Si quedan filas en MySQL se prefieren incluso si R2 no responde.
+    const datos = await cargarLote(lote, { pool, r2:{ configured:false } });
+    if (datos) return datos;
   }
-  try {
-    const corte = await cache.get(key);
-    if (!corte) cache.delete(key);
-    return corte;
-  } catch (error) {
-    cache.delete(key);
-    throw error;
+  if (!r2.configured) return null;
+  for (const key of copias) {
+    try { return await r2.loadHistorical(key); }
+    catch (error) { if (key === copias.at(-1)) throw error; }
   }
+  return null;
+}
+
+async function leer(lote, pool, r2, completo) {
+  const key = [lote.codigo_lote, lote.id, lote.r2_historico_key, lote.copias?.[0]].join("|");
+  if (detalles.has(key)) return detalles.get(key);
+  if (!completo && cache.has(key)) return cache.get(key);
+  if (!pendientes.has(key)) {
+    const carga = recuperar(lote, pool, r2).then(data => {
+      if (!data) return null;
+      const corte = resumirCorte(data.records);
+      const totales = new Map();
+      for (const [id, cuenta] of corte.saldos) totales.set(id, cuenta.total);
+      guardar(cache, key, { resumen:corte.resumen, totales }, 32);
+      return corte;
+    }).finally(() => pendientes.delete(key));
+    pendientes.set(key, carga);
+  }
+  const corte = await pendientes.get(key);
+  if (completo && corte) guardar(detalles, key, corte, 2);
+  return completo ? corte : cache.get(key);
 }
 
 export async function tableroCortes(query, { pool = env.useMemoryDb ? null : getPool(), r2 = r2PadronService } = {}) {
   const { meta } = await getClaveLookupMeta();
-  const activo = meta.last_import_summary?.codigo_lote;
   const actuales = getMasterRecords();
-  const [lotes] = pool ? await pool.query(`SELECT id, codigo_lote, fecha_aplicacion, fecha_extraccion, fecha_recepcion, r2_historico_key
-    FROM importacion_padron_lotes WHERE estado='APLICADO'
-    ORDER BY COALESCE(fecha_aplicacion, fecha_recepcion) DESC, id DESC LIMIT 12`) : [[]];
-  const indice = Math.max(0, lotes.findIndex(l => l.codigo_lote === activo));
-  const lista = lotes.slice(indice);
-  if (!lista.length) lista.push({ codigo_lote: activo || "actual" });
-  const corte = async i => {
-    if (i !== 0) return leer(lista[i], pool, r2);
+  const [lotes] = pool ? await pool.query(`SELECT id, estado, codigo_lote, fecha_aplicacion, fecha_extraccion, fecha_recepcion, r2_historico_key
+    FROM importacion_padron_lotes ORDER BY COALESCE(fecha_aplicacion, fecha_recepcion) DESC, id DESC`) : [[]];
+  let incompleto = false;
+  const objetos = await catalogo(r2, meta.last_import_summary?.codigo_lote).catch(() => {
+    incompleto = true;
+    return [];
+  });
+  const lista = unirCortes(lotes, objetos, meta);
+  const corte = async (i, completo = false) => {
+    if (i !== 0 || (!actuales.length && lista[i].codigo_lote !== "actual")) return leer(lista[i], pool, r2, completo);
     if (!activos.has(actuales)) activos.set(actuales, resumirCorte(actuales));
     return activos.get(actuales);
   };
   const codigos = lista.map(l => l.codigo_lote);
-  if (query.detalle === "1") {
-    const inicio = codigos.indexOf(query.codigo);
-    if (inicio < 0) return { cantidad: 0, filas: [] };
-    const cortes = [];
-    const disponibles = new Set(String(query.disponibles || "").split(","));
-    for (let i = inicio; i < lista.length; i++) {
-      if (!disponibles.has(codigos[i])) cortes.push(null);
-      else cortes.push(await corte(i));
-    }
-    if (!cortes[0]) return { cantidad: 0, filas: [] };
-    return listarAbonados(cortes, { ...query, buscar: String(query.buscar || ""), comparar: codigos.indexOf(query.anterior) - inicio });
-  }
   const i = query.codigo ? codigos.indexOf(query.codigo) : 0;
-  if (i < 0) return { resumen: null };
+  if (i < 0) return { resumen:null, cantidad:0, filas:[] };
+  if (query.detalle === "1") {
+    const disponibles = new Set(String(query.disponibles || "").split(","));
+    const historial = [];
+    for (let j = 0; j < lista.length; j++) {
+      historial.push(disponibles.has(codigos[j]) ? await corte(j, j === i) : null);
+    }
+    if (!historial[i]) return { cantidad:0, filas:[] };
+    const resultado = listarAbonados(historial.slice(i), {
+      ...query, buscar:String(query.buscar || ""), comparar:codigos.indexOf(query.anterior) - i, historial
+    });
+    return { ...resultado, codigos };
+  }
   const data = await corte(i);
   return {
     resumen: data?.resumen || null,
-    ...(i === 0 && { lotes: lista.map((l,j) => ({
-      codigo: l.codigo_lote, fecha: l.fecha_extraccion || l.fecha_aplicacion || l.fecha_recepcion || (!j && meta.updated_at) || null
-    })) })
+    ...(i === 0 && { incompleto, lotes: lista.map(l => ({ codigo:l.codigo_lote, fecha:l.fecha || null })) })
   };
 }

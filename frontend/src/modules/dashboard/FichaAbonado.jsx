@@ -1,16 +1,30 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { Download, Printer, X } from "lucide-react";
 import { servicios } from "./cortes";
 import "./fichaAbonado.css";
 
 const importe = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const monto = n => n == null ? "Sin dato" : "L " + importe.format(n / 100);
-const fecha = corte => corte?.fecha ? new Date(corte.fecha).toLocaleDateString("es-HN", {
+const fecha = corte => corte?.etiqueta || (corte?.fecha ? new Date(corte.fecha).toLocaleDateString("es-HN", {
   day: "numeric", month: "short", year: "numeric", timeZone: "America/Tegucigalpa"
-}) : corte?.codigo || "Actual";
+}) : corte?.codigo || "Actual");
 
-export default function FichaAbonado({ fila, cortes, anterior, cerrar }) {
+export default function FichaAbonado({ fila, cortes, actual, anterior, incompleto, cerrar }) {
+  const [procesando, setProcesando] = useState(false);
+  const [error, setError] = useState("");
+  async function exportar(imprimir) {
+    setProcesando(true);
+    setError("");
+    try {
+      const { exportarFicha } = await import("./fichaAbonadoPdf.js");
+      await exportarFicha({ fila, cortes, actual, anterior, incompleto }, imprimir);
+    } catch {
+      setError(imprimir ? "No se pudo imprimir. Descargá el PDF para abrirlo en tu lector." : "No se pudo generar el PDF. Intentá de nuevo.");
+    } finally {
+      setProcesando(false);
+    }
+  }
   const ref = useRef(null);
   useEffect(() => {
     const dialogo = ref.current;
@@ -41,20 +55,26 @@ export default function FichaAbonado({ fila, cortes, anterior, cerrar }) {
           <div><dt>Servicios activos</dt><dd>{activos?.join(" · ") || "Sin servicios activos registrados"}</dd></div>
         </dl>
         <section className="ct-saldo">
-          <p>Saldo al {fecha(cortes[0])} <b className={fila.total > 0 ? "debe" : "dia"}>{estado}</b></p>
+          <p>Saldo al {fecha(actual)} <b className={fila.total > 0 ? "debe" : "dia"}>{estado}</b></p>
           <strong>{monto(fila.total)}</strong>
           <div><span>Capital <b>{monto(fila.capital)}</b></span><span>Intereses <b>{monto(fila.intereses)}</b></span></div>
           {cambio != null && anterior && <p>{cambio === 0 ? "Sin cambios" : (cambio > 0 ? "Aumentó " : "Disminuyó ") + monto(Math.abs(cambio))} desde el {fecha(anterior)}</p>}
         </section>
         <h3>Historial de saldos <span>{cortes.length} {cortes.length === 1 ? "corte" : "cortes"}</span></h3>
+        {incompleto && <p>Historial incompleto. Hay cortes que no se pudieron consultar.</p>}
         <ol>{cortes.map((corte,i) => {
           const valor = fila.serie[i];
-          return <li key={corte.codigo}>
-            <span>{fecha(corte)}</span>
+          return <li key={corte.codigo} aria-current={actual.codigo===corte.codigo ? "true" : undefined}>
+            <span title={corte.codigo}>{fecha(corte)}</span>
             <span aria-hidden="true"><i style={{width:100 * Math.max(0,valor || 0) / maximo + "%"}}/></span>
-            <b>{monto(valor)}</b>
+            <b>{corte.datos ? monto(valor) : "No disponible"}</b>
           </li>;
         })}</ol>
+        <footer>
+          {error && <p role="alert">{error}</p>}
+          <button type="button" disabled={procesando} onClick={()=>exportar(true)}><Printer size={16}/>Imprimir</button>
+          <button type="button" disabled={procesando} onClick={()=>exportar(false)}><Download size={16}/>Descargar PDF</button>
+        </footer>
       </article>
     </dialog>, document.body
   );

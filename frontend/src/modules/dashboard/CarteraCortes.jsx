@@ -13,10 +13,10 @@ const dinero = n => n == null ? "—" : numero(n/100, 2);
 const signo = n => n > 0 ? "+" : "";
 const millones = n => numero(n/1e8,1);
 const variacion = (a,b) => b == null ? "—" : signo(a-b) + numero(a-b);
-const dia = c => fechaCorta(c?.fecha) || "Actual";
-const fechaFiltro = c => c.fecha ? new Date(c.fecha).toLocaleDateString("es-HN", {
+const dia = c => c?.etiqueta || fechaCorta(c?.fecha) || "Actual";
+const fechaFiltro = c => c.etiqueta || (c.fecha ? new Date(c.fecha).toLocaleDateString("es-HN", {
   day:"numeric", month:"short", year:"numeric", timeZone:"America/Tegucigalpa"
-}) : c.codigo || "Actual";
+}) : c.codigo || "Actual");
 const normalizar = s => s.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase();
 
 function useCortes(model) {
@@ -31,11 +31,17 @@ function useCortes(model) {
     const { signal } = ctrl;
     async function cargar() {
       setEstado({ cargando:true });
-      const { lotes, resumen } = await fetcher.current({},signal);
+      const { lotes, resumen, incompleto } = await fetcher.current({},signal);
       if (!lotes?.length || !resumen) throw new Error("Corte no disponible");
-      const lista = lotes.map((l,i) => ({ ...l, datos: i ? null : resumen }));
+      const lista = lotes.map((l,i) => {
+        const mismaFecha = lotes.filter(c => fechaFiltro(c) === fechaFiltro(l));
+        const etiqueta = mismaFecha.length > 1 ? fechaFiltro(l)+" · "+new Date(l.fecha).toLocaleTimeString("es-HN", {
+          hour:"2-digit", minute:"2-digit", second:"2-digit", hour12:false, timeZone:"America/Tegucigalpa"
+        }) : undefined;
+        return { ...l, etiqueta, datos: i ? null : resumen };
+      });
       // El corte actual se puede consultar mientras llegan las copias históricas.
-      let error = false;
+      let error = Boolean(incompleto);
       for (let i=1; i<lista.length; i++) {
         if (signal.aborted) return;
         setEstado({ lista:[...lista], cargando:true });
@@ -74,7 +80,8 @@ function Grafica({ serie, seleccionar }) {
     {serie.map(({valor,corte},i)=><div className="ct-tick" key={corte.codigo} style={{left:x(i)+"%"}}>
       {valor!=null && <button type="button" style={{top:y(valor)+"%"}} onClick={()=>seleccionar(corte.codigo)}
         aria-label={dia(corte)+" · L "+dinero(valor)}><span>{dia(corte)} · L {dinero(valor)}</span></button>}
-      <small>{dia(corte)}</small>
+      {(i===serie.length-1 || (i % Math.ceil(serie.length/7)===0 && serie.length-1-i>=Math.ceil(serie.length/7))) &&
+        <small>{fechaCorta(corte.fecha)}</small>}
     </div>)}
   </figure>;
 }
@@ -97,13 +104,13 @@ function useDetalle(fetcher, params) {
 }
 
 const filtros = { "":"Todos", mora:"En mora", alta:"Mora alta", dia:"Al día", reincidente:"Reincidentes" };
-function Desglose({ cortes, actual, anterior, barrio, seleccionarBarrio, vista, cambiar, fetcher }) {
+function Desglose({ cortes, lista, cargando, error, actual, anterior, barrio, seleccionarBarrio, vista, cambiar, fetcher }) {
   const { tab, filtro, servicio, buscar, pagina } = vista;
   const cuenta = tab==="abonado";
   const porServicio = tab==="servicio";
   const [seleccion, abrir] = useState(null);
-  const detalle = useDetalle(fetcher, cuenta && { detalle:1, codigo:actual.codigo, anterior:anterior?.codigo || "",
-    disponibles:cortes.filter(c=>c.datos).map(c=>c.codigo).join(","), barrio, servicio, filtro, buscar, pagina });
+  const detalle = useDetalle(fetcher, cuenta && !cargando && { detalle:1, codigo:actual.codigo, anterior:anterior?.codigo || "",
+    disponibles:lista.filter(c=>c.datos).map(c=>c.codigo).join(","), barrio, servicio, filtro, buscar, pagina });
   const grupos = cuenta ? [] : compararGrupos(actual.datos,anterior?.datos,barrio,porServicio);
   const limite = porServicio ? Infinity : limiteAtipico(grupos);
   const resultados = grupos.filter(f=>normalizar(f.nombre).includes(normalizar(buscar.trim())));
@@ -134,9 +141,13 @@ function Desglose({ cortes, actual, anterior, barrio, seleccionarBarrio, vista, 
         <th>{anterior?"Saldo al "+dia(anterior):"Sin comparar"}</th><th>Saldo al {dia(actual)}</th><th>Variación</th><th>Cambio en L ↓</th></tr></thead>
       <tbody>{filas.map(f=>{
         const delta = f.antes==null ? null : f.total-f.antes;
-        const serie = f.serie || cortes.map(c=>grupo(c.datos,porServicio?barrio:f.id,porServicio?f.id:"")?.total);
+        const serie = cuenta ? [] : cortes.map(c=>grupo(c.datos,porServicio?barrio:f.id,porServicio?f.id:"")?.total);
         const historial = serie.map((n,i)=>dia(cortes[i])+" · "+(n==null?"Sin dato":"L "+dinero(n))).join("    /    ");
-        const accion = ()=>cuenta ? abrir({fila:f, cortes, anterior}) : porServicio ? cambiar({tab:"abonado",servicio:f.id}) : seleccionarBarrio(f.id);
+        const accion = ()=>{
+          if (!cuenta) return porServicio ? cambiar({tab:"abonado",servicio:f.id}) : seleccionarBarrio(f.id);
+          const saldos = lista.map((c,i) => f.serie[detalle.codigos ? detalle.codigos.indexOf(c.codigo) : i] ?? null);
+          abrir({fila:{...f,serie:saldos}, cortes:lista, actual, anterior, incompleto:error});
+        };
         return <tr key={f.nombre} title={cuenta ? "Ver ficha del abonado" : historial} onClick={accion}>
             <td><button type="button" aria-haspopup={cuenta ? "dialog" : undefined}
               aria-label={cuenta ? "Ver ficha del abonado "+f.nombre : undefined}>{f.nombre}</button>
@@ -165,7 +176,7 @@ export default function CarteraCortes({model, separador, columnas, oculto, alter
   const [codigo, setCodigo] = useState("");
   const [comparar, setComparar] = useState("");
   const [zona,setZona] = useState("");
-  const [cantidad,setCantidad] = useState(8);
+  const [cantidad,setCantidad] = useState(0);
   const [vista,setVista] = useState(inicio);
   const cambiar = v => setVista({...inicio,...v});
   const indice = Math.max(0,lista.findIndex(c=>c.codigo===codigo && c.datos));
@@ -180,7 +191,7 @@ export default function CarteraCortes({model, separador, columnas, oculto, alter
   const resumen = c=>grupo(c?.datos,barrio);
   const hoy = resumen(actual), antes = resumen(anterior);
   const delta = antes && hoy.total-antes.total;
-  const serie = cortes.slice(0,cantidad).reverse().map(corte=>({corte,valor:resumen(corte)?.total}));
+  const serie = cortes.slice(0,cantidad || cortes.length).reverse().map(corte=>({corte,valor:resumen(corte)?.total}));
   const fotos = model.alertas?.noPhoto ?? model.attention?.find(a=>a.title==="Fichas sin foto")?.count;
   const mostrar = filtro => model.abrirAlertas ? model.abrirAlertas(filtro) : model.navigate("records");
   return <section className="ct" aria-label="Análisis del padrón">
@@ -196,7 +207,7 @@ export default function CarteraCortes({model, separador, columnas, oculto, alter
         <option value="">Todos los barrios</option>
         {barrios.map(b=><option key={b}>{b}</option>)}
       </select>
-      {cargando && <span role="status">Cargando cortes…</span>}
+      {cargando && <span role="status">Cargando cortes · {lista.filter(c=>c.datos).length} de {lista.length}</span>}
       {error && <button onClick={recargar}>Historial incompleto · Reintentar</button>}
       <button className="ct-eye" onClick={alternar} aria-label={oculto?"Mostrar montos":"Ocultar montos"}><Icon name={oculto?"eyeOff":"eye"}/></button>
     </div>
@@ -205,6 +216,7 @@ export default function CarteraCortes({model, separador, columnas, oculto, alter
         <div className="ct-heading"><h2>Cartera en mora</h2>
           <select aria-label="Cortes visibles" value={cantidad} onChange={e=>setCantidad(Number(e.target.value))}>
             {[4,8,12].map(n=><option key={n} value={n}>Últimos {n} cortes</option>)}
+            <option value={0}>Todos los cortes ({cortes.length})</option>
           </select>
         </div>
         {oculto ? <p>Montos ocultos</p> : <>
@@ -235,6 +247,6 @@ export default function CarteraCortes({model, separador, columnas, oculto, alter
         </>}
       </aside>
     </div>
-    {!oculto && <Desglose key={actual.codigo+barrio+vista.tab} {...{cortes,actual,anterior,barrio,seleccionarBarrio,vista,cambiar,fetcher}}/>}
+    {!oculto && <Desglose key={actual.codigo+barrio+vista.tab} {...{cortes,lista,cargando,error,actual,anterior,barrio,seleccionarBarrio,vista,cambiar,fetcher}}/>}
   </section>;
 }

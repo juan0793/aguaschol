@@ -36,20 +36,22 @@ const relleno = ["COL. VENECIA", "BO. SAN JUAN", "COL. LAS COLINAS", "BO. EL TAM
   .map((nombre, index) => barrio(nombre, 9800000 - index * 900000, 600 - index * 40, 400 - index * 30, 650));
 
 const model = {
-  fetchCorte: async ({codigo, detalle, barrio, filtro}) => {
+  fetchCorte: async ({codigo, detalle, barrio, filtro, anterior}) => {
     const resumen = corteInicial(model);
     const sinHistoria = new URLSearchParams(location.search).get("lotes") === "no";
-    const lotes = Array.from({length:sinHistoria ? 1 : 8}, (_,i)=>({
+    const lotes = Array.from({length:sinHistoria ? 1 : 20}, (_,i)=>({
       codigo:"qa-"+i, fecha:new Date(Date.UTC(2026,10,4-7*i,14)).toISOString()
     }));
+    const i = Math.max(0,lotes.findIndex(l=>l.codigo===codigo));
     if (detalle) {
+      const serie = lotes.map((_,j)=>[78100,0,65000,59000,48000,44000,41000,38000][j] ?? 38000-j*1300);
+      const total = serie[i];
       const filas = filtro && !["mora","reincidente"].includes(filtro) ? [] :
-        [{nombre:"000123", barrio:barrio || "BO. CABAÑAS", total:78100, antes:0, serie:[78100,0,65000,59000,48000,44000,41000,38000], reincidente:true,
-          titular:"María Elena Rivera", clave:"01-02-003-004", capital:68000, intereses:10100, servicios:["agua","alcantarillado","recoleccion"]}];
+        [{nombre:"000123", barrio:barrio || "BO. CABAÑAS", total, antes:serie[lotes.findIndex(l=>l.codigo===anterior)] ?? null, serie, reincidente:i===0,
+          titular:"María Elena Rivera", clave:"01-02-003-004", capital:Math.min(68000,total), intereses:Math.max(0,total-68000), servicios:["agua","alcantarillado","recoleccion"]}];
       return {filas,cantidad:filas.length};
     }
-    const i = Math.max(0,lotes.findIndex(l=>l.codigo===codigo));
-    const cambio = [0,120,63,181,250,201,390,340][i]*1000000;
+    const cambio = ([0,120,63,181,250,201,390,340][i] ?? 340+i*10)*1000000;
     resumen.global.total += cambio;
     resumen.global.capital += cambio;
     resumen.global.mora += i*9;

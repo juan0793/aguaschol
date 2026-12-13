@@ -69,8 +69,22 @@ dialog.ct-ficha::backdrop { background: #071c344d; -webkit-backdrop-filter: blur
 .ct-ficha li + li { border-top: 1px solid #e9eff4; }
 .ct-ficha li span:nth-child(2) { background: #edf2f6; border-radius: 2px; }
 .ct-ficha li i { display: block; height: 6px; background: #8baeca; border-radius: inherit; }
-.ct-ficha li:first-child i { background: #1465aa; }
-.ct-ficha li:first-child { color: #075eae; font-weight: 500; }
+.ct-ficha li[aria-current] i { background: #1465aa; }
+.ct-ficha li[aria-current] { color: #075eae; font-weight: 500; }
+.ct-ficha footer {
+  position: sticky; bottom: 0; display: flex; justify-content: flex-end; flex-wrap: wrap;
+  gap: 8px; border-top: 1px solid #dbe5ee; background: white; padding: 14px 0;
+  margin: 8px 0 -18px;
+}
+.ct-ficha footer p { width: 100%; color: #a33221; }
+.ct-ficha footer button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  color: #11385c; font: 500 14px "IBM Plex Sans",sans-serif; background: white;
+  border: 1px solid #cddae4; padding: 8px 12px; border-radius: 4px; cursor: pointer;
+}
+.ct-ficha footer button:last-child { background: #075eae; border-color: #075eae; color: white; }
+.ct-ficha footer button:hover { filter: brightness(.94); }
+.ct-ficha footer button:disabled { opacity: .6; cursor: wait; }
 .ct-ficha li b { text-align: right; font-weight: 500; }
 @media (max-width: 520px) {
   .ct-ficha .ct-saldo { grid-template-columns: 1fr; padding: 12px; gap: 8px; }

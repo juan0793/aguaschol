@@ -32,7 +32,7 @@ const cleanDate = (value = new Date()) => {
 export const buildHistoricalPadronKey = (codigoLote, date = new Date()) =>
   `${HISTORICAL_PADRON_PREFIX}${cleanDate(date)}-${cleanCode(codigoLote)}.json.gz`;
 
-const historicalCodeFromKey = (key = "") => {
+export const historicalCodeFromKey = (key = "") => {
   const fileName = String(key).slice(HISTORICAL_PADRON_PREFIX.length);
   return String(key).startsWith(HISTORICAL_PADRON_PREFIX) && fileName[24] === "-" && fileName.endsWith(".json.gz")
     ? fileName.slice(25, -8)
