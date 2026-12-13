@@ -102,3 +102,18 @@ html:has(.dashboard-workspace.ct-page), body:has(.dashboard-workspace.ct-page),
     & #ct-main, & aside {padding:0}
   }
 }
+
+.dashboard-workspace.dws .ct {
+  & .ct-grafica-tools {display:flex;align-items:center;flex-wrap:wrap;gap:4px 16px}
+  & .ct-chart {container-type:inline-size}
+  & .ct-origin {border-top:1px solid #91a5b7}
+  & .ct-tick button.ct-bar {
+    width:clamp(4px,var(--ancho-barra),48px);
+    min-height:2px;transform:translateX(-50%);border:none;border-radius:1px;
+  }
+  & .ct-tick button.ct-bar:is(:hover,:focus-visible) {filter:brightness(.83)}
+  & .ct-tick button.ct-bar span {bottom:calc(100% + 6px)}
+  & .ct-tick button span {max-width:min(220px,70cqw);white-space:normal;width:max-content}
+  & .ct-missing {position:absolute;top:45%;transform:translateX(-50%);color:#708193;background:white}
+  & .ct-gap-note {margin:0 0 10px;color:#53687c;font-size:12px}
+}

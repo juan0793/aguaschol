@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
 import { fechaCorta } from "./LotesCambios";
-import { compararGrupos, corteInicial, grupo, limiteAtipico, servicios } from "./cortes";
+import { compararGrupos, corteInicial, grupo, limiteAtipico, servicios, tiposGrafica, escalaGrafica, serieGrafica } from "./cortes";
 import "@fontsource/ibm-plex-sans/latin-400.css";
 import "@fontsource/ibm-plex-sans/latin-500.css";
 import "@fontsource/ibm-plex-sans/latin-600.css";
@@ -60,30 +60,51 @@ function useCortes(model) {
     lista:estado.lista || [{ codigo:"", fecha, datos:corteInicial(model) }] };
 }
 
-function Grafica({ serie, seleccionar }) {
-  const valores = serie.map(s=>s.valor).filter(Number.isFinite);
-  if (valores.length < 2) return <p className="ct-empty">Se necesitan dos cortes disponibles para mostrar la evolución.</p>;
-  const minimo = Math.min(...valores), maximo = Math.max(...valores);
-  const paso = Math.max(1,Math.ceil((maximo-minimo)/4));
-  const base = Math.max(0,minimo-paso/2);
-  const x = i => 100*i/(serie.length-1);
-  const y = n => 100-(n-base)*20/paso;
-  const divisor = maximo >= 1e8 ? 1e8 : maximo >= 1e5 ? 1e5 : 100;
-  const dec = Math.min(6,Math.max(1,Math.ceil(Math.log10(divisor/paso))));
-  return <figure className="ct-chart" aria-label="Evolución de la cartera">
-    <figcaption>{divisor===1e8 ? "Millones de L" : divisor===1e5 ? "Miles de L" : "Lempiras"}</figcaption>
-    {[0,1,2,3,4,5].map(i=><div key={i} className="ct-guide" style={{bottom:i*20+"%"}}><span>{numero((base+i*paso)/divisor,dec)}</span></div>)}
-    <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-      {serie.map(({valor},i)=> i && valor!=null && serie[i-1].valor!=null ?
-        <line key={i} x1={x(i-1)} x2={x(i)} y1={y(serie[i-1].valor)} y2={y(valor)} vectorEffect="non-scaling-stroke" stroke="currentColor" strokeWidth="2"/> : null)}
-    </svg>
-    {serie.map(({valor,corte},i)=><div className="ct-tick" key={corte.codigo} style={{left:x(i)+"%"}}>
-      {valor!=null && <button type="button" style={{top:y(valor)+"%"}} onClick={()=>seleccionar(corte.codigo)}
-        aria-label={dia(corte)+" · L "+dinero(valor)}><span>{dia(corte)} · L {dinero(valor)}</span></button>}
-      {(i===serie.length-1 || (i % Math.ceil(serie.length/7)===0 && serie.length-1-i>=Math.ceil(serie.length/7))) &&
-        <small>{fechaCorta(corte.fecha)}</small>}
-    </div>)}
-  </figure>;
+function Grafica({ serie, seleccionar, tipo, cargando }) {
+  const puntos = serieGrafica(serie, tipo);
+  const valores = puntos.map(p=>p.valor).filter(Number.isFinite);
+  const linea = tipo === "linea", cambio = tipo === "cambio";
+  if (serie.length < 2 || !valores.length) return <p className="ct-empty">
+    {cambio ? "Se necesitan dos cortes consecutivos con saldo para calcular la variación." : "Se necesitan cortes con datos para mostrar la evolución."}
+  </p>;
+  const { base, paso, tramos, amplitud } = escalaGrafica(valores,tipo);
+  const x = i => linea ? 100*i/(puntos.length-1) : 100*(i+.5)/puntos.length;
+  const y = n => 100-(n-base)*100/(tramos*paso);
+  const divisor = amplitud >= 1e8 ? 1e8 : amplitud >= 1e5 ? 1e5 : 100;
+  const dec = [0,1,2,3,4,5,6,7,8].find(n=>Number.isInteger(paso*10**n/divisor)) ?? 8;
+  const salto = Math.ceil(puntos.length/7);
+  const ausentes = puntos.filter(p=>p.valor == null);
+  const unidad = divisor===1e8 ? "Millones de L" : divisor===1e5 ? "Miles de L" : "Lempiras";
+  return <>
+    <figure className="ct-chart" aria-label={cambio ? "Variación entre cortes consecutivos" : "Evolución de la cartera"}>
+      <figcaption>{cambio ? "Cambio entre cortes · " : ""}{unidad}</figcaption>
+      {Array.from({length:tramos+1},(_,i)=>(
+        <div key={i} className={"ct-guide"+(base+i*paso===0 ? " ct-origin":"")} style={{bottom:i*100/tramos+"%"}}>
+          <span>{numero((base+i*paso)/divisor,dec)}</span>
+        </div>
+      ))}
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        {linea && puntos.map(({valor},i)=> i && valor!=null && puntos[i-1].valor!=null ?
+          <line key={i} x1={x(i-1)} x2={x(i)} y1={y(puntos[i-1].valor)} y2={y(valor)} vectorEffect="non-scaling-stroke" stroke="currentColor" strokeWidth="2"/> : null)}
+      </svg>
+      {puntos.map(({valor,corte,desde},i)=>{
+        const etiqueta = (desde ? dia(desde)+" → " : "")+dia(corte)+" · "+(valor==null ? "Sin dato" : (cambio?signo(valor):"")+"L "+dinero(valor));
+        const posicion = valor==null ? 50 : y(valor);
+        const estilo = linea ? {top:posicion+"%"} : {
+          top:Math.min(posicion,y(0))+"%", height:Math.abs(posicion-y(0))+"%",
+          background:cambio && valor ? (valor>0?"#b5412c":"#12806e") : "#1265ad"
+        };
+        return <div className="ct-tick" key={corte.codigo} style={{left:x(i)+"%", "--ancho-barra":65/puntos.length+"cqw"}}>
+          {valor==null ? <span className="ct-missing" title={etiqueta}>—</span> :
+            <button type="button" className={linea?"":"ct-bar"} style={estilo} onClick={()=>seleccionar(corte.codigo)} aria-label={etiqueta}>
+              <span style={x(i)<30 ? {left:0,transform:"none"} : x(i)>70 ? {left:"auto",right:0,transform:"none"} : undefined}>{etiqueta}</span>
+            </button>}
+          {(i===puntos.length-1 || (i%salto===0 && puntos.length-1-i>=salto)) && <small>{fechaCorta(corte.fecha)}</small>}
+        </div>;
+      })}
+    </figure>
+    {!cargando && ausentes.length>0 && <p className="ct-gap-note">{cambio?"Sin comparación":"Sin dato"} · {ausentes.map(p=>dia(p.corte)).join(", ")}</p>}
+  </>;
 }
 
 function useDetalle(fetcher, params) {
@@ -116,7 +137,7 @@ function Desglose({ cortes, lista, cargando, error, actual, anterior, barrio, se
   const resultados = grupos.filter(f=>normalizar(f.nombre).includes(normalizar(buscar.trim())));
   const filas = cuenta ? (detalle.filas || []) : resultados.slice(pagina*10,pagina*10+10);
   const cantidad = cuenta ? detalle.cantidad || 0 : resultados.length;
-  const max = Math.max(1,...(cuenta ? filas : grupos).map(f=>f.antes==null ? 0 : Math.abs(f.total-f.antes)));
+  const max = Math.max(1,...(cuenta ? filas : grupos).map(f=>f.antes==null || f.total==null ? 0 : Math.abs(f.total-f.antes)));
   const primero = grupos[0];
   const descenso = anterior && actual.datos.global.total < anterior.datos.global.total;
   return <section className="ct-breakdown">
@@ -140,7 +161,7 @@ function Desglose({ cortes, lista, cargando, error, actual, anterior, barrio, se
       <thead><tr><th>{cuenta?"Abonado":porServicio?"Servicio":"Barrio o colonia"}</th><th>{cuenta?"Barrio":"En mora"}</th>
         <th>{anterior?"Saldo al "+dia(anterior):"Sin comparar"}</th><th>Saldo al {dia(actual)}</th><th>Variación</th><th>Cambio en L ↓</th></tr></thead>
       <tbody>{filas.map(f=>{
-        const delta = f.antes==null ? null : f.total-f.antes;
+        const delta = f.antes==null || f.total==null ? null : f.total-f.antes;
         const serie = cuenta ? [] : cortes.map(c=>grupo(c.datos,porServicio?barrio:f.id,porServicio?f.id:"")?.total);
         const historial = serie.map((n,i)=>dia(cortes[i])+" · "+(n==null?"Sin dato":"L "+dinero(n))).join("    /    ");
         const accion = ()=>{
@@ -155,7 +176,7 @@ function Desglose({ cortes, lista, cargando, error, actual, anterior, barrio, se
               {delta>limite && <small className="ct-red" title="Aumento superior al tercer cuartil más 1.5 veces el rango intercuartílico"> · Atípico</small>}
             </td>
             <td>{cuenta?f.barrio || "Varios":numero(f.mora)}</td><td>{dinero(f.antes)}</td><td>{dinero(f.total)}</td>
-            <td>{f.antes>0?signo(delta)+numero(100*delta/f.antes,1)+" %":"—"}</td>
+            <td>{delta!=null && f.antes>0?signo(delta)+numero(100*delta/f.antes,1)+" %":"—"}</td>
             <td><div className="ct-change"><span><i style={{width:50*Math.abs(delta)/max+"%",[delta>0?"left":"right"]:"50%",background:delta>0?"#bc4935":"#158274"}}/></span>{signo(delta)}{dinero(delta)} ›</div></td>
           </tr>;
       })}</tbody>
@@ -177,6 +198,17 @@ export default function CarteraCortes({model, separador, columnas, oculto, alter
   const [comparar, setComparar] = useState("");
   const [zona,setZona] = useState("");
   const [cantidad,setCantidad] = useState(0);
+  const [tipo,setTipo] = useState(()=>{
+    try {
+      const guardado = localStorage.getItem("aguas.cartera.grafica");
+      return Object.hasOwn(tiposGrafica,guardado) ? guardado : "linea";
+    } catch { return "linea"; }
+  });
+  const cambiarTipo = evento => {
+    const valor = evento.target.value;
+    setTipo(valor);
+    try { localStorage.setItem("aguas.cartera.grafica",valor); } catch { /* Preferencia solo en esta sesión. */ }
+  };
   const [vista,setVista] = useState(inicio);
   const cambiar = v => setVista({...inicio,...v});
   const indice = Math.max(0,lista.findIndex(c=>c.codigo===codigo && c.datos));
@@ -184,13 +216,13 @@ export default function CarteraCortes({model, separador, columnas, oculto, alter
   const actual = cortes[0];
   const previos = cortes.slice(1).filter(c=>c.datos);
   const anterior = previos.find(c=>c.codigo===comparar) || previos[0];
-  const barrios = [...new Set([...actual.datos.barrios,...(anterior?.datos.barrios || [])].map(b=>b.nombre))].sort((a,b)=>a.localeCompare(b,"es"));
+  const barrios = [...new Set(lista.flatMap(c=>c.datos?.barrios.map(b=>b.nombre) || []))].sort((a,b)=>a.localeCompare(b,"es"));
   const barrio = barrios.includes(zona) ? zona : "";
   const seleccionarBarrio = nombre => { setZona(nombre); cambiar({tab:nombre?"abonado":"barrio"}); };
   const seleccionar = id => { setCodigo(id); setComparar(""); cambiar({tab:vista.tab}); };
   const resumen = c=>grupo(c?.datos,barrio);
   const hoy = resumen(actual), antes = resumen(anterior);
-  const delta = antes && hoy.total-antes.total;
+  const delta = antes && hoy ? hoy.total-antes.total : null;
   const serie = cortes.slice(0,cantidad || cortes.length).reverse().map(corte=>({corte,valor:resumen(corte)?.total}));
   const fotos = model.alertas?.noPhoto ?? model.attention?.find(a=>a.title==="Fichas sin foto")?.count;
   const mostrar = filtro => model.abrirAlertas ? model.abrirAlertas(filtro) : model.navigate("records");
@@ -214,20 +246,25 @@ export default function CarteraCortes({model, separador, columnas, oculto, alter
     <div className="dw-grid" style={columnas}>
       <section id="ct-main">
         <div className="ct-heading"><h2>Cartera en mora</h2>
+          <div className="ct-grafica-tools">
+          <select aria-label="Tipo de gráfica" value={tipo} onChange={cambiarTipo}>
+            {Object.entries(tiposGrafica).map(([id,texto])=><option key={id} value={id}>{texto}</option>)}
+          </select>
           <select aria-label="Cortes visibles" value={cantidad} onChange={e=>setCantidad(Number(e.target.value))}>
             {[4,8,12].map(n=><option key={n} value={n}>Últimos {n} cortes</option>)}
             <option value={0}>Todos los cortes ({cortes.length})</option>
           </select>
+          </div>
         </div>
         {oculto ? <p>Montos ocultos</p> : <>
-          <div className="ct-value"><strong title={cortes.filter(c=>c.datos).map(c=>dia(c)+" · L "+dinero(resumen(c).total)).join("\n")}>L {numero(hoy.total/100,2)}</strong>
-            {antes && <span className={delta>0?"ct-red":delta<0?"ct-green":""} title={"L "+dinero(Math.abs(delta))}>
+          <div className="ct-value"><strong title={cortes.filter(c=>resumen(c)).map(c=>dia(c)+" · L "+dinero(resumen(c).total)).join("\n")}>{hoy ? "L "+dinero(hoy.total) : "Sin dato"}</strong>
+            {delta!=null && <span className={delta>0?"ct-red":delta<0?"ct-green":""} title={"L "+dinero(Math.abs(delta))}>
               {delta>0?"↑":delta<0?"↓":"="} L {Math.abs(delta)>=1e8 ? millones(Math.abs(delta))+" M" : dinero(Math.abs(delta))} desde el {dia(anterior)}
             </span>}
           </div>
-          <Grafica serie={serie} seleccionar={seleccionar}/>
+          <Grafica tipo={tipo} serie={serie} seleccionar={seleccionar} cargando={cargando}/>
           <div className="ct-money">{[["capital","Capital"],["intereses","Intereses"]].map(([k,label])=>
-            <span key={k} title={cortes.filter(c=>c.datos).map(c=>dia(c)+" · L "+dinero(resumen(c)[k])).join("\n")}>{label} <strong>L {dinero(hoy[k])}</strong></span>)}</div>
+            <span key={k} title={cortes.filter(c=>resumen(c)).map(c=>dia(c)+" · L "+dinero(resumen(c)[k])).join("\n")}>{label} <strong>{hoy ? "L "+dinero(hoy[k]) : "Sin dato"}</strong></span>)}</div>
         </>}
       </section>
       {separador}
@@ -235,8 +272,8 @@ export default function CarteraCortes({model, separador, columnas, oculto, alter
         <h2>Cuentas del padrón</h2>
         <table><thead><tr><th>Estado</th><th>{dia(actual)}</th><th>Cambio</th></tr></thead>
         <tbody>{[["Total","",s=>s.cuentas],["Al día","dia",s=>s.cuentas-s.mora],["En mora","mora",s=>s.mora],["Mora alta","alta",s=>s.alta]].map(([nombre,filtro,leer])=>
-          <tr key={nombre} onClick={()=>cambiar({tab:"abonado",filtro})} title={cortes.filter(c=>c.datos).map(c=>dia(c)+" · "+numero(leer(resumen(c)))).join("\n")}>
-            <td><button disabled={oculto}>{nombre}</button></td><td>{numero(leer(hoy))}</td><td>{antes?variacion(leer(hoy),leer(antes)):"—"}</td>
+          <tr key={nombre} onClick={()=>cambiar({tab:"abonado",filtro})} title={cortes.filter(c=>resumen(c)).map(c=>dia(c)+" · "+numero(leer(resumen(c)))).join("\n")}>
+            <td><button disabled={oculto}>{nombre}</button></td><td>{hoy ? numero(leer(hoy)) : "—"}</td><td>{hoy && antes?variacion(leer(hoy),leer(antes)):"—"}</td>
           </tr>)}</tbody>
         </table>
         {!model.hideDeadlines && <>

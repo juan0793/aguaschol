@@ -8,7 +8,8 @@ export function grupo(corte, barrio, servicio) {
   if (!corte) return null;
   if (!servicio && !barrio) return corte.global;
   const barrios = barrio ? corte.barrios.filter(b => b.nombre === barrio) : corte.barrios;
-  if (!servicio) return barrios[0] || cero;
+  if (barrio && !barrios.length) return null;
+  if (!servicio) return barrios[0];
   const suma = { ...cero };
   for (const b of barrios) {
     const s = b.servicios[servicio];
@@ -25,8 +26,32 @@ export function compararGrupos(actual, anterior, barrio, porServicio) {
     const hoy = leer(actual);
     const antes = leer(anterior)?.total ?? null;
     return { id, nombre: porServicio ? servicios[id] : id, ...hoy, antes,
-      cambio: antes == null ? null : hoy.total - antes };
-  }).sort((a,b) => (b.cambio - a.cambio) || b.total - a.total);
+      cambio: antes == null || !hoy ? null : hoy.total - antes };
+  }).sort((a,b) => (a.cambio == null) - (b.cambio == null) || b.cambio - a.cambio || b.total - a.total);
+}
+
+export const tiposGrafica = { linea:"Línea", barras:"Barras", cambio:"Variación" };
+
+export function serieGrafica(serie, tipo) {
+  if (tipo !== "cambio") return serie;
+  return serie.slice(1).map(({ corte, valor }, i) => ({
+    corte, desde:serie[i].corte,
+    valor: valor == null || serie[i].valor == null ? null : valor - serie[i].valor
+  }));
+}
+
+export function escalaGrafica(valores, tipo) {
+  const min = Math.min(...valores), max = Math.max(...valores);
+  const amplitud = Math.max(Math.abs(min), Math.abs(max), 1);
+  const margen = Math.max((max - min) / 10, amplitud * 0.001, 1);
+  const inferior = tipo === "linea" ? (min >= 0 ? Math.max(0,min-margen) : min-margen) : Math.min(0,min);
+  const superior = tipo === "linea" ? max+margen : Math.max(0,max);
+  const bruto = Math.max(1,(superior-inferior)/5);
+  const unidad = 10 ** Math.floor(Math.log10(bruto));
+  const paso = [1,1.5,2,2.5,3,4,5,6,8,10].find(n => n*unidad >= bruto) * unidad;
+  const base = Math.floor(inferior/paso)*paso;
+  const tramos = Math.max(1,Math.ceil((superior-base)/paso));
+  return { base, paso, tramos, amplitud };
 }
 
 // Límite superior de Tukey, calculado sobre variaciones comparables en lempiras.
