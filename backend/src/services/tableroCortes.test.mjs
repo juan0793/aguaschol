@@ -44,3 +44,22 @@ test("consulta de cortes y detalle con historial R2 simulado",async()=>{
   assert.deepEqual(detalle.filas[0].serie,[10000,0,15000]);
   assert.equal(detalle.filas[0].antes,15000);
 });
+
+test("la ficha conserva clave, servicios y desglose del corte elegido", () => {
+  const actual = resumirCorte([{...fila("001", 105.27), nombre:"Ana", clave_catastral:"01-02", valor:100, intereses:5.27}]);
+  const { filas:[ficha] } = listarAbonados([actual,corte(22)],{comparar:1});
+  assert.equal(ficha.nombre,"001");
+  assert.equal(ficha.clave,"01-02");
+  assert.equal(ficha.titular,"Ana");
+  assert.deepEqual(ficha.servicios,["agua"]);
+  assert.equal(ficha.capital,10000);
+  assert.equal(ficha.intereses,527);
+  assert.equal(ficha.capital + ficha.intereses, ficha.total);
+});
+test("la ficha agregada evita atribuir varias claves a un único inmueble", () => {
+  const actual = resumirCorte(["A","B"].map(clave => ({...fila("2",50), clave_catastral:clave, nombre:clave})));
+  const { filas:[ficha] } = listarAbonados([actual],{});
+  assert.equal(ficha.clave,null);
+  assert.equal(ficha.titular,null);
+  assert.equal(ficha.total,10000);
+});

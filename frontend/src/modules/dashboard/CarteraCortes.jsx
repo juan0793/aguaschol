@@ -6,6 +6,7 @@ import "@fontsource/ibm-plex-sans/latin-400.css";
 import "@fontsource/ibm-plex-sans/latin-500.css";
 import "@fontsource/ibm-plex-sans/latin-600.css";
 import "./cortes.css";
+import FichaAbonado from "./FichaAbonado";
 
 const numero = (n, dec = 0) => n == null ? "—" : n.toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec });
 const dinero = n => n == null ? "—" : numero(n/100, 2);
@@ -100,7 +101,7 @@ function Desglose({ cortes, actual, anterior, barrio, seleccionarBarrio, vista, 
   const { tab, filtro, servicio, buscar, pagina } = vista;
   const cuenta = tab==="abonado";
   const porServicio = tab==="servicio";
-  const [abierto,abrir] = useState("");
+  const [seleccion, abrir] = useState(null);
   const detalle = useDetalle(fetcher, cuenta && { detalle:1, codigo:actual.codigo, anterior:anterior?.codigo || "",
     disponibles:cortes.filter(c=>c.datos).map(c=>c.codigo).join(","), barrio, servicio, filtro, buscar, pagina });
   const grupos = cuenta ? [] : compararGrupos(actual.datos,anterior?.datos,barrio,porServicio);
@@ -135,18 +136,17 @@ function Desglose({ cortes, actual, anterior, barrio, seleccionarBarrio, vista, 
         const delta = f.antes==null ? null : f.total-f.antes;
         const serie = f.serie || cortes.map(c=>grupo(c.datos,porServicio?barrio:f.id,porServicio?f.id:"")?.total);
         const historial = serie.map((n,i)=>dia(cortes[i])+" · "+(n==null?"Sin dato":"L "+dinero(n))).join("    /    ");
-        const accion = ()=>cuenta ? abrir(abierto===f.nombre?"":f.nombre) : porServicio ? cambiar({tab:"abonado",servicio:f.id}) : seleccionarBarrio(f.id);
-        return <Fragmento key={f.nombre} detalle={cuenta && abierto===f.nombre ? historial : ""}>
-          <tr title={historial} onClick={accion}>
-            <td><button onClick={e=>{e.stopPropagation();accion();}}>{f.nombre}</button>
+        const accion = ()=>cuenta ? abrir({fila:f, cortes, anterior}) : porServicio ? cambiar({tab:"abonado",servicio:f.id}) : seleccionarBarrio(f.id);
+        return <tr key={f.nombre} title={cuenta ? "Ver ficha del abonado" : historial} onClick={accion}>
+            <td><button type="button" aria-haspopup={cuenta ? "dialog" : undefined}
+              aria-label={cuenta ? "Ver ficha del abonado "+f.nombre : undefined}>{f.nombre}</button>
               {f.reincidente && <small> · Reincidente</small>}
               {delta>limite && <small className="ct-red" title="Aumento superior al tercer cuartil más 1.5 veces el rango intercuartílico"> · Atípico</small>}
             </td>
             <td>{cuenta?f.barrio || "Varios":numero(f.mora)}</td><td>{dinero(f.antes)}</td><td>{dinero(f.total)}</td>
             <td>{f.antes>0?signo(delta)+numero(100*delta/f.antes,1)+" %":"—"}</td>
             <td><div className="ct-change"><span><i style={{width:50*Math.abs(delta)/max+"%",[delta>0?"left":"right"]:"50%",background:delta>0?"#bc4935":"#158274"}}/></span>{signo(delta)}{dinero(delta)} ›</div></td>
-          </tr>
-        </Fragmento>;
+          </tr>;
       })}</tbody>
     </table></div>
     {!filas.length && <p>{cuenta && (!fetcher.current || !actual.codigo) ? "Detalle no disponible." : cuenta && detalle.cargando ? "Consultando abonados…" :
@@ -155,11 +155,8 @@ function Desglose({ cortes, actual, anterior, barrio, seleccionarBarrio, vista, 
       <button disabled={!pagina} onClick={()=>cambiar({...vista,pagina:pagina-1})}>Anterior</button>
       <button disabled={(pagina+1)*10>=cantidad} onClick={()=>cambiar({...vista,pagina:pagina+1})}>Siguiente</button>
     </div>}
+    {seleccion && <FichaAbonado {...seleccion} cerrar={()=>abrir(null)} />}
   </section>;
-}
-
-function Fragmento({children,detalle}) {
-  return <>{children}{detalle && <tr><td colSpan="6" className="ct-history">{detalle}</td></tr>}</>;
 }
 
 const inicio = { tab:"barrio", buscar:"", pagina:0, servicio:"", filtro:"" };

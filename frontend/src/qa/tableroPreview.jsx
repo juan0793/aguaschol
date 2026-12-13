@@ -44,7 +44,8 @@ const model = {
     }));
     if (detalle) {
       const filas = filtro && !["mora","reincidente"].includes(filtro) ? [] :
-        [{nombre:"000123", barrio:barrio || "BO. CABAÑAS", total:78100, antes:0, serie:[78100,0,65000], reincidente:true}];
+        [{nombre:"000123", barrio:barrio || "BO. CABAÑAS", total:78100, antes:0, serie:[78100,0,65000,59000,48000,44000,41000,38000], reincidente:true,
+          titular:"María Elena Rivera", clave:"01-02-003-004", capital:68000, intereses:10100, servicios:["agua","alcantarillado","recoleccion"]}];
       return {filas,cantidad:filas.length};
     }
     const i = Math.max(0,lotes.findIndex(l=>l.codigo===codigo));

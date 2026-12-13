@@ -32,9 +32,17 @@ export function resumirCorte(records) {
     }
     const id = String(r.abonado || "").trim();
     if (!id) continue;
-    if (!saldos.has(id)) saldos.set(id, { total: 0, barrio: nombre, servicios: 0 });
+    if (!saldos.has(id)) saldos.set(id, {
+      total: 0, barrio: nombre, servicios: 0, capital: 0, intereses: 0,
+      titular: r.nombre || r.inquilino || "", clave: r.clave_catastral || ""
+    });
     const cuenta = saldos.get(id);
     cuenta.total += saldo;
+    cuenta.capital += centavos(r.valor);
+    cuenta.intereses += centavos(r.intereses);
+    // Un abonado puede agrupar varios inmuebles. Evitar atribuir el total a uno solo.
+    if (cuenta.clave !== (r.clave_catastral || "")) cuenta.clave = null;
+    if (cuenta.titular !== (r.nombre || r.inquilino || "")) cuenta.titular = null;
     if (cuenta.barrio !== nombre) cuenta.barrio = null;
     servicios.forEach((campo, i) => { if (r[campo] === "S") cuenta.servicios |= 1 << i; });
   }
@@ -63,7 +71,13 @@ export function listarAbonados(cortes, { barrio, servicio, filtro, buscar, pagin
   const cambio = f => f.antes == null ? -Infinity : f.total - f.antes;
   filas.sort((a,b) => cambio(b) - cambio(a) || b.total - a.total);
   const inicio = Math.max(0, Math.trunc(Number(pagina) || 0)) * 10;
-  return { cantidad: filas.length, filas: filas.slice(inicio, inicio + 10) };
+  const paginaActual = filas.slice(inicio, inicio + 10).map(fila => {
+    const cuenta = cortes[0].saldos.get(fila.nombre);
+    const { titular, clave, capital, intereses } = cuenta;
+    return { ...fila, titular, clave, capital, intereses,
+      servicios: servicios.filter((_, i) => cuenta.servicios & (1 << i)) };
+  });
+  return { cantidad: filas.length, filas: paginaActual };
 }
 
 // Solo se retienen índices compactos. Las peticiones concurrentes comparten la carga.
