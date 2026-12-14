@@ -45,7 +45,7 @@ export function useAdminDataEffects({
     }
 
     if (["dashboard", "requests"].includes(workspaceView)) {
-      loadPadronServiceReport({ silent: true });
+      loadPadronServiceReport({ silent: true, reutilizar: true });
     }
 
     if (workspaceView === "requests") {
@@ -58,9 +58,10 @@ export function useAdminDataEffects({
       }
     }
 
-    if (workspaceView === "logs") {
-      loadAuditLogs();
-    }
+  }, [isAuthenticated, isAdmin, workspaceView]);
+
+  useEffect(() => {
+    if (isAuthenticated && isAdmin && workspaceView === "logs") loadAuditLogs();
   }, [auditFiltersQuery, isAuthenticated, isAdmin, workspaceView]);
 
   useEffect(() => {

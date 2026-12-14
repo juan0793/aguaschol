@@ -245,6 +245,7 @@ export default function AdminWorkspace({ model }) {
           <Suspense fallback={<ModuleSkeleton title="consultas del padrón" />}>
             <PadronRequestsWorkspace
               model={{
+                vistasConsultas: model.vistasConsultas,
                 serviceReport: padronServiceReport,
                 serviceData: aguasServiceReportData,
                 loadingServices: loadingPadronServiceReport || loadingPadronRequestMeta,

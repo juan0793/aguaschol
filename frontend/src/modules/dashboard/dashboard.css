@@ -1,8 +1,6 @@
 /* Tablero operativo - Aguas de Choluteca
  *
- * Todo va anidado bajo .dashboard-workspace a proposito: styles.css define
- * .dashboard-panel y otras clases para las vistas antiguas de App.jsx, y sin
- * este ambito las reglas de aqui se filtrarian a esas pantallas.
+ * El ámbito .dashboard-workspace evita que las reglas afecten otras pantallas.
  *
  * Criterio visual (DESIGN.md): institucional y denso, sin hero comercial, sin
  * letter-spacing negativo, sin gradientes decorativos. El caracter del tablero

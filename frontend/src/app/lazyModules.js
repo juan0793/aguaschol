@@ -80,7 +80,10 @@ export const MODULE_LOADERS = {
   records: () => import("../modules/clandestinos/pages/ClandestinosPage"),
   importacion: () => import("../components/ImportacionWorkspace"),
   sigTerritorial: () => import("../modules/sig/SigTerritorialWorkspace"),
-  map: () => import("../components/FieldMap"),
+  map: () => Promise.all([import("../modules/campo/FieldMapWorkspace"), import("../components/FieldMap")]),
+  padron: () => import("../modules/padron/PadronWorkspace"),
+  lookup: () => import("../modules/lookup/LookupWorkspace"),
+  requests: () => Promise.all([import("./AdminWorkspace"), import("../modules/requests/PadronRequestsWorkspace")]),
   fieldValidation: () => import("../components/FieldValidationWorkspace"),
   mapReports: () => import("../modules/reports/ReportsWorkspace"),
   planos: () => import("../modules/planos/PlanosWorkspace"),
@@ -96,3 +99,8 @@ export const MODULE_LOADERS = {
 export const prefetchModule = (key) => {
   MODULE_LOADERS[key]?.().catch(() => {});
 };
+
+export const FieldMapWorkspace = lazyWithRetry(() => import("../modules/campo/FieldMapWorkspace"));
+export const PadronWorkspace = lazyWithRetry(() => import("../modules/padron/PadronWorkspace"));
+export const LookupWorkspace = lazyWithRetry(() => import("../modules/lookup/LookupWorkspace"));
+export const AdminWorkspace = lazyWithRetry(() => import("./AdminWorkspace"));

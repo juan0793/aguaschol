@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
 import LiveNumber from "../../components/micro/LiveNumber";
 import { formatCurrency } from "../../utils/formatting";
 import { formatDateTime } from "../../utils/datesAndBusiness";
+import { ATAJOS_COMBINACION } from "./utils/serviceTable";
+import { useFiltro } from "./useVistaConsulta";
 import ServicesTab from "./tabs/ServicesTab";
 import ServicioTab from "./tabs/ServicioTab";
 import ResumenTab from "./tabs/ResumenTab";
@@ -34,7 +36,51 @@ const CONSULTAS = [
 const money = (value) => formatCurrency(Number(value) || 0);
 
 export default function PadronRequestsWorkspace({ model }) {
-  const [tab, setTab] = useState("todos");
+  const local = useRef({});
+  const memoria = model.vistasConsultas ?? local.current;
+  const [tab, setTab] = useFiltro(memoria, "tab", "todos");
+  const [revision, renovar] = useState(0);
+  const nav = useRef(null);
+  useLayoutEffect(() => {
+    const barra = nav.current;
+    const activo = barra.querySelector('[aria-selected="true"]');
+    if (barra.scrollWidth > barra.clientWidth && activo) {
+      const caja = barra.getBoundingClientRect();
+      const boton = activo.getBoundingClientRect();
+      if (boton.left < caja.left || boton.right > caja.right) {
+        barra.scrollLeft += boton.left - caja.left - (caja.width - boton.width) / 2;
+      }
+    }
+  }, [tab]);
+
+  function moverPestana(event) {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const botones = [...nav.current.querySelectorAll('[role="tab"]')];
+    const i = botones.indexOf(event.target);
+    if (i < 0) return;
+    const n = botones.length;
+    const destino = { ArrowLeft: (i + n - 1) % n, ArrowRight: (i + 1) % n, Home: 0, End: n - 1 }[event.key];
+    if (!Number.isInteger(destino)) return;
+    event.preventDefault();
+    botones[destino].focus();
+    botones[destino].click();
+  }
+
+  function irA(key) {
+    let destino = "todos";
+    let filtros = {};
+    if (key === "barrios") destino = "barrios";
+    else if (key === "deuda") filtros = { view: "deuda", sort: { key: "deuda", dir: "desc" } };
+    else if (key === "sin-alc" || key === "sin-agua") {
+      destino = "servicio";
+      const atajo = key === "sin-alc" ? "agua-sin-alc" : "alc-sin-agua";
+      filtros.combinacion = ATAJOS_COMBINACION.find(item => item.key === atajo).combinacion;
+    }
+    memoria[destino] = filtros;
+    setTab(destino);
+    renovar(n => n + 1);
+  }
+  const vista = memoria[tab] ??= {};
   const { serviceData, serviceReport } = model;
   const loading = model.loadingServices || model.loadingComparison;
   // Cifras del padrón como una línea de libro contable, no como tarjetas: la
@@ -59,7 +105,8 @@ export default function PadronRequestsWorkspace({ model }) {
         </p>
         <dl className="pq-ledger" aria-label="Resumen del padrón">
           {figures.map((figure) => <div key={figure.key} className="pq-figure">
-            <dt>{figure.label}</dt>
+            <dt><button type="button" className="pq-atajo" onClick={() => irA(figure.key)}
+              aria-label={`Ver ${Number(figure.value || 0).toLocaleString("es-HN")} ${figure.label}`}>{figure.label}</button></dt>
             <LiveNumber as="dd" value={figure.value} format={figure.format} flash=".pq-figure" />
           </div>)}
         </dl>
@@ -71,16 +118,16 @@ export default function PadronRequestsWorkspace({ model }) {
         <button type="button" className="pq-btn" onClick={model.onRefresh} disabled={loading}><Icon name="refresh" />Reintentar</button>
       </div> : null}
 
-      <nav className="pq-tabs" role="tablist" aria-label="Consultas del padrón">
+      <nav ref={nav} onKeyDown={moverPestana} className="pq-tabs" role="tablist" aria-label="Consultas del padrón">
         {CONSULTAS.map(([grupo, consultas]) => <div key={grupo} className="pq-tabs-group" role="presentation">
           <span aria-hidden="true">{grupo}</span>
-          {consultas.map(([key, label, icon]) => <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? "is-active" : ""} onClick={() => setTab(key)}><Icon name={icon} />{label}</button>)}
+          {consultas.map(([key, label, icon]) => <button key={key} type="button" role="tab" tabIndex={tab === key ? 0 : -1} aria-selected={tab === key} className={tab === key ? "is-active" : ""} onClick={() => setTab(key)}><Icon name={icon} />{label}</button>)}
         </div>)}
       </nav>
-      {tab === "todos" ? <ServicesTab model={model} /> : null}
-      {tab === "servicio" ? <ServicioTab model={model} /> : null}
+      {tab === "todos" ? <ServicesTab key={revision} vista={vista} model={model} /> : null}
+      {tab === "servicio" ? <ServicioTab key={revision} vista={vista} model={model} /> : null}
       {tab === "resumen" ? <ResumenTab model={model} /> : null}
-      {tab === "barrios" ? <BarriosTab model={model} /> : null}
+      {tab === "barrios" ? <BarriosTab key={revision} vista={vista} model={model} /> : null}
       {tab === "abonados" ? <ListadoTab model={model} /> : null}
       {tab === "comparativo" ? <ComparativoTab model={model} /> : null}
     </div>

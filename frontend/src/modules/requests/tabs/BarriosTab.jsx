@@ -1,3 +1,4 @@
+import { useFiltro, usePosicionTabla } from "../useVistaConsulta";
 import { useMemo, useState } from "react";
 import { Icon } from "../../../components/Icon";
 import { SERVICE_COLUMNS, buildServiceRows } from "../utils/serviceTable";
@@ -10,14 +11,15 @@ const MAX_BARRIOS = 40;
 
 // Listado de barrios: el general (todos o los filtrados) o, si el administrador lo pide,
 // el listado de abonados de los barrios que marque. Ninguno lleva totales de la empresa.
-export default function BarriosTab({ model }) {
+export default function BarriosTab({ vista, model }) {
   const { serviceData } = model;
-  const [query, setQuery] = useState("");
-  const [orden, setOrden] = useState("nombre");
+  const [query, setQuery] = useFiltro(vista, "query", "");
+  const [orden, setOrden] = useFiltro(vista, "orden", "nombre");
   const [marcados, setMarcados] = useState(() => new Set());
-  const [conSaldo, setConSaldo] = useState(true);
+  const [conSaldo, setConSaldo] = useFiltro(vista, "conSaldo", true);
   const [cargando, setCargando] = useState("");
   const rows = useMemo(() => buildServiceRows(serviceData.barrios), [serviceData.barrios]);
+  const tabla = usePosicionTabla(vista, rows.length);
   const visible = useMemo(() => {
     const text = query.trim().toLowerCase();
     const base = text ? rows.filter((row) => row.name.toLowerCase().includes(text)) : rows;
@@ -90,7 +92,7 @@ export default function BarriosTab({ model }) {
       </button>
     </div> : null}
 
-    <div className="pq-table-wrap">
+    <div ref={tabla} className="pq-table-wrap">
       <table className="pq-table is-barrios">
         <thead>
           <tr>

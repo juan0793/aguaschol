@@ -1,0 +1,110 @@
+/* Escala compartida para las vistas operativas. La hoja impresa tiene su propia escala. */
+@media screen {
+  :root {
+    --ui-control: 38px;
+    --ui-radio: 8px;
+    --ui-titulo: clamp(20px, 1.35vw, 23px);
+    --ui-tinta: #102e48;
+    --ui-secundario: #49627a;
+    --ui-linea: #dce6ef;
+    --ui-foco: #1264cb;
+    --ui-sombra: 0 18px 60px rgb(9 37 64 / 18%), 0 2px 8px rgb(9 37 64 / 8%);
+  }
+
+  body :is(.pq-workspace, .reports-workspace, .lookup-shell, .us, [data-slot="dialog-content"]) {
+    font-family: var(--font-sans);
+  }
+
+  body :is(.pq-workspace .pq-header, .reports-workspace .ds-page-header, .us .us-cabeza,
+    .dashboard-workspace.dws .dws-pagehead) :is(h1, .ds-page-header-title),
+  body .lookup-shell .lookup-card-head h2 {
+    color: var(--ui-tinta);
+    font-size: var(--ui-titulo);
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.025em;
+  }
+
+  body :is(.pq-workspace .pq-btn, .reports-workspace .rp-btn, .us .us-btn,
+    .dashboard-workspace.dws .dws-btn, .lookup-shell .button-secondary,
+    .lookup-shell .padron-activate-button, dialog.ct-ficha footer button,
+    .pq-workspace .pq-abo-lote button, [data-slot="dialog-footer"] button) {
+    min-height: var(--ui-control);
+    border-radius: var(--ui-radio);
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    letter-spacing: 0;
+    gap: 7px;
+    box-shadow: none;
+  }
+
+  body :is(.pq-workspace .pq-search, .reports-workspace .rp-search, .us .us-in,
+    .lookup-shell input:is([type="search"], [type="text"])) {
+    border-radius: var(--ui-radio);
+  }
+
+  body :is(.pq-workspace, .reports-workspace, .lookup-shell, .us, .dashboard-workspace.dws,
+    dialog.ct-ficha, [data-slot="dialog-content"]) :is(button, select, a, input[type="checkbox"]):focus-visible {
+    outline: 2px solid var(--ui-foco);
+    outline-offset: -2px;
+  }
+
+  body :is(.pq-workspace .pq-search, .reports-workspace .rp-search):focus-within {
+    border-color: var(--ui-foco);
+    box-shadow: 0 0 0 3px rgb(18 100 203 / 12%);
+  }
+
+  body :is(.pq-table, .report-table-shell, .mr-table, .ct-scroll, .lookup-shell table,
+    .us table, .pq-abo-lista, dialog.ct-ficha) {
+    font-variant-numeric: tabular-nums;
+  }
+
+  body :is(.pq-workspace .pq-table thead tr:first-child, .report-table-shell thead,
+    .mr-table thead, .dashboard-workspace .ct-scroll thead, .us table thead,
+    .lookup-shell table thead) th {
+    font-size: 12.5px;
+    font-weight: 600;
+    text-transform: none;
+    letter-spacing: 0;
+    border-bottom: 1px solid var(--ui-linea);
+  }
+
+  body .pq-workspace .pq-table thead tr:first-child th:not(.is-focus) {
+    color: var(--ui-secundario);
+  }
+
+  body :is(dialog.ct-ficha, [data-slot="dialog-content"]:not([data-fullscreen])) {
+    border-radius: 12px;
+    box-shadow: var(--ui-sombra);
+  }
+
+  body :is(dialog.ct-ficha header h2, [data-slot="dialog-title"], .pq-abo-capa .pq-abo h2) {
+    font-weight: 700;
+    letter-spacing: -0.018em;
+    line-height: 1.3;
+  }
+
+  body [data-slot="dialog-overlay"] {
+    background: rgb(9 32 55 / 34%);
+    backdrop-filter: blur(3px);
+  }
+}
+
+@media screen and (pointer: coarse) {
+  :root { --ui-control: 44px; }
+}
+
+@media screen and (max-width: 500px) {
+  body dialog.ct-ficha footer {
+    --ui-control: 44px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  body dialog.ct-ficha footer button {
+    justify-content: center;
+    padding-inline: 4px;
+  }
+  body dialog.ct-ficha footer :is(p, button:last-child) { grid-column: 1 / -1; }
+}

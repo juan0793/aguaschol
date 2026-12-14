@@ -1,4 +1,4 @@
-import { getWorkspaceViewFromPath } from "../components/sidebar/sidebarConfig";
+import { getWorkspaceViewFromPath } from "../components/sidebar/sidebarConfig.js";
 import { canOpenWorkspace } from "./roleAccess.js";
 
 export const readJsonResponse = async (response, fallbackMessage = "La API no devolvio una respuesta JSON valida.") => {

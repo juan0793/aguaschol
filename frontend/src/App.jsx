@@ -56,6 +56,7 @@ import {
   MiDiaWorkspace,
   ReclamosWorkspace,
   NotesPage,
+  FieldMapWorkspace, PadronWorkspace, LookupWorkspace, AdminWorkspace,
   prefetchModule
 } from "./app/lazyModules";
 import {
@@ -64,11 +65,7 @@ import {
 import {
   getDefaultWorkspaceView,
 } from "./utils/appShell";
-import FieldMapWorkspace from "./modules/campo/FieldMapWorkspace";
-import PadronWorkspace from "./modules/padron/PadronWorkspace";
-import LookupWorkspace from "./modules/lookup/LookupWorkspace";
 import MapaOperaciones from "./modules/operaciones/MapaOperaciones";
-import AdminWorkspace from "./app/AdminWorkspace";
 import AppHeader from "./app/AppHeader";
 import RolePreviewBar, { RolePreviewPicker } from "./app/RolePreviewControls";
 import UpdateNotice from "./app/UpdateNotice";
@@ -507,7 +504,11 @@ function App() {
     selectedPhotoUrl
   });
   const { handlePrintFicha, handlePrintAviso, printLote } = fichaPrinting;
+  const vistasConsultas = useMemo(() => ({}), [session?.token, session?.user?.role, session?.user?.preview, isAuthenticated]);
+  const informeServicios = useMemo(() => ({}), [session?.token, isAdmin, isAuthenticated]);
+  useEffect(() => () => { informeServicios.pendiente = null; }, [informeServicios]);
   const padronDataActions = createPadronDataActions({
+    informeServicios,
     ...apiSession,
     ...padronRequestState,
     ...lookupActions,
@@ -1047,41 +1048,47 @@ function App() {
         />
       </Suspense>
       ) : workspaceView === "lookup" ? (
-        <LookupWorkspace
-          model={{
-            ...apiSession,
-            ...lookupRecordBridge,
-            ...padronState,
-            ...padronAdminActions,
-            ...lookupActions,
-            ...lookupState,
-            readOnly: isReadOnly
-          }}
-        />
+        <Suspense fallback={<ModuleSkeleton title="la búsqueda" />}>
+          <LookupWorkspace
+            model={{
+              ...apiSession,
+              ...lookupRecordBridge,
+              ...padronState,
+              ...padronAdminActions,
+              ...lookupActions,
+              ...lookupState,
+              readOnly: isReadOnly
+            }}
+          />
+        </Suspense>
       ) : workspaceView === "importacion" ? (
         <Suspense fallback={<main className="import-workspace"><ModuleSkeleton title="la importación" /></main>}>
           <ImportacionWorkspace apiFetch={apiFetch} showAlert={showAlert} />
         </Suspense>
       ) : workspaceView === "padron" ? (
-        <PadronWorkspace
-          model={{ ...padronState, ...padronAdminActions, ...padronDataActions }}
-        />
+        <Suspense fallback={<ModuleSkeleton title="el padrón" />}>
+          <PadronWorkspace
+            model={{ ...padronState, ...padronAdminActions, ...padronDataActions }}
+          />
+        </Suspense>
       ) : workspaceView === "map" ? (
-        <FieldMapWorkspace
-          model={{
-            ...mapDiaryData,
-            ...fieldMapActions,
-            ...fieldMapState,
-            ...mapReportPrinters,
-            ...fieldMapPoints,
-            ...mapDataLoaders,
-            ...appShellState,
-            ...mapPointOutbox,
-            isAdmin,
-            showAlert,
-            userName: session?.user?.full_name || session?.user?.username || ""
-          }}
-        />
+        <Suspense fallback={<ModuleSkeleton title="el mapa" />}>
+          <FieldMapWorkspace
+            model={{
+              ...mapDiaryData,
+              ...fieldMapActions,
+              ...fieldMapState,
+              ...mapReportPrinters,
+              ...fieldMapPoints,
+              ...mapDataLoaders,
+              ...appShellState,
+              ...mapPointOutbox,
+              isAdmin,
+              showAlert,
+              userName: session?.user?.full_name || session?.user?.username || ""
+            }}
+          />
+        </Suspense>
       ) : workspaceView === "planos" ? (
         <Suspense fallback={<ModuleSkeleton title="planos y croquis" toolbar={false} rows={4} />}>
           <PlanosWorkspace apiFetch={apiFetch} isAdmin={isAdmin} readOnly={isReadOnly} users={safeUsers} />
@@ -1100,41 +1107,44 @@ function App() {
           />
         </Suspense>
       ) : (
-        <AdminWorkspace
-          model={{
-            ...mapDiaryData,
-            ...apiSession,
-            ...auditView,
-            ...reportMapActions,
-            ...padronReportData,
-            ...padronState,
-            ...auditState,
-            ...barrioCodesState,
-            ...usersState,
-            ...mapReportModel,
-            ...fieldMapState,
-            ...auditActions,
-            ...barrioCodeActions,
-            ...userAdminActions,
-            ...padronReportPrinters,
-            ...fieldDebtReports,
-            ...mapReportPrinters,
-            ...auditLoaders,
-            ...padronDataActions,
-            ...fieldMapActions,
-            ...mapDataLoaders,
-            ...padronRequestState,
-            ...sessionState,
-            ...appShellState,
-            ...fieldMapPoints,
-            handleDownloadRegulatorEvidencePdf,
-            loadUsers,
-            safeAuditLogs,
-            safeBarrioCodes,
-            safeUsers,
-            selectedUser
-          }}
-        />
+        <Suspense fallback={<ModuleSkeleton title="administración" />}>
+          <AdminWorkspace
+            model={{
+              vistasConsultas,
+              ...mapDiaryData,
+              ...apiSession,
+              ...auditView,
+              ...reportMapActions,
+              ...padronReportData,
+              ...padronState,
+              ...auditState,
+              ...barrioCodesState,
+              ...usersState,
+              ...mapReportModel,
+              ...fieldMapState,
+              ...auditActions,
+              ...barrioCodeActions,
+              ...userAdminActions,
+              ...padronReportPrinters,
+              ...fieldDebtReports,
+              ...mapReportPrinters,
+              ...auditLoaders,
+              ...padronDataActions,
+              ...fieldMapActions,
+              ...mapDataLoaders,
+              ...padronRequestState,
+              ...sessionState,
+              ...appShellState,
+              ...fieldMapPoints,
+              handleDownloadRegulatorEvidencePdf,
+              loadUsers,
+              safeAuditLogs,
+              safeBarrioCodes,
+              safeUsers,
+              selectedUser
+            }}
+          />
+        </Suspense>
       )}
     </div>
   );

@@ -78,37 +78,6 @@
 .ds-page-header-actions { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .ds-page-header-actions .button-secondary { white-space: nowrap; }
 
-/* ---------- Metric / MetricRow (KPIs compactos) ---------- */
-.ds-metric-row {
-  display: flex;
-  align-items: stretch;
-  background: var(--ds-surface-subtle);
-  border-radius: var(--ds-radius-lg);
-  overflow: hidden;
-}
-.ds-metric {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  align-content: center;
-  gap: 0.15rem;
-  padding: 0.8rem 1.1rem;
-  border-right: 1px solid var(--ds-border);
-}
-.ds-metric:last-child { border-right: 0; }
-.ds-metric-label {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  color: var(--ds-text-muted);
-  font-size: 0.76rem;
-  font-weight: 650;
-}
-.ds-metric-value { font-size: 1.7rem; line-height: 1.15; font-weight: 750; color: var(--ds-text); }
-.ds-metric-trend { display: flex; align-items: center; gap: 0.2rem; font-size: 0.76rem; font-weight: 700; }
-.ds-metric-trend.is-up { color: var(--ds-success); }
-.ds-metric-trend.is-down { color: var(--ds-danger); }
-
 /* ---------- SectionHeader (sin card, solo tipografía + separación) ---------- */
 .ds-section-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 0.75rem; }
 .ds-section-header-copy { display: grid; gap: 0.1rem; }
@@ -136,10 +105,9 @@
 @keyframes ds-fade-in { from { opacity: 0; transform: translateY(2px); } }
 @keyframes ds-pop-in { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }
 
-.ds-metric-value { animation: ds-fade-in 220ms ease; }
-
 @media (prefers-reduced-motion: reduce) {
-  .ds-badge-dot, .ds-icon-spin, .ds-metric-value { animation: none !important; }
+  .ds-badge-dot,
+  .ds-icon-spin { animation: none !important; }
 }
 
 /* ---------- Link-button pequeño (acceso secundario, ej. dentro de Auditoría) ---------- */
@@ -166,6 +134,4 @@
 @media (max-width: 768px) {
   .ds-page-header { align-items: flex-start; flex-direction: column; }
   .ds-page-header-actions { width: 100%; }
-  .ds-metric-row { flex-wrap: wrap; }
-  .ds-metric { flex: 1 1 45%; border-bottom: 1px solid var(--ds-border); }
-}
+    }

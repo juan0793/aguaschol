@@ -1,8 +1,9 @@
-import { LOOKUP_HISTORY_STORAGE_KEY } from "../../constants/storageKeys";
-import { readJsonResponse } from "../../utils/appShell";
+import { LOOKUP_HISTORY_STORAGE_KEY } from "../../constants/storageKeys.js";
+import { readJsonResponse } from "../../utils/appShell.js";
 
 export function createPadronDataActions({
   apiFetch,
+  informeServicios = {},
   clearSession,
   isAdmin,
   isAuthenticated,
@@ -51,6 +52,9 @@ export function createPadronDataActions({
     setLookupResult(null);
     setLookupFeedback("");
     setPadronRequestResult(null);
+    informeServicios.pendiente = null;
+    informeServicios.version = null;
+    setLoadingPadronServiceReport(false);
     setPadronServiceReport(null);
     setAlcaldiaComparison(null);
     setFieldDebtReport(null);
@@ -173,6 +177,10 @@ export function createPadronDataActions({
       }
 
       setPadronMeta(data.meta ?? null);
+      if (informeServicios.version && informeServicios.version !== data.meta?.updated_at) {
+        informeServicios.version = null;
+        if (["dashboard", "requests"].includes(workspaceView)) loadPadronServiceReport({ silent: true, reutilizar: true });
+      }
       setPadronImportSummary(data.meta?.last_import_summary ?? null);
     } catch (error) {
       if (!silent) {
@@ -315,13 +323,20 @@ export function createPadronDataActions({
     }
   };
 
-  const loadPadronServiceReport = async ({ silent = false } = {}) => {
+  const loadPadronServiceReport = async ({ silent = false, reutilizar = false } = {}) => {
     if (!isAuthenticated || !isAdmin) return;
+    // Solo la navegación reutiliza el informe. Las actualizaciones explícitas siempre consultan.
+    if (reutilizar && (informeServicios.pendiente ||
+      (informeServicios.version && Date.now() < informeServicios.vence))) return;
+    const solicitud = Symbol();
+    informeServicios.pendiente = solicitud;
+    informeServicios.version = null;
     setLoadingPadronServiceReport(true);
 
     try {
       const response = await apiFetch("/claves/services/report");
       const data = await response.json();
+      if (informeServicios.pendiente !== solicitud) return;
 
       if (!response.ok) {
         if (response.status === 401) {
@@ -333,18 +348,24 @@ export function createPadronDataActions({
         throw new Error(data.message || "No fue posible cargar el informe de servicios del padron.");
       }
 
+      informeServicios.version = data.source?.updated_at;
+      informeServicios.vence = Date.now() + 60_000;
       setPadronServiceReport(data);
       setPadronRequestLoadError("");
       if (!silent) {
         showAlert(`Informe actualizado: ${data.summary?.total_records ?? 0} registros del padron maestro.`);
       }
     } catch (error) {
+      if (informeServicios.pendiente !== solicitud) return;
       setPadronRequestLoadError(error.message || "No fue posible cargar el informe de servicios del padron.");
       if (!silent) {
         showAlert(error.message || "No fue posible cargar el informe de servicios del padron.");
       }
     } finally {
-      setLoadingPadronServiceReport(false);
+      if (informeServicios.pendiente === solicitud) {
+        informeServicios.pendiente = null;
+        setLoadingPadronServiceReport(false);
+      }
     }
   };
 

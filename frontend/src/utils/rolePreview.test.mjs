@@ -23,7 +23,7 @@ test("la prueba no revela ni borra historial y avisos privados guardados", () =>
 test("PWA nunca intercepta APIs, medios privados o bearer; no guarda navegación privada", async () => {
   const handlers = {}; let stored = 0;
   const context = vm.createContext({ URL, self: { location: { origin: "http://qa.local" }, addEventListener: (type, callback) => { handlers[type] = callback; } },
-    caches: { open: async () => ({ put: async () => { stored++; } }) },
+    caches: { open: async () => ({ match: async () => undefined, put: async () => { stored++; } }) },
     fetch: async () => new Response("privado", { headers: { "Cache-Control": "private, no-store" } }) });
   vm.runInContext(fs.readFileSync(new URL("../../public/sw.js", import.meta.url), "utf8"), context);
   for (const path of ["/api/auth/me", "/uploads/qa.jpg", "/planos-pdf/qa.pdf"]) {
@@ -34,7 +34,12 @@ test("PWA nunca intercepta APIs, medios privados o bearer; no guarda navegación
   let authenticated = false;
   handlers.fetch({ request: new Request("http://qa.local/assets/private.png", { headers: { Authorization: "Bearer QA" } }), respondWith() { authenticated = true; } });
   assert.equal(authenticated, false);
-  let navigation;
-  handlers.fetch({ request: { method: "GET", url: "http://qa.local/", mode: "navigate", headers: new Headers() }, respondWith(value) { navigation = value; } });
-  await navigation; assert.equal(stored, 0);
+  const pending = [];
+  handlers.fetch({
+    request: { method: "GET", url: "http://qa.local/", mode: "navigate", headers: new Headers() },
+    respondWith(value) { pending.push(value); },
+    waitUntil(value) { pending.push(value); }
+  });
+  await Promise.all(pending);
+  assert.equal(stored, 0);
 });

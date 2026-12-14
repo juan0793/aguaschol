@@ -1,3 +1,4 @@
+import { useFiltro, usePosicionTabla } from "../useVistaConsulta";
 import { useMemo, useState } from "react";
 import { Icon } from "../../../components/Icon";
 import { formatCurrency } from "../../../utils/formatting";
@@ -19,12 +20,12 @@ function SortHeader({ sortKey, label, sort, onSort, className = "", title }) {
 
 // La tabla es la pantalla: los encabezados de servicio eligen y ordenan, y la
 // fila de totales va arriba, fija bajo los encabezados, donde entra la vista.
-export default function ServicesTab({ model }) {
+export default function ServicesTab({ vista, model }) {
   const { serviceData } = model;
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useFiltro(vista, "query", "");
   // Usuarios: cuántos tienen cada servicio. Deuda: cuánto deben esas cuentas.
-  const [view, setView] = useState("usuarios");
-  const [sort, setSort] = useState({ key: "usuarios", dir: "desc" });
+  const [view, setView] = useFiltro(vista, "view", "usuarios");
+  const [sort, setSort] = useFiltro(vista, "sort", { key: "usuarios", dir: "desc" });
   const [consulta, setConsulta] = useState(null);
   const abrir = (barrio, opciones = {}) => setConsulta({ barrio, ...opciones });
   const cifra = (row, etiqueta, valor, opciones = {}) => (
@@ -33,6 +34,7 @@ export default function ServicesTab({ model }) {
       onClick={()=>abrir(row.name, opciones)}>{valor}</button>
   );
   const rows = useMemo(() => buildServiceRows(serviceData.barrios), [serviceData.barrios]);
+  const tabla = usePosicionTabla(vista, rows.length);
   const visible = useMemo(() => {
     const text = query.trim().toLowerCase();
     return sortServiceRows(text ? rows.filter((row) => row.name.toLowerCase().includes(text)) : rows, { ...sort, view });
@@ -83,7 +85,7 @@ export default function ServicesTab({ model }) {
       <SalidaBotones onSalida={salida(true)} notify={model.notify} imprimir="Imprimir selección" primario />
     </div> : null}
 
-    <div className="pq-table-wrap">
+    <div ref={tabla} className="pq-table-wrap">
       <table className={`pq-table is-services is-${view}`}>
         <thead>
           <tr>

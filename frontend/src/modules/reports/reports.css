@@ -1,7 +1,7 @@
 /* Reportes de levantamiento — pantalla representativa del nuevo sistema visual
    (fase 1). Fondo plano, menos cards anidadas, menos bordes azules, radios y
    sombras consistentes. Ver frontend/src/components/ds/design-system.css para
-   los tokens (--ds-*) y componentes compartidos (PageHeader, MetricRow). */
+   los tokens (--ds-*) y componentes compartidos (PageHeader). */
 
 /* La barra vieja de la cabecera de la app quedó oculta, pero su tarjeta blanca
    seguía ocupando una franja vacía: se oculta la tarjeta completa. */

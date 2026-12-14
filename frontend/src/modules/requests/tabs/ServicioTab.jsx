@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useFiltro } from "../useVistaConsulta";
+import { useMemo } from "react";
 import { Icon } from "../../../components/Icon";
 import { ATAJOS_COMBINACION, ESTADOS_SERVICIO, SERVICE_COLUMNS, buildServiceRows, combinacionDe, mismaCombinacion, sumServiceRows } from "../utils/serviceTable";
 import ServiceFocus from "./ServiceFocus";
@@ -8,9 +9,9 @@ const INICIAL = combinacionDe({ agua: "con" });
 
 // Consulta por servicio: cada servicio se pide con, sin o da igual, y la tabla, el
 // resumen y el informe impreso son de esa combinación. Por defecto, "con agua".
-export default function ServicioTab({ model }) {
+export default function ServicioTab({ vista, model }) {
   const { serviceData } = model;
-  const [combinacion, setCombinacion] = useState(INICIAL);
+  const [combinacion, setCombinacion] = useFiltro(vista, "combinacion", INICIAL);
   const rows = useMemo(() => buildServiceRows(serviceData.barrios), [serviceData.barrios]);
   const padron = useMemo(() => sumServiceRows(rows), [rows]);
   const fijar = (campo, estado) => setCombinacion((actual) => ({ ...actual, [campo]: estado }));
@@ -40,6 +41,6 @@ export default function ServicioTab({ model }) {
         {!mismaCombinacion(combinacion, INICIAL) ? <button type="button" className="is-reset" onClick={() => setCombinacion(INICIAL)}><Icon name="refresh" />Volver a “con agua”</button> : null}
       </div>
     </fieldset>
-    <ServiceFocus model={model} rows={rows} combinacion={combinacion} />
+    <ServiceFocus vista={vista} model={model} rows={rows} combinacion={combinacion} />
   </div>;
 }

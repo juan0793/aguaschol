@@ -1,3 +1,4 @@
+import { useFiltro, usePosicionTabla } from "../useVistaConsulta";
 import { useMemo, useState } from "react";
 import { Icon } from "../../../components/Icon";
 import { formatCurrency } from "../../../utils/formatting";
@@ -21,19 +22,20 @@ function SortHeader({ sortKey, label, sort, onSort, className = "", title }) {
 // Una combinación de servicios ("con agua", "con agua y sin los demás"…): los barrios
 // donde hay usuarios que la cumplen, cuántos no y lo que deben esas cuentas. Lo que se
 // ve es lo que se imprime; si hay barrios marcados, se imprimen solo esos.
-export default function ServiceFocus({ model, rows, combinacion }) {
+export default function ServiceFocus({ vista, model, rows, combinacion }) {
   const unico = servicioUnico(combinacion);
   const frase = fraseCombinacion(combinacion);
   // "con agua potable" cuando es un solo servicio, como en el resto de la app.
   const quien = unico ? `con ${serviceLabel(unico).toLowerCase()}` : frase || "con cualquier servicio";
-  const [query, setQuery] = useState("");
-  const [conSin, setConSin] = useState(false);
-  const [soloMarcados, setSoloMarcados] = useState(false);
-  const [sort, setSort] = useState({ key: "active", dir: "desc" });
+  const [query, setQuery] = useFiltro(vista, "query", "");
+  const [conSin, setConSin] = useFiltro(vista, "conSin", false);
+  const [soloMarcados, setSoloMarcados] = useFiltro(vista, "soloMarcados", false);
+  const [sort, setSort] = useFiltro(vista, "sort", { key: "active", dir: "desc" });
   const [abonadosDe, setAbonadosDe] = useState("");
 
   const calculo = useMemo(() => buildCombinacionRows(rows, combinacion), [rows, combinacion]);
   const todos = useMemo(() => calculo.rows || [], [calculo]);
+  const tabla = usePosicionTabla(vista, todos.length);
   const resumen = useMemo(() => sumServiceFocusRows(todos), [todos]);
   const totalPadron = resumen.usuarios;
   const barriosSin = todos.length - resumen.barriosCon;
@@ -118,7 +120,7 @@ export default function ServiceFocus({ model, rows, combinacion }) {
     </div>
 
     {/* En pantalla, lo esencial. Capital e intereses van en el informe impreso y en el PDF. */}
-    <div className="pq-table-wrap">
+    <div ref={tabla} className="pq-table-wrap">
       <table className="pq-table is-services is-focus-table">
         <thead>
           <tr>

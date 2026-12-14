@@ -685,3 +685,12 @@
   .pq-workspace .pq-abo-linea .pq-abo-fila { padding-right: 50px; }
   .pq-workspace .pq-abo-lote { padding: 6px 12px; gap: 4px; }
 }
+.pq-workspace .pq-ledger .pq-figure { position: relative; }
+.pq-workspace .pq-figure .pq-atajo {
+  display: inline; width: auto; min-height: 0; padding: 0; margin: 0; border: 0;
+  font: inherit; text-align: left; color: inherit; background: transparent;
+  box-shadow: none; transform: none; cursor: pointer;
+}
+.pq-workspace .pq-atajo::after { content: ""; position: absolute; inset: 0; border-radius: 6px; }
+.pq-workspace .pq-figure:is(:hover, :focus-within) dd { color: #125fc7; }
+.pq-workspace .pq-atajo:focus-visible::after { outline: 2px solid #125fc7; outline-offset: 2px; }
