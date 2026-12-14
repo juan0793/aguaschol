@@ -16,6 +16,7 @@ import {
   runPadronRequest,
   searchAlcaldia,
   searchClave,
+  sugerirPadron,
   syncPadron,
   uploadAlcaldia,
   uploadPadron
@@ -44,6 +45,7 @@ router.get("/download", requireAuth, downloadPadron);
 router.post("/reprocess", requireAdmin, reprocessPadron);
 router.post("/sync", requireAdmin, syncPadron);
 router.get("/search", searchClave);
+router.get("/sugerencias", sugerirPadron);
 router.get("/search/:clave", searchClave);
 router.post("/upload", requireAdmin, padronUpload.single("padron"), uploadPadron);
 

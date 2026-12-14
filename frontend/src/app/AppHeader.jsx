@@ -141,8 +141,9 @@ export default function AppHeader({ model }) {
             <h1 className="app-topbar-title">{greetingFor({ fullName: session?.user?.full_name, username: session?.user?.username, firstVisit: isWelcomeVisit(session?.user), now })}</h1>
             <span>Gerencia</span>
           </div>
-        ) : puedeBuscar ? (
-          <BuscadorGlobal onBuscar={abrirBusqueda} />
+        ) : null}
+        {puedeBuscar ? (
+          <BuscadorGlobal key={[session?.user?.id, session?.user?.role, session?.user?.preview].join("-")} onBuscar={abrirBusqueda} model={model} />
         ) : (
           <span className="app-topbar-slot" aria-hidden="true" />
         )}

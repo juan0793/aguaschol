@@ -1,0 +1,39 @@
+.page-shell .app-topbar .app-search { position: relative; }
+.bg-panel {
+  position: fixed; z-index: 1100; box-sizing: border-box;
+  width: min(510px, calc(100vw - 40px)); padding: 6px; overflow: auto;
+  max-height: min(64dvh, 540px); overscroll-behavior: contain;
+  border: 1px solid #d4dfeb; border-radius: 12px; background: white;
+  box-shadow: 0 12px 34px rgb(9 37 64 / 15%); color: #14354f;
+  text-align: left; font: 500 14px/1.4 var(--font-sans);
+}
+.bg-panel .bg-grupo, .bg-panel [role=status] {
+  padding: 9px 10px 5px; color: #526b81; font-size: 12px; font-weight: 600;
+}
+.bg-panel [role=option] {
+  display: flex; align-items: center; gap: 11px; padding: 9px 10px; border-radius: 7px; cursor: pointer;
+}
+.bg-panel [role=option]:hover, .bg-panel [aria-selected=true] { background: #edf5ff; color: #095ab6; }
+.bg-panel [role=option] .app-icon { flex: none; width: 17px; height: 17px; color: #486a89; }
+.bg-panel [role=option] span { min-width: 0; }
+.bg-panel [role=option] b, .bg-panel [role=option] small {
+  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600;
+}
+.bg-panel [role=option] small { color: #51677b; font-size: 12px; font-weight: 500; margin-top: 2px; }
+.busqueda-detalle.pq-workspace {
+  position: fixed; inset: 15vh 0 auto; z-index: 120; width: min(460px, 94vw);
+  min-height: 0; margin: auto; padding: 0; border-radius: 8px; overflow: hidden;
+}
+@media (max-width: 700px) {
+
+  .bg-panel [role=option] { min-height: 44px; }
+}
+
+dialog.bg-documento.pq-workspace {
+  position: fixed; inset: 0; margin: auto; width: min(490px, 94vw); height: fit-content;
+  min-height: 0; max-height: 85dvh; padding: 20px; border: 0; border-radius: 12px;
+  color: #123450; background: white; box-shadow: var(--ui-sombra);
+}
+dialog.bg-documento::backdrop { background: #0b263958; backdrop-filter: blur(4px); }
+dialog.bg-documento.pq-workspace .pq-abo-lote { padding: 16px 0 0; background: white; border: 0; }
+dialog.bg-documento.pq-workspace .pq-abo-lote button:last-child { margin-left: auto; }

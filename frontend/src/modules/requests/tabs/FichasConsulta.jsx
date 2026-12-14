@@ -3,7 +3,7 @@ import FichaAbonado from "../../dashboard/FichaAbonado";
 import AccionesFicha from "../../dashboard/AccionesFicha";
 
 // Cada instancia pertenece a una selección fija (key en el panel del barrio).
-export default function FichasConsulta({ ids, apiFetch, individual, cerrar }) {
+export default function FichasConsulta({ ids, apiFetch, individual, documento, cerrar }) {
   const [datos, setDatos] = useState(null);
   const [error, setError] = useState("");
   const [intento, setIntento] = useState(0);
@@ -40,10 +40,10 @@ export default function FichasConsulta({ ids, apiFetch, individual, cerrar }) {
 
   if (datos && individual) return <FichaAbonado {...datos[0]} cerrar={cerrar} />;
   return <div className="pq-abo-lote">
-    {!individual && <strong>{ids.length} {ids.length === 1 ? "ficha" : "fichas"}</strong>}
+    {!individual && !documento && <strong>{ids.length} {ids.length === 1 ? "ficha" : "fichas"}</strong>}
     {error ? <><span role="alert">{error}</span><button type="button" onClick={() => {
       setError(""); setIntento(n => n + 1);
-    }}>Reintentar</button></> : datos ? <AccionesFicha datos={datos} /> : <span role="status">Consultando historial…</span>}
-    <button type="button" onClick={cerrar}>{individual ? "Cancelar" : "Quitar selección"}</button>
+    }}>Reintentar</button></> : datos ? <AccionesFicha datos={documento ? datos[0] : datos} /> : <span role="status">Consultando historial…</span>}
+    <button type="button" onClick={cerrar}>{documento ? "Cerrar" : individual ? "Cancelar" : "Quitar selección"}</button>
   </div>;
 }

@@ -1561,6 +1561,41 @@ export const reprocessClavePadron = async (options = {}) => {
   );
 };
 
+// Índice compacto por versión del padrón. Se reemplaza al activar otro lote.
+const indicesBusqueda = new WeakMap();
+export function sugerenciasPadron(texto, incluirBarrios = false, registros = masterRecords) {
+  const q = normalizeLookupText(texto).slice(0, 90);
+  if (q.length < 3) return { cuentas: [], barrios: [] };
+  if (!indicesBusqueda.has(registros)) {
+    const barrios = new Map();
+    const filas = registros.map(r => {
+      const barrio = String(r.barrio_colonia || "").trim();
+      if (barrio) barrios.set(barrio, normalizeLookupText(barrio));
+      const cuenta = { abonado: String(r.abonado ?? "").trim(), nombre: r.nombre || r.inquilino || "",
+        clave: String(r.clave_catastral || ""), barrio };
+      return { cuenta, clave: cuenta.clave.replace(/\D/g, ""), nombre: normalizeLookupText(cuenta.nombre),
+        busqueda: r.search_name || normalizeLookupText(cuenta.nombre) };
+    });
+    indicesBusqueda.set(registros, { filas, barrios });
+  }
+  const indice = indicesBusqueda.get(registros);
+  const digitos = /^[\d -]+$/.test(q) ? q.replace(/\D/g, "") : "";
+  const palabras = q.split(" ");
+  const exactas = [], prefijos = [], parciales = [];
+  for (const { cuenta, clave, nombre, busqueda } of indice.filas) {
+    if (digitos.length >= 3) {
+      if (cuenta.abonado === q || clave === digitos) exactas.push(cuenta);
+      else if (prefijos.length < 6 && (cuenta.abonado.startsWith(q) || clave.startsWith(digitos))) prefijos.push(cuenta);
+    } else if (nombre === q) exactas.push(cuenta);
+    else if (prefijos.length < 6 && nombre.startsWith(q)) prefijos.push(cuenta);
+    else if (parciales.length < 6 && palabras.every(p => busqueda.includes(p))) parciales.push(cuenta);
+    if (exactas.length >= 6) break;
+  }
+  const barrios = incluirBarrios ? [...indice.barrios].filter(([, nombre]) => nombre.includes(q))
+    .sort((a,b) => Number(b[1] === q) - Number(a[1] === q)).slice(0, 4).map(([barrio]) => barrio) : [];
+  return { cuentas: [...exactas, ...prefijos, ...parciales].slice(0, 6), barrios };
+}
+
 export const searchClaveCatastral = async (value, options = {}) => {
   const field = ["clave", "nombre", "abonado"].includes(options.field) ? options.field : "clave";
   let normalized = String(value ?? "").trim();

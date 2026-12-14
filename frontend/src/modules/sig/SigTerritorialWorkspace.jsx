@@ -329,6 +329,22 @@ function SigMap({ api, selected, onSelect, focusRequest, onFocusConsumed, showAl
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready || !focusRequest) return;
+    if (focusRequest.buscarClave) {
+      let vigente = true;
+      (async () => {
+        try {
+          const match = await api.resolveClave(focusRequest.buscarClave);
+          if (!vigente) return;
+          if (match.type === "lote") await loadLote(match.id);
+          else if (match.type === "catastro") {
+            const data = await api.catastroPunto(match.id);
+            if (vigente) onSelect({ type: "catastro", data });
+          } else showAlert?.("La clave no tiene ubicación registrada.");
+        } catch { if (vigente) showAlert?.("No se pudo localizar la clave en el mapa."); }
+        finally { if (vigente) onFocusConsumed?.(); }
+      })();
+      return () => { vigente = false; };
+    }
     setLayers((prev) => ({ ...prev, levantamientos: true }));
     if (Number.isFinite(focusRequest.longitude) && Number.isFinite(focusRequest.latitude)) {
       map.flyTo({ center: [focusRequest.longitude, focusRequest.latitude], zoom: Math.max(map.getZoom(), 17), duration: 650 });

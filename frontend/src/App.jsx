@@ -769,6 +769,7 @@ function App() {
       {rolePreviewAnchor ? <RolePreviewPicker session={session} anchor={rolePreviewAnchor} onClose={() => setRolePreviewAnchor(null)} /> : null}
       <AppHeader
         model={{
+          navigateWithFocus,
           ...mapDiaryData,
           ...apiSession,
           ...dashboardData,

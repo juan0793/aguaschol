@@ -11,6 +11,7 @@ import {
   reprocessClavePadron,
   searchAlcaldiaClaveCatastral,
   searchClaveCatastral,
+  sugerenciasPadron,
   uploadAlcaldiaPadron,
   uploadClavePadron,
   verifyClavePadronIntegrity
@@ -36,6 +37,11 @@ const attachPadronVerification = async (result) => {
     },
     verification
   };
+};
+
+export const sugerirPadron = (req, res) => {
+  noStore(res);
+  res.json(sugerenciasPadron(req.query.q, req.authUser?.role === "admin"));
 };
 
 export const searchClave = async (req, res, next) => {
