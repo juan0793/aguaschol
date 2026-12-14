@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { API_URL } from "../config/api";
 import { suavizarCambioDeVista } from "./transicionVista";
 import { AUTH_STORAGE_KEY, SIDEBAR_COLLAPSED_STORAGE_KEY } from "../constants/storageKeys";
@@ -221,10 +221,8 @@ export function useAppShellEffects({
     return () => navigator.serviceWorker.removeEventListener("message", alAviso);
   }, [isAuthenticated, role, setWorkspaceView]);
 
-  // La primera vista entra como siempre; los cambios de pantalla, con un solo
-  // fundido corto y sin las entradas propias de cada módulo (transicionVista.js).
   const vistaAnterior = useRef(workspaceView);
-  useEffect(() => {
+  useLayoutEffect(() => {
     setShowMobileModuleMenu(false);
     window.scrollTo(0, 0);
     if (vistaAnterior.current === workspaceView) return undefined;

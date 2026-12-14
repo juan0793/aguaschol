@@ -2,10 +2,10 @@ const saveStateLabel = {
   saving: "Guardando...",
   dirty: "Cambios sin guardar",
   local: "Borrador local pendiente de subir",
-  error: "Error al guardar",
-  saved: "Todo guardado"
+  error: "Error al guardar"
 };
 
 export function CroquisSyncStatus({ saveState }) {
-  return <span className={`planos-save-state is-${saveState}`}>{saveStateLabel[saveState] || saveStateLabel.saved}</span>;
+  if (!saveStateLabel[saveState]) return null;
+  return <span className={`planos-save-state is-${saveState}`}>{saveStateLabel[saveState]}</span>;
 }

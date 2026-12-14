@@ -57,7 +57,6 @@ export default function PadronWorkspace({ model }) {
           <div className="padron-system-overlay" role="status" aria-live="polite">
             <div>
               <span className="padron-system-spinner"><Icon name="refresh" /></span>
-              <p className="sheet-kicker">Sincronizando sistema</p>
               <h2>Actualizando padrón maestro</h2>
               <strong>{padronSyncState.progress}%</strong>
               <div className="padron-system-progress"><span style={{ width: `${padronSyncState.progress}%` }} /></div>
@@ -75,7 +74,6 @@ export default function PadronWorkspace({ model }) {
           <div className="padron-system-overlay" role="status" aria-live="polite">
             <div>
               <span className="padron-system-spinner"><Icon name="refresh" /></span>
-              <p className="sheet-kicker">Sincronizando sistema</p>
               <h2>Actualizando padron Alcaldia</h2>
               <strong>{alcaldiaSyncState.progress}%</strong>
               <div className="padron-system-progress"><span style={{ width: `${alcaldiaSyncState.progress}%` }} /></div>

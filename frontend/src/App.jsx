@@ -97,7 +97,6 @@ import { useMapReportData } from "./modules/reports/useMapReportData";
 import { usePadronReportData } from "./modules/requests/usePadronReportData";
 import { useExecutiveReportData } from "./modules/reports/useExecutiveReportData";
 import { useDashboardData } from "./modules/dashboard/useDashboardData";
-import { useHeaderStats } from "./app/useHeaderStats";
 import { useAppNavigation } from "./app/useAppNavigation";
 import { usePrintBatchSelection } from "./modules/clandestinos/usePrintBatchSelection";
 import { createRecordLoaders } from "./modules/clandestinos/createRecordLoaders";
@@ -562,23 +561,6 @@ function App() {
     safeBarrioCodes,
     safeMapPoints
   });
-  const { headerStats } = useHeaderStats({
-    ...mapDiaryData,
-    ...recordsState,
-    ...fieldMapState,
-    ...padronRequestState,
-    ...lookupState,
-    ...mapReportModel,
-    ...padronState,
-    ...fieldMapPoints,
-    ...appShellState,
-    isAdmin,
-    isTransport,
-    onlineUsers,
-    safeAuditLogs,
-    safeBarrioCodes,
-    safeRecords
-  });
   const appNavigation = useAppNavigation({
     previewRole: session?.user?.preview ? session.user.role : null,
     isManager,
@@ -810,7 +792,6 @@ function App() {
           ...fieldMapPoints,
           executiveReportData,
           handleDownloadExecutiveReportPdf,
-          headerStats,
           isAdmin,
           isDirty,
           onlineUsers,
@@ -906,6 +887,7 @@ function App() {
               recordsState.setShowDashboardAlertsModal(true);
             },
             feed: dashboardLiveFeed,
+            prefetchModule,
             navigate: setWorkspaceView
           }} />
         </Suspense>

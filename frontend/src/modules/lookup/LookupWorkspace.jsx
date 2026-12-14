@@ -45,7 +45,6 @@ export default function LookupWorkspace({ model }) {
         <div className="lookup-card">
           <div className="lookup-card-head">
             <div>
-              <p className="sheet-kicker">Entrada principal</p>
               <h2><Icon name="search" className="title-icon" />Buscar clave</h2>
               <p className="lookup-card-description">
                 Consulta una clave y decide el siguiente paso sin abrir toda la ficha desde el inicio.

@@ -53,7 +53,8 @@ export default function AppHeader({ model }) {
     handlePrintMapFieldReport,
     handleVerifyFieldDebt,
     headerMeta,
-    headerStats,
+    volver,
+    vuelveAlInicio,
     isAdmin,
     isDirty,
     loadAuditLogs,
@@ -65,7 +66,6 @@ export default function AppHeader({ model }) {
     loadingMapContexts,
     loadingMapPoints,
     locatingUser,
-    lookupResult,
     mapDiaryGroups,
     mapReportData,
     mapReportPagination,
@@ -125,6 +125,13 @@ export default function AppHeader({ model }) {
         >
           <Icon name="menu" />
         </button>
+        {volver && (
+          <button type="button" className="app-volver" onClick={volver}
+            aria-label={vuelveAlInicio ? "Volver al inicio" : "Volver a la pantalla anterior"}
+            title={vuelveAlInicio ? "Volver al inicio" : "Volver a la pantalla anterior"}>
+            <Icon name="arrowLeft" /><span>{vuelveAlInicio ? "Inicio" : "Volver"}</span>
+          </button>
+        )}
         {/* Barra global, igual en todas las pantallas: el buscador (clave,
             abonado o nombre) ocupa el lugar del título. El título de cada pantalla
             va en su propia página; el logo ya está en el menú lateral. Gerencia
@@ -139,30 +146,12 @@ export default function AppHeader({ model }) {
         ) : (
           <span className="app-topbar-slot" aria-hidden="true" />
         )}
-        <div className="app-topbar-kpis" hidden={workspaceView === "dashboard" || !headerStats.length}>
-          {headerStats.map((stat) => (
-            <span className="app-topbar-kpi" key={stat.label}>
-              <small>{stat.label}</small>
-              <strong>{stat.value}</strong>
-            </span>
-          ))}
-        </div>
         <div className="app-topbar-session">
-          {!isManager && !["dashboard", "entregas", "midia", "reclamos"].includes(workspaceView) ? <span className={`app-save-state ${isDirty ? "is-live" : ""}`}>
-            {["lookup", "padron"].includes(workspaceView)
-              ? workspaceView === "padron"
-                ? uploadingPadron
-                  ? "Actualizando padron"
-                  : "Padron disponible"
-                : lookupResult
-                  ? lookupResult.exists
-                    ? "Coincidencia encontrada"
-                    : "Sin coincidencias"
-                  : "Listo para consultar"
-              : isDirty
-                ? "Cambios sin guardar"
-                : "Todo guardado"}
-          </span> : null}
+          {!isManager && (uploadingPadron || isDirty) && (
+            <span className="app-save-state is-live" role="status">
+              {uploadingPadron ? "Actualizando padrón…" : "Cambios sin guardar"}
+            </span>
+          )}
           {["operator", "validadora_campo"].includes(session?.user?.role) && !session?.user?.preview ? <UbicacionCompartida apiFetch={apiFetch} /> : null}
           {(isAdmin || isManager) && !session?.user?.preview ? <FallasIndicator apiFetch={apiFetch} onOpenView={setWorkspaceView} /> : null}
           {!isManager ? <NotificationCenter
@@ -207,20 +196,18 @@ export default function AppHeader({ model }) {
         </div>
       </div>
 
-      <div className={`search-card ${headerMeta.cardClass} ${!isManager && VISTAS_CON_FRANJA.includes(workspaceView) ? "" : "is-hidden"} ${VISTAS_SOLO_TEXTO.includes(workspaceView) ? "is-text-only" : ""}`}>
+      {!isManager && VISTAS_CON_FRANJA.includes(workspaceView) && <div className={`search-card ${headerMeta.cardClass} ${VISTAS_SOLO_TEXTO.includes(workspaceView) ? "is-text-only" : ""}`}>
         {workspaceView === "logs" ? (
           <div className="log-module-command">
             <div className="log-module-command-art" aria-hidden="true">
               <span />
             </div>
             <div>
-              <span className="sheet-kicker">audit@aguaschol</span>
-              <strong>~/historial --watch --workstream</strong>
-              <p>Encabezado aislado para monitorear informacion de trabajo, eventos y trazabilidad sin mezclarlo visualmente con las fichas.</p>
+              <strong>Historial de actividad</strong>
             </div>
             <div className="log-module-command-stats">
-              <span>{safeAuditLogs.length} logs</span>
-              <span>{loadingLogs ? "sync" : "online"}</span>
+              <span>{safeAuditLogs.length} registros</span>
+              <span>{loadingLogs ? "Actualizando…" : ""}</span>
             </div>
           </div>
         ) : workspaceView === "dashboard" ? (
@@ -233,8 +220,7 @@ export default function AppHeader({ model }) {
                     <span>Administrador: {session?.user?.full_name || session?.user?.username || "--"}</span>
                   </div>
                   <div className="admin-identity-copy">
-                    <strong>Centro de control operativo</strong>
-                    <p>Accesos directos, prioridades del dia y lectura ejecutiva del sistema.</p>
+                    <strong>Accesos rápidos</strong>
                   </div>
                 </div>
                 <div className="admin-online-cluster">
@@ -350,7 +336,6 @@ export default function AppHeader({ model }) {
                     {session?.user?.full_name || session?.user?.username || "Sesion activa"}
                   </span>
                 </div>
-                <p className="module-topbar-note">{currentModuleNavigation?.helper || headerMeta.kicker}</p>
               </div>
               <div className="module-topbar-actions">
                 {isAdmin ? (
@@ -436,9 +421,6 @@ export default function AppHeader({ model }) {
         )}
         {workspaceView === "dashboard" ? (
           <div className="workspace-summary dashboard-summary">
-            <p className="workspace-title">
-              Centro ejecutivo para arrancar el día con una lectura clara de fichas, campo, usuarios y actividad reciente.
-            </p>
             <div className="dashboard-summary-chips">
               <span className="panel-pill">Admin en línea: {onlineUsers.length}</span>
               <span className="panel-pill">Jornada activa: {formatMapDiaryLabel(activeMapDiaryDateKey)}</span>
@@ -509,7 +491,7 @@ export default function AppHeader({ model }) {
         ) : workspaceView === "lookup" ? (
           <div className="workspace-summary">
             <p className="workspace-title">
-              Consulta el padrón maestro sin entrar al módulo de fichas. Acepta clave base `00-00-00` o `000-00-00`,
+              Clave base `00-00-00` o `000-00-00`,
               y clave completa `00-00-00-00` o `000-00-00-00`.
             </p>
           </div>
@@ -547,9 +529,6 @@ export default function AppHeader({ model }) {
           </div>
         ) : workspaceView === "padron" ? (
           <div className="workspace-summary">
-            <p className="workspace-title">
-              Sube un nuevo Excel maestro para reemplazar el padrón usado por <strong>Buscar clave</strong>.
-            </p>
             <div className="search-actions">
               <button type="button" className="button-secondary" onClick={loadPadronMeta}>
                 <Icon name="refresh" />
@@ -670,7 +649,7 @@ export default function AppHeader({ model }) {
             </div>
           </div>
         ) : null}
-      </div>
+      </div>}
       {/* El hueco que dejó esa barra ahora avisa cuando la app está pidiendo
           datos: una línea fina en vez de tres botones repetidos. */}
       <div className="app-activity" data-activa={cargandoDatos ? "" : undefined} role="presentation">

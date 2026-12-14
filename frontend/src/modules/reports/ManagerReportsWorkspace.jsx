@@ -7,7 +7,7 @@ import logo from "../../assets/logo-aguas-choluteca.png";
 import "./managerReportsWorkspace.css";
 
 const REPORTS = [
-  { key: "executive", name: "Resumen ejecutivo", hint: "Cartera, fichas y seguimiento del mes", icon: "dashboard", month: true },
+  { key: "executive", name: "Informe mensual", hint: "Cartera, fichas y seguimiento del mes", icon: "dashboard", month: true },
   { key: "portfolio", name: "Cartera por barrio", hint: "Mora, capital e intereses del padrón", icon: "water", barrio: true },
   { key: "clandestinos", name: "Fichas clandestinas", hint: "Etapas, barrios y banco de clandestinos", icon: "records", barrio: true },
   { key: "inspections", name: "Inspecciones", hint: "Asignadas, estados y responsables", icon: "activity", month: true, barrio: true },

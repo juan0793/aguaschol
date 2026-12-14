@@ -673,7 +673,9 @@ export default function DashboardWorkspace({ model }) {
           </div>
           <nav className="dws-pageactions" aria-label="Acciones del tablero">
             {accionesSecundarias.map(([view, icon, label]) => (
-              <button type="button" key={view} className="dws-btn is-quiet" onClick={() => model.navigate(view)}>
+              <button type="button" key={view} className="dws-btn is-quiet"
+                onPointerEnter={() => model.prefetchModule?.(view)} onFocus={() => model.prefetchModule?.(view)}
+                onClick={() => model.navigate(view)}>
                 <Icon name={icon} />
                 <span>{label}</span>
               </button>
@@ -683,7 +685,9 @@ export default function DashboardWorkspace({ model }) {
               <span>Actualizar</span>
             </button>
             {accionPrincipal ? (
-              <button type="button" className="dws-btn is-primary" onClick={() => model.navigate(accionPrincipal[0])}>
+              <button type="button" className="dws-btn is-primary"
+                onPointerEnter={() => model.prefetchModule?.(accionPrincipal[0])} onFocus={() => model.prefetchModule?.(accionPrincipal[0])}
+                onClick={() => model.navigate(accionPrincipal[0])}>
                 <Icon name="plus" />
                 <span>{accionPrincipal[2]}</span>
               </button>

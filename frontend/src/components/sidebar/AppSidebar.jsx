@@ -155,7 +155,7 @@ export default function AppSidebar({
           <button type="button" className="control-sidebar-home" onClick={() => navigate(homeKey)} aria-label="Ir al inicio">
             <span className="app-brand-mark" aria-hidden="true"><img src={logo} alt="" /></span>
           </button>
-          <div><strong>Aguas de Choluteca</strong><span>Panel ejecutivo</span></div>
+          <div><strong>Aguas de Choluteca</strong></div>
           <button type="button" className="control-sidebar-toggle" onClick={onToggleCollapsed} aria-label={effectiveCollapsed ? "Expandir menú lateral" : "Contraer menú lateral"} aria-pressed={effectiveCollapsed}><Icon name="arrowLeft" /></button>
         </header>
         <nav className="control-sidebar-navigation">
