@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { cobranza } from "../controllers/cobranzaController.js";
 import {
   compareAlcaldia,
   getBarriosSinAguasHandler,
@@ -46,6 +47,8 @@ router.post("/reprocess", requireAdmin, reprocessPadron);
 router.post("/sync", requireAdmin, syncPadron);
 router.get("/search", searchClave);
 router.get("/sugerencias", sugerirPadron);
+router.get("/cobranza", requireAdmin, cobranza);
+router.post("/cobranza", requireAdmin, cobranza);
 router.get("/search/:clave", searchClave);
 router.post("/upload", requireAdmin, padronUpload.single("padron"), uploadPadron);
 

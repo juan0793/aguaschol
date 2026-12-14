@@ -1,3 +1,4 @@
+import CobranzaTab from "./tabs/CobranzaTab";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
 import LiveNumber from "../../components/micro/LiveNumber";
@@ -41,6 +42,14 @@ export default function PadronRequestsWorkspace({ model }) {
   const [tab, setTab] = useFiltro(memoria, "tab", "todos");
   const [revision, renovar] = useState(0);
   const nav = useRef(null);
+  const destino = model.cobranza?.destino;
+  useLayoutEffect(() => {
+    if (!destino) return;
+    memoria.cobranza = { vista: destino.vista };
+    setTab("cobranza");
+    renovar(n => n + 1);
+    model.cobranza.consumir();
+  }, [destino]);
   useLayoutEffect(() => {
     const barra = nav.current;
     const activo = barra.querySelector('[aria-selected="true"]');
@@ -97,7 +106,7 @@ export default function PadronRequestsWorkspace({ model }) {
     <div className="pq-sheet">
       <header className="pq-header">
         <h1>Consultas del padrón</h1>
-        <button type="button" className="pq-btn pq-refresh" onClick={model.onRefresh} disabled={loading} aria-label={loading ? "Actualizando…" : "Actualizar datos"}><Icon name="refresh" className={loading ? "ds-icon-spin" : ""} /><span className="pq-btn-label">{loading ? "Actualizando…" : "Actualizar datos"}</span></button>
+        <button type="button" className="pq-btn pq-refresh" onClick={() => { model.onRefresh(); model.cobranza?.refrescar(); }} disabled={loading} aria-label={loading ? "Actualizando…" : "Actualizar datos"}><Icon name="refresh" className={loading ? "ds-icon-spin" : ""} /><span className="pq-btn-label">{loading ? "Actualizando…" : "Actualizar datos"}</span></button>
         {/* Una sola línea de estado. El nombre técnico del lote FoxPro no le dice nada a
             quien consulta: queda en la ayuda emergente. */}
         <p className="pq-source">
@@ -121,9 +130,10 @@ export default function PadronRequestsWorkspace({ model }) {
       <nav ref={nav} onKeyDown={moverPestana} className="pq-tabs" role="tablist" aria-label="Consultas del padrón">
         {CONSULTAS.map(([grupo, consultas]) => <div key={grupo} className="pq-tabs-group" role="presentation">
           <span aria-hidden="true">{grupo}</span>
-          {consultas.map(([key, label, icon]) => <button key={key} type="button" role="tab" tabIndex={tab === key ? 0 : -1} aria-selected={tab === key} className={tab === key ? "is-active" : ""} onClick={() => setTab(key)}><Icon name={icon} />{label}</button>)}
+          {(grupo === "Servicios" && model.cobranza ? [["cobranza", "Cobranza", "records"], ...consultas] : consultas).map(([key, label, icon]) => <button key={key} type="button" role="tab" tabIndex={tab === key ? 0 : -1} aria-selected={tab === key} className={tab === key ? "is-active" : ""} onClick={() => setTab(key)}><Icon name={icon} />{label}</button>)}
         </div>)}
       </nav>
+      {tab === "cobranza" && model.cobranza && <CobranzaTab key={revision} model={model} vista={vista} />}
       {tab === "todos" ? <ServicesTab key={revision} vista={vista} model={model} /> : null}
       {tab === "servicio" ? <ServicioTab key={revision} vista={vista} model={model} /> : null}
       {tab === "resumen" ? <ResumenTab model={model} /> : null}

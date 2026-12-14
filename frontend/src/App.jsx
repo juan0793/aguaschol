@@ -1,3 +1,4 @@
+import { useCobranza } from "./app/useCobranza";
 import { ROLES_CAMPO, canOpenWorkspace } from "./utils/roleAccess.js";
 import { abrirMisAsignaciones } from "./modules/clandestinos/hooks/useBanco";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -503,6 +504,8 @@ function App() {
     selectedPhotoUrl
   });
   const { handlePrintFicha, handlePrintAviso, printLote } = fichaPrinting;
+  const cobranza = useCobranza({ apiFetch, habilitada: isAdmin && isAuthenticated && !session?.user?.preview,
+    usuario: session?.user?.id, fecha: padronServiceReport?.source?.updated_at, setWorkspaceView });
   const vistasConsultas = useMemo(() => ({}), [session?.token, session?.user?.role, session?.user?.preview, isAuthenticated]);
   const informeServicios = useMemo(() => ({}), [session?.token, isAdmin, isAuthenticated]);
   useEffect(() => () => { informeServicios.pendiente = null; }, [informeServicios]);
@@ -769,6 +772,7 @@ function App() {
       {rolePreviewAnchor ? <RolePreviewPicker session={session} anchor={rolePreviewAnchor} onClose={() => setRolePreviewAnchor(null)} /> : null}
       <AppHeader
         model={{
+          cobranza,
           navigateWithFocus,
           ...mapDiaryData,
           ...apiSession,
@@ -1093,7 +1097,7 @@ function App() {
         <Suspense fallback={<ModuleSkeleton title="administración" />}>
           <AdminWorkspace
             model={{
-              vistasConsultas,
+              vistasConsultas, cobranza,
               ...mapDiaryData,
               ...apiSession,
               ...auditView,

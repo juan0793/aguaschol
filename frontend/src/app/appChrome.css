@@ -230,3 +230,18 @@ html { scrollbar-gutter: stable; }
   .app-search { order: 5; flex: 1 1 100%; }
   .app-search kbd { display: none; }
 }
+
+.page-shell .app-topbar .notification-bell {
+  position: relative; flex: none; padding: 0; margin: 0; box-shadow: none;
+}
+.page-shell .app-topbar .notification-badge {
+  top: 0; right: 0; min-width: 17px; height: 17px; padding: 0 3px;
+  font-size: 10px; border-width: 1px; line-height: 1; pointer-events: none;
+}
+.page-shell .app-topbar .aviso-cobranza { padding: 6px 10px; border-bottom: 1px solid #dae3ee; }
+.page-shell .app-topbar .aviso-cobranza button {
+  display: flex; width: 100%; justify-content: space-between; padding: 8px;
+  border: 0; box-shadow: none; background: white; color: #174473;
+  font: 600 13px var(--font-sans);
+}
+.page-shell .app-topbar .aviso-cobranza button:hover { background: #eff6ff; }

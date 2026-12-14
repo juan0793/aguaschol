@@ -8,6 +8,7 @@ import { agruparActividad, resumenTrabajo } from "../modules/actividad/agruparAc
 import { AvisosPush } from "./AvisosPush.jsx";
 
 export function NotificationCenter({
+  workspaceView, cobranza,
   apiFetch,
   session,
   unreadCount = 0,
@@ -174,7 +175,12 @@ export function NotificationCenter({
     };
   }, [isAdmin, onUnreadCountChange, session?.user?.id, sessionToken, showAlert]);
 
-  const totalUnread = Number(unreadCount || 0) + (isAdmin ? teamUnread : 0);
+  useEffect(() => { setIsOpen(false); }, [workspaceView]);
+  const aviso = cobranza?.resumen;
+  const pendientes = aviso?.comparado ? aviso.nuevos : aviso?.revisar;
+  const hayAviso = Boolean(pendientes || aviso?.inconsistencias);
+  const totalUnread = Number(unreadCount || 0) + (isAdmin ? teamUnread : 0) + Number(hayAviso && !aviso.visto);
+  const verCobranza = vista => { setIsOpen(false); cobranza.abrir(vista); };
   const abrirCampana = () => {
     // Se abre en la pestaña que tiene algo nuevo; si solo hay del equipo, en "Equipo".
     if (!isOpen && isAdmin) setTab(Number(unreadCount || 0) === 0 && teamUnread > 0 ? "equipo" : "mensajes");
@@ -308,6 +314,14 @@ export function NotificationCenter({
               )}
             </div>
 
+            {hayAviso && <div className="aviso-cobranza">
+              {pendientes > 0 && <button type="button" onClick={() => verCobranza(aviso.comparado ? "nuevos" : "revisar")}>
+                Cobranza · {aviso.comparado ? "Nuevos por revisar" : "Por revisar"} <b>{pendientes}</b>
+              </button>}
+              {aviso.inconsistencias > 0 && <button type="button" onClick={() => verCobranza("inconsistencias")}>
+                Inconsistencias de mora <b>{aviso.inconsistencias}</b>
+              </button>}
+            </div>}
             {isAdmin ? <div className="notification-tabs" role="tablist" aria-label="Tipo de notificación">
               <button type="button" role="tab" aria-selected={tab === "mensajes"} className={tab === "mensajes" ? "is-active" : ""} onClick={() => setTab("mensajes")}><MessageSquare size={14} />Mensajes{unreadCount > 0 ? <b>{unreadCount}</b> : null}</button>
               <button type="button" role="tab" aria-selected={tab === "equipo"} className={tab === "equipo" ? "is-active" : ""} onClick={() => setTab("equipo")}><Users size={14} />Equipo{teamUnread > 0 ? <b>{teamUnread}</b> : null}</button>

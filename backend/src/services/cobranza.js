@@ -1,0 +1,64 @@
+export const MINIMO = 100000; // L 1,000 en centavos
+import { claveCanonica } from "../utils/claveCanonica.js";
+
+const limpio = v => String(v ?? "").trim();
+const centavos = v => Math.round(Number(v) * 100);
+const campos = ["agua","alcantarillado","barrido","recoleccion","desechos_peligrosos"];
+
+export function analizarCobranza(registros) {
+  const porId = new Map(), claves = new Map();
+  const filas = registros.map((r, i) => {
+    const id = limpio(r.abonado);
+    const clave = claveCanonica(r.clave_catastral);
+    const fila = { indice: i, id, clave: limpio(r.clave_catastral), barrio: limpio(r.barrio_colonia),
+      nombre: limpio(r.nombre || r.inquilino), saldo: centavos(r.total), agua: r.agua === "S" };
+    if (id) porId.set(id, porId.has(id) ? null : fila);
+    if (clave) claves.set(clave, (claves.get(clave) || 0) + 1);
+    return fila;
+  });
+  const pendientes = [];
+  for (const fila of filas) {
+    const r = registros[fila.indice];
+    const motivos = [];
+    const clave = claveCanonica(fila.clave);
+    if (!fila.id) motivos.push("Sin abonado");
+    else if (!porId.get(fila.id)) motivos.push("Abonado repetido");
+    if (!clave) motivos.push("Clave incompleta");
+    else if (claves.get(clave) > 1) motivos.push("Clave compartida");
+    if (!fila.barrio) motivos.push("Sin barrio");
+    if (!fila.nombre) motivos.push("Sin titular");
+    if (!Number.isSafeInteger(fila.saldo) || r.total == null || r.total === "") {
+      fila.saldo = null;
+      motivos.push("Saldo no disponible");
+    } else if (fila.saldo <= 0) continue;
+    if (!campos.some(c => r[c] === "S")) motivos.push("Sin servicios activos");
+    if (r.valor != null && r.intereses != null && fila.saldo != null &&
+        Math.abs(centavos(r.valor) + centavos(r.intereses) - fila.saldo) > 1) motivos.push("Capital e intereses no cuadran");
+    fila.motivo = motivos.join(" · ");
+    if ((fila.agua && fila.saldo >= MINIMO) || fila.motivo) pendientes.push(fila);
+  }
+  pendientes.sort((a,b) => b.saldo - a.saldo);
+  return { pendientes, porId };
+}
+
+export function seguimiento(filas, porId) {
+  return filas.map(f => {
+    const actual = porId.get(f.id);
+    const misma = actual && claveCanonica(actual.clave) === claveCanonica(f.clave) && actual.nombre === f.nombre;
+    const saldo = misma ? actual.saldo : null;
+    const estado = !porId.has(f.id) ? "Ausente" : saldo == null ? "Verificar identidad o saldo" :
+      saldo <= 0 ? "Al día" : saldo < f.saldo ? "Disminuyó" : saldo > f.saldo ? "Aumentó" : "Sin cambios";
+    return { ...f, antes: f.saldo, saldo, estado };
+  });
+}
+
+export function seleccionarReporte(ids, porId, notas) {
+  if (!Array.isArray(ids) || !ids.length || ids.length > 1000 || new Set(ids).size !== ids.length) return null;
+  const filas = [];
+  for (const id of ids) {
+    const f = porId.get(id);
+    if (!f || !f.agua || f.motivo || !(f.saldo > 0) || f.saldo < MINIMO || notas.get(id)?.excluido) return null;
+    filas.push({ ...f, nota: notas.get(id)?.nota || "" });
+  }
+  return filas;
+}

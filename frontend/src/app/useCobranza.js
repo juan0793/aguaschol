@@ -1,0 +1,39 @@
+import { useEffect, useRef, useState } from "react";
+
+export function useCobranza({ apiFetch, habilitada, fecha, usuario, setWorkspaceView }) {
+  const [resumen, guardar] = useState(null);
+  const [destino, dirigir] = useState(null);
+  const [version, actualizar] = useState(0);
+  const pedir = useRef(apiFetch);
+  pedir.current = apiFetch;
+  const clave = "cobranza-vista-" + usuario;
+  useEffect(() => {
+    guardar(null);
+    dirigir(null);
+  }, [usuario, habilitada]);
+  useEffect(() => {
+    if (!habilitada) return;
+    const control = new AbortController();
+    const leer = async () => {
+      try {
+        const r = await pedir.current("/claves/cobranza?resumen=1", {signal:control.signal});
+        if (!r.ok) return;
+        const datos = await r.json();
+        let visto = false;
+        try { visto = localStorage.getItem(clave) === datos.corte; } catch {}
+        if (!control.signal.aborted) guardar({...datos, visto});
+      } catch { /* Un fallo de red no interrumpe las demás notificaciones. */ }
+    };
+    leer();
+    const timer = setInterval(() => { if (!document.hidden) leer(); }, 300000);
+    return () => { control.abort(); clearInterval(timer); };
+  }, [habilitada, fecha, clave, version]);
+  if (!habilitada) return null;
+  function abrir(vista) {
+    try { localStorage.setItem(clave, resumen.corte); } catch {}
+    guardar({...resumen, visto:true});
+    dirigir({ vista });
+    setWorkspaceView("requests");
+  }
+  return { resumen, destino, abrir, consumir: () => dirigir(null), refrescar: () => actualizar(v => v + 1) };
+}

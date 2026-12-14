@@ -246,6 +246,7 @@ export default function AdminWorkspace({ model }) {
             <PadronRequestsWorkspace
               model={{
                 vistasConsultas: model.vistasConsultas,
+                cobranza: model.cobranza,
                 serviceReport: padronServiceReport,
                 serviceData: aguasServiceReportData,
                 loadingServices: loadingPadronServiceReport || loadingPadronRequestMeta,

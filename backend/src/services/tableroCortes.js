@@ -177,7 +177,7 @@ async function leer(lote, pool, r2, completo) {
   return completo ? corte : cache.get(key);
 }
 
-export async function tableroCortes(query, { pool = env.useMemoryDb ? null : getPool(), r2 = r2PadronService } = {}) {
+export async function tableroCortes(query, { pool = env.useMemoryDb ? null : getPool(), r2 = r2PadronService, previoCobranza = false } = {}) {
   const { meta } = await getClaveLookupMeta();
   const actuales = getMasterRecords();
   const [lotes] = pool ? await pool.query(`SELECT id, estado, codigo_lote, fecha_aplicacion, fecha_extraccion, fecha_recepcion, r2_historico_key
@@ -194,6 +194,7 @@ export async function tableroCortes(query, { pool = env.useMemoryDb ? null : get
     return activos.get(actuales);
   };
   const codigos = lista.map(l => l.codigo_lote);
+  if (previoCobranza) return lista[1] && !incompleto ? corte(1, true) : null;
   if (query.fichas) {
     let ids;
     try { ids = JSON.parse(query.fichas); } catch { ids = null; }

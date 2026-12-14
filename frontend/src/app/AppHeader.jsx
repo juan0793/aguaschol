@@ -156,6 +156,7 @@ export default function AppHeader({ model }) {
           {["operator", "validadora_campo"].includes(session?.user?.role) && !session?.user?.preview ? <UbicacionCompartida apiFetch={apiFetch} /> : null}
           {(isAdmin || isManager) && !session?.user?.preview ? <FallasIndicator apiFetch={apiFetch} onOpenView={setWorkspaceView} /> : null}
           {!isManager ? <NotificationCenter
+            workspaceView={workspaceView} cobranza={model.cobranza}
             apiFetch={apiFetch}
             session={session}
             unreadCount={unreadMessagesCount}

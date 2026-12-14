@@ -231,7 +231,7 @@ const prepararLetra = (pdf, fuentes) => {
 
 const nombreArchivo = (texto) => String(texto || "consulta-padron").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
 
-export const descargarPdfPadron = async (doc) => {
+export const descargarPdfPadron = async (doc, compartir = false) => {
   const [{ jsPDF }, autoTableModulo, logo, fuentes] = await Promise.all([
     import("jspdf"),
     import("jspdf-autotable"),
@@ -447,7 +447,16 @@ export const descargarPdfPadron = async (doc) => {
     texto(`Página ${pagina} de ${total}`, ancho - MARGEN, alto - 7, { peso: "semi", tam: 6.8, color: TINTA, align: "right" });
   }
 
-  saveReportPdf(pdf, `${nombreArchivo(doc.archivo || doc.titulo)}-${new Date().toISOString().slice(0, 10)}.pdf`, { title: doc.titulo, reportType: "consulta-padron-pdf" });
+  const nombre = `${nombreArchivo(doc.archivo || doc.titulo)}-${new Date().toISOString().slice(0, 10)}.pdf`;
+  if (compartir) {
+    const files = [new File([pdf.output("blob")], nombre, { type: "application/pdf" })];
+    if (navigator.share && navigator.canShare?.({ files })) {
+      try { await navigator.share({ files }); return; }
+      catch (error) { if (error.name === "AbortError") return; }
+    }
+  }
+  saveReportPdf(pdf, nombre, { title: doc.titulo, reportType: "consulta-padron-pdf" });
+  if (compartir) return "adjuntar";
 };
 
 // Imprime o descarga el mismo documento.
