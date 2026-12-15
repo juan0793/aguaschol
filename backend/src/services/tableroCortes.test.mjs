@@ -34,7 +34,7 @@ test("consulta de cortes y detalle con historial R2 simulado",async()=>{
   const lotes = ["actual","previo","viejo"].map((codigo_lote,id)=>({ id, codigo_lote, r2_historico_key:codigo_lote }));
   const mocks = {
     pool:{query:async sql=>[sql.includes("importacion_padron_lotes") ? lotes : []]},
-    r2:{configured:true,loadHistorical:async key=>({records:[fila("101",key==="previo"?0:150)]})}
+    r2:{configured:true,loadHistorical:async key=>({records:[{...fila("101",key==="previo"?0:150),nombre:key==="previo"?"Ana":"Otro",clave_catastral:"01-01-001-001"}]})}
   };
   const actual = await tableroCortes({},mocks);
   const consulta = await tableroCortes({fichas:JSON.stringify(["10","101","101"])},mocks);
@@ -48,6 +48,10 @@ test("consulta de cortes y detalle con historial R2 simulado",async()=>{
   const detalle = await tableroCortes({codigo:"actual",detalle:"1",disponibles:"actual,previo,viejo",anterior:"viejo",filtro:"reincidente"},mocks);
   assert.deepEqual(detalle.filas[0].serie,[10000,0,15000]);
   assert.equal(detalle.filas[0].antes,15000);
+  await tableroCortes({},{...mocks,previoCobranza:true});
+  const cartera=[{id:"101",nombre:"Ana",clave:"01-01-01-01",saldo:10000}];
+  const historial=await tableroCortes({},{...mocks,cartera});
+  assert.deepEqual(historial.series["101"],[10000,0,null]);
 });
 
 test("la ficha conserva clave, servicios y desglose del corte elegido", () => {

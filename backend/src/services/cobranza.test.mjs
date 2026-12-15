@@ -7,6 +7,17 @@ const fila = (id, total, otros = {}) => ({
   barrio_colonia:"Centro", agua:"S", valor:total, intereses:0, total, ...otros
 });
 
+test("Excel conserva abonado como texto y dinero como valor numérico",async()=>{
+  const {libroCobranza}=await import("./libroCobranza.js");
+  const {default:ExcelJS}=await import("exceljs");
+  const libro=new ExcelJS.Workbook();
+  await libro.xlsx.load(await libroCobranza([{id:"001",capital:120,intereses:3,saldo:123}],"actual",new Map()));
+  const hoja=libro.worksheets[0];
+  assert.equal(hoja.getCell("A3").value,"001");
+  assert.equal(hoja.getCell("G3").value,1.23);
+  assert.equal(hoja.getCell("G4").formula,"SUBTOTAL(109,G3:G3)");
+});
+
 test("rango inclusivo en centavos y mínimo por defecto",()=>{
   const {porId}=analizarCobranza([fila(1,500),fila(2,999.99),fila(3,1000)],1);
   assert.equal(seleccionarReporte(["1","2"],porId,new Map(),50000,99999).length,2);

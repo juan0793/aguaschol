@@ -37,12 +37,34 @@ export async function cobranza(req, res, next) {
     if (!indices.has(registros)) indices.set(registros, analizarCobranza(registros, 1));
     const indice = indices.get(registros);
     const { pendientes, porId } = indice;
+    if (req.method === "GET" && req.query.historial === "1") {
+      indice.historial ??= tableroCortes({}, {cartera:pendientes});
+      try {
+        const historico = await indice.historial;
+        if (historico.incompleto) indice.historial = null;
+        return res.json({corte,...historico});
+      } catch (err) { indice.historial = null; throw err; }
+    }
     const notas = await obtenerNotas(db, corte);
     if (req.method === "POST") {
       const body = req.body || {};
       const usuario = req.authUser.id;
       if (body.corte !== corte || registros !== getMasterRecords()) {
         return res.status(409).json({message:"Cambió el padrón. Actualizá el listado."});
+      }
+      if (body.accion === "excel") {
+        const {indices, reporte} = body;
+        if (!Array.isArray(indices) || !indices.length || indices.length>registros.length+1000 ||
+            new Set(indices).size!==indices.length || !indices.every(Number.isSafeInteger))
+          return res.status(400).json({message:"Selección no válida."});
+        const base = reporte ? seguimiento(await recuperar(db,Number(reporte)) || [],porId) : pendientes;
+        const mapa = new Map(base.map(f=>[f.indice,f]));
+        const filas = indices.map(i=>mapa.get(i));
+        if (filas.some(f=>!f)) return res.status(409).json({message:"Actualizá el listado."});
+        const {libroCobranza} = await import("../services/libroCobranza.js");
+        const libro = await libroCobranza(filas,corte,notas,reporte);
+        res.set("Content-Type","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        return res.send(Buffer.from(libro));
       }
       if (body.accion === "nota") {
         const { id, nota, excluido } = body;

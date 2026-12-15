@@ -19,6 +19,10 @@ export function analizarCobranza(registros, minimo = MINIMO) {
   const pendientes = [];
   for (const fila of filas) {
     const r = registros[fila.indice];
+    for (const [campo, origen] of [["capital","valor"],["intereses","intereses"]]) {
+      const n = centavos(r[origen]);
+      fila[campo] = limpio(r[origen]) && Number.isSafeInteger(n) ? n : null;
+    }
     const motivos = [];
     const clave = claveCanonica(fila.clave);
     if (!fila.id) motivos.push("Sin abonado");

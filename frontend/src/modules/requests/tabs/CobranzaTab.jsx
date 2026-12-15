@@ -4,6 +4,8 @@ import { informeCobranza, montoCobro } from "../informeCobranza";
 import { useFiltro } from "../useVistaConsulta";
 import FichasConsulta from "./FichasConsulta";
 import SalidaBotones from "./SalidaBotones";
+import Cartera from "./Cartera";
+import { analizar, balance, tendencia } from "../cartera";
 import "../cobranza.css";
 
 const base = "/claves/cobranza";
@@ -47,6 +49,21 @@ export default function CobranzaTab({model, vista}) {
   const [adjuntar, manual] = useState(false);
   const [intento, recargar] = useState(0);
   const [emitido, emitir] = useState(null);
+  const [historico, cargar] = useState(null);
+  const [patron, clasificar] = useState("");
+  const [tasa, simular] = useState(25);
+  const [formato, formatoSalida] = useState("lista");
+  const corte=datos?.corte;
+  useEffect(()=>{
+    if(!corte) return;
+    const c=new AbortController();
+    cargar(null); clasificar("");
+    consultar(api.current,"?historial=1",{signal:c.signal}).then(h=>{
+      if(!c.signal.aborted) cargar(h.corte===corte?h:{error:true});
+    }).catch(()=>{if(!c.signal.aborted)cargar({error:true});});
+    return ()=>c.abort();
+  },[corte]);
+  const hist=historico?.corte===corte && corte?historico:null;
   const seguimiento = modo === "seguimiento";
   const revisar = modo === "revisar" || modo === "nuevos";
   const resumen = model.cobranza.resumen;
@@ -80,21 +97,24 @@ export default function CobranzaTab({model, vista}) {
     if (modo === "notas") return !!f.nota;
     if (invalido || f.saldo < desde || (hasta !== null && f.saldo > hasta)) return false;
     if (impresion && f.impreso !== (impresion === "impresos")) return false;
+    if (patron && tendencia(hist?.series[f.id])!==patron) return false;
     return !f.motivo && !f.excluido && (modo !== "nuevos" || f.nuevo);
-  }), [filas,modo,desde,hasta,invalido,impresion]);
+  }), [filas,modo,desde,hasta,invalido,impresion,patron,hist]);
   const barrios = useMemo(() => [...new Set(filas.map(f => f.barrio).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es")), [filas]);
   const lista = useMemo(() => {
     const q = texto(busqueda);
     return grupo.filter(f => (!barrio || f.barrio === barrio) && (!estado || f.estado === estado) &&
       (!q || texto([f.nombre,f.id,f.clave,f.barrio,f.motivo,f.nota].join(" ")).includes(q)));
   }, [grupo, barrio, estado, busqueda]);
-  const elegidas = lista.filter(f => seleccion.has(f.indice));
+  const elegidas = useMemo(()=>lista.filter(f => seleccion.has(f.indice)),[lista,seleccion]);
   const salida = elegidas.length ? elegidas : lista;
+  const analisis=useMemo(()=>revisar?analizar(salida,hist):null,[salida,hist,revisar]);
+  const resultado=seguimiento?balance(salida):null;
   const pag = Math.min(pagina, Math.max(0,Math.ceil(lista.length / 50)-1));
   const visibles = lista.slice(pag*50, pag*50+50);
   const suma = salida.reduce((n,f) => n+(f.saldo || 0),0);
   const limpiar = () => { ir(0); marcar(new Set()); emitir(null); modificar(null); manual(false); avisar(""); confirmar(""); };
-  const ver = m => { limpiar(); cambiar(m); buscar(""); zona(""); filtrar(""); };
+  const ver = m => { limpiar(); cambiar(m); buscar(""); zona(""); filtrar(""); clasificar(""); formatoSalida("lista"); };
   const post = body => consultar(api.current, "", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({corte:datos.corte,...body})});
 
   async function accion(modoSalida, original = false) {
@@ -103,7 +123,19 @@ export default function CobranzaTab({model, vista}) {
     try {
       let doc = {filas:salida, corte:datos.corte, fecha:datos.fecha, seguimiento,
         titulo: seguimiento ? "Seguimiento #" + id : modo === "notas" ? "Notas de cobranza" : modo === "excluidos" ? "Excluidos del corte" : "Inconsistencias"};
-      if (revisar) {
+      if (modoSalida==="excel") {
+        const res=await api.current(base,{method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({accion:"excel",corte,indices:salida.map(f=>f.indice),reporte:seguimiento?id:null})});
+        if(!res.ok) throw new Error("No se pudo descargar Excel. Actualizá el listado.");
+        const link=document.createElement("a");
+        link.href=URL.createObjectURL(await res.blob());
+        link.download="Cobranza-"+new Date().toISOString().slice(0,10)+".xlsx";
+        link.click(); setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+        return;
+      }
+      if (revisar && formato!=="lista") {
+        doc={...doc,formato,analisis,tasa,titulo:formato==="barrios"?"Cartera por barrio":"Estado de cartera"};
+      } else if (revisar) {
         let r = emitido;
         if (!r) {
           r = await post({accion:"reporte",desde,hasta,ids:salida.map(f => f.id)});
@@ -115,6 +147,16 @@ export default function CobranzaTab({model, vista}) {
         doc = {titulo:"Cobranza · Por revisar #" + id,corte:elegido.corte,
           filas:filas.map(f=>({...f,saldo:f.antes}))};
       }
+      if(!original) doc.filtros=[
+        barrio && ["Barrio",barrio],
+        revisar && ["Mora",montoCobro(desde)+(hasta===null?" o más":" a "+montoCobro(hasta))],
+        revisar && patron && ["Tendencia",patron],
+        revisar && impresion && ["Impresión",impresion],
+        modo==="nuevos" && ["Ingreso","Solo nuevos"],
+        estado && ["Estado",estado],
+        busqueda && ["Búsqueda",busqueda],
+        elegidas.length>0 && ["Selección",cantidad(elegidas.length)]
+      ].filter(Boolean);
       manual(await informeCobranza(doc,modoSalida) === "adjuntar");
     } catch(e) { avisar(e.message); }
     finally { esperar(false); }
@@ -148,6 +190,7 @@ export default function CobranzaTab({model, vista}) {
   if (!datos) return <div className="cb-mensaje" role="status">{error || "Leyendo el padrón…"}
     {error && <button type="button" className="pq-btn" onClick={()=>recargar(n=>n+1)}>Reintentar</button>}</div>;
   const limite = salida.length > 1000;
+  const listado = !revisar || formato==="lista";
   const excluidos = datos.filas.filter(f => f.excluido).length;
   const todos = lista.length > 0 && elegidas.length === lista.length;
   return <div className="pq-panel cb">
@@ -161,16 +204,38 @@ export default function CobranzaTab({model, vista}) {
       <span>{datos.fecha && fecha(datos.fecha)}</span>
     </div>
     {revisar && <div className="cb-fila cb-rango">
+      <select aria-label="Rangos rápidos de mora" value="" onChange={e=>{
+        const [a,b]=e.target.value.split("|"); limpiar(); minimo(a); maximo(b);
+      }}>
+        <option disabled value="">Rangos rápidos</option>
+        <option value="1000|4999.99">L 1,000 a menos de 5,000</option>
+        <option value="5000|9999.99">L 5,000 a menos de 10,000</option>
+        <option value="10000|49999.99">L 10,000 a menos de 50,000</option>
+        <option value="50000|">Desde L 50,000</option>
+      </select>
       <label>Desde L <input type="number" min="0" step="0.01" value={min} placeholder="0" onChange={e=>{limpiar();minimo(e.target.value);}}/></label>
       <label>Hasta L <input type="number" min="0" step="0.01" value={max} placeholder="Sin límite" onChange={e=>{limpiar();maximo(e.target.value);}}/></label>
       <select aria-label="Estado de impresión" value={impresion} onChange={e=>{limpiar();mostrar(e.target.value);}}>
-        <option value="">Todos</option><option value="pendientes">Sin imprimir</option><option value="impresos">Impresos</option>
+        <option value="">Estado de impresión</option><option value="pendientes">Sin imprimir</option><option value="impresos">Impresos</option>
+      </select>
+      <select aria-label="Comportamiento del saldo" disabled={!hist} value={patron} onChange={e=>{limpiar();clasificar(e.target.value);}}>
+        <option value="">Toda la mora</option>
+        {["Mora creciente","Mora persistente","En descenso","Nueva mora","Aumentó","Sin cambios","Sin comparación"].map(p=><option key={p}>{p}</option>)}
       </select>
       <button className="pq-link" type="button" onClick={()=>{ver("revisar");minimo("1000");maximo("");mostrar("");}}>Restablecer</button>
       {(elegidas.length>0 || emitido) && !limite && <button type="button" className="pq-btn" disabled={ocupado}
         onClick={()=>marcarImpresion(salida,!salida.every(f=>f.impreso))}>{salida.every(f=>f.impreso)?"Marcar pendientes":"Marcar impresos"} · {salida.length}</button>}
       {invalido && <span role="alert">Revisá el rango de mora.</span>}
     </div>}
+    {revisar && salida.length>0 && <Cartera a={analisis} n={salida.length} tasa={tasa} simular={simular}
+      estado={!historico?"Cargando historial…":historico.error?"Historial no disponible":hist?.incompleto?"Historial parcial":""}
+      seleccionar={()=>{limpiar();marcar(new Set(salida.slice(0,analisis.mitad).map(f=>f.indice)));}}/>}
+    {revisar && analisis.barrios.length>1 && !elegidas.length && <details className="cb-zonas">
+      <summary>Mayor saldo por barrio · {analisis.barrios[0].nombre} · {montoCobro(analisis.barrios[0].saldo)}</summary>
+      <div>{analisis.barrios.map(b=><button type="button" key={b.nombre} onClick={()=>{limpiar();zona(b.nombre);}}>
+        <span>{b.nombre} · {cantidad(b.n)} cuentas</span><b>{montoCobro(b.saldo)}</b>
+      </button>)}</div>
+    </details>}
     {mensaje && <span role="status">{mensaje}</span>}
     {seguimiento && elegido && <div className="cb-fila">
       <select aria-label="Reporte" value={id} onChange={e=>{ver("seguimiento");elegir(e.target.value);}}>
@@ -189,14 +254,19 @@ export default function CobranzaTab({model, vista}) {
       </select>
       {revisar && datos.nuevos>0 && <label><input type="checkbox" checked={modo==="nuevos"} onChange={()=>{limpiar();cambiar(modo==="nuevos"?"revisar":"nuevos");}}/> Solo nuevos · {datos.nuevos}</label>}
       <div className="cb-acciones">
-        <SalidaBotones onSalida={accion} disabled={ocupado || !salida.length || limite} notify={avisar}/>
-        <button className="pq-btn" type="button" disabled={ocupado || !salida.length || limite} onClick={()=>accion("whatsapp")}>WhatsApp</button>
+        {revisar && <select aria-label="Informe para PDF e impresión" value={formato} onChange={e=>formatoSalida(e.target.value)}>
+          <option value="lista">Listado de cobranza</option><option value="estado">Estado de cartera</option><option value="barrios">Cartera por barrio</option>
+        </select>}
+        <SalidaBotones onSalida={accion} disabled={ocupado || !salida.length || (listado && limite)} notify={avisar}/>
+        <button className="pq-btn" type="button" disabled={ocupado || !salida.length} onClick={()=>accion("excel")}>Excel · Detalle</button>
+        <button className="pq-btn" type="button" disabled={ocupado || !salida.length || (listado && limite)} onClick={()=>accion("whatsapp")}>WhatsApp</button>
       </div>
     </div>
     <div className="cb-fila cb-total" role="status">
       <strong>{cantidad(salida.length)} {elegidas.length ? "seleccionados" : "registros"} · {montoCobro(suma)}</strong>
       {elegidas.length>0 && <button className="pq-link" type="button" onClick={limpiar}>Quitar selección</button>}
-      {limite ? "Filtrá o seleccioná hasta 1,000 cuentas por documento." : revisar ?
+      {seguimiento && resultado.n>0 && <span>Variación neta · {montoCobro(resultado.cambio)} · {resultado.n} comparables</span>}
+      {listado && limite ? "Hasta 1,000 cuentas por listado PDF. Excel admite el detalle completo." : revisar && !listado ? "Informe financiero · "+(barrio||"Todos los barrios") : revisar ?
         (emitido ? "Reporte #" + emitido.id + " en seguimiento" : "Agua activa · Los reportes se guardan en Seguimiento.") : modo==="notas" ? "Notas de este corte" :
         seguimiento ? "La variación del saldo no confirma un pago." : modo==="excluidos" ? "Exclusiones de este corte" : "Fuera del listado de cobranza"}
     </div>
@@ -214,7 +284,8 @@ export default function CobranzaTab({model, vista}) {
         <thead><tr>
           <th><input type="checkbox" aria-label="Seleccionar todos los resultados filtrados" checked={todos}
             onChange={()=>{emitir(null); marcar(todos?new Set():new Set(lista.map(f=>f.indice)));}}/></th>
-          <th>Abonado</th><th>Titular</th><th>Clave</th><th>Barrio</th>
+          <th>Abonado</th><th>Titular y clave</th><th>Barrio</th>
+          {revisar && <><th className="cb-num">Capital</th><th className="cb-num">Intereses</th></>}
           {seguimiento && <th>Saldo inicial</th>}<th>Saldo actual</th>{revisar && <th>Impreso</th>}<th>{seguimiento?"Variación":"Observación"}</th>
         </tr></thead>
         <tbody>{visibles.map(f=><tr key={f.indice} className={seleccion.has(f.indice)?"is-selected":""}>
@@ -222,8 +293,11 @@ export default function CobranzaTab({model, vista}) {
             const s = new Set(seleccion); if(s.has(f.indice)) s.delete(f.indice); else s.add(f.indice); emitir(null); marcar(s);
           }}/></td>
           <td>{(seguimiento ? f.saldo != null : f.unica) ? <button className="pq-link" type="button" onClick={()=>abrir(f.id)}>{f.id}</button> : f.id || "—"}</td>
-          <td>{f.nombre || "—"}</td><td>{f.clave || "—"}</td><td>{f.barrio || "—"}</td>
-          {seguimiento && <td>{montoCobro(f.antes)}</td>}<td><b>{montoCobro(f.saldo)}</b></td>
+          <td>{f.nombre || "—"}<small className="cb-sub">{f.clave || "—"}</small></td><td>{f.barrio || "—"}</td>
+          {revisar && <><td className="cb-num">{montoCobro(f.capital)}</td><td className="cb-num">{montoCobro(f.intereses)}</td></>}
+          {seguimiento && <td className="cb-num">{montoCobro(f.antes)}</td>}<td className="cb-num"><b>{montoCobro(f.saldo)}</b>
+            {revisar && hist && <small className="cb-sub">{tendencia(hist.series[f.id])}</small>}
+            {seguimiento && f.saldo!=null && <small className="cb-sub">{montoCobro(f.saldo-f.antes)}</small>}</td>
           {revisar && <td><input type="checkbox" aria-label={"Impreso "+f.id} disabled={ocupado} checked={!!f.impreso} onChange={()=>marcarImpresion([f],!f.impreso)}/>
             <button type="button" className="pq-link" disabled={ocupado} title="Seleccionar desde el inicio de la lista filtrada hasta este abonado"
               onClick={()=>{

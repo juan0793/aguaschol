@@ -1,4 +1,6 @@
 import { getPool } from "../config/db.js";
+import { claveCanonica } from "../utils/claveCanonica.js";
+import { createHash } from "node:crypto";
 import { env } from "../config/env.js";
 import { getClaveLookupMeta, getMasterRecords } from "./claveLookupService.js";
 import { cargarLote, MORA_ALTA } from "./padronLotesService.js";
@@ -7,6 +9,9 @@ import { historicalCodeFromKey, r2PadronService } from "./r2PadronService.js";
 const servicios = ["agua", "alcantarillado", "barrido", "recoleccion", "desechos_peligrosos"];
 const vacio = () => ({ cuentas: 0, mora: 0, alta: 0, capital: 0, intereses: 0, total: 0 });
 const centavos = n => Math.round(Number(n || 0) * 100);
+// La caché de series solo necesita contrastar identidades, no conservar los nombres.
+const identidad = (clave,nombre) => createHash("sha256")
+  .update(claveCanonica(clave)+"|"+String(nombre).trim()).digest("base64").slice(0,22);
 
 export function resumirCorte(records) {
   const global = vacio();
@@ -32,11 +37,13 @@ export function resumirCorte(records) {
     }
     const id = String(r.abonado || "").trim();
     if (!id) continue;
+    if (saldos.has(id)) saldos.get(id).ambiguo = true;
     if (!saldos.has(id)) saldos.set(id, {
       total: 0, barrio: nombre, servicios: 0, capital: 0, intereses: 0,
       titular: r.nombre || r.inquilino || "", clave: r.clave_catastral || ""
     });
     const cuenta = saldos.get(id);
+    if (!String(r.total ?? "").trim() || !Number.isSafeInteger(saldo)) cuenta.ambiguo = true;
     cuenta.total += saldo;
     cuenta.capital += centavos(r.valor);
     cuenta.intereses += centavos(r.intereses);
@@ -166,8 +173,14 @@ async function leer(lote, pool, r2, completo) {
       if (!data) return null;
       const corte = resumirCorte(data.records);
       const totales = new Map();
-      for (const [id, cuenta] of corte.saldos) totales.set(id, cuenta.total);
-      guardar(cache, key, { resumen:corte.resumen, totales }, 32);
+      const identidades = new Map();
+      for (const [id, cuenta] of corte.saldos) {
+        totales.set(id, cuenta.total);
+        if (!cuenta.ambiguo && cuenta.clave && cuenta.titular)
+          identidades.set(id, identidad(cuenta.clave,cuenta.titular));
+      }
+      guardar(cache, key, { resumen:corte.resumen, totales, identidades }, 32);
+      Object.assign(corte,{totales,identidades});
       return corte;
     }).finally(() => pendientes.delete(key));
     pendientes.set(key, carga);
@@ -177,7 +190,7 @@ async function leer(lote, pool, r2, completo) {
   return completo ? corte : cache.get(key);
 }
 
-export async function tableroCortes(query, { pool = env.useMemoryDb ? null : getPool(), r2 = r2PadronService, previoCobranza = false } = {}) {
+export async function tableroCortes(query, { pool = env.useMemoryDb ? null : getPool(), r2 = r2PadronService, previoCobranza = false, cartera } = {}) {
   const { meta } = await getClaveLookupMeta();
   const actuales = getMasterRecords();
   const [lotes] = pool ? await pool.query(`SELECT id, estado, codigo_lote, fecha_aplicacion, fecha_extraccion, fecha_recepcion, r2_historico_key
@@ -194,6 +207,18 @@ export async function tableroCortes(query, { pool = env.useMemoryDb ? null : get
     return activos.get(actuales);
   };
   const codigos = lista.map(l => l.codigo_lote);
+  if (cartera) {
+    const cuentas = cartera.filter(f=>!f.motivo).map(f=>({
+      id:f.id, identidad:identidad(f.clave,f.nombre), serie:[f.saldo]
+    }));
+    const fechas = lista.map(l=>l.fecha || l.codigo_lote);
+    for (let j=1;j<lista.length;j++) {
+      const anterior = await corte(j).catch(()=>null);
+      if (!anterior) incompleto = true;
+      for (const c of cuentas) c.serie.push(anterior?.identidades.get(c.id) === c.identidad ? anterior.totales.get(c.id) : null);
+    }
+    return { fechas, incompleto, series:Object.fromEntries(cuentas.map(c=>[c.id,c.serie])) };
+  }
   if (previoCobranza) return lista[1] && !incompleto ? corte(1, true) : null;
   if (query.fichas) {
     let ids;

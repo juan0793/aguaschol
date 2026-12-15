@@ -32,3 +32,34 @@
 }
 .pq-workspace .cb .pq-table td:last-child button {white-space:normal;text-align:left;overflow-wrap:anywhere;}
 .pq-workspace .cb .pq-table td:nth-last-child(2):has(input) {text-align:center;}
+.pq-workspace .cb { font-variant-numeric:tabular-nums; }
+.pq-workspace .cb .pq-table :is(th,td).cb-num {text-align:right; white-space:nowrap;}
+.cb-sub,.cb-fin small {display:block; color:#536d83; font-size:12px; margin-top:4px;}
+.cb-fin {border-block:1px solid #dbe5ed; color:#102f4d; font-size:13px;}
+.cb-kpis,.cb-analisis {display:grid; gap:16px; padding:16px 4px;}
+.cb-kpis {grid-template-columns:1.5fr .75fr 1fr 1.15fr; align-items:end; color:#526b82;}
+.cb-kpis strong,.cb-analisis strong {display:block; color:#112f49; font-weight:600; font-size:20px; letter-spacing:-.025em; line-height:1.35;}
+.cb-kpis strong {margin-top:5px;}
+.cb-kpis>div:first-child strong {font-size:clamp(22px,2vw,31px);}
+.cb-kpis .cb-sube {color:#aa3928;}
+.cb-kpis .cb-baja {color:#007460;}
+.cb-analisis {grid-template-columns:1.35fr 1fr 1fr; border-top:1px solid #e3ebf1;}
+.cb-analisis>div+div {border-left:1px solid #e3ebf1;padding-left:20px;}
+.cb-analisis span {display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; margin:9px 0;}
+.cb-analisis select {width:auto; padding:6px; font:inherit; color:#123d67; background:#fff; border:1px solid #cedde9; border-radius:6px;}
+.cb-partes {height:7px; border-radius:4px; background:#91c0e8; overflow:hidden; margin:14px 0;}
+.cb-partes i {display:block; height:100%; background:#1265ad;}
+.cb-serie svg {display:block; width:100%; height:78px;}
+.pq-workspace .cb-fin .pq-link {white-space:normal; text-align:left;}
+.cb-zonas summary {cursor:pointer; font-size:13px; color:#10598d;}
+.cb-zonas>div {max-height:240px; overflow:auto; margin-top:8px;}
+.cb-zonas button {display:flex; justify-content:space-between; flex-wrap:wrap; width:100%; border:0; border-bottom:1px solid #e3ebf1; background:white; padding:9px; font-size:13px; color:#163a5a; cursor:pointer;}
+.cb-zonas button:hover {background:#f1f7fc;}
+@media(max-width:1200px){
+  .cb-kpis,.cb-analisis {grid-template-columns:repeat(2,minmax(0,1fr));}
+  .cb-analisis>div:first-child {grid-column:1/-1;}
+  .cb-analisis>div+div {border:0;padding:0;}
+}
+@media(max-width:700px){
+  .cb-kpis,.cb-analisis {grid-template-columns:1fr;gap:10px;}
+}
