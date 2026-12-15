@@ -5,7 +5,7 @@ const limpio = v => String(v ?? "").trim();
 const centavos = v => Math.round(Number(v) * 100);
 const campos = ["agua","alcantarillado","barrido","recoleccion","desechos_peligrosos"];
 
-export function analizarCobranza(registros) {
+export function analizarCobranza(registros, minimo = MINIMO) {
   const porId = new Map(), claves = new Map();
   const filas = registros.map((r, i) => {
     const id = limpio(r.abonado);
@@ -35,7 +35,7 @@ export function analizarCobranza(registros) {
     if (r.valor != null && r.intereses != null && fila.saldo != null &&
         Math.abs(centavos(r.valor) + centavos(r.intereses) - fila.saldo) > 1) motivos.push("Capital e intereses no cuadran");
     fila.motivo = motivos.join(" · ");
-    if ((fila.agua && fila.saldo >= MINIMO) || fila.motivo) pendientes.push(fila);
+    if ((fila.agua && fila.saldo >= minimo) || fila.motivo) pendientes.push(fila);
   }
   pendientes.sort((a,b) => b.saldo - a.saldo);
   return { pendientes, porId };
@@ -52,12 +52,14 @@ export function seguimiento(filas, porId) {
   });
 }
 
-export function seleccionarReporte(ids, porId, notas) {
+export function seleccionarReporte(ids, porId, notas, desde = MINIMO, hasta = null) {
+  if (!Number.isSafeInteger(desde) || desde < 0 ||
+      (hasta !== null && (!Number.isSafeInteger(hasta) || hasta < desde))) return null;
   if (!Array.isArray(ids) || !ids.length || ids.length > 1000 || new Set(ids).size !== ids.length) return null;
   const filas = [];
   for (const id of ids) {
     const f = porId.get(id);
-    if (!f || !f.agua || f.motivo || !(f.saldo > 0) || f.saldo < MINIMO || notas.get(id)?.excluido) return null;
+    if (!f || !f.agua || f.motivo || !(f.saldo > 0) || f.saldo < desde || (hasta !== null && f.saldo > hasta) || notas.get(id)?.excluido) return null;
     filas.push({ ...f, nota: notas.get(id)?.nota || "" });
   }
   return filas;

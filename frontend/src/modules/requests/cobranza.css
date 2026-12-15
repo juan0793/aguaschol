@@ -27,3 +27,8 @@
   .pq-workspace .cb-acciones { margin: 0; }
   .pq-workspace .cb-acciones button { padding-inline: 9px; }
 }
+.pq-workspace .cb-rango input[type="number"] {
+  width:116px; min-height:38px; padding:6px 10px; border:1px solid #cedde9; border-radius:8px; font:inherit;
+}
+.pq-workspace .cb .pq-table td:last-child button {white-space:normal;text-align:left;overflow-wrap:anywhere;}
+.pq-workspace .cb .pq-table td:nth-last-child(2):has(input) {text-align:center;}

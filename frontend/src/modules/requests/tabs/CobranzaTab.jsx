@@ -26,6 +26,14 @@ export default function CobranzaTab({model, vista}) {
   const [modo, cambiar] = useFiltro(vista, "vista", "revisar");
   const [busqueda, buscar] = useFiltro(vista, "busqueda", "");
   const [barrio, zona] = useFiltro(vista, "barrio", "");
+  const [min,minimo] = useFiltro(vista,"min","1000");
+  const [max,maximo] = useFiltro(vista,"max","");
+  const [impresion,mostrar] = useFiltro(vista,"impresion","");
+  const [mensaje,confirmar] = useState("");
+  const desde = Math.round(Number(min)*100);
+  const hasta = max === "" ? null : Math.round(Number(max)*100);
+  const invalido = !Number.isSafeInteger(desde) || desde < 0 ||
+    (hasta !== null && (!Number.isSafeInteger(hasta) || hasta < desde));
   const [datos, guardar] = useState(null);
   const [reporte, elegir] = useState("");
   const [historia, comparar] = useState(null);
@@ -69,9 +77,12 @@ export default function CobranzaTab({model, vista}) {
     if (seguimiento) return true;
     if (modo === "inconsistencias") return !!f.motivo;
     if (modo === "excluidos") return f.excluido;
+    if (modo === "notas") return !!f.nota;
+    if (invalido || f.saldo < desde || (hasta !== null && f.saldo > hasta)) return false;
+    if (impresion && f.impreso !== (impresion === "impresos")) return false;
     return !f.motivo && !f.excluido && (modo !== "nuevos" || f.nuevo);
-  }), [filas,modo]);
-  const barrios = useMemo(() => [...new Set(grupo.map(f => f.barrio).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es")), [grupo]);
+  }), [filas,modo,desde,hasta,invalido,impresion]);
+  const barrios = useMemo(() => [...new Set(filas.map(f => f.barrio).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es")), [filas]);
   const lista = useMemo(() => {
     const q = texto(busqueda);
     return grupo.filter(f => (!barrio || f.barrio === barrio) && (!estado || f.estado === estado) &&
@@ -82,7 +93,7 @@ export default function CobranzaTab({model, vista}) {
   const pag = Math.min(pagina, Math.max(0,Math.ceil(lista.length / 50)-1));
   const visibles = lista.slice(pag*50, pag*50+50);
   const suma = salida.reduce((n,f) => n+(f.saldo || 0),0);
-  const limpiar = () => { ir(0); marcar(new Set()); emitir(null); modificar(null); manual(false); avisar(""); };
+  const limpiar = () => { ir(0); marcar(new Set()); emitir(null); modificar(null); manual(false); avisar(""); confirmar(""); };
   const ver = m => { limpiar(); cambiar(m); buscar(""); zona(""); filtrar(""); };
   const post = body => consultar(api.current, "", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({corte:datos.corte,...body})});
 
@@ -91,11 +102,11 @@ export default function CobranzaTab({model, vista}) {
     esperar(true); avisar(""); manual(false);
     try {
       let doc = {filas:salida, corte:datos.corte, fecha:datos.fecha, seguimiento,
-        titulo: seguimiento ? "Seguimiento #" + id : modo === "excluidos" ? "Excluidos del corte" : "Inconsistencias"};
+        titulo: seguimiento ? "Seguimiento #" + id : modo === "notas" ? "Notas de cobranza" : modo === "excluidos" ? "Excluidos del corte" : "Inconsistencias"};
       if (revisar) {
         let r = emitido;
         if (!r) {
-          r = await post({accion:"reporte",ids:salida.map(f => f.id)});
+          r = await post({accion:"reporte",desde,hasta,ids:salida.map(f => f.id)});
           emitir(r);
           guardar(d => ({...d,reportes:[{id:r.id,creado:r.creado,corte:r.corte,cantidad:r.filas.length}, ...d.reportes]}));
         }
@@ -114,7 +125,22 @@ export default function CobranzaTab({model, vista}) {
     try {
       const { id,nota,excluido } = editar;
       await post({accion:"nota",id,nota,excluido});
-      limpiar(); model.cobranza.refrescar();
+      guardar(d=>({...d, filas:d.filas.map(f=>f.id===id ? {...f,nota,excluido} : f)}));
+      modificar(null); emitir(null); marcar(new Set()); avisar("");
+      confirmar("Abonado "+id+" · "+(nota?"Nota guardada en «Con nota»":"Cambios guardados")+(excluido?" · Excluido en este corte":""));
+      model.cobranza.refrescar();
+    } catch(e) { avisar(e.message); }
+    finally { esperar(false); }
+  }
+
+  async function marcarImpresion(rows, impreso) {
+    const ids = new Set(rows.map(f=>f.id));
+    esperar(true);
+    try {
+      await post({accion:"impresion", ids:[...ids], impreso});
+      guardar(d=>({...d,filas:d.filas.map(f=>ids.has(f.id)?{...f,impreso}:f)}));
+      marcar(new Set()); emitir(null); avisar("");
+      confirmar((impreso?"Impresos":"Pendientes")+" · "+ids.size+" · Último abonado "+rows.at(-1).id);
     } catch(e) { avisar(e.message); }
     finally { esperar(false); }
   }
@@ -128,11 +154,24 @@ export default function CobranzaTab({model, vista}) {
     <div className="cb-fila">
       <div className="pq-segmented" role="group" aria-label="Cobranza">
         {Object.entries(opciones).map(([k, label]) => <button type="button" key={k} className={(k==="revisar"?revisar:modo===k)?"is-active":""}
-          aria-pressed={k==="revisar"?revisar:modo===k} onClick={()=>ver(k)}>{label} · {cantidad(k==="seguimiento"?datos.reportes.length:datos[k])}</button>)}
+          aria-pressed={k==="revisar"?revisar:modo===k} onClick={()=>ver(k)}>{label} · {cantidad(k==="seguimiento"?datos.reportes.length:k==="revisar"&&revisar?grupo.length:datos[k])}</button>)}
       </div>
+      <button type="button" className="pq-link" aria-pressed={modo==="notas"} onClick={()=>ver("notas")}>Con nota · {datos.filas.filter(f=>f.nota).length}</button>
       {excluidos>0 && <button type="button" className="pq-link" onClick={()=>ver("excluidos")}>Excluidos · {excluidos}</button>}
       <span>{datos.fecha && fecha(datos.fecha)}</span>
     </div>
+    {revisar && <div className="cb-fila cb-rango">
+      <label>Desde L <input type="number" min="0" step="0.01" value={min} placeholder="0" onChange={e=>{limpiar();minimo(e.target.value);}}/></label>
+      <label>Hasta L <input type="number" min="0" step="0.01" value={max} placeholder="Sin límite" onChange={e=>{limpiar();maximo(e.target.value);}}/></label>
+      <select aria-label="Estado de impresión" value={impresion} onChange={e=>{limpiar();mostrar(e.target.value);}}>
+        <option value="">Todos</option><option value="pendientes">Sin imprimir</option><option value="impresos">Impresos</option>
+      </select>
+      <button className="pq-link" type="button" onClick={()=>{ver("revisar");minimo("1000");maximo("");mostrar("");}}>Restablecer</button>
+      {(elegidas.length>0 || emitido) && !limite && <button type="button" className="pq-btn" disabled={ocupado}
+        onClick={()=>marcarImpresion(salida,!salida.every(f=>f.impreso))}>{salida.every(f=>f.impreso)?"Marcar pendientes":"Marcar impresos"} · {salida.length}</button>}
+      {invalido && <span role="alert">Revisá el rango de mora.</span>}
+    </div>}
+    {mensaje && <span role="status">{mensaje}</span>}
     {seguimiento && elegido && <div className="cb-fila">
       <select aria-label="Reporte" value={id} onChange={e=>{ver("seguimiento");elegir(e.target.value);}}>
         {datos.reportes.map(r=><option value={r.id} key={r.id}>#{r.id} · {fecha(r.creado)} · {r.cantidad} cuentas</option>)}
@@ -158,7 +197,7 @@ export default function CobranzaTab({model, vista}) {
       <strong>{cantidad(salida.length)} {elegidas.length ? "seleccionados" : "registros"} · {montoCobro(suma)}</strong>
       {elegidas.length>0 && <button className="pq-link" type="button" onClick={limpiar}>Quitar selección</button>}
       {limite ? "Filtrá o seleccioná hasta 1,000 cuentas por documento." : revisar ?
-        (emitido ? "Reporte #" + emitido.id + " en seguimiento" : "Agua activa · Desde L 1,000 · Al generar el listado se guarda en Seguimiento.") :
+        (emitido ? "Reporte #" + emitido.id + " en seguimiento" : "Agua activa · Los reportes se guardan en Seguimiento.") : modo==="notas" ? "Notas de este corte" :
         seguimiento ? "La variación del saldo no confirma un pago." : modo==="excluidos" ? "Exclusiones de este corte" : "Fuera del listado de cobranza"}
     </div>
     {error && <p role="alert">{error}</p>}
@@ -176,7 +215,7 @@ export default function CobranzaTab({model, vista}) {
           <th><input type="checkbox" aria-label="Seleccionar todos los resultados filtrados" checked={todos}
             onChange={()=>{emitir(null); marcar(todos?new Set():new Set(lista.map(f=>f.indice)));}}/></th>
           <th>Abonado</th><th>Titular</th><th>Clave</th><th>Barrio</th>
-          {seguimiento && <th>Saldo inicial</th>}<th>Saldo actual</th><th>{seguimiento?"Variación":"Observación"}</th>
+          {seguimiento && <th>Saldo inicial</th>}<th>Saldo actual</th>{revisar && <th>Impreso</th>}<th>{seguimiento?"Variación":"Observación"}</th>
         </tr></thead>
         <tbody>{visibles.map(f=><tr key={f.indice} className={seleccion.has(f.indice)?"is-selected":""}>
           <td><input type="checkbox" aria-label={"Seleccionar "+(f.id || f.clave)} checked={seleccion.has(f.indice)} onChange={()=>{
@@ -185,6 +224,14 @@ export default function CobranzaTab({model, vista}) {
           <td>{(seguimiento ? f.saldo != null : f.unica) ? <button className="pq-link" type="button" onClick={()=>abrir(f.id)}>{f.id}</button> : f.id || "—"}</td>
           <td>{f.nombre || "—"}</td><td>{f.clave || "—"}</td><td>{f.barrio || "—"}</td>
           {seguimiento && <td>{montoCobro(f.antes)}</td>}<td><b>{montoCobro(f.saldo)}</b></td>
+          {revisar && <td><input type="checkbox" aria-label={"Impreso "+f.id} disabled={ocupado} checked={!!f.impreso} onChange={()=>marcarImpresion([f],!f.impreso)}/>
+            <button type="button" className="pq-link" disabled={ocupado} title="Seleccionar desde el inicio de la lista filtrada hasta este abonado"
+              onClick={()=>{
+                const tramo = lista.slice(0,lista.indexOf(f)+1);
+                if (tramo.length>1000) return avisar("Seleccioná hasta 1,000 cuentas. Usá Sin imprimir para continuar.");
+                emitir(null); avisar(""); marcar(new Set(tramo.map(row=>row.indice)));
+                confirmar("Seleccionadas hasta el abonado "+f.id+" · "+tramo.length);
+              }}>Hasta aquí</button></td>}
           <td>{seguimiento ? f.estado : f.motivo || <button type="button" className="pq-link" onClick={()=>modificar({...f})}>{f.nota || (f.excluido?"Reincorporar":"Nota o exclusión")}</button>}</td>
         </tr>)}</tbody>
       </table>

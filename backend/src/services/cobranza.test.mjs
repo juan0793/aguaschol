@@ -7,6 +7,14 @@ const fila = (id, total, otros = {}) => ({
   barrio_colonia:"Centro", agua:"S", valor:total, intereses:0, total, ...otros
 });
 
+test("rango inclusivo en centavos y mínimo por defecto",()=>{
+  const {porId}=analizarCobranza([fila(1,500),fila(2,999.99),fila(3,1000)],1);
+  assert.equal(seleccionarReporte(["1","2"],porId,new Map(),50000,99999).length,2);
+  assert.equal(seleccionarReporte(["3"],porId,new Map(),50000,99999),null);
+  assert.equal(seleccionarReporte(["1"],porId,new Map()),null);
+  assert.equal(seleccionarReporte(["1"],porId,new Map(),60000,50000),null);
+});
+
 test("solo agua activa desde L 1,000 y sin inconsistencias", () => {
   const { pendientes, porId } = analizarCobranza([fila(1,999.99),fila(2,1000),fila(3,1200,{agua:"N",barrido:"S"}),
     fila(4,1400,{agua:"N"}),fila(5,1500,{valor:300}),fila(6,1100,{clave_catastral:""}),fila(7,1700,{nombre:""})]);
@@ -41,9 +49,16 @@ test("reporte en memoria, exclusión por corte, rechazo de lote obsoleto y compa
   };
   activateMasterRecordsInMemory([fila(1,1200),fila(2,1000)],{codigoLote:"uno"});
   await llamar({accion:"nota",corte:"uno",id:"2",nota:"Revisar",excluido:true});
+  await llamar({accion:"impresion",corte:"uno",ids:["1","2"],impreso:true});
+  const lista=(await llamar(null)).data.filas;
+  assert.equal(lista.find(f=>f.id==="2").nota,"Revisar");
+  assert.ok(lista.every(f=>f.impreso));
+  await llamar({accion:"impresion",corte:"uno",ids:["1"],impreso:false});
+  assert.equal((await llamar(null)).data.filas.find(f=>f.id==="1").impreso,false);
   assert.equal((await llamar({accion:"reporte",corte:"uno",ids:["2"]})).codigo,409);
   const {data} = await llamar({accion:"reporte",corte:"uno",ids:["1"]});
   activateMasterRecordsInMemory([fila(1,0),fila(2,1000)],{codigoLote:"dos"});
+  assert.equal((await llamar(null)).data.filas.find(f=>f.id==="2").impreso,false);
   assert.equal((await llamar({accion:"reporte",corte:"uno",ids:["1"]})).codigo,409);
   assert.equal((await llamar(null,{reporte:data.id})).data.filas[0].estado,"Al día");
   assert.equal((await llamar({accion:"reporte",corte:"dos",ids:["2"]})).data.filas[0].saldo,100000);

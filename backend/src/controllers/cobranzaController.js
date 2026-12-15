@@ -6,6 +6,7 @@ import { analizarCobranza, seguimiento, seleccionarReporte, MINIMO } from "../se
 
 const memoria = { notas: new Map(), reportes: [] };
 const indices = new WeakMap();
+const impresos = new Map();
 
 async function obtenerNotas(db, corte) {
   if (!db) return memoria.notas.get(corte) || new Map();
@@ -33,7 +34,7 @@ export async function cobranza(req, res, next) {
     if (!registros.length) return res.status(503).json({message:"El padrón no está disponible."});
     const corte = meta.last_import_summary?.codigo_lote || meta.updated_at;
     if (!corte) return res.status(409).json({message:"El padrón no tiene fecha de corte."});
-    if (!indices.has(registros)) indices.set(registros, analizarCobranza(registros));
+    if (!indices.has(registros)) indices.set(registros, analizarCobranza(registros, 1));
     const indice = indices.get(registros);
     const { pendientes, porId } = indice;
     const notas = await obtenerNotas(db, corte);
@@ -52,7 +53,20 @@ export async function cobranza(req, res, next) {
         else memoria.notas.set(corte, notas.set(id,{nota,excluido}));
         return res.json({ok:true});
       }
-      const filas = body.accion === "reporte" && seleccionarReporte(body.ids,porId,notas);
+      if (body.accion === "impresion") {
+        const { ids, impreso } = body;
+        if (!Array.isArray(ids) || !ids.length || ids.length > 1000 || typeof impreso !== "boolean" ||
+            ids.some(id => !porId.get(id))) return res.status(400).json({message:"Selección no válida."});
+        if (!db) {
+          const marcas = impresos.get(corte) || new Set();
+          ids.forEach(id => impreso ? marcas.add(id) : marcas.delete(id));
+          impresos.set(corte, marcas);
+        } else if (impreso) {
+          await db.query("INSERT INTO cobranza_impresos (corte,abonado,usuario) VALUES ? ON DUPLICATE KEY UPDATE usuario=VALUES(usuario)", [ids.map(id=>[corte,id,usuario])]);
+        } else await db.query("DELETE FROM cobranza_impresos WHERE corte=? AND abonado IN (?)",[corte,ids]);
+        return res.json({ok:true});
+      }
+      const filas = body.accion === "reporte" && seleccionarReporte(body.ids,porId,notas,body.desde,body.hasta);
       if (!filas) return res.status(409).json({message:"Revisá la selección. Solo se admiten hasta 1,000 cuentas vigentes por reporte, sin exclusiones ni inconsistencias."});
       const creado = new Date();
       let id;
@@ -75,7 +89,7 @@ export async function cobranza(req, res, next) {
       if (!previo) return false;
       for (const f of pendientes) {
         const antes = previo.saldos.get(f.id);
-        f.nuevo = !f.motivo && (!antes || antes.total < MINIMO || !(antes.servicios & 1));
+        f.nuevo = !f.motivo && f.saldo >= MINIMO && (!antes || antes.total < MINIMO || !(antes.servicios & 1));
       }
       return true;
     }).catch(() => { indice.comparacion = null; return false; });
@@ -83,13 +97,14 @@ export async function cobranza(req, res, next) {
     const resumen = { corte, fecha:meta.updated_at, comparado, revisar:0, inconsistencias:0, nuevos:0 };
     for (const f of pendientes) {
       if (f.motivo) resumen.inconsistencias++;
-      else if (!notas.get(f.id)?.excluido) {
+      else if (f.saldo >= MINIMO && !notas.get(f.id)?.excluido) {
         resumen.revisar++;
         if (f.nuevo) resumen.nuevos++;
       }
     }
     if (req.query.resumen) return res.json(resumen);
-    const filas = pendientes.map(f => ({...f, unica:Boolean(porId.get(f.id)), nota:notas.get(f.id)?.nota || "", excluido:Boolean(notas.get(f.id)?.excluido)}));
+    const marcas = db ? new Set((await db.query("SELECT abonado FROM cobranza_impresos WHERE corte=?", [corte]))[0].map(r=>r.abonado)) : impresos.get(corte);
+    const filas = pendientes.map(f => ({...f, impreso:!!marcas?.has(f.id), unica:Boolean(porId.get(f.id)), nota:notas.get(f.id)?.nota || "", excluido:Boolean(notas.get(f.id)?.excluido)}));
     res.json({...resumen, filas, reportes:await reportes(db)});
   } catch (error) { next(error); }
 }
