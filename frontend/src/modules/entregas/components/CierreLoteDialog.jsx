@@ -11,6 +11,7 @@ import {
 import { exclusionDe, filaVacia, parsearPegado, posicionesDuplicadas } from "../utils/cierreLoteUtils";
 import { cierreTieneCambiosPendientes, clearEntregaDraft, falloEntregaAmbiguo, readEntregaDraft, saveEntregaDraft } from "../utils/entregaDraftStorage";
 import EntregasDrawer from "./EntregasDrawer";
+import IdentificarSobrante from "./IdentificarSobrante";
 
 const ESTADOS_ACTIVOS = ["PENDIENTE", "REENTREGADA", "NO_LOCALIZADA"];
 const MAX_FILAS = 100;
@@ -60,7 +61,8 @@ export default function CierreLoteDialog({ api, config, lote, notify, onClose, o
   const [modo, setModo] = useState(draftInicial?.modo === "pegar" ? "pegar" : "manual");
   const [guardando, setGuardando] = useState(false);
   const [cerrando, setCerrando] = useState(false);
-  const [buscando, setBuscando] = useState(-1);
+  const [consultas, setConsultas] = useState(new Map());
+  const buscando=consultas.size;
   const [duplicadosConfirmados, setDuplicadosConfirmados] = useState(draftInicial?.duplicadosConfirmados === true);
   const [draftRecuperado, setDraftRecuperado] = useState(Boolean(draftInicial));
   const [draftPersistido, setDraftPersistido] = useState(null);
@@ -103,7 +105,7 @@ export default function CierreLoteDialog({ api, config, lote, notify, onClose, o
     if (lote.estado !== "ABIERTO") return { largo: "Este lote ya está cerrado o revisado. Un administrador debe reabrirlo para corregir el cierre.", corto: "El lote ya está cerrado." };
     if (!config.permissions.can_close_own_lote) return { largo: "Tu usuario no tiene permiso para cerrar lotes. Pídeselo a un administrador.", corto: "Sin permiso para cerrar lotes." };
     if (requiereRecarga) return { largo: "No se confirmó qué alcanzó a guardar el servidor. Cierra y vuelve a abrir el lote para revisarlo antes de continuar.", corto: "Cierra y vuelve a abrir el lote." };
-    if (buscando !== -1) return { largo: "Espera a que termine la búsqueda en el padrón.", corto: "Buscando en el padrón…" };
+    if (buscando) return { largo: "Espera a que termine la búsqueda en el padrón.", corto: "Buscando en el padrón…" };
     if (sobrantes === "" && !eligioSobrantes) return { largo: `Responde arriba si te sobraron ${docs}.`, corto: `¿Te sobraron ${docs}? Responde arriba.` };
     if (sobrantes === "" || (eligioSobrantes && sobrantesNum === 0)) return { largo: `Indica cuántas ${docs} te sobraron, o elige "No" si entregaste todas.`, corto: "Indica cuántas te sobraron." };
     if (sobrantesInvalidos) return { largo: `Los sobrantes van de 0 a ${formatNumber(total)}.`, corto: `Sobrantes entre 0 y ${formatNumber(total)}.` };
@@ -186,25 +188,34 @@ export default function CierreLoteDialog({ api, config, lote, notify, onClose, o
   };
 
   // Autocompleta clave y nombre a partir del padrón ya existente en el sistema.
-  const buscarAbonado = async (index, valor, campo) => {
+  const buscarAbonado = async (index, valor, campo, previo) => {
     if (!String(valor).trim()) return;
-    setBuscando(index);
+    const token=Symbol();
+    setConsultas(m=>new Map(m).set(token,index));
     try {
       const resultado = await api.buscarClave(valor, campo);
-      const coincidencia = resultado?.matches?.[0];
+      const normalizar=v=>String(v??"").replace(/[ .-]/g,"");
+      const matches=(resultado?.matches||[]).filter(m=>normalizar(campo==="abonado"?m.abonado:m.clave_catastral)===normalizar(valor));
+      const coincidencia = matches.length===1?matches[0]:null;
       if (!coincidencia) {
-        notify("No se encontró el dato en el padrón; puedes continuar manualmente.");
+        notify("Sin coincidencia única en el padrón. Podés continuar manualmente.");
         return;
       }
-      patchNueva(index, {
-        numero_abonado: String(coincidencia.abonado ?? valor),
+      const original=previo || nuevas[index];
+      if(previo?.clave_catastral && normalizar(previo.clave_catastral)!==normalizar(coincidencia.clave_catastral)) {
+        notify("La clave anterior difiere del padrón. Revisá el sobrante.");
+        return;
+      }
+      setNuevas(filas=>filas.map((fila,i)=>i===index && fila.numero_abonado===original.numero_abonado && fila.clave_catastral===original.clave_catastral ? {
+        ...fila,
+        numero_abonado: String(coincidencia.abonado ?? fila.numero_abonado),
         clave_catastral: coincidencia.clave_catastral || "",
         abonado_nombre: coincidencia.inquilino || coincidencia.nombre || ""
-      });
+      }:fila));
     } catch (error) {
       notify(error.message);
     } finally {
-      setBuscando(-1);
+      setConsultas(m=>{const siguiente=new Map(m);siguiente.delete(token);return siguiente;});
     }
   };
 
@@ -456,27 +467,8 @@ export default function CierreLoteDialog({ api, config, lote, notify, onClose, o
                       </button>
                     </header>
                     <div className="ent-sobrante-campos">
-                      <label>
-                        <span>Abonado</span>
-                        <input
-                          value={fila.numero_abonado}
-                          inputMode="numeric"
-                          autoComplete="off"
-                          onChange={(event) => patchNueva(index, { numero_abonado: event.target.value })}
-                          onBlur={(event) => buscarAbonado(index, event.target.value, "abonado")}
-                          placeholder="10245"
-                        />
-                      </label>
-                      <label>
-                        <span>Clave catastral</span>
-                        <input
-                          value={fila.clave_catastral}
-                          autoComplete="off"
-                          onChange={(event) => patchNueva(index, { clave_catastral: event.target.value })}
-                          onBlur={(event) => buscarAbonado(index, event.target.value, "clave")}
-                          placeholder="10-20-03-04"
-                        />
-                      </label>
+                      <IdentificarSobrante fila={fila} api={api} lote={lote.id} motivo={etiquetaMotivo}
+                        actualizar={datos=>patchNueva(index,datos)} buscar={(valor,campo,previo)=>buscarAbonado(index,valor,campo,previo)}/>
                       <label className="is-wide">
                         <span>¿Por qué no se entregó?</span>
                         <select value={fila.motivo} onChange={(event) => patchNueva(index, { motivo: event.target.value })}>
@@ -493,8 +485,8 @@ export default function CierreLoteDialog({ api, config, lote, notify, onClose, o
                         />
                       </label>
                     </div>
-                    {buscando === index ? <small className="ent-sobrante-info">Buscando en el padrón…</small> : null}
-                    {fila.abonado_nombre && buscando !== index ? <small className="ent-sobrante-info">{fila.abonado_nombre}</small> : null}
+                    {[...consultas.values()].includes(index) ? <small className="ent-sobrante-info">Buscando en el padrón…</small> :
+                      fila.abonado_nombre ? <small className="ent-sobrante-info">{fila.abonado_nombre}</small> : null}
                     {excluida ? <AvisoOtroDepartamento exclusion={excluida} /> : null}
                   </li>
                 );
@@ -543,7 +535,7 @@ export default function CierreLoteDialog({ api, config, lote, notify, onClose, o
 
       <footer className="ent-drawer-footer">
         {nuevas.some(filaTieneDatos) && lote.estado === "ABIERTO" ? (
-          <button type="button" className="cl-secondary ent-guardar-detalle" onClick={guardarDetalle} disabled={guardando}>
+          <button type="button" className="cl-secondary ent-guardar-detalle" onClick={guardarDetalle} disabled={guardando || buscando>0}>
             Guardar sin cerrar
           </button>
         ) : null}

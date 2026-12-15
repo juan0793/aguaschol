@@ -1283,3 +1283,8 @@
 .ent-gestion-menu small { color: #5b6878; font-size: 12px; }
 @media (max-width: 760px) { .ent-gestion { display: none; } }
 @media (prefers-reduced-motion: reduce) { .ent-gestion-menu { animation: none; } .ent-gestion-boton .ent-gestion-flecha { transition: none; } }
+.ent-sobrante-campos .ent-previos {grid-column:1/-1;border:1px solid #c6d9eb;border-radius:9px;overflow:hidden;}
+.ent-sobrante-campos .ent-previos button {width:100%;display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-start;gap:4px 10px;padding:10px 12px;text-align:left;background:white;border:0;border-radius:0;color:#153650;font:inherit;font-size:13px;cursor:pointer;}
+.ent-sobrante-campos .ent-previos button+button {border-top:1px solid #e1ebf4;}
+.ent-sobrante-campos .ent-previos button:is(:hover,[aria-selected=true]) {background:#e9f4ff;}
+.ent-sobrante-campos .ent-previos small {color:#536b82;margin-left:auto;}

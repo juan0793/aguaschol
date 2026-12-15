@@ -1131,3 +1131,13 @@
 
 /* Aviso de caracteres disponibles bajo un campo de la ficha. */
 .cl-field-count { color: #8a5a00; font-size: 11.5px; font-weight: 650; }
+.cl-modos {display:flex;gap:4px;margin:14px 20px 0;padding:4px;background:#eef3f8;border-radius:10px;}
+.cl-modos button {flex:1;padding:9px 5px;border:0;border-radius:7px;background:transparent;color:#49627b;font-weight:600;cursor:pointer;}
+.cl-modos button[aria-pressed=true] {background:white;color:#0757a8;box-shadow:0 1px 3px #123a6020;}
+.cl-ingreso {display:grid;gap:14px;}
+.cl-ingreso .cl-fields {display:grid;grid-template-columns:1.25fr 1fr;gap:12px;padding:0;}
+.cl-ingreso .is-wide {grid-column:1/-1;}
+.cl-ingreso-servicios {display:grid;grid-template-columns:1fr 1.35fr 1fr;gap:10px;}
+.cl-ingreso .cl-field {min-width:0;display:grid;gap:5px;font-size:13px;color:#3e5870;}
+.cl-ingreso .cl-field :is(input,select,textarea) {box-sizing:border-box;width:100%;min-width:0;min-height:40px;padding:9px;border:1px solid #cfdeeb;border-radius:7px;background:#fff;color:#122c44;}
+.cl-ingreso .cl-field :focus {outline:2px solid #1574c5;outline-offset:1px;}

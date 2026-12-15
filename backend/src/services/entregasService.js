@@ -1472,6 +1472,28 @@ export const listNoEntregadas = async (query = {}, user) => {
   const alcance = await alcanceLotes(user);
   const filtros = alcance.filtro ? [alcance.filtro] : [];
   const params = [...alcance.params];
+  if (query.sugerir === "1") {
+    const prefijo = clean(query.prefijo).replace(/[ .-]/g,"");
+    const lote = toEntero(query.lote);
+    if (!lote || !/^\d{2,30}$/.test(prefijo)) return [];
+    const campo = query.campo === "clave"
+      ? "REPLACE(REPLACE(documento.clave_catastral,'-',''),' ','')"
+      : "documento.numero_abonado";
+    filtros.push("documento.lote_id <> ?", "documento.estado <> 'CANCELADA'", campo+" LIKE ?");
+    params.push(lote, prefijo+"%");
+    // El alcance del usuario se aplica antes de elegir el registro más reciente.
+    const [rows] = await getPool().query(
+      `SELECT d.numero_abonado, d.clave_catastral, d.abonado_nombre, d.motivo
+       FROM entrega_no_entregadas d JOIN (
+         SELECT MAX(documento.id) AS ultimo
+         FROM entrega_no_entregadas documento
+         INNER JOIN entrega_lotes ON entrega_lotes.id = documento.lote_id
+         WHERE ${filtros.join(" AND ")}
+         GROUP BY documento.numero_abonado, documento.clave_catastral
+         ORDER BY ultimo DESC LIMIT 6
+       ) recientes ON recientes.ultimo=d.id ORDER BY d.id DESC`, params);
+    return rows;
+  }
   if (clean(query.q)) {
     filtros.push("(documento.numero_abonado LIKE ? OR documento.clave_catastral LIKE ? OR documento.abonado_nombre LIKE ?)");
     params.push(...Array(3).fill(`%${clean(query.q)}%`));

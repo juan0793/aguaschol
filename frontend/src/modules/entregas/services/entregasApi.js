@@ -62,6 +62,8 @@ export const createEntregasApi = (apiFetch) => ({
     apiFetch(`/entregas/lotes/${id}/no-entregadas`, { method: "POST", ...jsonBody(payload) }).then(json),
 
   noEntregadas: (params = {}) => apiFetch(`/entregas/no-entregadas${query(params)}`).then(json),
+  sugerirSobrantes: (lote,campo,prefijo,signal) =>
+    apiFetch(`/entregas/no-entregadas${query({sugerir:1,lote,campo,prefijo})}`, {signal}).then(json),
   noEntregada: (id) => apiFetch(`/entregas/no-entregadas/${id}`).then(json),
   actualizarNoEntregada: (id, payload) =>
     apiFetch(`/entregas/no-entregadas/${id}`, { method: "PATCH", ...jsonBody(payload) }).then(json),

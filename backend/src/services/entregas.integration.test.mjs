@@ -60,6 +60,10 @@ test("MySQL real: permisos, cierre concurrente, correcciones, recordatorios y re
     const [[unread]] = await pool.query("SELECT COUNT(*) AS total FROM user_profile_messages WHERE recipient_user_id = ? AND read_at IS NULL", [tecnico.id]);
     assert.equal(unread.total, 1);
     const withDetail = await service.createNoEntregadas(lote.id, { items: [{ numero_abonado: "10001", motivo: "CASA_CERRADA" }, { numero_abonado: "10002", motivo: "CASA_CERRADA" }] }, tecnico);
+    const consulta={sugerir:"1",campo:"abonado",prefijo:"1000",lote:lote.id+1};
+    assert.deepEqual((await service.listNoEntregadas(consulta,tecnico)).map(f=>f.numero_abonado),["10002","10001"]);
+    assert.deepEqual(await service.listNoEntregadas({...consulta,lote:lote.id},tecnico),[]);
+    assert.deepEqual(await service.listNoEntregadas(consulta,otro),[]);
     await assert.rejects(service.updateLote(lote.id, { total_asignadas: 1 }, admin));
     const attempts = await Promise.allSettled([service.cerrarLote(lote.id, { total_sobrantes: 2 }, tecnico), service.cerrarLote(lote.id, { total_sobrantes: 2 }, tecnico)]);
     assert.equal(attempts.filter((item) => item.status === "fulfilled").length, 1);

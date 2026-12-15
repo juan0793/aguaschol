@@ -15,6 +15,27 @@ const Text = ({ name, value, onChange, ...props }) => <input name={name} value={
 // Cuenta los caracteres solo cuando ya falta poco para el límite.
 const Restan = ({ value = "", max }) => (String(value).length > max * 0.8 ? <small className="cl-field-count" aria-live="polite">{max - String(value).length} caracteres disponibles</small> : null);
 
+export function IngresoBreve({form,onChange,onValidatePadron}) {
+  const buscar=e=>{
+    if(e.key==="Enter"){e.preventDefault();onValidatePadron();}
+  };
+  return <div className="cl-ingreso">
+    <div className="cl-fields">
+      <Field label="Clave catastral"><Text autoFocus required name="clave_catastral" value={form.clave_catastral} onChange={onChange} onKeyDown={buscar} placeholder="10-20-03-04"/></Field>
+      <Field label="Abonado"><Text name="abonado" inputMode="numeric" value={form.abonado} onChange={onChange} onKeyDown={buscar} placeholder="Opcional"/></Field>
+      <button className="cl-secondary is-wide" type="button" onClick={onValidatePadron}><Icon name="search"/>Buscar en padrones · Enter</button>
+      <Field wide label="Nombre catastral"><Text name="nombre_catastral" value={form.nombre_catastral} onChange={onChange}/></Field>
+      <Field wide label="Barrio / colonia"><Text name="barrio_colonia" value={form.barrio_colonia} onChange={onChange}/></Field>
+      <Field wide label="Técnico"><Text name="levantamiento_datos" value={form.levantamiento_datos} onChange={onChange}/></Field>
+    </div>
+    <div className="cl-ingreso-servicios">
+      {[["conexion_agua","Agua"],["conexion_alcantarillado","Alcantarillado"],["recoleccion_desechos","Aseo"]].map(([name,label])=>
+        <Field key={name} label={label}><select name={name} value={form[name] || "No"} onChange={onChange}><option value="Si">Sí</option><option>No</option></select></Field>)}
+    </div>
+    <Field wide label="Comentario para ficha"><textarea name="comentarios" rows="2" value={form.comentarios||""} onChange={onChange}/></Field>
+  </div>;
+}
+
 export default function FichaSections({ form, onChange, onValidatePadron, history = [], canEditInternal = false, apiFetch }) {
   return <div className="cl-sections">
     <details open><summary><span><Icon name="users" />Abonado</span><small>Identificación y contacto</small></summary><div className="cl-fields">
