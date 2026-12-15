@@ -113,9 +113,11 @@ export async function cobranza(req, res, next) {
         const antes = previo.saldos.get(f.id);
         f.nuevo = !f.motivo && f.saldo >= MINIMO && (!antes || antes.total < MINIMO || !(antes.servicios & 1));
       }
+      indice.comparado = true;
       return true;
     }).catch(() => { indice.comparacion = null; return false; });
-    const comparado = await indice.comparacion;
+    // La lista puede abrirse mientras R2 prepara la comparación anterior.
+    const comparado = req.query.rapido==="1" ? !!indice.comparado : await indice.comparacion;
     const resumen = { corte, fecha:meta.updated_at, comparado, revisar:0, inconsistencias:0, nuevos:0 };
     for (const f of pendientes) {
       if (f.motivo) resumen.inconsistencias++;
@@ -125,6 +127,7 @@ export async function cobranza(req, res, next) {
       }
     }
     if (req.query.resumen) return res.json(resumen);
+    if (req.query.nuevos==="1") return res.json({corte,comparado,indices:pendientes.filter(f=>f.nuevo).map(f=>f.indice)});
     const marcas = db ? new Set((await db.query("SELECT abonado FROM cobranza_impresos WHERE corte=?", [corte]))[0].map(r=>r.abonado)) : impresos.get(corte);
     const filas = pendientes.map(f => ({...f, impreso:!!marcas?.has(f.id), unica:Boolean(porId.get(f.id)), nota:notas.get(f.id)?.nota || "", excluido:Boolean(notas.get(f.id)?.excluido)}));
     res.json({...resumen, filas, reportes:await reportes(db)});

@@ -31,7 +31,27 @@
   width:116px; min-height:38px; padding:6px 10px; border:1px solid #cedde9; border-radius:8px; font:inherit;
 }
 .pq-workspace .cb .pq-table td:last-child button {white-space:normal;text-align:left;overflow-wrap:anywhere;}
-.pq-workspace .cb .pq-table td:nth-last-child(2):has(input) {text-align:center;}
+.cb-seleccion {padding:9px 12px;background:#f4f8fc;border-radius:8px;}
+.pq-workspace .cb-seleccion input[type=number] {width:82px; min-height:34px; padding:5px 8px; border:1px solid #cddcea; border-radius:6px; font:inherit;}
+.cb .pq-table tbody tr,.cb .cb-indice {cursor:pointer;}
+.pq-workspace .cb .cb-indice {display:flex; align-items:center; gap:10px; color:#486079; margin:0; user-select:none;}
+.cb .pq-table th:first-child {white-space:nowrap;}
+.cb .cb-marca {color:#526a80; font:inherit; font-size:12px; background:transparent; border:0; cursor:pointer; white-space:nowrap; padding:6px;}
+.cb .cb-marca[aria-pressed=true] {color:#006b58; font-weight:600;}
+.cb .cb-marca:hover {text-decoration:underline;}
+.cb-dialogo {width:min(740px,94vw); max-height:90dvh; margin:auto; padding:0; border:0; border-radius:16px; background:white; color:#14334e; box-shadow:0 22px 70px #06254638; font-size:14px; overflow:auto;}
+.cb-dialogo::backdrop {background:#0a274350; backdrop-filter:blur(4px);}
+.cb-dialogo>div {padding:clamp(16px,3vw,30px);}
+.cb-dialogo h2 {font-size:17px; margin:0;}
+.cb-dialogo strong {display:block; font-size:clamp(19px,3vw,28px); letter-spacing:-.03em;}
+.cb-leyenda,.cb-vistas {display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:8px;}
+.cb-vistas {margin:18px 0; justify-content:flex-start; border-block:1px solid #dee8f1; padding:10px 0;}
+.cb-dialogo :is(input,select) {width:auto; max-width:100%; border:1px solid #c9d9e7; padding:8px; border-radius:6px; font:inherit;}
+.cb-dialogo svg {display:block; width:100%; margin:14px 0;}
+.cb-barras {max-height:46dvh; overflow:auto; padding-right:8px;}
+.cb-barras>div {margin:18px 0; font-size:13px;}
+.cb-pista {margin-top:7px; background:#edf3f8; border-radius:4px; overflow:hidden;}
+.cb-pista i {display:block; height:10px; background:#1568b1; border-radius:4px;}
 .pq-workspace .cb { font-variant-numeric:tabular-nums; }
 .pq-workspace .cb .pq-table :is(th,td).cb-num {text-align:right; white-space:nowrap;}
 .cb-sub,.cb-fin small {display:block; color:#536d83; font-size:12px; margin-top:4px;}

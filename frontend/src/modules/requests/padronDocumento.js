@@ -295,6 +295,10 @@ export const descargarPdfPadron = async (doc, compartir = false) => {
       const anchoPrevio = previo ? medir(previo, "normal", 7.6) : 0;
       letra("semi");
       pdf.setFontSize(7.6);
+      if (cursor + anchoPrevio + medir(String(valor || ""),"semi",7.6) + 5 > ancho - MARGEN) {
+        cursor=MARGEN;
+        y+=6.5;
+      }
       const resto = pdf.splitTextToSize(String(valor || ""), ancho - MARGEN - cursor - anchoPrevio - 5)[0] || "";
       const anchoChip = anchoPrevio + medir(resto, "semi", 7.6) + 5;
       pdf.setFillColor(...BANDA).roundedRect(cursor, y, anchoChip, 5.2, 1.2, 1.2, "F");

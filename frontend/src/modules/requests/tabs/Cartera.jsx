@@ -1,4 +1,5 @@
-import {montoCobro as dinero} from "../informeCobranza";
+import {formatCurrency} from "../../../utils/currency";
+const dinero=n=>formatCurrency(n/100);
 import {fechaCorta} from "../cartera";
 
 function Evolucion({serie}) {
