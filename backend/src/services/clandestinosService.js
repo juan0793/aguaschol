@@ -94,6 +94,7 @@ const serviceStatsFromRows = (rows = []) => rows.reduce((stats, item) => {
   stats.total += 1;
   if (agua) stats.agua_potable += 1;
   if (alcantarillado) stats.aguas_residuales += 1;
+  if ([item.conexion_agua,item.conexion_alcantarillado].includes("Por verificar")) return stats;
   if (agua && alcantarillado) stats.ambos += 1;
   else if (agua) stats.solo_agua += 1;
   else if (alcantarillado) stats.solo_aguas_residuales += 1;
@@ -140,9 +141,9 @@ export const listClandestinosFichas = async ({ query = "", state = "", barrio = 
          SUM(CASE WHEN conexion_agua = 'Si' THEN 1 ELSE 0 END) AS agua_potable,
          SUM(CASE WHEN conexion_alcantarillado = 'Si' THEN 1 ELSE 0 END) AS aguas_residuales,
          SUM(CASE WHEN conexion_agua = 'Si' AND conexion_alcantarillado = 'Si' THEN 1 ELSE 0 END) AS ambos,
-         SUM(CASE WHEN conexion_agua = 'Si' AND conexion_alcantarillado <> 'Si' THEN 1 ELSE 0 END) AS solo_agua,
-         SUM(CASE WHEN conexion_agua <> 'Si' AND conexion_alcantarillado = 'Si' THEN 1 ELSE 0 END) AS solo_aguas_residuales,
-         SUM(CASE WHEN conexion_agua <> 'Si' AND conexion_alcantarillado <> 'Si' THEN 1 ELSE 0 END) AS ninguno
+         SUM(CASE WHEN conexion_agua = 'Si' AND conexion_alcantarillado = 'No' THEN 1 ELSE 0 END) AS solo_agua,
+         SUM(CASE WHEN conexion_agua = 'No' AND conexion_alcantarillado = 'Si' THEN 1 ELSE 0 END) AS solo_aguas_residuales,
+         SUM(CASE WHEN conexion_agua = 'No' AND conexion_alcantarillado = 'No' THEN 1 ELSE 0 END) AS ninguno
        FROM inmuebles_clandestinos WHERE ${filteredWhere}`,
       filteredParams
     )

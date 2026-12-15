@@ -1,0 +1,12 @@
+.ec-clave {margin:12px 0;padding:13px 15px;background:white;color:#173750;border:1px solid #d5e2ed;border-radius:10px;font-size:13px;line-height:1.45;white-space:normal;}
+.ec-cabeza,.ec-senales {display:flex;align-items:center;flex-wrap:wrap;gap:7px;}
+.ec-cabeza {justify-content:space-between;}
+.ec-senales {margin:9px 0;}
+.ec-senales span {padding:4px 8px;background:#edf5fd;color:#14548c;border-radius:5px;font-weight:600;}
+.ec-senales .ec-alerta {background:#fff1dc;color:#874509;}
+.ec-clave summary,button.ec-link {cursor:pointer;color:#0d5eab;font-size:13px;font-weight:600;}
+button.ec-link {background:none;border:0;padding:3px 0;}
+.ec-clave ol {list-style:none;padding:0;margin:7px 0 0;max-height:280px;overflow:auto;}
+.ec-clave li {display:grid;grid-template-columns:100px minmax(0,1fr);padding:9px 0;border-top:1px solid #e6eef5;}
+.ec-clave time {color:#536b80;font-variant-numeric:tabular-nums;}
+@media(max-width:480px){.ec-clave li{grid-template-columns:1fr;}}

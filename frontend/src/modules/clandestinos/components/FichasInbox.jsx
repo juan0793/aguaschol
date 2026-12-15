@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../../../components/Icon";
+import ExpedienteClave from "../../../components/ExpedienteClave";
 import SpringCheck from "../../../components/micro/SpringCheck";
 import { getRecordDeadlineMeta } from "../../../utils/records";
 import { TableSkeleton } from "../../../components/ds/Skeleton";
@@ -148,7 +149,7 @@ export default function FichasInbox({ model, selectedIds, onToggle, onToggleVisi
         fila, el buscador y el barrio. */}
     <header className="fb-head">
       <div className="fb-title">
-        <h2>{alertsOnly ? "Con plazo crítico" : etapaActiva ? etapaActiva[1] : "Todas las etapas"}</h2>
+        <h2>{alertsOnly ? "Con plazo crítico" : etapaActiva ? etapaActiva[1] : "Expedientes"}</h2>
         <p className="fb-scope" aria-live="polite">
           <span>{alertsOnly ? `${alertItems.length} en esta página` : etapaActiva ? `${model.total} de ${totalExpedientes} expedientes` : `${model.total} ${model.total === 1 ? "expediente" : "expedientes"}`}</span>
           {model.filters.barrio ? <span className="fb-chip">{model.filters.barrio}<button type="button" onClick={() => cambiarVista(() => model.filters.setBarrio(""))} aria-label={`Quitar el barrio ${model.filters.barrio}`}><Icon name="close" /></button></span> : null}
@@ -232,6 +233,7 @@ export default function FichasInbox({ model, selectedIds, onToggle, onToggleVisi
       {onOpenLote ? <button type="button" className="fb-btn is-primary" onClick={onOpenLote} disabled={bulkLoading}><Icon name="print" />Avisos y fichas técnicas</button> : null}
     </div> : null}
     {comparison?.summary ? <p className="fb-compare"><strong>{comparison.summary.total} comparadas con Alcaldía</strong><span>En ambos: <b>{comparison.summary.both}</b></span><span className={comparison.summary.alcaldia_only ? "is-warn" : undefined}>Solo Alcaldía: <b>{comparison.summary.alcaldia_only}</b></span><span>Solo Aguas: <b>{comparison.summary.aguas_only}</b></span><span>En ninguno: <b>{comparison.summary.neither}</b></span></p> : null}
+    {model.apiFetch && <ExpedienteClave clave={model.filters.query} apiFetch={model.apiFetch}/>}
     {model.error ? <p className="fb-error" role="alert"><Icon name="warning" />{model.error}</p> : null}
 
     <div className={`fb-table-wrap${model.refreshing ? " is-refreshing" : ""}`} aria-busy={model.loading || model.refreshing}>
@@ -239,7 +241,7 @@ export default function FichasInbox({ model, selectedIds, onToggle, onToggleVisi
       <table className="fb-table">
         <thead><tr>
           <th className="fb-c-check"><SpringCheck checked={allVisibleSelected} onChange={() => onToggleVisible(visibleItems)} ariaLabel="Seleccionar las fichas visibles" /></th>
-          <th className="fb-c-clave">Clave / abonado</th>
+          <th className="fb-c-clave">Inmueble / titular</th>
           <th className="fb-c-resp">Responsable</th>
           <th className="fb-c-barrio">Barrio</th>
           <th className="fb-c-etapa">Etapa</th>
@@ -260,7 +262,13 @@ export default function FichasInbox({ model, selectedIds, onToggle, onToggleVisi
               const marcada = selectedIds.has(id);
               return <tr key={item.id} className={[marcada ? "is-selected" : "", CRITICOS.includes(deadline?.statusKey) ? "is-critical" : ""].filter(Boolean).join(" ") || undefined}>
                 <td className="fb-c-check"><SpringCheck checked={marcada} onChange={() => onToggle(item)} ariaLabel={`Seleccionar ${item.clave_catastral}`} /></td>
-                <td className="fb-c-clave"><button type="button" className="fb-clave" onClick={() => onOpen(item)}><strong>{item.clave_catastral}</strong><span>{item.abonado || "Sin abonado"}</span><span className="fb-row-meta">{item.barrio_colonia || "Sin ubicación"}</span></button></td>
+                <td className="fb-c-clave"><button type="button" className="fb-clave" onClick={() => onOpen(item)}>
+                  <strong>{item.clave_catastral}</strong>
+                  <span className="fb-titular" title={item.nombre_catastral||item.inquilino}>{item.nombre_catastral||item.inquilino||"Sin titular"}</span>
+                  <span>{item.abonado?"Abonado "+item.abonado:"Sin abonado"}</span>
+                  {item.reclamos_abiertos>0 && <span className="fb-reclamo">Reclamos sin cerrar · {item.reclamos_abiertos}</span>}
+                  <span className="fb-row-meta">{item.barrio_colonia || "Sin ubicación"}</span>
+                </button></td>
                 <td className="fb-c-resp"><span className={item.levantamiento_datos ? "fb-person" : "fb-muted"}>{item.levantamiento_datos || "Sin asignar"}</span></td>
                 <td className="fb-c-barrio">{item.barrio_colonia || <span className="fb-muted">Sin ubicación</span>}</td>
                 <td className="fb-c-etapa"><span className="fb-etapa"><i style={{ background: ETAPA_TONOS[etapa] || ETAPA_TONOS.pending }} aria-hidden="true" />{ETAPA_FILA[etapa] || "Por visitar"}</span></td>

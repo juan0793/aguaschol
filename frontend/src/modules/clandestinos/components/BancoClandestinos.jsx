@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../../../components/Icon";
 import SpringCheck from "../../../components/micro/SpringCheck";
 import { printDocument } from "../../../utils/printDocument";
@@ -194,10 +194,30 @@ export default function BancoClandestinos({ api, model, permissions, session, no
   const allVisibleSelected = Boolean(visibleSelectable.length) && visibleSelectable.every((item) => selected.has(item.id));
   const toggleVisible = () => setSelected((current) => { const next = new Map(current); visibleSelectable.forEach((item) => (allVisibleSelected ? next.delete(item.id) : next.set(item.id, item))); return next; });
   const filtrosActuales = { q: model.filters.query, dictamen: model.filters.dictamen, estado: model.filters.estado, barrio: model.filters.barrio, asignado: model.filters.asignado };
+  const filtroId=JSON.stringify(filtrosActuales);
+  const solicitud=useRef(0);
+  useEffect(()=>{
+    setSelected(new Map());
+    setAssigning(false);
+    return ()=>{solicitud.current++;};
+  },[filtroId]);
+  useEffect(()=>{
+    setSelected(prev=>{
+      if(!prev.size)return prev;
+      const next=new Map(prev);
+      for(const item of model.items) if(next.has(item.id)){
+        if(isSelectable(item)) next.set(item.id,item);
+        else next.delete(item.id);
+      }
+      return next;
+    });
+  },[model.items,canAssign]);
   const selectAllFiltered = async () => {
+    const solicitudId=++solicitud.current;
     setWorking("select");
     try {
       const { items } = await api.bancoListado(filtrosActuales);
+      if(solicitudId!==solicitud.current)return;
       const asignables = items.filter(isSelectable);
       setSelected(new Map(asignables.map((item) => [item.id, item])));
       notify(`${asignables.length} ${asignables.length === 1 ? "candidato seleccionado" : "candidatos seleccionados"}${items.length > asignables.length ? ` (se omitieron ${items.length - asignables.length} que ya no están pendientes o aparecen en Aguas)` : ""}.`);
@@ -297,7 +317,10 @@ export default function BancoClandestinos({ api, model, permissions, session, no
       if (items.length >= limite) notify(`Se imprimieron los primeros ${limite}; filtra por barrio para el resto.`);
     } catch (error) { notify(error.message); } finally { setWorking(""); }
   };
-  const run = async (id, action) => { setBusyId(id); try { await action(); } catch (error) { notify(error.message); } finally { setBusyId(null); } };
+  const run = async (id, action) => { setBusyId(id); try {
+    await action();
+    setSelected(prev=>{const next=new Map(prev);next.delete(id);return next;});
+  } catch (error) { notify(error.message); } finally { setBusyId(null); } };
   const send = (item, clave) => run(item.id, async () => {
     const result = await api.bancoSend(item.id, clave);
     notify(result.ficha_existente ? `La clave ${result.ficha.clave_catastral} ya tenía ficha; quedó vinculada.` : `Ficha ${result.ficha.clave_catastral} creada desde el banco.`);

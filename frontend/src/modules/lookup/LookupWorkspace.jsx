@@ -2,6 +2,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Icon } from "../../components/Icon";
 import { LOOKUP_SEARCH_MODES } from "../../constants/formsAndUi";
 import LookupChatPanel from "../../components/LookupChatPanel";
+import ExpedienteClave from "../../components/ExpedienteClave";
 import { formatLookupAmount, getLookupTotalMeta } from "../../utils/formatting";
 import { getLookupServiceMeta } from "../../utils/claveAndLookup";
 
@@ -400,6 +401,7 @@ export default function LookupWorkspace({ model }) {
                 </div>
               ) : null}
 
+              {lookupResult.field==="clave" && <ExpedienteClave clave={lookupResult.normalized_query} apiFetch={apiFetch}/>}
               {lookupResult.exists ? (
                 <>
                   <div className="lookup-summary-strip">

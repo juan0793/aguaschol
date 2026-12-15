@@ -30,7 +30,7 @@ export function IngresoBreve({form,onChange,onValidatePadron}) {
     </div>
     <div className="cl-ingreso-servicios">
       {[["conexion_agua","Agua"],["conexion_alcantarillado","Alcantarillado"],["recoleccion_desechos","Aseo"]].map(([name,label])=>
-        <Field key={name} label={label}><select name={name} value={form[name] || "No"} onChange={onChange}><option value="Si">Sí</option><option>No</option></select></Field>)}
+        <Field key={name} label={label}><select name={name} value={form[name] || "Por verificar"} onChange={onChange}><option>Por verificar</option><option value="Si">Sí</option><option>No</option></select></Field>)}
     </div>
     <Field wide label="Comentario para ficha"><textarea name="comentarios" rows="2" value={form.comentarios||""} onChange={onChange}/></Field>
   </div>;
@@ -50,13 +50,13 @@ export default function FichaSections({ form, onChange, onValidatePadron, histor
     </div></details>
     <details open><summary><span><Icon name="home" />Inmueble y ubicación</span><small>Características observadas</small></summary><div className="cl-fields">
       <Field label="Barrio / colonia" wide><Text name="barrio_colonia" value={form.barrio_colonia} onChange={onChange} /></Field>
-      <Field label="Situación"><select name="situacion_inmueble" value={form.situacion_inmueble || "Habitado"} onChange={onChange}><option>Habitado</option><option>Deshabitado</option><option>En construcción</option></select></Field>
-      <Field label="Uso del suelo"><select name="uso_suelo" value={form.uso_suelo || "Residencial"} onChange={onChange}><option>Residencial</option><option>Comercial</option><option>Mixto</option><option>Industrial</option></select></Field>
+      <Field label="Situación"><select name="situacion_inmueble" value={form.situacion_inmueble || ""} onChange={onChange}><option value="">Por verificar</option><option>Habitado</option><option>Deshabitado</option><option>En construcción</option></select></Field>
+      <Field label="Uso del suelo"><select name="uso_suelo" value={form.uso_suelo || ""} onChange={onChange}><option value="">Por verificar</option><option>Residencial</option><option>Comercial</option><option>Mixto</option><option>Industrial</option></select></Field>
       <Field label="Actividad / descripción de la vivienda" wide><textarea name="actividad" value={form.actividad || ""} onChange={onChange} rows="2" maxLength={LIMITES_FICHA.actividad} placeholder="Ej. casa de dos plantas con local comercial al frente" /><Restan value={form.actividad} max={LIMITES_FICHA.actividad} /></Field>
       <Field label="Código sector"><Text name="codigo_sector" value={form.codigo_sector} onChange={onChange} /></Field>
     </div></details>
     <details open><summary><span><Icon name="water" />Servicios</span><small>Conexiones detectadas</small></summary><div className="cl-service-grid">
-      {[["conexion_agua","Agua potable","water"],["conexion_alcantarillado","Alcantarillado","sewer"],["recoleccion_desechos","Tren de aseo","waste"]].map(([name,label,icon]) => <label key={name}><Icon name={icon} /><span>{label}</span><select name={name} value={form[name] || "No"} onChange={onChange}><option>Si</option><option>No</option></select></label>)}
+      {[["conexion_agua","Agua potable","water"],["conexion_alcantarillado","Alcantarillado","sewer"],["recoleccion_desechos","Tren de aseo","waste"]].map(([name,label,icon]) => <label key={name}><Icon name={icon} /><span>{label}</span><select name={name} value={form[name] || "Por verificar"} onChange={onChange}><option>Por verificar</option><option>Si</option><option>No</option></select></label>)}
     </div></details>
     <details><summary><span><Icon name="warning" />Investigación y avisos</span><small>Solo lo necesario para el expediente</small></summary><div className="cl-fields">
       <Field label="Acción / inspección" wide><textarea name="accion_inspeccion" value={form.accion_inspeccion || ""} onChange={onChange} rows="4" /></Field>

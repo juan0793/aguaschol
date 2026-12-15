@@ -1,8 +1,15 @@
 import { Router } from "express";
+import { expedienteClave } from "../services/expedienteClave.js";
 import { avisoLote, avisosImpresos, fichasPorIds, fichasRapidas, banco, bancoAssign, bancoDiscard, bancoFromAlcaldia, bancoRefs, bancoListado, bancoTecnicos, bancoUnassign, bancoImport, bancoRestore, bancoSend, bancoVerify, compareFichas, config, configAjustes, createReport, evidence, fichaInternalNotes, fichaState, fichas, fichasRitmo, history, linkReport, reports, reportState, seguimiento } from "../controllers/clandestinosController.js";
 import { imageUpload } from "../middleware/upload.js";
 
 const router = Router();
+router.get("/expediente",async(req,res,next)=>{
+  try {
+    res.set("Cache-Control","private, no-store");
+    res.json(await expedienteClave(req.query.clave,req.authUser));
+  } catch(error){next(error);}
+});
 router.get("/config", config);
 router.put("/config/ajustes", configAjustes);
 router.get("/seguimiento", seguimiento);

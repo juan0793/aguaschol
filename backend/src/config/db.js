@@ -877,6 +877,13 @@ const ensureSchema = async () => {
       indexName: "idx_inmuebles_estado_padron",
       columns: ["estado_padron"]
     });
+    const [serviciosFicha] = await admin.query(`SHOW COLUMNS FROM inmuebles_clandestinos
+      WHERE Field IN ('conexion_agua','conexion_alcantarillado','recoleccion_desechos')`);
+    const pendientesFicha = serviciosFicha.filter(c=>!c.Type.includes("Por verificar"));
+    if (pendientesFicha.length) {
+      const cambios = pendientesFicha.map(c=>`MODIFY COLUMN ${escapeIdentifier(c.Field)} ENUM('Si','No','Por verificar') NOT NULL DEFAULT 'Por verificar'`);
+      await admin.query("ALTER TABLE inmuebles_clandestinos "+cambios.join(", "));
+    }
     // Seguimiento único de clandestinos (docs/DISENO_SEGUIMIENTO_CLANDESTINOS.md): la clave
     // canónica de cada ficha. Se calcula de clave_catastral, que no se toca; por eso se
     // puede repetir en cada arranque y solo escribe las filas que no coinciden.

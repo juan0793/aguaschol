@@ -1141,3 +1141,11 @@
 .cl-ingreso .cl-field {min-width:0;display:grid;gap:5px;font-size:13px;color:#3e5870;}
 .cl-ingreso .cl-field :is(input,select,textarea) {box-sizing:border-box;width:100%;min-width:0;min-height:40px;padding:9px;border:1px solid #cfdeeb;border-radius:7px;background:#fff;color:#122c44;}
 .cl-ingreso .cl-field :focus {outline:2px solid #1574c5;outline-offset:1px;}
+.cl-identidad {padding:16px;border-radius:10px;background:#f1f6fb;color:#16334d;overflow-wrap:anywhere;}
+.cl-identidad>strong {display:block;font-size:17px;letter-spacing:-.02em;margin-bottom:4px;}
+.cl-identidad dl {display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0 0;border-top:1px solid #d5e0ed;padding-top:12px;}
+.cl-identidad dt {font-size:12px;color:#51677c;}
+.cl-identidad dd {margin:0;font-size:14px;font-weight:600;}
+.cl-identidad p {margin:12px 0 0;font-size:13px;}
+.cl-ingreso-servicios {grid-template-columns:repeat(auto-fit,minmax(118px,1fr));}
+.cl-ingreso-servicios .cl-field select {padding-inline:5px;font-size:13px;}

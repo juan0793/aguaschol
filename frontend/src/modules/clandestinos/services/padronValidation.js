@@ -1,4 +1,4 @@
-const serviceValue = (value) => String(value || "").trim().toUpperCase() === "S" ? "Si" : "No";
+const serviceValue = value => ({S:"Si",N:"No"})[String(value||"").trim().toUpperCase()] || "Por verificar";
 
 export const buildPadronValidation = (form, alcaldiaMatch, aguasMatch) => {
   const appearsInAguas = Boolean(aguasMatch || alcaldiaMatch?.exists_in_aguas);

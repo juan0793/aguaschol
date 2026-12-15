@@ -38,6 +38,7 @@ const intentLabel = {
   general: "consulta general"
 };
 
+import ExpedienteClave from "./ExpedienteClave";
 function LookupChatPanel({ apiFetch, padronMeta }) {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
@@ -152,6 +153,7 @@ function LookupChatPanel({ apiFetch, padronMeta }) {
                 title: response.title,
                 text: response.text,
                 cards: response.cards,
+                claveConsultada:queryMeta.mode==="clave"?queryMeta.query:"",
                 actions: response.actions
               }
             : message
@@ -162,7 +164,7 @@ function LookupChatPanel({ apiFetch, padronMeta }) {
       setMessages((current) =>
         current.map((message) =>
           message.id === loadingId
-            ? { ...message, tone: response.tone, title: response.title, text: response.text }
+            ? { ...message, tone: response.tone, title: response.title, text: response.text,claveConsultada:queryMeta.mode==="clave"?queryMeta.query:"" }
             : message
         )
       );
@@ -328,6 +330,7 @@ function LookupChatPanel({ apiFetch, padronMeta }) {
                     </div>
                   ) : null}
                   <p>{message.text}</p>
+                  {message.claveConsultada && <ExpedienteClave clave={message.claveConsultada} apiFetch={apiFetch}/>}
                   {message.tone === "loading" ? <span className="lookup-chat-loading">Consultando<span>...</span></span> : null}
                   {message.cards?.length ? (
                     <div className="lookup-chat-result-list">
@@ -353,6 +356,8 @@ function LookupChatPanel({ apiFetch, padronMeta }) {
                               </div>
                             ))}
                           </div>
+                          {card.fields.filter(f=>f.label==="Clave catastral" && f.value!==message.claveConsultada).map(f=>
+                            <ExpedienteClave key={f.value} clave={f.value} apiFetch={apiFetch} automatico={!message.claveConsultada && message.cards.length===1}/>)}
                           {message.actions?.length ? (
                             <div className="lookup-chat-actions">
                               {message.actions.map((action) => (

@@ -215,6 +215,26 @@ test("MySQL real: permisos, cierre concurrente, correcciones, recordatorios y re
     assert.equal(avanceMes.entregados + avanceMes.en_curso + avanceMes.pendientes, avanceMes.total);
     assert.ok(avanceMes.barrios.every((fila) => ["entregado", "en_curso", "pendiente"].includes(fila.estado) && fila.responsable_nombre));
     await assert.rejects(service.getAvanceMes(otro), { status: 403 });
+    const {expedienteClave,agregarReclamos}=await import("./expedienteClave.js");
+    const clave="91-22-03-04";
+    const [alta]=await pool.query("INSERT INTO inmuebles_clandestinos(clave_catastral,clave_norm,accion_inspeccion,comentarios) VALUES (?,?,'','')",[clave,clave]);
+    const [[ficha]]=await pool.query("SELECT * FROM inmuebles_clandestinos WHERE id=?",[alta.insertId]);
+    assert.equal(ficha.conexion_agua,"Por verificar");
+    await pool.query("INSERT INTO historial_estados(entidad_tipo,entidad_id,estado_nuevo) VALUES ('ficha',?,'visit')",[ficha.id]);
+    await pool.query("INSERT INTO banco_clandestinos(origen_ref,clave_catastral,asignado_a) VALUES ('qa-expediente',?,?)",[clave,tecnico.id]);
+    await pool.query(`INSERT INTO entrega_reclamos(clave_catastral,motivo,estado) VALUES
+      ('91-22-003-4','OTRO','SIN_RESPUESTA'),('91-22-03-04','OTRO','CERRADO'),('91-22-03','OTRO','RESPONDIDO')`);
+    await agregarReclamos([ficha],admin);
+    assert.equal(ficha.reclamos_abiertos,1);
+    const expediente=await expedienteClave("91-22-3-4",admin);
+    assert.equal(expediente.reclamos,2);
+    assert.equal(expediente.fichas[0].id,ficha.id);
+    assert.ok(expediente.eventos.some(e=>e.detalle==="En visita"));
+    const campo=await expedienteClave(clave,tecnico);
+    assert.equal(campo.reclamos,1);
+    assert.equal(campo.banco.length,1);
+    assert.equal((await expedienteClave(clave,gestor)).banco.length,0);
+    await assert.rejects(expedienteClave(clave,otro),{status:403});
     console.log(`QA MySQL verificado: ${database}`);
   } finally {
     if (pool) await pool.end();

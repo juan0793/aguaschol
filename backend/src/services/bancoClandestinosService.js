@@ -302,7 +302,8 @@ const bancoFilter = ({ query, dictamen, estado, barrio, asignado }, skip = []) =
   if (asignado === "none") { parts.push("banco_clandestinos.asignado_a IS NULL"); checks.push((item) => item.asignado_a == null); }
   else if (Number(asignado) > 0) { parts.push("banco_clandestinos.asignado_a = ?"); params.push(Number(asignado)); checks.push((item) => Number(item.asignado_a) === Number(asignado)); }
   if (query) {
-    const columns = ["clave_catastral", "abonado_campo", "barrio_colonia", "alcaldia_propietario", "comentario_campo"];
+    const columns = ["clave_catastral", "abonado_campo", "barrio_colonia", "alcaldia_propietario", "comentario_campo","aguas_abonado","aguas_inquilino"];
+    if (/^[\d .\/-]+$/.test(query)) query=claveCanonica(query)||query;
     parts.push(`(${columns.map((column) => `banco_clandestinos.${column} LIKE ?`).join(" OR ")})`);
     params.push(...columns.map(() => likeValue(query)));
     const term = query.toLowerCase();

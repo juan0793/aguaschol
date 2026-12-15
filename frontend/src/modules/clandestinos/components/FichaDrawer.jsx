@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../../../components/Icon";
+import ExpedienteClave from "../../../components/ExpedienteClave";
 import { emptyForm } from "../../../constants/formsAndUi";
 import FichaSections, {IngresoBreve} from "./FichaSections";
 import AvisoEditor from "./AvisoEditor";
@@ -22,6 +23,7 @@ export default function FichaDrawer({ record, userId, api, apiFetch, config, onC
   const [saving, setSaving] = useState(false);
   const nueva=!record?.id && !readOnly && config.permissions.can_manage_ficha_state;
   const [breve,modoBreve]=useState(!record?.id);
+  const [resumen,verResumen]=useState(Boolean(record?.id));
   const [numero,reiniciar]=useState(0);
   const [reason, setReason] = useState("");
   const [avisoOpen, setAvisoOpen] = useState(false);
@@ -112,10 +114,26 @@ export default function FichaDrawer({ record, userId, api, apiFetch, config, onC
         <button type="button" disabled={saving} aria-pressed={breve} onClick={()=>modoBreve(true)}>Ingreso breve</button>
         <button type="button" disabled={saving} aria-pressed={!breve} onClick={()=>modoBreve(false)}>Ficha completa</button>
       </div>}
-      <div key={String(breve)+numero} className="cl-drawer-scroll"><fieldset className="cl-drawer-fieldset" disabled={!config.permissions.can_manage_ficha_state || saving}>
+      {form.id && <div className="cl-modos" role="group" aria-label="Vista del inmueble">
+        <button type="button" aria-pressed={resumen} onClick={()=>verResumen(true)}>Expediente</button>
+        <button type="button" aria-pressed={!resumen} onClick={()=>verResumen(false)}>Ficha completa</button>
+      </div>}
+      <div key={String(breve)+numero+resumen} className="cl-drawer-scroll">
+      {form.id && resumen ? <>
+        <div className="cl-identidad">
+          <strong>{form.nombre_catastral || form.inquilino || "Sin titular registrado"}</strong>
+          <span>{form.barrio_colonia || "Sin barrio"} · {form.abonado?"Abonado "+form.abonado:"Sin abonado"}</span>
+          <dl>{[["Técnico",form.levantamiento_datos||"Sin asignar"],["Agua",form.conexion_agua],["Alcantarillado",form.conexion_alcantarillado],["Aseo",form.recoleccion_desechos]].map(([k,v])=>
+            <div key={k}><dt>{k}</dt><dd>{v||"Por verificar"}</dd></div>)}</dl>
+          {form.comentarios && <p>{form.comentarios}</p>}
+        </div>
+        <ExpedienteClave clave={record.clave_catastral} apiFetch={apiFetch} expandido/>
+      </>:<fieldset className="cl-drawer-fieldset" disabled={!config.permissions.can_manage_ficha_state || saving}>
         {nueva && breve?<IngresoBreve form={form} onChange={change} onValidatePadron={validatePadron}/>:<FichaSections form={form} apiFetch={apiFetch} onChange={change} onValidatePadron={validatePadron} history={history} canEditInternal={config.permissions.can_manage_ficha_state} />}
-      </fieldset></div>
-      <footer><div>{form.id && config.permissions.can_manage_ficha_state && transitions.includes("discarded") ? <details className="cl-discard"><summary>Descartar ficha</summary><label className="cl-reason"><span>Motivo obligatorio</span><input value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Explica por qué se descarta" /></label><button type="button" className="cl-danger" disabled={saving || !reason.trim() || !config.permissions.can_confirm_or_regularize} onClick={() => setState("discarded")}>Confirmar descarte</button></details> : null}</div><div className="cl-drawer-main-actions">{nueva && breve ? <button type="submit" value="otra" disabled={saving} className="cl-secondary">Guardar y crear otra</button> : <><button type="button" className="cl-secondary" disabled={readOnly} onClick={() => onPrintFicha(form)}><Icon name="print" />Ficha técnica</button><button type="button" className="cl-secondary" disabled={readOnly} onClick={() => setAvisoOpen(true)}><Icon name="records" />Editar aviso</button></>}{config.permissions.can_manage_ficha_state ? <button type="submit" className="cl-primary" disabled={saving}><Icon name="success" />{saving ? "Guardando…" : "Guardar ficha"}</button> : null}</div></footer>
+      </fieldset>}
+      {nueva && <ExpedienteClave clave={form.clave_catastral} apiFetch={apiFetch}/>}
+      </div>
+      <footer><div>{form.id && config.permissions.can_manage_ficha_state && transitions.includes("discarded") ? <details className="cl-discard"><summary>Descartar ficha</summary><label className="cl-reason"><span>Motivo obligatorio</span><input value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Explica por qué se descarta" /></label><button type="button" className="cl-danger" disabled={saving || !reason.trim() || !config.permissions.can_confirm_or_regularize} onClick={() => setState("discarded")}>Confirmar descarte</button></details> : null}</div><div className="cl-drawer-main-actions">{nueva && breve ? <button type="submit" value="otra" disabled={saving} className="cl-secondary">Guardar y crear otra</button> : <><button type="button" className="cl-secondary" disabled={readOnly} onClick={() => onPrintFicha(form)}><Icon name="print" />Ficha técnica</button><button type="button" className="cl-secondary" disabled={readOnly} onClick={() => setAvisoOpen(true)}><Icon name="records" />Editar aviso</button></>}{form.id && resumen && config.permissions.can_manage_ficha_state ? <button type="button" className="cl-primary" onClick={()=>verResumen(false)}>Editar ficha</button> : config.permissions.can_manage_ficha_state ? <button type="submit" className="cl-primary" disabled={saving}><Icon name="success" />{saving ? "Guardando…" : "Guardar ficha"}</button> : null}</div></footer>
     </form>
   </aside></div>{avisoOpen ? <AvisoEditor record={form} api={api} onClose={() => setAvisoOpen(false)} onPreview={(draft) => { setForm(draft); setAvisoOpen(false); onPrintAviso(draft); }} /> : null}</>, document.body);
 }

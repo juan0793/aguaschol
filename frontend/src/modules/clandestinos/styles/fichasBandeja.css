@@ -376,3 +376,7 @@
 }
 /* La bandeja es su propio contenedor; su margen bajo la barra flotante va por el ancho de la ventana. */
 @media (max-width: 760px) { .fb.is-selecting { padding-bottom: 240px; } }
+.fb-table .fb-clave .fb-titular {color:#304b63;font-size:12px;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;}
+.fb-table .fb-clave .fb-reclamo {color:#914913;background:#fff0dc;font-weight:600;padding:2px 5px;border-radius:4px;display:inline-block;font-size:11px;}
+.fb-table tbody tr:has(.fb-reclamo) td:first-child {box-shadow:inset 3px 0 #d98426;}
+.fb-table .fb-c-clave .fb-clave {display:grid;gap:3px;text-align:left;}

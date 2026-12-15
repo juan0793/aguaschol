@@ -29,7 +29,7 @@ export const createClandestinosApi = (apiFetch) => ({
   createReport: (payload) => apiFetch("/clandestinos/reportes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }).then(json),
   reportState: (id, state, reason = "") => apiFetch(`/clandestinos/reportes/${id}/state`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ state, reason }) }).then(json),
   linkReport: (id, inmueble_id) => apiFetch(`/clandestinos/reportes/${id}/link`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ inmueble_id }) }).then(json),
-  banco: (params = {}) => apiFetch(`/clandestinos/banco?${new URLSearchParams(params)}`).then(json),
+  banco: (params = {},signal) => apiFetch(`/clandestinos/banco?${new URLSearchParams(params)}`,{signal}).then(json),
   bancoImport: (csv, lote) => apiFetch("/clandestinos/banco/importar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ csv, lote, origen: "qfield" }) }).then(json),
   bancoVerify: () => apiFetch("/clandestinos/banco/verificar", { method: "POST" }).then(json),
   bancoSend: (id, clave_catastral = "") => apiFetch(`/clandestinos/banco/${id}/enviar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clave_catastral }) }).then(json),

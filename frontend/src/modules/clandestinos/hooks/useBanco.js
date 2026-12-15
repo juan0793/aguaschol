@@ -27,29 +27,38 @@ export const useBanco = (api, active = true, { defaultAsignado = "", fijo = fals
   const [error, setError] = useState("");
   const hasData = useRef(false);
   const requestSequence = useRef(0);
+  const controller=useRef(null);
+  const vigente=useRef(null);
   const load = useCallback(async ({ silent = false } = {}) => {
-    if (!active) return;
+    if (!active || vigente.current!==load) return;
+    controller.current?.abort();
+    controller.current=new AbortController();
     const requestId = ++requestSequence.current;
     if (!silent) hasData.current ? setRefreshing(true) : setLoading(true);
     setError("");
     try {
-      const next = await api.banco({ q: query, dictamen, estado, barrio, asignado, page, limit: 50 });
+      const next = await api.banco({ q: query.trim(), dictamen, estado, barrio, asignado, page, limit: 50 },controller.current.signal);
       if (requestId !== requestSequence.current) return;
       hasData.current = true;
       setData(next);
+      if(next.page && next.page!==page) setPage(next.page);
     } catch (reason) {
       if (requestId === requestSequence.current) setError(reason.message);
     } finally {
-      if (!silent && requestId === requestSequence.current) { setLoading(false); setRefreshing(false); }
+      if (requestId === requestSequence.current) { setLoading(false); setRefreshing(false); }
     }
   }, [active, api, asignado, barrio, dictamen, estado, page, query]);
-  useEffect(() => { const timer = setTimeout(load, 180); return () => clearTimeout(timer); }, [load]);
-  useEffect(() => { sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ query, dictamen, estado, barrio, asignado, page })); }, [asignado, barrio, dictamen, estado, page, query]);
+  useEffect(() => {
+    vigente.current=load;
+    const timer=setTimeout(load,180);
+    return ()=>{vigente.current=null;requestSequence.current++;controller.current?.abort();clearTimeout(timer);};
+  }, [load]);
+  useEffect(() => { try {sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ query, dictamen, estado, barrio, asignado, page }));} catch { /* sesión sin almacenamiento */ } }, [asignado, barrio, dictamen, estado, page, query]);
   useEffect(() => {
     const abrir = (event) => { setAsignado("mine"); setEstado("pendiente"); setDictamen(""); setBarrio(event.detail?.barrio || ""); setQuery(""); setPage(1); };
     addEventListener(BANCO_MIS_ASIGNACIONES, abrir);
     return () => removeEventListener(BANCO_MIS_ASIGNACIONES, abrir);
-  }, []);
+  }, [setAsignado]);
   const reset = (setter) => (value) => { setter(value); setPage(1); };
   const filters = { query, dictamen, estado, barrio, asignado, page, setQuery: reset(setQuery), setDictamen: reset(setDictamen), setEstado: reset(setEstado), setBarrio: reset(setBarrio), setAsignado: reset(setAsignado), setPage, clear: () => { setQuery(""); setDictamen(""); setEstado("pendiente"); setBarrio(""); setAsignado(defaultAsignado); setPage(1); } };
   return { ...data, loading, refreshing, error, filters, reload: (options) => load(options) };
