@@ -19,7 +19,7 @@ import LatticeLoader from "../../../components/micro/LatticeLoader";
 import { congelarAltura, soltarAltura } from "../alturaSuave";
 import "../styles/clandestinos.css";
 
-const tabs = [["resumen","Resumen","dashboard"],["fichas","Fichas","records"],["banco","Banco","inbox"],["reportes","Reportes técnicos","activity"],["impresiones","Impresiones","print"],["configuracion","Configuración","more"]];
+const tabs = [["resumen","Resumen","dashboard"],["fichas","Fichas","records"],["regularizaciones","Regularización","activity"],["banco","Banco","inbox"],["reportes","Reportes técnicos","activity"],["impresiones","Impresiones","print"],["configuracion","Configuración","more"]];
 const tabFromHash = () => location.hash.match(/^#clandestinos\/(\w+)/)?.[1] || "fichas";
 // Secciones que trabajan fuera del flujo normal de fichas: al entrar se marca
 // el borde de toda la app con su color para que no se confundan.
@@ -27,23 +27,22 @@ const MODOS = { banco: "Banco de campo · revisión de candidatos", impresiones:
 const plural = (value, singular, pluralText) => `${Number(value || 0).toLocaleString("es-HN")} ${Number(value) === 1 ? singular : pluralText}`;
 
 export default function ClandestinosPage({ apiFetch, session, showAlert, navigate, focusRequest, onFocusConsumed, onPrintFicha, onPrintAviso, onPrintLote, command, onStatusChange,regularizaciones }) {
-  const [solicitudRevision,abrirRevision]=useState(0);
   const readOnly = session?.user?.role === "gerente" || Boolean(session?.user?.preview);
-  const api = useMemo(() => createClandestinosApi(apiFetch), [apiFetch]); const [tab, setTab] = useState(() => readOnly ? "fichas" : tabFromHash()); const [config, setConfig] = useState(null); const [drawer, setDrawer] = useState(undefined); const [selected, setSelected] = useState(new Map()); const [loteOpen, setLoteOpen] = useState(false); const [comparison, setComparison] = useState(null); const [bulkLoading, setBulkLoading] = useState(false); const [rapidaOpen, setRapidaOpen] = useState(false); const [loteRecords, setLoteRecords] = useState(null);
+  const api = useMemo(() => createClandestinosApi(apiFetch), [apiFetch]); const [tab, setTab] = useState(() => readOnly || (!regularizaciones && tabFromHash()==="regularizaciones") ? "fichas" : tabFromHash()); const [config, setConfig] = useState(null); const [drawer, setDrawer] = useState(undefined); const [selected, setSelected] = useState(new Map()); const [loteOpen, setLoteOpen] = useState(false); const [comparison, setComparison] = useState(null); const [bulkLoading, setBulkLoading] = useState(false); const [rapidaOpen, setRapidaOpen] = useState(false); const [loteRecords, setLoteRecords] = useState(null);
   const fichas = useFichas(api, true);
   // Cada técnico (operador o validadora) solo ve lo que le asignaron; el servidor también lo exige.
   const soloLoMio = ["operator", "validadora_campo"].includes(session?.user?.role);
   const banco = useBanco(api, tab === "banco", { defaultAsignado: soloLoMio ? "mine" : "", fijo: soloLoMio });
   const reportes = useReportes(api, tab === "reportes");
   useEffect(() => { api.config().then(setConfig).catch((error) => showAlert(error.message)); }, [api]);
-  useEffect(() => { const change = () => setTab(readOnly && ["impresiones", "configuracion"].includes(tabFromHash()) ? "fichas" : tabFromHash()); addEventListener("hashchange", change); return () => removeEventListener("hashchange", change); }, []);
+  useEffect(() => { const change = () => setTab((!regularizaciones && tabFromHash()==="regularizaciones") || readOnly && ["impresiones", "configuracion"].includes(tabFromHash()) ? "fichas" : tabFromHash()); addEventListener("hashchange", change); return () => removeEventListener("hashchange", change); }, []);
   useEffect(() => {
     if (!focusRequest || !config) return;
     history.replaceState(null, "", "#clandestinos/fichas");
     setTab("fichas");
     if(focusRequest.action==="regularizaciones"){
       setDrawer(undefined);
-      abrirRevision(focusRequest.requestId);
+      if (regularizaciones) go("regularizaciones");
       onFocusConsumed?.();
       return;
     }
@@ -179,6 +178,7 @@ export default function ClandestinosPage({ apiFetch, session, showAlert, navigat
   // El encabezado dice en qué sección se está y qué contiene, no un rótulo fijo.
   const reportesPorAtender = ["new", "review", "info_requested"].reduce((sum, key) => sum + Number(reportes.counts[key] || 0), 0);
   const secciones = {
+    regularizaciones: {icon:"activity", title:"Regularización", detail:"Cruce de fichas abiertas con el padrón"},
     resumen: { icon: "dashboard", title: "Resumen de clandestinos", detail: "Cómo va el proceso: fichas, banco de campo, técnicos y reportes" },
     fichas: { icon: "records", title: "Fichas clandestinas", detail: `${plural(totalExpedientes, "expediente", "expedientes")} en seguimiento${conteosEstables.confirmed ? ` · ${conteosEstables.confirmed} con aviso pendiente` : ""}` },
     banco: { icon: "inbox", title: "Banco de clandestinos", detail: banco.estados?.pendiente != null ? `${plural(banco.estados.pendiente, "punto de campo", "puntos de campo")} por revisar · ${banco.estados.enviado || 0} enviados a ficha` : "Puntos de campo verificados contra Aguas y Alcaldía" },
@@ -191,9 +191,9 @@ export default function ClandestinosPage({ apiFetch, session, showAlert, navigat
 
   return <main ref={moduloRef} className={`cl-module is-flat-head ${["resumen", "fichas"].includes(tab) ? "is-flat" : ""} ${modo ? `is-mode is-mode-${tab}` : ""}`.trim()}>
     {modo ? createPortal(<div className={`cl-mode-frame is-${tab}`} aria-hidden="true"><span><Icon name={seccion.icon} />{modo}</span></div>, document.body) : null}
-    <header className="cl-module-header"><div className="cl-module-heading"><span className="cl-module-emblem" key={tab} aria-hidden="true"><Icon name={seccion.icon} /></span><div><h1>{seccion.title}{modo ? <em className="cl-mode-chip">Módulo especial</em> : null}</h1><p aria-live="polite">{seccion.detail}</p></div></div><nav aria-label="Secciones de Clandestinos">{tabs.filter(([key]) => (!readOnly || key !== "impresiones") && (key !== "configuracion" || config.permissions.can_manage_configuration)).map(([key,label,icon]) => <button type="button" key={key} className={`${tab === key ? "is-active" : ""} ${MODOS[key] ? `is-special is-${key}` : ""}`.trim()} onClick={() => go(key)}><Icon name={icon} />{label}</button>)}</nav><div className="cl-role"><Icon name="users" /><span>{session?.user?.full_name || session?.user?.username}<small>{session?.user?.role}</small></span></div></header>
+    <header className="cl-module-header"><div className="cl-module-heading"><span className="cl-module-emblem" key={tab} aria-hidden="true"><Icon name={seccion.icon} /></span><div><h1>{seccion.title}{modo ? <em className="cl-mode-chip">Módulo especial</em> : null}</h1><p aria-live="polite">{seccion.detail}</p></div></div><nav aria-label="Secciones de Clandestinos">{tabs.filter(([key]) => (key !== "regularizaciones" || regularizaciones) && (!readOnly || key !== "impresiones") && (key !== "configuracion" || config.permissions.can_manage_configuration)).map(([key,label,icon]) => <button type="button" key={key} className={`${tab === key ? "is-active" : ""} ${MODOS[key] ? `is-special is-${key}` : ""}`.trim()} onClick={() => go(key)}><Icon name={icon} />{label}</button>)}</nav></header>
     <div className="cl-view" key={tab}>
-    {tab==="fichas" && regularizaciones && <RevisionPadron modelo={regularizaciones} solicitud={solicitudRevision} api={api} abrir={setDrawer} notify={showAlert}/>}
+    {tab==="regularizaciones" && regularizaciones && <RevisionPadron modelo={regularizaciones} api={api} abrir={setDrawer} notify={showAlert}/>}
     {tab === "fichas" ? <FichasInbox readOnly={readOnly} model={{...fichas,apiFetch}} selectedIds={new Set(selected.keys())} onToggle={toggle} onToggleVisible={toggleVisible} onSelectAll={selectAll} onClearSelection={() => setSelected(new Map())} onCompare={compareSelected} onPrintSummary={() => { sessionStorage.setItem("aguas.clandestinos.printTemplate", "batch_list"); go("impresiones"); }} onOpenLote={config.permissions.can_manage_ficha_state && onPrintLote ? () => setLoteOpen(true) : null} comparison={comparison} bulkLoading={bulkLoading} onOpen={setDrawer} onNew={() => setDrawer(null)} onRapida={session?.user?.role === "admin" && !session?.user?.preview ? () => setRapidaOpen(true) : null} canCreate={config.permissions.can_manage_ficha_state} /> : null}
     {tab === "banco" ? <BancoClandestinos api={api} model={banco} permissions={config.permissions} session={session} notify={showAlert} onOpenFicha={openBancoFicha} onFichaCreated={(ficha) => { regularizaciones?.actualizar(); fichas.reload(); setDrawer(ficha); }} /> : null}
     {tab === "resumen" ? <ResumenClandestinos api={api} onOpenFichas={abrirFichas} onOpenBanco={abrirBanco} onOpenReportes={abrirReportes} onOpenFicha={setDrawer} /> : null}

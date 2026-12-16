@@ -39,13 +39,18 @@ export function revisarFichas(fichas,cortes) {
   for(const f of fichas) {
     const clave=claveCanonica(f.clave_catastral);
     const caso={id:f.id,clave:clave||f.clave_catastral,barrio:f.barrio_colonia,estado:f.estado_operativo,
-      desde:f.created_at,senales:[],serie:[]};
+      tecnico:f.levantamiento_datos,desde:f.created_at,senales:[],serie:[]};
     const agregar=(tipo,texto,fecha=null)=>caso.senales.push({tipo,texto,fecha});
     if(!clave || duplicadas.has(clave)) {
       agregar("revisar",clave?"Varias fichas con la misma clave":"Clave incompleta");
     } else {
       const valores=cortes.map(c=>c.indice ? c.indice.get(clave) : null);
       const actual=valores[0];
+      caso.presencia=valores.map(v=>v!=null && v>=0);
+      caso.servicios=servicios.slice(0,3).map(([,campo],i)=>({
+        ficha:f[campo] || null,
+        padron:actual==null || actual<0 ? null : actual&(1<<i) ? "Si" : actual&(32<<i) ? "No" : null
+      }));
       const posterior=i=>cortes[i]?.fecha && new Date(cortes[i].fecha)>=new Date(f.created_at);
       caso.serie=valores.map(v=>v===null?"Sin corte":v===undefined?"Sin registro":v===-1?"Duplicada":
         servicios.filter((_,i)=>v&(1<<i)).map(s=>s[2]).join(", ") || "Registrada sin servicios confirmados");

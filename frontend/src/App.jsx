@@ -509,6 +509,7 @@ function App() {
     usuario: session?.user?.id, fecha: padronServiceReport?.source?.updated_at, setWorkspaceView });
   const regularizaciones=useRegularizaciones(apiFetch,isAdmin && isAuthenticated && !session?.user?.preview ? session.user.id : null,
     padronServiceReport?.source?.updated_at,workspaceView==="records");
+  const [consultaTab, setConsultaTab] = useState("todos");
   const vistasConsultas = useMemo(() => ({}), [session?.token, session?.user?.role, session?.user?.preview, isAuthenticated]);
   const informeServicios = useMemo(() => ({}), [session?.token, isAdmin, isAuthenticated]);
   useEffect(() => () => { informeServicios.pendiente = null; }, [informeServicios]);
@@ -813,15 +814,20 @@ function App() {
         }}
       />
       <AppSidebar
-        sections={sidebarNavigationSections}
-        activeKey={workspaceView}
+        sections={cobranza ? sidebarNavigationSections.map(s => s.key === "gestion" ? {...s, items:[{key:"cobranza",label:"Cobranza",icon:"records"}, ...s.items]} : s) : sidebarNavigationSections}
+        activeKey={workspaceView === "requests" && cobranza && consultaTab === "cobranza" ? "cobranza" : workspaceView}
         collapsed={sidebarCollapsed}
         mobileOpen={showMobileModuleMenu}
         logo={logoAguasCholuteca}
         userName={session?.user?.full_name || session?.user?.username || "Usuario"}
         userRole={roleLabel(session?.user?.role)}
         onToggleCollapsed={() => setSidebarCollapsed((current) => !current)}
-        onNavigate={setWorkspaceView}
+        onNavigate={key => {
+          if (key === "cobranza") return cobranza?.abrir("revisar");
+          if (key === "requests" && cobranza) return cobranza.consultar();
+          if (key === "teamActivity") window.location.hash = "mapa";
+          setWorkspaceView(key);
+        }}
         onPrefetch={prefetchModule}
         homeKey={session.user.preview && isTransport ? "transport" : getDefaultWorkspaceView(session?.user?.role)}
         profileKey={isManager ? "dashboard" : session.user.preview ? (isTransport ? "transport" : "inspecciones") : "profile"}
@@ -836,6 +842,7 @@ function App() {
       ) : workspaceView === "dashboard" ? (
         <Suspense fallback={<ModuleSkeleton title="el tablero" />}>
           <DashboardWorkspace model={{
+            operaciones: isAdmin && <MapaOperaciones compacto apiFetch={apiFetch} onGo={setWorkspaceView} />,
             cacheCortes,
             userName: session?.user?.full_name || session?.user?.username || "admin",
             connectionStatus: dashboardConnectionStatus,
@@ -1102,7 +1109,7 @@ function App() {
         <Suspense fallback={<ModuleSkeleton title="administración" />}>
           <AdminWorkspace
             model={{
-              vistasConsultas, cobranza,
+              vistasConsultas, cobranza: cobranza && {...cobranza,onTab:setConsultaTab},
               ...mapDiaryData,
               ...apiSession,
               ...auditView,

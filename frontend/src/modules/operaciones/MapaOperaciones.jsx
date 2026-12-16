@@ -26,7 +26,7 @@ const json = async (response) => {
   return body;
 };
 
-export default function MapaOperaciones({ apiFetch, onGo, onDownloadMemoria }) {
+export default function MapaOperaciones({ apiFetch, onGo, onDownloadMemoria, compacto = false }) {
   const api = useMemo(() => createClandestinosApi(apiFetch), [apiFetch]);
   const [fuentes, setFuentes] = useState(null);
   const [fallas, setFallas] = useState([]);
@@ -98,7 +98,7 @@ export default function MapaOperaciones({ apiFetch, onGo, onDownloadMemoria }) {
   };
 
   return <section className="op" aria-label="Mapa de operaciones" aria-busy={loading}>
-    <header className="op-head">
+    {!compacto && <header className="op-head">
       <div>
         <h1>Mapa de operaciones</h1>
         <p>Dónde está el trabajo hoy y dónde se traba. Toca un paso para abrirlo.</p>
@@ -108,11 +108,11 @@ export default function MapaOperaciones({ apiFetch, onGo, onDownloadMemoria }) {
         <button type="button" className="op-btn" onClick={() => cargar()} disabled={loading}><Icon name="refresh" />{loading ? "Actualizando…" : "Actualizar"}</button>
         {onDownloadMemoria ? <button type="button" className="op-btn is-quiet" onClick={onDownloadMemoria} title="Informe de todo lo trabajado desde el primer registro, para presentar"><Icon name="download" />Memoria en PDF</button> : null}
       </div>
-    </header>
+    </header>}
 
     {!fuentes ? <div className="op-skeleton" role="status" aria-label="Cargando el mapa"><span /><span /><span /></div> : <>
       <section className="op-cuellos" aria-labelledby="op-cuellos-title">
-        <h2 id="op-cuellos-title">Dónde se traba hoy</h2>
+        <h2 id="op-cuellos-title">Pendientes de operación</h2>
         {mapa.cuellos.length ? <ol>
           {mapa.cuellos.map((cuello) => <li key={cuello.key} className={cuello.grado >= 3 ? "is-critico" : "is-atencion"}>
             <i aria-hidden="true" />
@@ -122,7 +122,7 @@ export default function MapaOperaciones({ apiFetch, onGo, onDownloadMemoria }) {
         </ol> : <p className="op-ok"><Icon name="checkCircle" />Nada trabado: ningún paso tiene atrasos.</p>}
       </section>
 
-      <section className="op-mapa" aria-labelledby="op-mapa-title">
+      {!compacto && <section className="op-mapa" aria-labelledby="op-mapa-title">
         <h2 id="op-mapa-title">Cómo avanza cada proceso</h2>
         {mapa.carriles.map((carril) => <div className="op-carril" key={carril.key}>
           <header><h3>{carril.label}</h3><p>{carril.detalle}</p></header>
@@ -144,8 +144,8 @@ export default function MapaOperaciones({ apiFetch, onGo, onDownloadMemoria }) {
             })}
           </ol>
         </div>)}
-        {fallas.length ? <p className="op-falla" role="alert"><Icon name="warning" />No se pudo leer {fallas.join(", ")}. <button type="button" onClick={() => cargar()}>Reintentar</button></p> : null}
-      </section>
+      </section>}
+      {fallas.length ? <p className="op-falla" role="alert"><Icon name="warning" />No se pudo leer {fallas.join(", ")}. <button type="button" onClick={() => cargar()}>Reintentar</button></p> : null}
     </>}
   </section>;
 }

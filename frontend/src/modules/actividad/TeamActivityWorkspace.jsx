@@ -61,7 +61,7 @@ export default function TeamActivityWorkspace({ apiFetch, session, onOpen }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [recientes, setRecientes] = useState(() => new Set());
-  const [vista, setVistaState] = useState(leerVista);
+  const [vista, setVistaState] = useState(() => location.hash === "#mapa" ? "mapa" : location.hash === "#registro" ? "registro" : leerVista());
   const setVista = (valor) => { setVistaState(valor); try { localStorage.setItem(VISTA_KEY, valor); } catch { /* sin almacenamiento */ } };
 
   const filtros = useMemo(() => {

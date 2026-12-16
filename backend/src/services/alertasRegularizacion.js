@@ -21,7 +21,7 @@ export async function alertasRegularizacion(user,resumen=false){
   if(user?.role!=="admin" || user.preview) throw Object.assign(new Error("Solo Administración."),{status:403});
   const registros=getMasterRecords();
   const fichas=env.useMemoryDb?(await listInmuebles()).filter(f=>!["regularized","discarded"].includes(f.estado_operativo)):
-    (await getPool().query(`SELECT id,clave_catastral,barrio_colonia,estado_operativo,created_at,
+    (await getPool().query(`SELECT id,levantamiento_datos,clave_catastral,barrio_colonia,estado_operativo,created_at,
       conexion_agua,conexion_alcantarillado,recoleccion_desechos FROM inmuebles_clandestinos
       WHERE archived_at IS NULL AND estado_operativo NOT IN ('regularized','discarded') ORDER BY id`))[0];
   const {cortes,incompleto}=fichas.length?await historial(registros):{cortes:[],incompleto:false};

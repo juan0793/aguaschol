@@ -132,6 +132,8 @@ export default function AppHeader({ model }) {
             <Icon name="arrowLeft" /><span>{vuelveAlInicio ? "Inicio" : "Volver"}</span>
           </button>
         )}
+        {isAdmin && workspaceView === "padron" && <button className="button-secondary" onClick={()=>setWorkspaceView("importacion")}>Importar</button>}
+        {isAdmin && workspaceView === "logs" && <button className="button-secondary" onClick={()=>{window.location.hash="registro";setWorkspaceView("teamActivity");}}>Actividad del equipo</button>}
         {/* Barra global, igual en todas las pantallas: el buscador (clave,
             abonado o nombre) ocupa el lugar del título. El título de cada pantalla
             va en su propia página; el logo ya está en el menú lateral. Gerencia

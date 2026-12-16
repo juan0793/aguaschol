@@ -27,3 +27,9 @@ test("solo administración sin vista previa puede consultar las alertas",async()
   for(const user of [{role:"operator"},{role:"admin",preview:true}])
     await assert.rejects(alertasRegularizacion(user),{status:403});
 });
+
+test("el cruce conserva servicios desconocidos y presencia por corte",()=>{
+  const [c]=revisarFichas([ficha],[corte(4,{...casa,alcantarillado:"N"}),corte(3,otra)]);
+  assert.deepEqual(c.presencia,[true,false]);
+  assert.deepEqual(c.servicios.map(s=>s.padron),["Si","No",null]);
+});

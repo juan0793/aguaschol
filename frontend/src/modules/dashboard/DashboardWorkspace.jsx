@@ -699,6 +699,7 @@ export default function DashboardWorkspace({ model }) {
       {!embebido && <CarteraCortes model={model} separador={separador} activas={fichasActivas} plazos={plazos}
         columnas={{ "--dw-columns": `minmax(0, ${split}fr) ${HANDLE_PX}px minmax(0, ${100 - split}fr)` }}
         oculto={moraOculta} alternar={alternarMora} />}
+      {model.operaciones}
       <details className="ct-extra" open={embebido || undefined}>
         <summary>Alertas y detalle del padrón actual · {sinVer} sin ver{lotePendiente && model.canImport !== false ? " · Lote pendiente" : ""}</summary>
       {/* Banda de alarmas: lo que pide atención hoy, por gravedad. «Visto» deja

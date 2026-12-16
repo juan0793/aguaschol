@@ -45,11 +45,13 @@ export default function PadronRequestsWorkspace({ model }) {
   const destino = model.cobranza?.destino;
   useLayoutEffect(() => {
     if (!destino) return;
+    if (destino.tab) { setTab(destino.tab); model.cobranza.consumir(); return; }
     memoria.cobranza = { vista: destino.vista };
     setTab("cobranza");
     renovar(n => n + 1);
     model.cobranza.consumir();
   }, [destino]);
+  useLayoutEffect(() => { model.cobranza?.onTab?.(tab); }, [tab]);
   useLayoutEffect(() => {
     const barra = nav.current;
     const activo = barra.querySelector('[aria-selected="true"]');

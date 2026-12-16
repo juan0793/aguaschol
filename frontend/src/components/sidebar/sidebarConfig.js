@@ -15,7 +15,7 @@ const itemLabels = {
   logs: "Auditoría",
   notes: "Apuntes",
   railwayUsage: "Uso en Railway",
-  teamActivity: "Actividad",
+  teamActivity: "Mapa del equipo",
   fallas: "Fallas"
 };
 
@@ -61,10 +61,10 @@ export const buildSidebarSections = (items = [], dashboardItem = null) => {
   const take = (keys) => keys.map((key) => byKey.get(key)).filter(Boolean);
 
   return [
-    { key: "dashboard", title: "Dashboard", helper: "Vista general", icon: "home", collapsible: true, items: [dashboardItem, ...take(["notes"])].filter(Boolean) },
-    { key: "operacion", title: "Operación", helper: "Procesos diarios", icon: "activity", collapsible: true, items: take(["midia", "reclamos", "inspecciones", "entregas", "records", "lookup"]) },
-    { key: "gestion", title: "Gestión", helper: "Datos y administración", icon: "records", collapsible: true, items: take(["requests", "barriosSinAguas", "barrioCodes", "padron", "importacion", "teamActivity", "fallas", "logs", "users"]) },
-    { key: "territorio", title: "Territorio", helper: "Mapas y zonas", icon: "map", collapsible: true, items: take(["sigTerritorial", "map", "fieldValidation", "mapReports", "planos", "pozos"]) },
-    { key: "sistema", title: "Sistema", helper: "Cuenta y configuración", icon: "settings", collapsible: true, items: take(["profile", "railwayUsage"]) }
+    { key: "dashboard", title: "Inicio", helper: "Vista general", icon: "home", collapsible: true, items: [dashboardItem, ...take(["notes"])].filter(Boolean) },
+    { key: "operacion", title: "Operación", helper: "Procesos diarios", icon: "activity", collapsible: true, items: take(["midia", "records", "inspecciones", "entregas", "reclamos", "lookup"]) },
+    { key: "gestion", title: "Gestión", helper: "Datos y administración", icon: "records", collapsible: true, items: take(["cobranza", "requests", "padron", "barrioCodes", "barriosSinAguas"]) },
+    { key: "territorio", title: "Territorio", helper: "Mapas y zonas", icon: "map", collapsible: true, items: take(["sigTerritorial", "map", "teamActivity", "fieldValidation", "mapReports", "planos", "pozos"]) },
+    { key: "sistema", title: "Sistema", helper: "Cuenta y configuración", icon: "settings", collapsible: true, items: take(["users", "logs", "fallas", "profile", "railwayUsage"]) }
   ].filter((section) => section.items.length);
 };
