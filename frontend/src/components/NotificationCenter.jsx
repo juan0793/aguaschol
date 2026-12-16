@@ -8,7 +8,7 @@ import { agruparActividad, resumenTrabajo } from "../modules/actividad/agruparAc
 import { AvisosPush } from "./AvisosPush.jsx";
 
 export function NotificationCenter({
-  workspaceView, cobranza,
+  workspaceView, cobranza, regularizaciones, abrirRegularizaciones,
   apiFetch,
   session,
   unreadCount = 0,
@@ -179,11 +179,13 @@ export function NotificationCenter({
   const aviso = cobranza?.resumen;
   const pendientes = aviso?.comparado ? aviso.nuevos : aviso?.revisar;
   const hayAviso = Boolean(pendientes || aviso?.inconsistencias);
-  const totalUnread = Number(unreadCount || 0) + (isAdmin ? teamUnread : 0) + Number(hayAviso && !aviso.visto);
+  const revision=regularizaciones?.datos;
+  const totalUnread = Number(unreadCount || 0) + (isAdmin ? teamUnread : 0) + Number(hayAviso && !aviso.visto)
+    + Number(Boolean(revision?.total && !revision.visto));
   const verCobranza = vista => { setIsOpen(false); cobranza.abrir(vista); };
   const abrirCampana = () => {
     // Se abre en la pestaña que tiene algo nuevo; si solo hay del equipo, en "Equipo".
-    if (!isOpen && isAdmin) setTab(Number(unreadCount || 0) === 0 && teamUnread > 0 ? "equipo" : "mensajes");
+    if (!isOpen && isAdmin) setTab(!revision?.total && Number(unreadCount || 0) === 0 && teamUnread > 0 ? "equipo" : "mensajes");
     setIsOpen(!isOpen);
   };
   const esNueva = (activity) => !teamSeenAt || new Date(activity.created_at) > new Date(teamSeenAt);
@@ -314,6 +316,11 @@ export function NotificationCenter({
               )}
             </div>
 
+            {revision?.total>0 && <div className="aviso-cobranza">
+              <button type="button" onClick={()=>{setIsOpen(false);abrirRegularizaciones();}}>
+                Clandestinos · Revisar padrón <b>{revision.total}</b>
+              </button>
+            </div>}
             {hayAviso && <div className="aviso-cobranza">
               {pendientes > 0 && <button type="button" onClick={() => verCobranza(aviso.comparado ? "nuevos" : "revisar")}>
                 Cobranza · {aviso.comparado ? "Nuevos por revisar" : "Por revisar"} <b>{pendientes}</b>

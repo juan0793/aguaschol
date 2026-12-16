@@ -157,6 +157,7 @@ export default function AppHeader({ model }) {
           {(isAdmin || isManager) && !session?.user?.preview ? <FallasIndicator apiFetch={apiFetch} onOpenView={setWorkspaceView} /> : null}
           {!isManager ? <NotificationCenter
             workspaceView={workspaceView} cobranza={model.cobranza}
+            regularizaciones={model.regularizaciones} abrirRegularizaciones={()=>model.navigateWithFocus("records",{action:"regularizaciones"})}
             apiFetch={apiFetch}
             session={session}
             unreadCount={unreadMessagesCount}

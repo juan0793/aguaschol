@@ -1,5 +1,6 @@
 import { getPool } from "../config/db.js";
 import { claveCanonica } from "../utils/claveCanonica.js";
+import { indiceServicios } from "./regularizaciones.js";
 import { createHash } from "node:crypto";
 import { env } from "../config/env.js";
 import { getClaveLookupMeta, getMasterRecords } from "./claveLookupService.js";
@@ -179,8 +180,9 @@ async function leer(lote, pool, r2, completo) {
         if (!cuenta.ambiguo && cuenta.clave && cuenta.titular)
           identidades.set(id, identidad(cuenta.clave,cuenta.titular));
       }
-      guardar(cache, key, { resumen:corte.resumen, totales, identidades }, 32);
-      Object.assign(corte,{totales,identidades});
+      const porClave=indiceServicios(data.records);
+      guardar(cache, key, { resumen:corte.resumen, totales, identidades, porClave }, 32);
+      Object.assign(corte,{totales,identidades,porClave});
       return corte;
     }).finally(() => pendientes.delete(key));
     pendientes.set(key, carga);
@@ -190,7 +192,7 @@ async function leer(lote, pool, r2, completo) {
   return completo ? corte : cache.get(key);
 }
 
-export async function tableroCortes(query, { pool = env.useMemoryDb ? null : getPool(), r2 = r2PadronService, previoCobranza = false, cartera } = {}) {
+export async function tableroCortes(query, { pool = env.useMemoryDb ? null : getPool(), r2 = r2PadronService, previoCobranza = false, cartera, regularizaciones=false } = {}) {
   const { meta } = await getClaveLookupMeta();
   const actuales = getMasterRecords();
   const [lotes] = pool ? await pool.query(`SELECT id, estado, codigo_lote, fecha_aplicacion, fecha_extraccion, fecha_recepcion, r2_historico_key
@@ -207,6 +209,15 @@ export async function tableroCortes(query, { pool = env.useMemoryDb ? null : get
     return activos.get(actuales);
   };
   const codigos = lista.map(l => l.codigo_lote);
+  if(regularizaciones){
+    const cortes=[];
+    for(const [i,lote] of lista.slice(0,20).entries()){
+      const indice=i===0?indiceServicios(actuales):(await corte(i).catch(()=>null))?.porClave;
+      if(!indice) incompleto=true;
+      cortes.push({codigo:lote.codigo_lote,fecha:lote.fecha||null,indice});
+    }
+    return {cortes,incompleto};
+  }
   if (cartera) {
     const cuentas = cartera.filter(f=>!f.motivo).map(f=>({
       id:f.id, identidad:identidad(f.clave,f.nombre), serie:[f.saldo]

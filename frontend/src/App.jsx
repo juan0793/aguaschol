@@ -1,4 +1,5 @@
 import { useCobranza } from "./app/useCobranza";
+import { useRegularizaciones } from "./app/useRegularizaciones";
 import { ROLES_CAMPO, canOpenWorkspace } from "./utils/roleAccess.js";
 import { abrirMisAsignaciones } from "./modules/clandestinos/hooks/useBanco";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -506,6 +507,8 @@ function App() {
   const { handlePrintFicha, handlePrintAviso, printLote } = fichaPrinting;
   const cobranza = useCobranza({ apiFetch, habilitada: isAdmin && isAuthenticated && !session?.user?.preview,
     usuario: session?.user?.id, fecha: padronServiceReport?.source?.updated_at, setWorkspaceView });
+  const regularizaciones=useRegularizaciones(apiFetch,isAdmin && isAuthenticated && !session?.user?.preview ? session.user.id : null,
+    padronServiceReport?.source?.updated_at,workspaceView==="records");
   const vistasConsultas = useMemo(() => ({}), [session?.token, session?.user?.role, session?.user?.preview, isAuthenticated]);
   const informeServicios = useMemo(() => ({}), [session?.token, isAdmin, isAuthenticated]);
   useEffect(() => () => { informeServicios.pendiente = null; }, [informeServicios]);
@@ -773,6 +776,7 @@ function App() {
       <AppHeader
         model={{
           cobranza,
+          regularizaciones,
           navigateWithFocus,
           ...mapDiaryData,
           ...apiSession,
@@ -1021,6 +1025,7 @@ function App() {
       ) : workspaceView === "records" ? (
       <Suspense fallback={<ModuleSkeleton title="Clandestinos" />}>
         <ClandestinosPage
+          regularizaciones={regularizaciones}
           apiFetch={apiFetch}
           session={session}
           showAlert={showAlert}

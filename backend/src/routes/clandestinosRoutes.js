@@ -1,9 +1,16 @@
 import { Router } from "express";
 import { expedienteClave } from "../services/expedienteClave.js";
+import { alertasRegularizacion } from "../services/alertasRegularizacion.js";
 import { avisoLote, avisosImpresos, fichasPorIds, fichasRapidas, banco, bancoAssign, bancoDiscard, bancoFromAlcaldia, bancoRefs, bancoListado, bancoTecnicos, bancoUnassign, bancoImport, bancoRestore, bancoSend, bancoVerify, compareFichas, config, configAjustes, createReport, evidence, fichaInternalNotes, fichaState, fichas, fichasRitmo, history, linkReport, reports, reportState, seguimiento } from "../controllers/clandestinosController.js";
 import { imageUpload } from "../middleware/upload.js";
 
 const router = Router();
+router.get("/regularizaciones",async(req,res,next)=>{
+  try{
+    res.set("Cache-Control","private, no-store");
+    res.json(await alertasRegularizacion(req.authUser,req.query.resumen==="1"));
+  }catch(error){next(error);}
+});
 router.get("/expediente",async(req,res,next)=>{
   try {
     res.set("Cache-Control","private, no-store");

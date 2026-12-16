@@ -52,6 +52,8 @@ test("consulta de cortes y detalle con historial R2 simulado",async()=>{
   const cartera=[{id:"101",nombre:"Ana",clave:"01-01-01-01",saldo:10000}];
   const historial=await tableroCortes({},{...mocks,cartera});
   assert.deepEqual(historial.series["101"],[10000,0,null]);
+  const revision=await tableroCortes({},{...mocks,regularizaciones:true});
+  assert.deepEqual(revision.cortes.map(c=>c.indice.get("01-01-01-01")),[1,1,1]);
 });
 
 test("la ficha conserva clave, servicios y desglose del corte elegido", () => {

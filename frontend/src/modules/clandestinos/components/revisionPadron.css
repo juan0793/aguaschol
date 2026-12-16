@@ -1,0 +1,14 @@
+.cl-module .rev-padron {background:#fff;border:1px solid #d8e4ee;border-radius:10px;color:#18354d;font-size:14px;margin-bottom:12px;padding:8px 15px;scroll-margin-top:90px}
+.rev-barra,.rev-filtros {display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.rev-barra span,.rev-padron small {color:#536b80;font-size:12px;display:block}
+.rev-barra button:last-child {margin-left:auto}
+.cl-module .rev-padron button,.rev-padron summary {cursor:pointer;border:0;background:none;font-weight:600;color:#095c9e;padding:6px 0}
+.rev-barra b {background:#eaf3fc;border-radius:6px;padding:2px 8px}
+.rev-filtros {padding:10px 0}
+.cl-module .rev-filtros :is(input,select) {width:260px;max-width:100%;padding:8px 10px;border:1px solid #cbdde9;border-radius:7px;font:inherit}
+.rev-padron article {display:grid;grid-template-columns:minmax(180px,1fr) 2fr auto;align-items:start;gap:14px;border-top:1px solid #e1eaf1;padding:12px 0;line-height:1.55}
+.rev-padron ol {list-style:none;margin:0;padding:0;max-height:230px;overflow:auto;font-size:13px}
+.rev-padron time {display:inline-block;min-width:105px;color:#536b80}
+.rev-alta,.rev-servicio {color:#006e59}
+.rev-diferencia,.rev-revisar,.rev-padron p[role=status] {color:#934710}
+@media(max-width:740px){.rev-padron article{grid-template-columns:1fr;gap:4px}.rev-padron article button{justify-self:start}}

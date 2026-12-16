@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../../../components/Icon";
 import FichasInbox from "../components/FichasInbox";
+import RevisionPadron from "../components/RevisionPadron";
 import LoteAvisosDialog from "../components/LoteAvisosDialog";
 import FichaRapidaDialog from "../components/FichaRapidaDialog";
 import FichaDrawer from "../components/FichaDrawer";
@@ -25,7 +26,8 @@ const tabFromHash = () => location.hash.match(/^#clandestinos\/(\w+)/)?.[1] || "
 const MODOS = { banco: "Banco de campo · revisión de candidatos", impresiones: "Centro de impresión · documentos oficiales" };
 const plural = (value, singular, pluralText) => `${Number(value || 0).toLocaleString("es-HN")} ${Number(value) === 1 ? singular : pluralText}`;
 
-export default function ClandestinosPage({ apiFetch, session, showAlert, navigate, focusRequest, onFocusConsumed, onPrintFicha, onPrintAviso, onPrintLote, command, onStatusChange }) {
+export default function ClandestinosPage({ apiFetch, session, showAlert, navigate, focusRequest, onFocusConsumed, onPrintFicha, onPrintAviso, onPrintLote, command, onStatusChange,regularizaciones }) {
+  const [solicitudRevision,abrirRevision]=useState(0);
   const readOnly = session?.user?.role === "gerente" || Boolean(session?.user?.preview);
   const api = useMemo(() => createClandestinosApi(apiFetch), [apiFetch]); const [tab, setTab] = useState(() => readOnly ? "fichas" : tabFromHash()); const [config, setConfig] = useState(null); const [drawer, setDrawer] = useState(undefined); const [selected, setSelected] = useState(new Map()); const [loteOpen, setLoteOpen] = useState(false); const [comparison, setComparison] = useState(null); const [bulkLoading, setBulkLoading] = useState(false); const [rapidaOpen, setRapidaOpen] = useState(false); const [loteRecords, setLoteRecords] = useState(null);
   const fichas = useFichas(api, true);
@@ -39,6 +41,12 @@ export default function ClandestinosPage({ apiFetch, session, showAlert, navigat
     if (!focusRequest || !config) return;
     history.replaceState(null, "", "#clandestinos/fichas");
     setTab("fichas");
+    if(focusRequest.action==="regularizaciones"){
+      setDrawer(undefined);
+      abrirRevision(focusRequest.requestId);
+      onFocusConsumed?.();
+      return;
+    }
     // action "new": abrir el formulario de ficha nueva con los datos que trae
     // otro módulo (p. ej. la consulta por clave), sin guardar nada todavía.
     if (focusRequest.action === "new") {
@@ -101,7 +109,7 @@ export default function ClandestinosPage({ apiFetch, session, showAlert, navigat
     if (!command || handledCommand.current === command.id) return;
     handledCommand.current = command.id;
     if (command.type === "search") { go("fichas"); fichas.filters.setQuery(command.q || ""); }
-    if (command.type === "refresh") { fichas.reload(); if (tab === "banco") banco.reload(); }
+    if (command.type === "refresh") { regularizaciones?.actualizar(); fichas.reload(); if (tab === "banco") banco.reload(); }
   }, [command]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // La barra superior muestra si el módulo está trabajando y qué hay cargado.
@@ -139,7 +147,7 @@ export default function ClandestinosPage({ apiFetch, session, showAlert, navigat
   const terminarLote = async (frescas, resultado) => {
     setLoteOpen(false); setLoteRecords(null);
     setSelected((current) => { const next = new Map(current); frescas.forEach((item) => { if (next.has(String(item.id))) next.set(String(item.id), item); }); return next; });
-    await fichas.reload();
+    regularizaciones?.actualizar(); await fichas.reload();
     const partes = [];
     if (resultado.printed) {
       partes.push(`Lote impreso: ${resultado.avisos ? plural(frescas.length, "aviso", "avisos") : ""}${resultado.avisos && resultado.fichas ? " y " : ""}${resultado.fichas ? plural(frescas.length, "ficha técnica", "fichas técnicas") : ""}.`);
@@ -157,7 +165,7 @@ export default function ClandestinosPage({ apiFetch, session, showAlert, navigat
     setRapidaOpen(false);
     const creadas = respuesta.creadas || [];
     const lote = [...creadas, ...(respuesta.existentes || [])];
-    await fichas.reload();
+    regularizaciones?.actualizar(); await fichas.reload();
     const partes = [creadas.length ? `${plural(creadas.length, "ficha creada", "fichas creadas")}${respuesta.etapa === "confirmed" ? " con aviso pendiente" : ""}.` : "No se creó ninguna ficha nueva."];
     if (respuesta.errores?.length) partes.push(`${plural(respuesta.errores.length, "renglón no se pudo crear", "renglones no se pudieron crear")}: ${respuesta.errores.map((item) => `${item.clave} (${item.motivo})`).join("; ")}`);
     if (conAvisos && lote.length && onPrintLote) {
@@ -185,8 +193,9 @@ export default function ClandestinosPage({ apiFetch, session, showAlert, navigat
     {modo ? createPortal(<div className={`cl-mode-frame is-${tab}`} aria-hidden="true"><span><Icon name={seccion.icon} />{modo}</span></div>, document.body) : null}
     <header className="cl-module-header"><div className="cl-module-heading"><span className="cl-module-emblem" key={tab} aria-hidden="true"><Icon name={seccion.icon} /></span><div><h1>{seccion.title}{modo ? <em className="cl-mode-chip">Módulo especial</em> : null}</h1><p aria-live="polite">{seccion.detail}</p></div></div><nav aria-label="Secciones de Clandestinos">{tabs.filter(([key]) => (!readOnly || key !== "impresiones") && (key !== "configuracion" || config.permissions.can_manage_configuration)).map(([key,label,icon]) => <button type="button" key={key} className={`${tab === key ? "is-active" : ""} ${MODOS[key] ? `is-special is-${key}` : ""}`.trim()} onClick={() => go(key)}><Icon name={icon} />{label}</button>)}</nav><div className="cl-role"><Icon name="users" /><span>{session?.user?.full_name || session?.user?.username}<small>{session?.user?.role}</small></span></div></header>
     <div className="cl-view" key={tab}>
+    {tab==="fichas" && regularizaciones && <RevisionPadron modelo={regularizaciones} solicitud={solicitudRevision} api={api} abrir={setDrawer} notify={showAlert}/>}
     {tab === "fichas" ? <FichasInbox readOnly={readOnly} model={{...fichas,apiFetch}} selectedIds={new Set(selected.keys())} onToggle={toggle} onToggleVisible={toggleVisible} onSelectAll={selectAll} onClearSelection={() => setSelected(new Map())} onCompare={compareSelected} onPrintSummary={() => { sessionStorage.setItem("aguas.clandestinos.printTemplate", "batch_list"); go("impresiones"); }} onOpenLote={config.permissions.can_manage_ficha_state && onPrintLote ? () => setLoteOpen(true) : null} comparison={comparison} bulkLoading={bulkLoading} onOpen={setDrawer} onNew={() => setDrawer(null)} onRapida={session?.user?.role === "admin" && !session?.user?.preview ? () => setRapidaOpen(true) : null} canCreate={config.permissions.can_manage_ficha_state} /> : null}
-    {tab === "banco" ? <BancoClandestinos api={api} model={banco} permissions={config.permissions} session={session} notify={showAlert} onOpenFicha={openBancoFicha} onFichaCreated={(ficha) => { fichas.reload(); setDrawer(ficha); }} /> : null}
+    {tab === "banco" ? <BancoClandestinos api={api} model={banco} permissions={config.permissions} session={session} notify={showAlert} onOpenFicha={openBancoFicha} onFichaCreated={(ficha) => { regularizaciones?.actualizar(); fichas.reload(); setDrawer(ficha); }} /> : null}
     {tab === "resumen" ? <ResumenClandestinos api={api} onOpenFichas={abrirFichas} onOpenBanco={abrirBanco} onOpenReportes={abrirReportes} onOpenFicha={setDrawer} /> : null}
     {tab === "reportes" ? <ReportesTecnicosPage api={api} config={config} notify={showAlert} model={reportes} /> : null}
     {tab === "impresiones" ? <ImpresionesPage records={[...selected.values()]} onGoFichas={() => go("fichas")} onClearSelection={() => setSelected(new Map())} /> : null}
@@ -194,6 +203,6 @@ export default function ClandestinosPage({ apiFetch, session, showAlert, navigat
     </div>
     {loteOpen ? <LoteAvisosDialog records={loteRecords || [...selected.values()]} api={api} onPrint={onPrintLote} onClose={() => { setLoteOpen(false); setLoteRecords(null); }} onDone={terminarLote} /> : null}
     {rapidaOpen ? <FichaRapidaDialog api={api} responsableInicial={session?.user?.full_name || session?.user?.username || ""} onClose={() => setRapidaOpen(false)} onCreated={terminarRapida} /> : null}
-    {drawer !== undefined ? <FichaDrawer readOnly={readOnly} record={drawer} userId={session?.user?.id} api={api} apiFetch={apiFetch} config={config} notify={showAlert} onClose={() => setDrawer(undefined)} onPrintFicha={onPrintFicha} onPrintAviso={onPrintAviso} onSaved={async (saved, close = true, otra = false) => { setSelected((current) => { const key = String(saved.id); if (!current.has(key)) return current; const next = new Map(current); next.set(key, saved); return next; }); await fichas.reload(); if (!otra) setDrawer(close ? undefined : saved); }} /> : null}
+    {drawer !== undefined ? <FichaDrawer readOnly={readOnly} record={drawer} userId={session?.user?.id} api={api} apiFetch={apiFetch} config={config} notify={showAlert} onClose={() => setDrawer(undefined)} onPrintFicha={onPrintFicha} onPrintAviso={onPrintAviso} onSaved={async (saved, close = true, otra = false) => { setSelected((current) => { const key = String(saved.id); if (!current.has(key)) return current; const next = new Map(current); next.set(key, saved); return next; }); regularizaciones?.actualizar(); await fichas.reload(); if (!otra) setDrawer(close ? undefined : saved); }} /> : null}
   </main>;
 }
