@@ -873,12 +873,8 @@ export const reabrirLote = async (id, payload = {}, user) => {
   return getLoteDetail(loteId, user);
 };
 
-// Borrado definitivo, para lotes cargados por error. Un lote cerrado o revisado
-// hay que reabrirlo primero: son dos pasos deliberados y cada uno deja su motivo
-// en la auditoria. El FK en cascada arrastra detalle, intentos y recordatorios;
-// los avisos ya enviados se limpian antes para no dejar mensajes huerfanos en el
-// centro de notificaciones. La auditoria guarda el lote completo por si hay que
-// reconstruirlo.
+// El cliente confirma el estado que vio. Los clientes anteriores solo pueden
+// borrar abiertos. La auditoría conserva el cierre original sin reabrir el lote.
 export const deleteLote = async (id, payload = {}, user) => {
   assertOperationalWrite(user);
   if (!isAdmin(user)) throw fail("Solo un administrador puede eliminar un lote.", 403);
@@ -888,8 +884,9 @@ export const deleteLote = async (id, payload = {}, user) => {
   try {
     await connection.beginTransaction();
     const lote = await cargarLote(id, connection, true);
-    if (lote.estado !== "ABIERTO") {
-      throw fail("Reabre el lote antes de eliminarlo, para dejar constancia de por qué se revierte el cierre.", 409);
+    const esperado = payload.estado_esperado ?? "ABIERTO";
+    if (lote.estado !== esperado || !["ABIERTO", "CERRADO", "REVISADO"].includes(esperado)) {
+      throw fail("El estado del lote cambió. Abre de nuevo el detalle antes de eliminarlo.", 409);
     }
     const detalle = await listNoEntregadasDeLote(lote.id, connection, { forUpdate: true });
     await connection.query(

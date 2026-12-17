@@ -13,8 +13,15 @@ export const gruposPorTecnico = (barrios = []) => {
 // Lo que falta empieza por los barrios con lote abierto, que ya están en camino, y
 // sigue con los que el técnico anotó para los próximos días (el más cercano primero).
 const turno = (barrio) => (barrio.estado === "en_curso" ? "0" : barrio.plan?.fecha ? `1${barrio.plan.fecha}` : "2");
-export const listaAvance = (barrios = [], tecnicoId = null) => {
-  const delTecnico = tecnicoId == null ? barrios : barrios.filter((barrio) => barrio.responsable_id === tecnicoId);
+const normalizar = (texto) => texto.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+export const listaAvance = (barrios = [], tecnicoId = null, busqueda = "") => {
+  const texto = normalizar(busqueda.trim());
+  const numero = texto.replace(/^#\s*/, "");
+  const delTecnico = barrios.filter((barrio) => {
+    if (tecnicoId != null && barrio.responsable_id !== tecnicoId) return false;
+    if (!texto || normalizar(barrio.nombre || "").includes(texto)) return true;
+    return [...(barrio.lotes_abiertos || []), ...(barrio.lotes_cerrados || [])].some((id) => String(id) === numero);
+  });
   return {
     entregados: delTecnico.filter((barrio) => barrio.estado === "entregado"),
     faltan: delTecnico.filter((barrio) => barrio.estado !== "entregado").sort((a, b) => turno(a).localeCompare(turno(b)))
@@ -54,3 +61,38 @@ export const cargaPendiente = (faltan = [], ritmo = null) => {
   const documentos = faltan.reduce((suma, barrio) => suma + cargaDe(barrio), 0);
   return { documentos, barrios: faltan.length, jornadas: jornadasNecesarias(documentos, ritmo) };
 };
+
+// Solo cuentan entregas confirmadas. Dos lotes en la misma fecha son una jornada.
+export function actividadTecnico(lotes) {
+  const fechas = new Set();
+  const porFecha = new Map();
+  let entregados = 0;
+  let asignados = 0;
+  let pendientes = 0;
+  for (const lote of lotes) {
+    porFecha.set(lote.fecha, (porFecha.get(lote.fecha) || 0) + 1);
+    pendientes += Number(lote.pendientes || 0);
+    if (lote.estado === "ABIERTO") continue;
+    fechas.add(lote.fecha);
+    asignados += Number(lote.total_asignadas);
+    entregados += Number(lote.total_entregadas);
+  }
+  return {
+    entregados, pendientes, porFecha, jornadas: fechas.size,
+    promedio: fechas.size ? Math.round(entregados / fechas.size) : null,
+    efectividad: asignados ? 100 * entregados / asignados : null
+  };
+}
+
+// La API limita cada página a 100 filas. No truncar la actividad del ciclo.
+export async function cargarActividad(consultar, filtros, vigente) {
+  const filas = [];
+  let pagina = 1;
+  while (vigente()) {
+    const datos = await consultar({ ...filtros, page: pagina, limit: 100 });
+    filas.push(...datos.items);
+    if (pagina >= (datos.total_pages || 1) || !datos.items.length) break;
+    pagina += 1;
+  }
+  return filas;
+}

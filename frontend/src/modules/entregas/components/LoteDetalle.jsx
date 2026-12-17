@@ -1,13 +1,11 @@
 import { useEffect, useState } from "react";
+import { Trash2, Undo2 } from "lucide-react";
 import { createPortal } from "react-dom";
 import AvisoTecnico from "./AvisoTecnico";
 import EntregasDrawer from "./EntregasDrawer";
 import LoteSobrantesPrint from "../print/LoteSobrantesPrint";
 import { estadoDocumentoLabel, estadoLoteLabel, formatCount, formatDate, formatLempiras, formatNumber, tipoDocumentoLabel } from "../utils/entregasFormatters";
 
-// Textos de la marcha atras administrativa. Reabrir es la unica via de vuelta de
-// un lote cerrado; eliminar exige que ya este abierto, para que el motivo del
-// cierre revertido quede registrado antes del borrado.
 const ACCIONES = {
   reabrir: {
     titulo: "Reabrir lote",
@@ -18,7 +16,7 @@ const ACCIONES = {
   },
   eliminar: {
     titulo: "Eliminar lote",
-    aviso: "Se borra el lote junto con sus documentos no entregados, intentos y avisos. No se puede deshacer; queda constancia en la auditoría.",
+    aviso: "Se borra el lote junto con sus documentos no entregados, intentos y avisos. Esta acción es irreversible y queda registrada en la auditoría.",
     etiqueta: "Motivo del borrado",
     confirmar: "Eliminar definitivamente",
     ok: "Lote eliminado."
@@ -81,7 +79,7 @@ export default function LoteDetalle({ lote, permissions, motivos = [], plantilla
     if (motivo.trim().length < 5) { notify("Escribe un motivo de al menos 5 caracteres."); return; }
     setSaving(true);
     try {
-      if (accion === "eliminar") { await api.eliminarLote(lote.id, { motivo: motivo.trim() }); notify(dialogo.ok); onDeleted(); return; }
+      if (accion === "eliminar") { await api.eliminarLote(lote.id, { motivo: motivo.trim(), estado_esperado: lote.estado }); notify(dialogo.ok); onDeleted(); return; }
       await api.reabrirLote(lote.id, { motivo: motivo.trim() });
       setAccion(""); setMotivo(""); onChanged(); notify(dialogo.ok);
     }
@@ -93,6 +91,27 @@ export default function LoteDetalle({ lote, permissions, motivos = [], plantilla
     <header><div><span className="cl-kicker">Lote #{lote.id} · {estadoLoteLabel(lote.estado)}</span><h2>{lote.responsable_nombre}</h2><p>{formatDate(lote.fecha)} · {lote.barrio_nombre} · {tipoDocumentoLabel(lote.tipo_documento)}</p></div><button type="button" className="cl-icon-button" aria-label="Cerrar detalle" onClick={onClose} disabled={saving}>✕</button></header>
     <div className="cl-drawer-scroll">
       <dl className="ent-metrics"><div><dt>Asignadas</dt><dd>{formatNumber(lote.total_asignadas)}</dd></div><div><dt>Entregadas</dt><dd>{abierto ? "—" : formatNumber(lote.total_entregadas)}</dd></div><div><dt>No entregadas</dt><dd>{abierto ? "—" : formatNumber(lote.total_sobrantes)}</dd></div></dl>
+      {dialogo ? (
+        <section className={`ent-card ent-danger-zone${accion === "eliminar" ? " is-critical" : ""}`}>
+          <h3>{dialogo.titulo} #{lote.id} · {lote.barrio_nombre}</h3>
+          <p>{dialogo.aviso} {accion === "eliminar" && !abierto ? "El informe semanal ya emitido no cambia." : ""}</p>
+          <label className="cl-field">{dialogo.etiqueta} (mínimo 5 caracteres)
+            <textarea rows={2} autoFocus value={motivo} disabled={saving} onChange={(event) => setMotivo(event.target.value)}
+              maxLength={255} placeholder={accion === "eliminar" ? "Ej. Lote duplicado con el #341" : "Explica la corrección"} />
+          </label>
+          <div className="ent-danger-actions">
+            <button type="button" className="cl-quiet" disabled={saving} onClick={() => pedir("")}>Cancelar</button>
+            <button type="button" className={accion === "eliminar" ? "cl-danger" : "cl-primary"} disabled={saving || motivo.trim().length < 5} onClick={confirmarAccion}>
+              {saving ? "Procesando…" : dialogo.confirmar}
+            </button>
+          </div>
+        </section>
+      ) : permissions.can_delete_lote || (!abierto && permissions.can_reopen_lote) ? (
+        <div className="ent-lote-admin">
+          {!abierto && permissions.can_reopen_lote ? <button type="button" className="cl-secondary" disabled={saving} onClick={() => pedir("reabrir")}><Undo2 size={16} /> Reabrir lote</button> : null}
+          {permissions.can_delete_lote ? <button type="button" className="cl-secondary ent-lote-borrar" disabled={saving} onClick={() => pedir("eliminar")}><Trash2 size={16} /> Eliminar lote</button> : null}
+        </div>
+      ) : null}
       {!abierto ? <p className="ent-close-receipt">Cerrado por <strong>{lote.closed_by_nombre || `Usuario #${lote.closed_by || "—"}`}</strong><br />{lote.closed_at ? new Date(lote.closed_at).toLocaleString("es-HN") : "Sin fecha de cierre registrada"}</p> : <p className="cl-alert">Este lote debe cerrarse al finalizar el recorrido. Una justificación no sustituye el cierre.</p>}
       <section className="ent-card"><h3>Observaciones</h3><p>{lote.observacion_inicial || "Sin observaciones iniciales."}</p><p>{lote.observacion_responsable || "Sin observaciones del responsable."}</p></section>
       {abierto && permissions.can_edit_lote ? <section className="ent-card"><label className="cl-field">Justificar cierre pendiente<textarea rows={3} value={nota} onChange={(event) => setNota(event.target.value)} placeholder="Explica por qué el recorrido sigue abierto" /></label><button type="button" className="cl-secondary" disabled={saving || !nota.trim()} onClick={guardarNota}>Guardar justificación</button></section> : null}
@@ -111,8 +130,6 @@ export default function LoteDetalle({ lote, permissions, motivos = [], plantilla
         {puedeAvisar && item.estado !== "CANCELADA" && avisando !== item.id ? <div className="ent-sobrante-acciones">{avisados.has(item.id) ? <small className="ent-aviso-hecho">Aviso enviado</small> : null}<button type="button" className="cl-quiet" onClick={() => setAvisando(item.id)}>Avisar al técnico</button></div> : null}
         {avisando === item.id ? <AvisoTecnico api={api} documento={{ id: item.id, responsable_nombre: lote.responsable_nombre }} plantillas={plantillas} notify={notify} onCancel={() => setAvisando(null)} onEnviado={() => { setAvisados((actual) => new Set(actual).add(item.id)); setAvisando(null); }} /> : null}
       </li>)}</ul> : <p>No se han registrado documentos sobrantes.</p>}</section>
-      {dialogo ? <section className={`ent-card ent-danger-zone${accion === "eliminar" ? " is-critical" : ""}`}><h3>{dialogo.titulo}</h3><p>{dialogo.aviso}</p><label className="cl-field">{dialogo.etiqueta}<textarea rows={2} autoFocus value={motivo} onChange={(event) => setMotivo(event.target.value)} maxLength={255} placeholder="Queda registrado en la auditoría" /></label><div className="ent-danger-actions"><button type="button" className="cl-quiet" disabled={saving} onClick={() => pedir("")}>Cancelar</button><button type="button" className={accion === "eliminar" ? "cl-danger" : "cl-primary"} disabled={saving || motivo.trim().length < 5} onClick={confirmarAccion}>{saving ? "Procesando…" : dialogo.confirmar}</button></div></section> : null}
-      {!dialogo && (permissions.can_reopen_lote || permissions.can_delete_lote) ? <section className="ent-card ent-danger-zone"><h3>Corrección administrativa</h3><p>{abierto ? "Usa el borrado solo para lotes cargados por error." : "Reabre el lote si el cierre quedó mal registrado."}</p><div className="ent-danger-actions">{!abierto && permissions.can_reopen_lote ? <button type="button" className="cl-secondary" onClick={() => pedir("reabrir")}>Reabrir lote</button> : null}{abierto && permissions.can_delete_lote ? <button type="button" className="cl-secondary" onClick={() => pedir("eliminar")}>Eliminar lote</button> : null}</div></section> : null}
     </div>
     <footer className="ent-drawer-footer">{sobrantes.length ? <button type="button" className="cl-secondary" onClick={imprimirSobrantes}>Imprimir sobrantes</button> : null}{permissions.can_edit_lote && (abierto || permissions.can_force_close) ? <button type="button" className="cl-secondary" onClick={() => onEdit(lote)}>Editar lote</button> : null}{abierto && permissions.can_close_own_lote ? <button type="button" className="cl-primary" onClick={() => onCerrar(lote)}>Cerrar lote</button> : null}</footer>
   </EntregasDrawer>

@@ -1,5 +1,7 @@
+import { CircleCheck, Clock3, MapPin, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import FichaTecnico from "./FichaTecnico";
 import BarriosEntregaPrint from "../print/BarriosEntregaPrint";
 import { formatNumber, formatPercent } from "../utils/entregasFormatters";
 import { textoFechaPlan } from "../utils/planBarrios.js";
@@ -34,8 +36,9 @@ const fechaCorta = (iso) => (iso ? new Date(`${iso}T12:00:00`).toLocaleDateStrin
 // llena cuando el barrio queda entregado en el ciclo; rayado si tiene un lote abierto.
 // Tocar la barra abre la lista de lo entregado y lo que falta; tocar el tramo de un
 // técnico la abre filtrada a él.
-export default function AvanceMes({ mes, onAbrirLote }) {
-  const [abierto, setAbierto] = useState(false);
+export default function AvanceMes({ mes, api, onAbrirLote, onDocumento, onPlan }) {
+  const [abierto, setAbierto] = useState(true);
+  const [busqueda, setBusqueda] = useState("");
   const [tecnico, setTecnico] = useState(null);
   const [activo, setActivo] = useState(null);
   // Hoja de barrios por técnico: espera en un portal fuera de la vista, se imprime
@@ -71,7 +74,8 @@ export default function AvanceMes({ mes, onAbrirLote }) {
 
   if (!mes || !mes.total) return null;
   const grupos = gruposPorTecnico(mes.barrios);
-  const { entregados, faltan } = listaAvance(mes.barrios, tecnico);
+  const { faltan } = listaAvance(mes.barrios, tecnico);
+  const visibles = listaAvance(mes.barrios, tecnico, busqueda);
   const elegido = grupos.find((grupo) => grupo.id === tecnico);
   const maxima = cargaMaxima(mes.barrios);
   const ritmos = ritmoPorTecnico(mes.ritmo_tecnicos);
@@ -84,6 +88,7 @@ export default function AvanceMes({ mes, onAbrirLote }) {
   const anotadosTodos = anotadosPara(mes.barrios, proxima);
   const anotados = anotadosPara(faltan, proxima);
   const abrir = (id) => {
+    setBusqueda("");
     if (abierto && tecnico === id) { setAbierto(false); return; }
     setTecnico(id);
     setAbierto(true);
@@ -106,6 +111,63 @@ export default function AvanceMes({ mes, onAbrirLote }) {
   const lectura = activo
     ? `${activo.nombre} · ${activo.responsable_nombre} · ${ESTADOS[activo.estado]}${activo.estado !== "pendiente" ? ` · ${formatNumber(activo.entregadas)} entregadas` : ""}${activo.plan ? ` · ${planDe(activo)}` : ""}`
     : `${formatNumber(mes.en_curso)} con lote abierto · ${formatNumber(mes.pendientes)} pendientes · ${formatNumber(mes.documentos_entregados)} documentos entregados${anotadosTodos.length ? ` · ${formatNumber(anotadosTodos.length)} anotados para ${cuandoProxima}` : ""}`;
+
+  const listaBarrios = (fechas = new Map()) => (
+    <>
+      <div className="ent-mes-busqueda">
+        <h4>{elegido ? `Barrios de ${elegido.nombre}` : "Barrios del equipo"}</h4>
+        <label><Search size={16} aria-hidden="true" />
+          <input type="search" aria-label="Buscar barrio o lote" placeholder="Buscar barrio o #lote" value={busqueda} onChange={(event) => setBusqueda(event.target.value)} />
+        </label>
+      </div>
+      {!elegido && maxima && !busqueda.trim() ? (
+        <p className="ent-mes-resumen-carga">
+          Faltan <strong>≈{formatNumber(pendiente.documentos)} documentos</strong> en {formatNumber(pendiente.barrios)} barrios.
+          {anotados.length > 0 && <span className="ent-mes-plan-linea">Para {cuandoProxima} · {anotados.length} barrios (≈{formatNumber(cargaPendiente(anotados).documentos)} doc.)</span>}
+        </p>
+      ) : null}
+      <div className="ent-mes-columnas" key={tecnico ?? "todos"}>
+        {[
+          { titulo: "Por entregar", filas: visibles.faltan, vacio: "Todos los barrios están entregados.", clase: "pendientes" },
+          { titulo: elegido ? "Con cierre" : "Entregados", filas: visibles.entregados, vacio: "Todavía ningún barrio entregado.", clase: "entregados" }
+        ].map(({ titulo, filas, vacio, clase }) => (
+          <div key={clase} className={`ent-mes-${clase}`}>
+            <h4>{titulo} <span>{filas.length}</span></h4>
+            {!filas.length ? <p className="ent-mes-vacio">{busqueda.trim() ? "Sin coincidencias." : vacio}</p> : (
+              <ul>
+                {filas.map((barrio) => {
+                  const listo = barrio.estado === "entregado";
+                  const Icono = listo ? CircleCheck : barrio.estado === "en_curso" ? Clock3 : MapPin;
+                  return (
+                    <li key={barrio.codigo}>
+                      <div className="ent-mes-barrio">
+                        <Icono size={17} aria-hidden="true" />
+                        <strong>{barrio.nombre}</strong>
+                        <small>
+                          {tecnico == null ? `${barrio.responsable_nombre} · ` : ""}
+                          {listo ? `${formatNumber(barrio.entregadas)} entregadas` : ESTADOS[barrio.estado]}
+                          {barrio.plan ? <span className="ent-mes-plan"> · {planDe(barrio)}</span> : null}
+                        </small>
+                      </div>
+                      <CargaBarrio barrio={barrio} maxima={maxima} ritmo={ritmos.get(barrio.responsable_id)} />
+                      <div className="ent-mes-lotes">
+                        {[...barrio.lotes_abiertos, ...barrio.lotes_cerrados].map((id) => (
+                          <button type="button" key={id} onClick={() => onAbrirLote?.({ id })} disabled={!onAbrirLote}
+                            title={`Ver lote #${id} · ${barrio.nombre}`}>
+                            #{id} · {fechas.has(id) && fechaCorta(fechas.get(id)) + " · "}{barrio.lotes_abiertos.includes(id) ? "Abierto" : "Cerrado"}
+                          </button>
+                        ))}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        ))}
+      </div>
+    </>
+  );
 
   return (
     <div className="ent-mes">
@@ -142,7 +204,7 @@ export default function AvanceMes({ mes, onAbrirLote }) {
           <button type="button" className="cl-quiet" onClick={guardarPdf} disabled={generandoPdf}>
             {generandoPdf ? "Generando…" : "Guardar PDF"}
           </button>
-          <button type="button" className="cl-quiet" aria-expanded={abierto && tecnico == null} onClick={() => abrir(null)}>
+          <button type="button" className="cl-quiet" aria-expanded={abierto} onClick={() => setAbierto(!abierto)}>
             {abierto ? "Ocultar lista" : "Ver entregados y pendientes"}
           </button>
         </span>
@@ -151,73 +213,21 @@ export default function AvanceMes({ mes, onAbrirLote }) {
       {abierto ? (
         <section className="ent-mes-lista" aria-label={elegido ? `Barrios de ${elegido.nombre}` : "Barrios del reparto"}>
           <div className="ent-mes-filtros" role="group" aria-label="Filtrar por técnico">
-            <button type="button" className={tecnico == null ? "is-activo" : ""} aria-pressed={tecnico == null} onClick={() => setTecnico(null)}>
-              Todos <span>{mes.entregados}/{mes.total}</span>
-            </button>
-            {grupos.map((grupo) => (
-              <button type="button" key={grupo.id} className={tecnico === grupo.id ? "is-activo" : ""} aria-pressed={tecnico === grupo.id} onClick={() => setTecnico(grupo.id)}>
-                {grupo.nombre} <span>{grupo.entregados}/{grupo.barrios.length}</span>
+            {[{ id: null, nombre: "Todo el equipo", entregados: mes.entregados, barrios: mes.barrios }, ...grupos].map((grupo) => (
+              <button type="button" key={grupo.id ?? "todos"} aria-pressed={tecnico === grupo.id}
+                onClick={() => { setTecnico(grupo.id); setBusqueda(""); }}>
+                <strong>{grupo.nombre}</strong>
+                <span>{grupo.entregados}/{grupo.barrios.length}</span>
+                <i aria-hidden="true"><b style={{ width: `${100 * grupo.entregados / grupo.barrios.length}%` }} /></i>
               </button>
             ))}
           </div>
-          {maxima ? (
-            <p className="ent-mes-resumen-carga">
-              {elegido ? `A ${elegido.nombre} le faltan` : "Faltan"} <strong>≈{formatNumber(pendiente.documentos)} documentos</strong> en {formatNumber(pendiente.barrios)} {pendiente.barrios === 1 ? "barrio" : "barrios"}
-              {ritmoElegido ? (
-                <>
-                  {" "}· reparte ≈{formatNumber(ritmoElegido.documentos_por_jornada)} por jornada (máx. {formatNumber(ritmoElegido.maximo_jornada)}, {String(ritmoElegido.barrios_por_jornada).replace(".", ",")} {ritmoElegido.barrios_por_jornada === 1 ? "barrio" : "barrios"} por día)
-                  {pendiente.jornadas ? <> → <strong>{textoJornadas(pendiente.jornadas)}</strong></> : null}
-                </>
-              ) : elegido ? " · todavía sin jornadas cerradas para medir su ritmo" : null}
-              {anotados.length ? (
-                <span className="ent-mes-plan-linea">
-                  Anotado para {cuandoProxima}: <strong>{elegido ? anotados.map((barrio) => barrio.nombre).join(", ") : `${formatNumber(anotados.length)} ${anotados.length === 1 ? "barrio" : "barrios"}`}</strong>
-                  {" "}(≈{formatNumber(cargaPendiente(anotados).documentos)} doc.{ritmoElegido && cargaPendiente(anotados, ritmoElegido).jornadas ? ` · ${textoJornadas(cargaPendiente(anotados, ritmoElegido).jornadas)}` : ""})
-                </span>
-              ) : elegido ? <span className="ent-mes-plan-linea">Todavía no anotó qué barrio trabaja {cuandoProxima}.</span> : null}
-            </p>
-          ) : null}
-          <div className="ent-mes-columnas">
-            <div>
-              <h4>Ya entregados <span>{entregados.length}</span></h4>
-              {!entregados.length ? <p className="ent-mes-vacio">Todavía ningún barrio entregado.</p> : (
-                <ul>
-                  {entregados.map((barrio) => (
-                    <li key={barrio.codigo}>
-                      <span className="ent-mes-barrio"><i className="is-entregado" aria-hidden="true" /><strong>{barrio.nombre}</strong><small>{tecnico == null ? `${barrio.responsable_nombre} · ` : ""}{formatNumber(barrio.entregadas)} entregadas</small></span>
-                      {maxima ? <CargaBarrio barrio={barrio} maxima={maxima} ritmo={ritmos.get(barrio.responsable_id)} /> : null}
-                      <span className="ent-mes-lotes">
-                        {barrio.lotes_cerrados.slice(0, 3).map((id) => (
-                          <button type="button" key={id} onClick={() => onAbrirLote?.({ id })} disabled={!onAbrirLote} title={`Abrir el lote #${id}`}>#{id}</button>
-                        ))}
-                        {barrio.lotes_cerrados.length > 3 ? <small>+{barrio.lotes_cerrados.length - 3}</small> : null}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-            <div>
-              <h4>Faltan <span>{faltan.length}</span></h4>
-              {!faltan.length ? <p className="ent-mes-vacio">No falta ningún barrio.</p> : (
-                <ul>
-                  {faltan.map((barrio) => (
-                    <li key={barrio.codigo}>
-                      <span className="ent-mes-barrio"><i className={`is-${barrio.estado}`} aria-hidden="true" /><strong>{barrio.nombre}</strong><small>{tecnico == null ? `${barrio.responsable_nombre} · ` : ""}{ESTADOS[barrio.estado]}{barrio.plan ? <> · <span className="ent-mes-plan">{planDe(barrio)}</span></> : null}</small></span>
-                      {maxima ? <CargaBarrio barrio={barrio} maxima={maxima} ritmo={ritmos.get(barrio.responsable_id)} /> : null}
-                      {barrio.lotes_abiertos.length ? (
-                        <span className="ent-mes-lotes">
-                          {barrio.lotes_abiertos.slice(0, 2).map((id) => (
-                            <button type="button" key={id} onClick={() => onAbrirLote?.({ id })} disabled={!onAbrirLote} title={`Abrir el lote #${id}`}>#{id}</button>
-                          ))}
-                        </span>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </div>
+          {elegido && api ? (
+            <FichaTecnico key={elegido.id} grupo={elegido} mes={mes} api={api} pendiente={pendiente} ritmo={ritmoElegido}
+              anotados={anotados} onPlan={onPlan} onDocumento={onDocumento} onAbrirLote={onAbrirLote}>
+              {listaBarrios}
+            </FichaTecnico>
+          ) : listaBarrios()}
         </section>
       ) : null}
       {hoja ? createPortal(<div className="ent-acta-portal"><BarriosEntregaPrint hoja={hoja} /></div>, document.body) : null}

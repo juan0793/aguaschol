@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { agruparPorDia, efectividadDe, lunesDe, rangoEnPalabras, seleccionEnPalabras, serieDeDias, topeDeEscala } from "./anteriores.js";
+import { periodoCalendario, agruparPorDia, efectividadDe, lunesDe, rangoEnPalabras, seleccionEnPalabras, serieDeDias, topeDeEscala } from "./anteriores.js";
 
 test("serieDeDias rellena los días sin lotes del rango", () => {
   const serie = serieDeDias([
@@ -63,4 +63,23 @@ test("textos de rango y selección", () => {
   assert.equal(seleccionEnPalabras("2026-12-10", "2026-12-10", 2026), "jueves 10 de diciembre");
   assert.equal(seleccionEnPalabras("2026-12-07", "2026-12-13", 2026), "semana del 7 al 13 dic");
   assert.equal(seleccionEnPalabras("2025-12-31", "", 2026), "miércoles 31 de diciembre de 2025");
+});
+
+test("el calendario cruza el año de lunes a domingo", () => {
+  const semana = periodoCalendario("2027-01-01", false);
+  assert.equal(semana.inicio, "2026-12-28");
+  assert.equal(semana.fin, "2027-01-03");
+  assert.equal(semana.dias.length, 7);
+  assert.equal(semana.siguiente, "2027-01-04");
+  assert.equal(semana.anterior, "2026-12-27");
+});
+
+test("el calendario respeta años bisiestos y meses de seis filas", () => {
+  const mes = periodoCalendario("2024-02-19", true);
+  assert.equal(mes.fin, "2024-02-29");
+  assert.equal(mes.anterior, "2024-01-31");
+  assert.equal(mes.siguiente, "2024-03-01");
+  assert.equal(mes.dias[0], "2024-01-29");
+  assert.equal(mes.dias.at(-1), "2024-03-03");
+  assert.equal(periodoCalendario("2026-03-31", true).dias.length, 42);
 });

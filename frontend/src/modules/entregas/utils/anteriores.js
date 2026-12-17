@@ -164,3 +164,17 @@ export const seleccionEnPalabras = (desde, hasta, anioReferencia) => {
     ? `semana del ${a.d} al ${b.d} ${MESES_CORTOS[b.m - 1]}`
     : `semana del ${a.d} ${MESES_CORTOS[a.m - 1]} al ${b.d} ${MESES_CORTOS[b.m - 1]}`;
 };
+
+// Fechas civiles, independientes de la hora y de la zona horaria del navegador.
+export function periodoCalendario(fecha, mensual) {
+  const inicio = mensual ? fecha.slice(0, 7) + "-01" : lunesDe(fecha);
+  const siguiente = mensual ? addDaysIso(inicio, 31).slice(0, 7) + "-01" : addDaysIso(inicio, 7);
+  const fin = addDaysIso(siguiente, -1);
+  const primero = lunesDe(inicio);
+  const ultimo = addDaysIso(lunesDe(fin), 6);
+  const dias = Array.from({ length: diasEntre(primero, ultimo) + 1 }, (_, i) => addDaysIso(primero, i));
+  const titulo = mensual
+    ? MESES[partes(inicio).m - 1] + " " + inicio.slice(0, 4)
+    : rangoEnPalabras(inicio, fin) + " · " + fin.slice(0, 4);
+  return { inicio, fin, dias, titulo, anterior: addDaysIso(inicio, -1), siguiente };
+}

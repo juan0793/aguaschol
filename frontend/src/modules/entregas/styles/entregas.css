@@ -410,7 +410,8 @@
   .ent-mobile-mas button span { display: grid; gap: 1px; }
   .ent-mobile-mas button small { color: var(--muted); font-size: 12px; font-weight: 600; }
   .ent-mobile-tabs .ent-mobile-mas button.is-active { color: var(--primary); }
-  .ent-mobile-tabs button.is-active { background: #eaf3ff; color: var(--primary); }
+  .ent-mobile-tabs > button.is-active { background: #174d9d; color: white; }
+  .ent-mobile-tabs > button.is-active .app-icon { color: inherit; }
   .ent-module .cl-inbox { padding: 12px; }
   .ent-toolbar { grid-template-columns: 1fr; padding: 10px; }
   .ent-filtros-toggle { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid #c9ddf4; border-radius: 10px; background: #fff; color: var(--primary); font-size: 13px; font-weight: 750; cursor: pointer; }
@@ -546,9 +547,11 @@
 .ent-module { --muted: #52677c; --success: #13734f; --alert: #925a08; --danger: #b42332; }
 .ent-module .cl-module-header { position: static; grid-template-columns: 1fr auto; gap: 16px; padding: 18px 0 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; backdrop-filter: none; }
 .ent-module .cl-module-header h1 { font-size: clamp(24px, 2.3vw, 32px); }
-.ent-module .cl-module-header .ent-menu { grid-column: 1 / -1; grid-row: 2; display: flex !important; gap: 4px !important; overflow-x: auto; border-bottom: 1px solid #cddce8 !important; padding-bottom: 8px !important; }
+.ent-module .cl-module-header .ent-menu { grid-column: 1 / -1; grid-row: 2; display: flex !important; gap: 4px !important; overflow-x: auto; width: fit-content; max-width: 100%; min-width: 0; padding: 5px !important; background: #e9eff7 !important; border-radius: 14px; }
 .ent-module .cl-module-header .ent-menu-card { display: inline-flex !important; flex: 0 0 auto; min-height: 44px; padding: 0 14px !important; border: 0 !important; border-radius: 7px !important; background: transparent !important; font-size: 13px; box-shadow: none; }
-.ent-module .cl-module-header .ent-menu-card.is-active { background: #e4effb !important; color: #12518d !important; box-shadow: inset 0 -2px #1472c3; }
+.ent-module .cl-module-header .ent-menu-card:hover { background: #fff !important; }
+.ent-module .cl-module-header .ent-menu-card.is-active > .app-icon { color: inherit; }
+.ent-module .cl-module-header .ent-menu-card.is-active { background: #174d9d !important; color: white !important; box-shadow: 0 3px 8px #11396730; }
 .ent-menu-card[data-group="gestion"] { color: #52677c !important; }
 .ent-menu-card[data-group="operacion"] + .ent-menu-card[data-group="gestion"] { margin-left: auto; border-left: 1px solid #cddce8 !important; border-radius: 0 !important; }
 .ent-module .ent-header-action { grid-column: 2; grid-row: 1; }
@@ -1178,41 +1181,70 @@
 .ent-mes-pie small { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .ent-mes .ent-mes-pie button { min-height: 30px; padding: 0 12px; font-size: 12px; }
 .ent-mes-acciones { display: inline-flex; flex-wrap: wrap; gap: 6px; }
-.ent-mes-lista { margin-top: 12px; }
-.ent-mes-filtros { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
-.ent-mes .ent-mes-filtros button { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px; color: var(--navy); border: 1px solid var(--ent-borde); border-radius: 999px; background: #fff; font-size: 12px; font-weight: 650; cursor: pointer; }
-.ent-mes-filtros button span { color: var(--muted); font-variant-numeric: tabular-nums; }
-.ent-mes .ent-mes-filtros button.is-activo { color: var(--primary); border-color: #b9d0ef; background: #eaf2fd; }
+.ent-lote-admin { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.ent-lote-admin .cl-secondary { display: inline-flex; align-items: center; gap: 7px; }
+.ent-lote-admin .ent-lote-borrar { color: #b42332; border-color: #f0c5cc; }
+.ent-lote-admin .ent-lote-borrar:hover { background: #fff1f2; color: #971c29; }
+.ent-resumen-oficina .ent-resumen-avance {
+  background: linear-gradient(165deg, #edf5ff, white 300px);
+  box-shadow: 0 6px 22px #1437620b;
+}
+.ent-module .ent-mes-head h3 { font-size: 18px; font-weight: 700; letter-spacing: -.025em; }
+.ent-mes-lista { container-type: inline-size; margin-top: 16px; font-variant-numeric: tabular-nums; }
+.ent-mes-filtros { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(174px,100%),1fr)); gap: 8px; }
+.ent-mes .ent-mes-filtros button {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; padding: 10px 12px;
+  color: var(--navy); border: 1px solid var(--ent-borde); border-radius: 10px; background: white;
+  font-size: 12px; text-align: left; white-space: normal; cursor: pointer; box-shadow: 0 2px 4px #16437a09;
+}
+.ent-mes-filtros strong { overflow-wrap: anywhere; }
+.ent-mes-filtros button span { color: var(--muted); }
+.ent-mes-filtros i { grid-column: 1 / -1; background: #e6edf6; height: 4px; border-radius: 6px; overflow: hidden; }
+.ent-mes-filtros b { display: block; height: 100%; background: var(--primary); }
+.ent-mes .ent-mes-filtros button:hover { border-color: #83ade9; }
+.ent-mes .ent-mes-filtros button[aria-pressed=true] { background: #174d9d; color: white; border-color: #174d9d; box-shadow: 0 4px 10px #16437a26; }
+.ent-mes-filtros [aria-pressed=true] span { color: white; }
+.ent-mes-filtros [aria-pressed=true] i { background: #ffffff40; }
+.ent-mes-filtros [aria-pressed=true] b { background: white; }
+.ent-mes-busqueda { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 18px 0 8px; }
+.ent-mes-busqueda h4 { margin: 0; color: var(--navy); font-size: 16px; font-weight: 700; }
+.ent-mes-busqueda label { position: relative; max-width: 100%; }
+.ent-mes-busqueda svg { position: absolute; top: 50%; left: 10px; transform: translateY(-50%); color: var(--muted); }
+.ent-module .ent-mes-busqueda input { min-height: 36px; width: 100%; padding: 6px 10px 6px 33px; border: 1px solid #ccdbea; border-radius: 8px; font-size: 13px; }
 .ent-mes-columnas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.ent-mes-columnas h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; color: var(--navy); font-size: 13px; }
-.ent-mes-columnas h4 span { min-width: 22px; padding: 1px 7px; color: var(--muted); border-radius: 999px; background: #eef3f8; font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
-.ent-mes-columnas ul { display: grid; max-height: 320px; margin: 0; padding: 0; overflow-y: auto; list-style: none; border: 1px solid var(--ent-borde); border-radius: 8px; }
-.ent-mes-columnas li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 10px; border-bottom: 1px solid #eef2f6; }
-.ent-mes-columnas li:last-child { border-bottom: 0; }
-.ent-mes-barrio { display: grid; grid-template-columns: 10px minmax(0, 1fr); column-gap: 8px; align-items: center; min-width: 0; }
-.ent-mes-barrio i { grid-row: span 2; width: 10px; height: 10px; border-radius: 2px; background: #e4edf5; }
-.ent-mes-barrio i.is-entregado { background: var(--primary); }
-.ent-mes-barrio i.is-en_curso { background: repeating-linear-gradient(135deg, #8db6e6 0 2px, #c9dbf3 2px 4px); }
-.ent-mes-barrio strong { overflow: hidden; color: var(--navy); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
-.ent-mes-barrio small { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
-.ent-mes-lotes { display: inline-flex; flex: none; align-items: center; gap: 4px; }
-.ent-mes .ent-mes-lotes button { min-height: 26px; padding: 0 8px; color: var(--primary); border: 1px solid #c9dbf3; border-radius: 6px; background: #f4f8fd; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer; }
-.ent-mes .ent-mes-lotes button:hover { background: #eaf2fd; }
-.ent-mes-lotes small { color: var(--muted); font-size: 11px; }
+.ent-mes-pendientes { --estado: #965405; --fondo: #fff5e3; }
+.ent-mes-entregados { --estado: #087356; --fondo: #e5f7f1; }
+.ent-mes-columnas h4 { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; margin: 0; color: var(--estado); background: var(--fondo); border-radius: 8px; font-size: 13px; font-weight: 700; }
+.ent-mes-columnas ul { max-height: 420px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.ent-mes-columnas li { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,38%); align-items: center; gap: 6px 10px; padding: 12px 10px; border-bottom: 1px solid var(--ent-borde); }
+.ent-mes-columnas li:hover { background: #f7faff; }
+.ent-mes-barrio { display: grid; grid-template-columns: 17px minmax(0,1fr); column-gap: 7px; align-items: center; }
+.ent-mes-barrio svg { color: var(--estado); }
+.ent-mes-barrio strong { color: var(--navy); font-size: 14px; overflow-wrap: anywhere; }
+.ent-mes-barrio small { grid-column: 2; color: var(--muted); font-size: 12px; }
+.ent-mes-lotes { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; margin-left: 24px; }
+.ent-mes-lotes:empty { display: none; }
+.ent-mes .ent-mes-lotes button { min-height: 30px; padding: 0 9px; color: #174d9d; border: 1px solid #c9dbf3; border-radius: 7px; background: #f4f8fd; font-size: 12px; font-weight: 650; cursor: pointer; }
+.ent-mes .ent-mes-lotes button:hover { background: #deecff; }
+@container (max-width: 740px) {
+  .ent-mes-columnas { grid-template-columns: 1fr; }
+  .ent-mes-filtros { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@container (max-width: 410px) {
+  .ent-mes .ent-mes-filtros button { grid-template-columns: 1fr; gap: 4px; }
+  .ent-mes-columnas li { grid-template-columns: 1fr; }
+  .ent-mes-carga { margin-left: 24px; }
+}
 .ent-mes-vacio { margin: 0; padding: 14px 10px; color: var(--muted); font-size: 12px; border: 1px dashed var(--ent-borde); border-radius: 8px; }
 /* Carga de cada barrio: documentos por ciclo frente al barrio más pesado del reparto. */
-.ent-mes-columnas li > .ent-mes-barrio { flex: 1 1 auto; }
-/* Siempre en el borde derecho, después de los lotes, para que las barras se alineen. */
-.ent-mes-carga { display: grid; flex: 0 0 150px; order: 3; gap: 3px; }
+.ent-mes-carga { display: grid; gap: 4px; }
 .ent-mes-carga-barra { display: block; height: 6px; overflow: hidden; border-radius: 3px; background: #eef3f8; }
 .ent-mes-carga-barra i { display: block; height: 100%; border-radius: 3px; background: #5b8fd1; }
 .ent-mes-carga.is-estimada .ent-mes-carga-barra i { background: repeating-linear-gradient(90deg, #a9c3e4 0 4px, transparent 4px 6px); }
-.ent-mes-carga small { color: var(--muted); font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ent-mes-carga small { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .ent-mes-resumen-carga { margin: 0 0 10px; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .ent-mes-resumen-carga strong { color: var(--navy); font-variant-numeric: tabular-nums; }
 .ent-mes-plan-linea { display: block; }
-@media (max-width: 480px) { .ent-mes-carga { flex-basis: 110px; } }
-@media (max-width: 720px) { .ent-mes-columnas { grid-template-columns: 1fr; } }
 .ent-mes .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .ent-mes-grupo i { transition: none; } }
 

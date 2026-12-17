@@ -1,0 +1,57 @@
+.ent-cal {
+  container-type: inline-size;
+  margin: 0 0 16px;
+  padding: 14px;
+  border: 1px solid var(--ent-borde);
+  border-radius: 16px;
+  background: var(--ent-superficie);
+  box-shadow: 0 4px 16px #193c6909;
+  font-variant-numeric: tabular-nums;
+}
+.ent-cal-barra, .ent-cal-fecha, .ent-cal-modo { display: flex; align-items: center; gap: 6px; }
+.ent-cal-barra { flex-wrap: wrap; margin-bottom: 12px; gap: 10px; }
+.ent-cal-fecha strong { min-width: 152px; text-align: center; color: var(--navy); font-size: 15px; }
+.ent-cal-fecha strong::first-letter { text-transform: uppercase; }
+.ent-module .ent-cal button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--ent-borde);
+  border-radius: 9px;
+  color: #344c69;
+  background: white;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.ent-module .ent-cal-fecha button { width: 36px; padding: 0; }
+.ent-cal-modo { margin-left: auto; padding: 3px; border-radius: 10px; background: #eef3f9; gap: 2px; }
+.ent-module .ent-cal-modo button { background: transparent; border: 0; min-height: 32px; border-radius: 7px; }
+.ent-module .ent-cal-modo button[aria-pressed=true] { color: #174d9d; background: white; box-shadow: 0 1px 4px #11396726; }
+.ent-module .ent-cal-ver, .ent-module .ent-cal-hoy { color: #174d9d; }
+.ent-cal-dias { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 6px; }
+.ent-cal-dias > span { color: var(--muted); font-size: 12px; font-weight: 650; text-align: center; }
+.ent-module .ent-cal-dias button { min-height: 52px; background: #f5f8fc; border-color: transparent; }
+.ent-module .ent-cal-dias strong { font-size: 18px; font-weight: 700; }
+.ent-module .ent-cal-dias.is-mes button { min-height: 38px; }
+.ent-module .ent-cal-dias.is-mes strong { font-size: 14px; }
+.ent-module .ent-cal-dias button.is-rango { color: #174d9d; background: #e5efff; }
+.ent-module .ent-cal button:hover:enabled { color: #174d9d; border-color: #90b6ed; background: #eef5ff; }
+.ent-module .ent-cal button[aria-current=date] { border-color: #2563eb; color: #174d9d; }
+.ent-module .ent-cal-dias button[aria-pressed=true] { background: #215ed6; color: white; box-shadow: 0 3px 7px #215ed62e; }
+.ent-module .ent-cal button:disabled { color: #94a3b8; background: #fafbfd; cursor: default; }
+.ent-module .ent-cal button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+@container (max-width: 640px) {
+  .ent-cal-barra { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  .ent-cal-hoy { justify-self: end; }
+  .ent-cal-fecha { min-width: 0; justify-content: space-between; }
+  .ent-cal-fecha strong { min-width: 0; font-size: 13px; }
+  .ent-cal-modo { margin-left: 0; margin-right: auto; }
+  .ent-module .ent-cal button { padding-inline: 6px; }
+  .ent-module .ent-cal-dias button { flex-direction: column; gap: 1px; padding: 0; font-size: 11px; }
+  .ent-module .ent-cal-dias strong { font-size: 15px; }
+  .ent-cal-dias { gap: 3px; }
+}

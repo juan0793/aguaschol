@@ -6,6 +6,7 @@ import { useNoEntregadas } from "../hooks/useNoEntregadas";
 import { useAvanceJornada } from "../hooks/useAvanceJornada";
 import { useReparto } from "../hooks/useReparto";
 import EntregasStats from "../components/EntregasStats";
+import CalendarioEntregas from "../components/CalendarioEntregas";
 import HoyJornada from "../components/HoyJornada";
 import LoteForm from "../components/LoteForm";
 import ActaSobrantesConsolidada from "../components/ActaSobrantesConsolidada";
@@ -517,6 +518,18 @@ export default function EntregasPage({ apiFetch, session, showAlert, navigate })
         ) : null}
       </nav>
 
+      {vista === "lotes" || vista === "historial" ? (
+        <CalendarioEntregas
+          hoy={config.jornada?.fecha || toLocalIsoDate()}
+          filtros={vista === "historial" ? historial.filters : null}
+          onHoy={() => ir("lotes")}
+          onPeriodo={(fechas) => {
+            if (vista === "historial") historial.setFilters(fechas);
+            else verLotes(fechas);
+          }}
+        />
+      ) : null}
+
       {lotesAbiertosPrevios.total > 0 && (vista !== "lotes" || !config.permissions.can_view_all) ? <div className="ent-critical-banner" role="status"><Icon name="warning" /><div><strong>{formatNumber(lotesAbiertosPrevios.total)} {lotesAbiertosPrevios.total === 1 ? "lote de jornadas anteriores sigue abierto" : "lotes de jornadas anteriores siguen abiertos"}</strong><span>Prioridad de cierre · la justificación no elimina el pendiente.</span></div><button type="button" className="cl-secondary" onClick={verAbiertosPrevios}>Resolver cierres →</button></div> : null}
 
       {vista === "resumen" ? (() => {
@@ -617,7 +630,8 @@ export default function EntregasPage({ apiFetch, session, showAlert, navigate })
                 <div className="ent-resumen-col">
                   {avance.mes?.total ? (
                     <div className="ent-card ent-resumen-avance">
-                      <AvanceMes mes={avance.mes} onAbrirLote={abrirDetalle} />
+                      <AvanceMes mes={avance.mes} api={api} onAbrirLote={abrirDetalle}
+                        onDocumento={setDocumentoAbierto} onPlan={config.permissions.can_manage_reparto ? setPlanDe : null} />
                     </div>
                   ) : null}
                   {config.permissions.can_view_prioridad ? (
@@ -799,6 +813,7 @@ export default function EntregasPage({ apiFetch, session, showAlert, navigate })
           }}
           onChanged={() => {
             pendientes.reload();
+            if (vista === "resumen") avance.reload();
             cargarResumen();
           }}
         />

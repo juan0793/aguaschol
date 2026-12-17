@@ -142,6 +142,14 @@ test("MySQL real: permisos, cierre concurrente, correcciones, recordatorios y re
     assert.equal(JSON.stringify((await reports.getReporteSemanal(report.id, admin)).snapshot), snapshot);
     const [[trazas]] = await pool.query("SELECT COUNT(*) AS total FROM audit_logs WHERE entity_type = 'entrega' AND action IN ('LOTE_REABIERTO', 'LOTE_ELIMINADO')");
     assert.equal(trazas.total, 3);
+    const duplicado = await service.createLote({ responsable_id: persona.id, fecha: hoy, barrio_nombre: "BO. EL CENTRO", tipo_documento: "FACTURA", total_asignadas: 5 }, admin);
+    const borrado = { motivo: "Registro duplicado", estado_esperado: "CERRADO" };
+    await assert.rejects(service.deleteLote(duplicado.id, borrado, admin), { status: 409 });
+    await service.cerrarLote(duplicado.id, { total_sobrantes: 0 }, admin);
+    await assert.rejects(service.deleteLote(duplicado.id, borrado, gestor), { status: 403 });
+    await assert.rejects(service.deleteLote(duplicado.id, { ...borrado, estado_esperado: "ABIERTO" }, admin), { status: 409 });
+    assert.equal((await service.deleteLote(duplicado.id, borrado, admin)).deleted, true);
+    await assert.rejects(service.getLoteDetail(duplicado.id, admin), { status: 404 });
     // Barrios ordenados por sobrante, con la tasa sobre lo asignado.
     const conBarrios = await service.getResumen({ fecha_desde: addDays(hoy, -7), fecha_hasta: hoy }, admin);
     assert.ok(conBarrios.por_barrio.length >= 2);
