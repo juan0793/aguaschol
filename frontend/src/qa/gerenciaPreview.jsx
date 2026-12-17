@@ -27,7 +27,28 @@ let failReads = false;
 let qaHitosPolls = 0;
 let qaFallasRevisadas = false;
 const barrio = (name, count) => ({ barrio_colonia: name, total_registros: count, deuda: { capital: 6000, intereses: 3000, total: 9000, deudores: 6, criticos: 2 }, servicios: [{ field: "agua", label: "Agua potable", active: count, inactive: 0, unknown: 0, deuda: { total: 9000 } }] });
+const tecnico = { responsable_id: 1, responsable_nombre: "Carlos Prueba" };
+const lote = { ...tecnico, id: 9, estado: "CERRADO", barrio_nombre: "Barrio de prueba A", fecha: "2026-10-09",
+  tipo_documento: "FACTURA", total_asignadas: 60, total_entregadas: 58, total_sobrantes: 2, pendientes: 1,
+  closed_at: "2026-10-09T22:24:21Z", closed_by_nombre: "Supervisión de prueba",
+  saldo_sobrantes: { cuentas: 2, con_saldo: 2, total: 1122263.39, capital: 493395.93, mora: 628867.46, total_pendiente: 85777.08 },
+  no_entregadas: ["PENDIENTE", "REENTREGADA"].map((estado, i) => ({
+    id: i + 1, lote_id: 9, fecha_lote: "2026-10-09", barrio_nombre: "Barrio de prueba A", estado, numero_abonado: String(4200 + i),
+    abonado_nombre: "Cuenta de prueba " + (i + 1), motivo: "CASA_CERRADA", dias_pendiente: 1,
+    saldo: { encontrado: true, total: i ? 1036486.31 : 85777.08, capital: i ? 452197.93 : 41198, mora: i ? 584288.38 : 44579.08 }
+  })) };
 const data = {
+  "/entregas/config": { permissions: { can_view_all: true }, motivos: [], plantillas_aviso: [] },
+  "/entregas/lotes": { items: [lote], total_pages: 1 },
+  "/entregas/lotes/9": lote,
+  "/entregas/no-entregadas": { total: 1, items: [lote.no_entregadas[0]], total_pages: 1 },
+  "/entregas/no-entregadas/1": { ...lote.no_entregadas[0], intentos: [] },
+  "/entregas/avance-mes": { desde: "2026-10-01", hasta: "2026-10-09", proxima_jornada: "2026-10-12",
+    hoy: { lotes: 1, abiertos: 0, asignadas: 60, entregadas: 58 }, total: 2, entregados: 1, pendientes: 1, porcentaje: 50,
+    documentos_entregados: 58, en_curso: 0, barrios: [
+      { ...tecnico, nombre: lote.barrio_nombre, codigo: "A", entregadas: 58, estado: "entregado", lotes_cerrados: [9], lotes_abiertos: [] },
+      { ...tecnico, nombre: "Barrio de prueba B", codigo: "B", estado: "pendiente", lotes_cerrados: [], lotes_abiertos: [] }
+    ] },
   "/auth/me": { user },
   "/claves/services/report": { summary: { total_records: 978, total_barrios: 12, deuda: { capital: 68400, intereses: 31500, total: 99900, deudores: 228, criticos: 4 } }, barrios: ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L"].map((letra, i) => ({ ...barrio(`Barrio de prueba ${letra}`, 120 - i * 7), deuda: { capital: 9000 - i * 600, intereses: 4000 - i * 250, total: 13000 - i * 850, deudores: 30 - i * 2, criticos: 4 } })) },
   "/claves/meta": { updated_at: "2026-10-10T12:00:00Z" },

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import FichaTecnico from "./FichaTecnico";
 import BarriosEntregaPrint from "../print/BarriosEntregaPrint";
-import { formatNumber, formatPercent } from "../utils/entregasFormatters";
+import { formatCount, formatNumber, formatPercent } from "../utils/entregasFormatters";
 import { textoFechaPlan } from "../utils/planBarrios.js";
 import { anotadosPara, cargaDe, cargaMaxima, cargaPendiente, gruposPorTecnico, jornadasNecesarias, listaAvance, ritmoPorTecnico, textoJornadas } from "../utils/avanceMes.js";
 
@@ -110,7 +110,7 @@ export default function AvanceMes({ mes, api, onAbrirLote, onDocumento, onPlan }
   };
   const lectura = activo
     ? `${activo.nombre} · ${activo.responsable_nombre} · ${ESTADOS[activo.estado]}${activo.estado !== "pendiente" ? ` · ${formatNumber(activo.entregadas)} entregadas` : ""}${activo.plan ? ` · ${planDe(activo)}` : ""}`
-    : `${formatNumber(mes.en_curso)} con lote abierto · ${formatNumber(mes.pendientes)} pendientes · ${formatNumber(mes.documentos_entregados)} documentos entregados${anotadosTodos.length ? ` · ${formatNumber(anotadosTodos.length)} anotados para ${cuandoProxima}` : ""}`;
+    : `${formatCount(mes.en_curso, "barrio")} con lote abierto · ${formatCount(mes.pendientes, "pendiente")} · ${formatCount(mes.documentos_entregados, "documento entregado", "documentos entregados")}${anotadosTodos.length ? ` · ${formatNumber(anotadosTodos.length)} anotados para ${cuandoProxima}` : ""}`;
 
   const listaBarrios = (fechas = new Map()) => (
     <>
@@ -173,10 +173,10 @@ export default function AvanceMes({ mes, api, onAbrirLote, onDocumento, onPlan }
     <div className="ent-mes">
       <div className="ent-mes-head">
         <div>
-          <h3 id="ent-mes-titulo">Avance del mes</h3>
+          <h3 id="ent-mes-titulo">{mes.ciclo_declarado ? "Avance del ciclo" : "Avance del mes"}</h3>
           <small>{mes.ciclo_declarado ? "Ciclo" : "Mes"} desde el {fechaCorta(mes.desde)} · barrios del reparto</small>
         </div>
-        <p><strong>{formatNumber(mes.entregados)} de {formatNumber(mes.total)}</strong> barrios entregados <span>{formatPercent(mes.porcentaje)}</span></p>
+        <p><strong>{formatNumber(mes.entregados)} de {formatNumber(mes.total)}</strong> barrios con cierre <span>{formatPercent(mes.porcentaje)}</span></p>
       </div>
       <div className="ent-mes-track" onMouseLeave={() => setActivo(null)}>
         {grupos.map((grupo) => (

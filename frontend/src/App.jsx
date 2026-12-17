@@ -838,7 +838,7 @@ function App() {
         onLogout={handleLogout}
       />
       {isManager && ["dashboard", "requests"].includes(workspaceView) ? (
-        <Suspense fallback={<ModuleSkeleton title="Gerencia" />}><ManagerDashboardWorkspace apiFetch={apiFetch} navigate={setWorkspaceView} reportsOnly={workspaceView === "requests"} /></Suspense>
+        <Suspense fallback={<ModuleSkeleton title="Gerencia" />}><ManagerDashboardWorkspace showAlert={showAlert} apiFetch={apiFetch} navigate={setWorkspaceView} reportsOnly={workspaceView === "requests"} /></Suspense>
       ) : workspaceView === "dashboard" ? (
         <Suspense fallback={<ModuleSkeleton title="el tablero" />}>
           <DashboardWorkspace model={{

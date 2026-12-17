@@ -1,0 +1,58 @@
+.ent-dialog-content:has(.ent-lote-header) {
+  font-family: "Geist Variable", "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #142c48;
+  --lote-muted: #51657c;
+}
+.ent-dialog-content > header.ent-lote-header { align-items: flex-start; padding: 18px 24px; }
+.ent-lote-identidad, .ent-lote-identidad span, .ent-lote-pie button { display: inline-flex; align-items: center; gap: 7px; }
+.ent-lote-identidad { color: #425977; font-weight: 650; font-size: 13px; gap: 12px; }
+.ent-lote-identidad span { color: #086249; background: #def6ec; padding: 4px 9px; border-radius: 7px; font-size: 12px; }
+.ent-lote-identidad .en-ruta { background: #fff2db; color: #864808; }
+.ent-dialog-content > header.ent-lote-header h2 { margin: 6px 0 2px; font-size: clamp(20px, 3vw, 25px); font-weight: 700; letter-spacing: -.035em; line-height: 1.2; }
+.ent-dialog-content > header.ent-lote-header p { color: var(--lote-muted); font-size: 14px; margin: 4px 0 0; }
+.ent-dialog-content .ent-lote-cuerpo { background: #f5f8fc; font-size: 14px; }
+.ent-lote-cuerpo .ent-card { background: white; border: 1px solid #dfe7f0; border-radius: 14px; padding: 16px 18px; margin: 14px 0 0; }
+.ent-lote-cuerpo .ent-card h3 { font-size: 16px; font-weight: 660; letter-spacing: -.02em; }
+.ent-lote-cuerpo .ent-card p { font-size: 13px; line-height: 1.55; margin: 6px 0 0; }
+.ent-lote-cuerpo .ent-danger-zone.is-critical { background: #fff6f6; border-color: #f3b7b7; }
+.ent-lote-resultado { background: #153d6d; color: #fff; padding: 18px 20px; border-radius: 14px; box-shadow: 0 4px 10px #11386610; }
+.ent-lote-total, .ent-lote-cierre { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
+.ent-lote-total > div + div { text-align: right; }
+.ent-lote-resultado .ent-lote-total h3 { color: #d6e7fa; font-size: 13px; font-weight: 500; margin: 0 0 3px; }
+.ent-lote-total strong { font-size: 29px; font-weight: 650; letter-spacing: -.035em; line-height: 1.2; }
+.ent-lote-total span { color: #d6e7fa; font-size: 16px; }
+.ent-lote-resultado progress { display: block; appearance: none; width: 100%; height: 7px; border: 0; border-radius: 5px; overflow: hidden; margin: 12px 0; background: #547499; }
+.ent-lote-resultado progress::-webkit-progress-bar { background: transparent; }
+.ent-lote-resultado progress::-webkit-progress-value { background: #69e1bf; }
+.ent-lote-resultado progress::-moz-progress-bar { background: #69e1bf; }
+.ent-lote-cierre, .ent-lote-resultado p { color: #dbeafe; font-size: 13px; }
+.ent-lote-cierre strong, .ent-lote-cierre b { color: white; font-weight: 600; }
+.ent-lote-cuerpo .ent-lote-admin { margin: 10px 0; }
+.ent-dialog-content .ent-lote-admin button { min-height: 38px; padding: 0 12px; font-size: 13px; font-weight: 600; }
+.ent-lote-cuerpo .ent-saldo-cifras { margin: 14px 0 10px; }
+.ent-lote-cuerpo .ent-saldo-cifras dd { letter-spacing: -.025em; font-weight: 650; }
+.ent-lote-cuerpo .ent-saldo-lote p { border-top: 1px solid #e5edf4; padding-top: 10px; color: var(--lote-muted); }
+.ent-lote-documentos .ent-card-head span { color: #1c508f; background: #eaf3ff; padding: 3px 10px; border-radius: 7px; font-size: 13px; font-weight: 650; }
+.ent-lote-filtros { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin: 12px 0 4px; }
+.ent-lote-filtros label { display: flex; align-items: center; min-width: 0; position: relative; }
+.ent-lote-filtros svg { position: absolute; left: 12px; color: var(--lote-muted); }
+.ent-lote-cuerpo .ent-lote-filtros :is(input,select) { border: 1px solid #cfdae8; border-radius: 9px; padding: 8px 12px; background: white; min-height: 40px; font-size: 14px; }
+.ent-lote-filtros label:only-child { grid-column: 1 / -1; }
+.ent-lote-cuerpo .ent-lote-filtros input { padding-left: 36px; width: 100%; }
+.ent-lote-cuerpo .ent-detail-documents { margin: 0; }
+.ent-lote-cuerpo .ent-detail-documents li { padding: 15px 0; }
+.ent-lote-cuerpo .ent-sobrante-datos strong { font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
+.ent-lote-cuerpo .ent-sobrante-datos :is(span,small) { font-size: 13px; color: var(--lote-muted); }
+.ent-lote-cuerpo .ent-sobrante-datos p { margin: 0; }
+.ent-dialog-content .ent-lote-pie:empty { display: none; }
+@media (max-width: 620px) {
+  .ent-dialog-content > header.ent-lote-header, .ent-dialog-content .ent-lote-cuerpo { padding: 14px; }
+  .ent-lote-cuerpo .ent-card, .ent-lote-resultado { padding: 13px; }
+  .ent-lote-total strong { font-size: 23px; }
+  .ent-lote-total span { font-size: 13px; }
+  .ent-lote-cuerpo .ent-saldo-cifras dd { font-size: 16px; }
+  .ent-lote-cuerpo .ent-lote-filtros { grid-template-columns: minmax(0, 1fr); }
+  .ent-lote-filtros select { width: 100%; }
+  .ent-lote-cuerpo .ent-card-head { flex-wrap: wrap; }
+}
