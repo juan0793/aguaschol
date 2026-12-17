@@ -59,3 +59,31 @@ export function informeCobranza({ filas, titulo, corte, fecha, seguimiento, anal
   }
   return modo === "whatsapp" ? descargarPdfPadron(doc, true) : salidaPadron(doc, modo);
 }
+
+export function informeAbonos(filas, {corte, fecha}, modo) {
+  const suma = campo => montoCobro(filas.reduce((n,f)=>n+f[campo],0));
+  const individual = filas.length===1;
+  const importe = n => n == null ? "Sin dato" : montoCobro(n);
+  const secciones = [{
+    titulo: individual ? filas[0].nombre : "Comparación de saldos",
+    detalle: individual ? filas[0].barrio+" · Clave "+filas[0].clave : "Importes en lempiras",
+    columnas:[{titulo:"Abonado"},{titulo:"Titular y clave"},{titulo:"Corte impreso"},
+      ...["Al imprimir","Saldo actual","Abono estimado"].map(num),{titulo:"Estado"}],
+    filas:filas.map(f=>[celda(f.id,{negrita:true}), f.nombre+" · "+f.clave, f.origen,
+      montoCobro(f.antes),montoCobro(f.saldo),celda(montoCobro(f.abono),{negrita:true}),f.estado]),
+    pie:["Total","","",suma("antes"),suma("saldo"),suma("abono"),""]
+  },{
+    titulo:"Capital y mora", detalle:"Importación de FoxPro",
+    columnas:[{titulo:"Abonado"},{titulo:"Titular"},...["Capital inicial","Capital actual","Mora inicial","Mora actual"].map(num)],
+    filas:filas.map(f=>[f.id,f.nombre,...[f.capitalAntes,f.capital,f.interesesAntes,f.intereses].map(importe)])
+  }];
+  return salidaPadron({
+    titulo: individual ? "Abonos del abonado "+filas[0].id : "Abonos de cuentas impresas",
+    tipo:"Cobranza",orientacion:"landscape",padronActualizado:fecha,
+    subtitulo:"Comparación automática desde la última impresión de cada cuenta en cortes anteriores.",
+    filtro:[["Lote FoxPro",corte]],secciones,
+    cifras:[[docCount(filas.length),individual?"cuenta":"cuentas"],[suma("abono"),"abono estimado"],
+      [suma("antes"),"saldo al imprimir"],[suma("saldo"),"saldo actual"]],
+    nota:"El abono estimado corresponde a la reducción neta de la deuda por cuenta. Los cargos y ajustes pueden afectar el cálculo."
+  },modo);
+}

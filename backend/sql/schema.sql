@@ -1275,5 +1275,6 @@ CREATE TABLE IF NOT EXISTS cobranza_impresos (
   corte VARCHAR(200) NOT NULL,
   abonado VARCHAR(64) NOT NULL,
   usuario INT UNSIGNED NOT NULL,
+  instantanea TEXT NULL,
   PRIMARY KEY (corte, abonado)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

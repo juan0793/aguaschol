@@ -358,6 +358,7 @@ const ensureSchema = async () => {
     );
     // El id del pozo sale del orden del shapefile: el código y el nombre guardados permiten
     // detectar un registro que quedó pegado a otro pozo al regenerar el inventario.
+    await ensureColumn(admin, { tableName: "cobranza_impresos", columnName: "instantanea", definition: "TEXT NULL" });
     await ensureColumn(admin, { tableName: "pozos_situacion_legal", columnName: "pozo_codigo", definition: "VARCHAR(80) NOT NULL DEFAULT '' AFTER pozo_id" });
     await ensureColumn(admin, { tableName: "pozos_situacion_legal", columnName: "pozo_nombre", definition: "VARCHAR(180) NOT NULL DEFAULT '' AFTER pozo_codigo" });
     await seedPlanosBarrios(admin);

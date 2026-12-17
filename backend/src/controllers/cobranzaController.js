@@ -2,11 +2,20 @@ import { getPool } from "../config/db.js";
 import { env } from "../config/env.js";
 import { getClaveLookupMeta, getMasterRecords } from "../services/claveLookupService.js";
 import { tableroCortes } from "../services/tableroCortes.js";
-import { analizarCobranza, seguimiento, seleccionarReporte, MINIMO } from "../services/cobranza.js";
+import { cambiosImpresos, analizarCobranza, seguimiento, seleccionarReporte, MINIMO } from "../services/cobranza.js";
 
 const memoria = { notas: new Map(), reportes: [] };
 const indices = new WeakMap();
 const impresos = new Map();
+
+async function compararImpresos(db, corte, porId) {
+  const marcas = db ? (await db.query("SELECT corte,abonado,instantanea FROM cobranza_impresos"))[0] :
+    [...impresos].flatMap(([codigo, lista]) => [...lista].map(([abonado, instantanea]) => ({ corte: codigo, abonado, instantanea })));
+  if (!marcas.some(m => m.corte !== corte)) return { filas: [], verificar: 0 };
+  const { anteriores, sinCorte, incompleto } = await tableroCortes({}, { impresiones: marcas });
+  const cambios = cambiosImpresos(anteriores, porId, true);
+  return { filas: cambios.filas, verificar: cambios.verificar + sinCorte, incompleto };
+}
 
 async function obtenerNotas(db, corte) {
   if (!db) return memoria.notas.get(corte) || new Map();
@@ -37,6 +46,11 @@ export async function cobranza(req, res, next) {
     if (!indices.has(registros)) indices.set(registros, analizarCobranza(registros, 1));
     const indice = indices.get(registros);
     const { pendientes, porId } = indice;
+    if (req.method === "GET" && req.query.cambios === "1") {
+      const cambios = await compararImpresos(db, corte, porId);
+      if (registros !== getMasterRecords()) return res.status(409).json({ message: "Cambió el padrón. Actualizá el listado." });
+      return res.json({ corte, ...cambios });
+    }
     if (req.method === "GET" && req.query.historial === "1") {
       indice.historial ??= tableroCortes({}, {cartera:pendientes});
       try {
@@ -79,12 +93,16 @@ export async function cobranza(req, res, next) {
         const { ids, impreso } = body;
         if (!Array.isArray(ids) || !ids.length || ids.length > 1000 || typeof impreso !== "boolean" ||
             ids.some(id => !porId.get(id))) return res.status(400).json({message:"Selección no válida."});
+        const snapshot = id => {
+          const { clave, nombre, saldo, capital, intereses } = porId.get(id);
+          return JSON.stringify({ clave, nombre, saldo, capital, intereses });
+        };
         if (!db) {
-          const marcas = impresos.get(corte) || new Set();
-          ids.forEach(id => impreso ? marcas.add(id) : marcas.delete(id));
+          const marcas = impresos.get(corte) || new Map();
+          ids.forEach(id => impreso ? marcas.set(id, snapshot(id)) : marcas.delete(id));
           impresos.set(corte, marcas);
         } else if (impreso) {
-          await db.query("INSERT INTO cobranza_impresos (corte,abonado,usuario) VALUES ? ON DUPLICATE KEY UPDATE usuario=VALUES(usuario)", [ids.map(id=>[corte,id,usuario])]);
+          await db.query("INSERT INTO cobranza_impresos (corte,abonado,usuario,instantanea) VALUES ? ON DUPLICATE KEY UPDATE usuario=VALUES(usuario), instantanea=VALUES(instantanea)", [ids.map(id=>[corte,id,usuario,snapshot(id)])]);
         } else await db.query("DELETE FROM cobranza_impresos WHERE corte=? AND abonado IN (?)",[corte,ids]);
         return res.json({ok:true});
       }

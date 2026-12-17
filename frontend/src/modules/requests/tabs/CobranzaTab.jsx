@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../../../components/Icon";
+import AbonosImpresos from "./AbonosImpresos";
 import GraficasCobranza from "./GraficasCobranza";
 import { useFiltro } from "../useVistaConsulta";
 import FichasConsulta from "./FichasConsulta";
@@ -15,7 +16,7 @@ const texto = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").to
 const fecha = s => new Date(s).toLocaleDateString("es-HN",{day:"numeric",month:"short",year:"numeric"});
 const cantidad = n => n.toLocaleString("es-HN");
 const vacio = [];
-const opciones = { revisar:"Por revisar", inconsistencias:"Inconsistencias", seguimiento:"Seguimiento" };
+const opciones = { revisar:"Por revisar", abonos:"Abonos de impresos", inconsistencias:"Inconsistencias", seguimiento:"Seguimiento" };
 
 async function consultar(api, ruta, config) {
   const res = await api(base + ruta, config);
@@ -32,6 +33,7 @@ export default function CobranzaTab({model, vista}) {
   const [barrio, zona] = useFiltro(vista, "barrio", "");
   const [min,minimo] = useFiltro(vista,"min","1000");
   const [max,maximo] = useFiltro(vista,"max","");
+  const [cambios, compararImpresos] = useState(null);
   const [impresion,mostrar] = useFiltro(vista,"impresion","");
   const [mensaje,confirmar] = useState("");
   const desde = Math.round(Number(min)*100);
@@ -72,6 +74,15 @@ export default function CobranzaTab({model, vista}) {
     }).catch(()=>{if(!c.signal.aborted)cargar({error:true});});
     return ()=>c.abort();
   },[corte,cache]);
+  useEffect(()=>{
+    compararImpresos(null);
+    if (!corte) return;
+    const c = new AbortController();
+    consultar(api.current,"?cambios=1",{signal:c.signal}).then(r=>{
+      if (!c.signal.aborted) compararImpresos(r.corte===corte?r:{error:"Cambió el padrón. Actualizá el listado."});
+    }).catch(e=>{if (!c.signal.aborted) compararImpresos({error:e.message});});
+    return ()=>c.abort();
+  },[corte]);
   const hist=historico?.corte===corte && corte?historico:null;
   const seguimiento = modo === "seguimiento";
   const revisar = modo === "revisar" || modo === "nuevos";
@@ -198,7 +209,10 @@ export default function CobranzaTab({model, vista}) {
         elegidas.length>0 && ["Selección",cantidad(elegidas.length)]
       ].filter(Boolean);
       const {informeCobranza}=await import("../informeCobranza");
-      manual(await informeCobranza(doc,modoSalida) === "adjuntar");
+      const resultadoSalida = await informeCobranza(doc,modoSalida);
+      manual(resultadoSalida === "adjuntar");
+      if (revisar && formato==="lista" && resultadoSalida?.printed && window.confirm("¿Se imprimió el listado? Confirmá para dar seguimiento a "+doc.filas.length+" cuentas en Abonos de impresos."))
+        await marcarImpresion(doc.filas,true);
     } catch(e) { avisar(e.message); }
     finally { esperar(false); }
   }
@@ -222,6 +236,7 @@ export default function CobranzaTab({model, vista}) {
     try {
       await post({accion:"impresion", ids:[...ids], impreso});
       guardar(d=>({...d,filas:d.filas.map(f=>ids.has(f.id)?{...f,impreso}:f)}));
+
       marcar(new Set()); emitir(null); avisar("");
       confirmar((impreso?"Impresos":"Pendientes")+" · "+ids.size+" · Último abonado "+rows.at(-1).id);
     } catch(e) { avisar(e.message); }
@@ -235,16 +250,22 @@ export default function CobranzaTab({model, vista}) {
   const excluidos = datos.filas.filter(f => f.excluido).length;
   const todos = visibles.length>0 && visibles.every(f=>seleccion.has(f.indice));
   const algunos=visibles.some(f=>seleccion.has(f.indice));
+  const avisos = cambios?.filas?.filter(f=>f.abono>0).length;
   return <div className="pq-panel cb">
     <div className="cb-fila">
       <div className="pq-segmented" role="group" aria-label="Cobranza">
         {Object.entries(opciones).map(([k, label]) => <button type="button" key={k} className={(k==="revisar"?revisar:modo===k)?"is-active":""}
-          aria-pressed={k==="revisar"?revisar:modo===k} onClick={()=>ver(k)}>{label} · {cantidad(k==="seguimiento"?datos.reportes.length:k==="revisar"&&revisar?grupo.length:datos[k])}</button>)}
+          aria-pressed={k==="revisar"?revisar:modo===k} onClick={()=>ver(k)}>{label}{k==="abonos" ? (avisos==null?"":" · "+cantidad(avisos)) : " · "+cantidad(k==="seguimiento"?datos.reportes.length:k==="revisar"&&revisar?grupo.length:datos[k])}</button>)}
       </div>
       <button type="button" className="pq-link" aria-pressed={modo==="notas"} onClick={()=>ver("notas")}>Con nota · {datos.filas.filter(f=>f.nota).length}</button>
       {excluidos>0 && <button type="button" className="pq-link" onClick={()=>ver("excluidos")}>Excluidos · {excluidos}</button>}
       <span>{datos.fecha && fecha(datos.fecha)}</span>
     </div>
+    {modo==="abonos" ? <AbonosImpresos datos={datos} cambios={cambios} actualizar={()=>recargar(n=>n+1)}/> : <>
+    {revisar && !!avisos && <div className="cb-fila ca-aviso" role="status">
+      <strong>{cantidad(avisos)} cuentas impresas con abono estimado en FoxPro · {montoCobro(cambios.filas.reduce((n,f)=>n+f.abono,0))}</strong>
+      <button type="button" className="pq-link" onClick={()=>ver("abonos")}>Revisar abonos →</button>
+    </div>}
     {revisar && <div className="cb-fila cb-rango">
       <select aria-label="Rangos rápidos de mora" value="" onChange={e=>{
         const [a,b]=e.target.value.split("|"); limpiar(); minimo(a); maximo(b);
@@ -363,6 +384,7 @@ export default function CobranzaTab({model, vista}) {
       {pag+1} de {Math.ceil(lista.length/50)}
       <button type="button" className="pq-link" disabled={(pag+1)*50>=lista.length} onClick={()=>ir(pag+1)}>Siguiente</button>
     </div>}
+    </>}
     {graficas && analisis && <GraficasCobranza a={analisis} n={salida.length} cargando={!historico} cerrar={()=>verGraficas(false)}/>}
     {ficha && <FichasConsulta key={ficha} individual ids={[ficha]} apiFetch={api.current} cerrar={()=>abrir("")}/>}
   </div>;

@@ -68,3 +68,24 @@ export function seleccionarReporte(ids, porId, notas, desde = MINIMO, hasta = nu
   }
   return filas;
 }
+
+export function cambiosImpresos(anteriores, porId, incluirTodos = false) {
+  const filas = [];
+  let verificar = 0;
+  for (const antes of anteriores) {
+    const actual = porId.get(antes.id);
+    if (!actual || !Number.isSafeInteger(actual.saldo) || !Number.isSafeInteger(antes.saldo)
+      || !claveCanonica(antes.clave) || claveCanonica(actual.clave) !== claveCanonica(antes.clave)
+      || !actual.nombre || actual.nombre !== limpio(antes.nombre)) {
+      verificar++;
+      continue;
+    }
+    // El saldo ya incluye los intereses. Un aumento de un componente compensa la baja del otro.
+    const abono = Math.max(0, antes.saldo - Math.max(0, actual.saldo));
+    if (!incluirTodos && !abono) continue;
+    filas.push({ ...actual, antes: antes.saldo, origen: antes.corte, abono,
+      capitalAntes: antes.capital ?? null, interesesAntes: antes.intereses ?? null,
+      estado: actual.saldo <= 0 ? "Al día" : actual.saldo < antes.saldo ? "Disminuyó" : actual.saldo === antes.saldo ? "Sin cambios" : "Aumentó" });
+  }
+  return { filas, verificar };
+}

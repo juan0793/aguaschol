@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { analizarCobranza, seguimiento, seleccionarReporte } from "./cobranza.js";
+import { cambiosImpresos, analizarCobranza, seguimiento, seleccionarReporte } from "./cobranza.js";
 
 const fila = (id, total, otros = {}) => ({
   abonado:String(id), clave_catastral:"01-01-01-"+String(id).padStart(2,"0"), nombre:"Cuenta "+id,
@@ -58,9 +58,9 @@ test("reporte en memoria, exclusión por corte, rechazo de lote obsoleto y compa
     await cobranza({method:body?"POST":"GET",authUser:{id:1},body,query},res,e=>{throw e;});
     return res;
   };
-  activateMasterRecordsInMemory([fila(1,1200),fila(2,1000)],{codigoLote:"uno"});
+  activateMasterRecordsInMemory([fila(1,1200),fila(2,1000),fila(7,200000,{valor:150000,intereses:50000})],{codigoLote:"uno"});
   await llamar({accion:"nota",corte:"uno",id:"2",nota:"Revisar",excluido:true});
-  await llamar({accion:"impresion",corte:"uno",ids:["1","2"],impreso:true});
+  await llamar({accion:"impresion",corte:"uno",ids:["1","2","7"],impreso:true});
   const lista=(await llamar(null)).data.filas;
   assert.equal(lista.find(f=>f.id==="2").nota,"Revisar");
   assert.ok(lista.every(f=>f.impreso));
@@ -68,9 +68,36 @@ test("reporte en memoria, exclusión por corte, rechazo de lote obsoleto y compa
   assert.equal((await llamar(null)).data.filas.find(f=>f.id==="1").impreso,false);
   assert.equal((await llamar({accion:"reporte",corte:"uno",ids:["2"]})).codigo,409);
   const {data} = await llamar({accion:"reporte",corte:"uno",ids:["1"]});
-  activateMasterRecordsInMemory([fila(1,0),fila(2,1000)],{codigoLote:"dos"});
+  await llamar({accion:"impresion",corte:"uno",ids:["1"],impreso:true});
+  activateMasterRecordsInMemory([fila(1,0),fila(2,1000),fila(7,165000,{valor:125000,intereses:40000})],{codigoLote:"dos"});
   assert.equal((await llamar(null)).data.filas.find(f=>f.id==="2").impreso,false);
   assert.equal((await llamar({accion:"reporte",corte:"uno",ids:["1"]})).codigo,409);
   assert.equal((await llamar(null,{reporte:data.id})).data.filas[0].estado,"Al día");
+  const cambios = async () => (await llamar(null,{cambios:"1"})).data.filas;
+  assert.equal((await cambios()).find(f=>f.id==="1").antes,120000);
+  assert.equal((await cambios()).find(f=>f.id==="1").abono,120000);
+  assert.equal((await cambios()).find(f=>f.id==="2").abono,0);
+  const f = (await cambios()).find(f=>f.id==="7");
+  assert.deepEqual([f.capitalAntes,f.interesesAntes,f.capital,f.intereses,f.abono],
+    [15000000,5000000,12500000,4000000,3500000]);
   assert.equal((await llamar({accion:"reporte",corte:"dos",ids:["2"]})).data.filas[0].saldo,100000);
+});
+
+test("impresos incluye saldo cero y deuda inferior al mínimo sin atribuir cambios de titular", () => {
+  const { porId } = analizarCobranza([fila(1,0),fila(2,500),fila(3,2000),fila(4,0,{nombre:"Otro"}),fila(5,null)]);
+  const anteriores = [...analizarCobranza([1,2,3,4,5,6].map(id=>fila(id,1500))).porId.values()];
+  const resultado = cambiosImpresos(anteriores,porId);
+  assert.deepEqual(resultado.filas.map(f=>[f.id,f.estado,f.antes,f.saldo]),[["1","Al día",150000,0],["2","Disminuyó",150000,50000]]);
+  assert.equal(resultado.verificar,3);
+});
+
+test("el abono refleja la baja neta sin sumar dos veces capital e intereses",()=>{
+  const antes = analizarCobranza([fila(1,200000,{valor:150000,intereses:50000})]).pendientes;
+  const comparar = (valor,intereses)=>cambiosImpresos(antes,analizarCobranza([
+    fila(1,valor+intereses,{valor,intereses})
+  ]).porId,true).filas[0].abono;
+  assert.equal(comparar(120000,55000),2500000);
+  assert.equal(comparar(150000,49000),100000);
+  assert.equal(comparar(150000,51000),0);
+  assert.equal(comparar(0,0),20000000);
 });

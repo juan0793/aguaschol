@@ -192,7 +192,7 @@ async function leer(lote, pool, r2, completo) {
   return completo ? corte : cache.get(key);
 }
 
-export async function tableroCortes(query, { pool = env.useMemoryDb ? null : getPool(), r2 = r2PadronService, previoCobranza = false, cartera, regularizaciones=false } = {}) {
+export async function tableroCortes(query, { pool = env.useMemoryDb ? null : getPool(), r2 = r2PadronService, previoCobranza = false, impresiones, cartera, regularizaciones=false } = {}) {
   const { meta } = await getClaveLookupMeta();
   const actuales = getMasterRecords();
   const [lotes] = pool ? await pool.query(`SELECT id, estado, codigo_lote, fecha_aplicacion, fecha_extraccion, fecha_recepcion, r2_historico_key
@@ -209,6 +209,41 @@ export async function tableroCortes(query, { pool = env.useMemoryDb ? null : get
     return activos.get(actuales);
   };
   const codigos = lista.map(l => l.codigo_lote);
+  if (impresiones) {
+    // La primera marca de cada abonado en orden descendente es la última impresión.
+    const revisar = new Set(impresiones.filter(f => f.corte !== codigos[0]).map(f => f.abonado));
+    const anteriores = [];
+    const porCorte = new Map();
+    for (const marca of impresiones) {
+      if (!porCorte.has(marca.corte)) porCorte.set(marca.corte, []);
+      porCorte.get(marca.corte).push(marca);
+    }
+    // En memoria las impresiones conservan el orden de alta incluso sin catálogo de lotes.
+    if (!pool) codigos.push(...[...porCorte.keys()].reverse().filter(c => !codigos.includes(c)));
+    for (let i = 0; i < codigos.length && revisar.size; i++) {
+      const marcas = porCorte.get(codigos[i]);
+      if (!marcas) continue;
+      let historico;
+      for (const marca of marcas) {
+        const id = marca.abonado;
+        if (i === 0 || !revisar.delete(id)) continue;
+        const foto = marca.instantanea && JSON.parse(marca.instantanea);
+        if (foto && foto.capital != null && foto.intereses != null) {
+          anteriores.push({ ...foto, id, corte: marca.corte });
+          continue;
+        }
+        // Las marcas antiguas solo guardaban el abonado y el código de lote.
+        if (historico === undefined) historico = await corte(i, true).catch(() => null);
+        const cuenta = historico?.saldos.get(id);
+        const coincide = cuenta && !cuenta.ambiguo && (!foto || (foto.saldo === cuenta.total &&
+          foto.nombre === cuenta.titular && claveCanonica(foto.clave) === claveCanonica(cuenta.clave)));
+        anteriores.push({ id, corte: marca.corte, clave: foto?.clave ?? cuenta?.clave, nombre: foto?.nombre ?? cuenta?.titular,
+          saldo: foto ? foto.saldo : coincide ? cuenta.total : null,
+          capital: coincide ? cuenta.capital : null, intereses: coincide ? cuenta.intereses : null });
+      }
+    }
+    return { anteriores, sinCorte: revisar.size, incompleto };
+  }
   if(regularizaciones){
     const cortes=[];
     for(const [i,lote] of lista.slice(0,20).entries()){
