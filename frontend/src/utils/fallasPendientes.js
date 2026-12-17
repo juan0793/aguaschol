@@ -15,7 +15,7 @@ const guardar = (userId, lista, storage) => {
 
 // Solo las acciones que guardan algo, de quien no es administración ni Gerencia.
 export const debeGuardarFalla = ({ metodo = "GET", ruta = "", user = null } = {}) =>
-  Boolean(user?.id) && !["admin", "gerente"].includes(user.role) && !user.preview &&
+  Boolean(user?.id) && !["admin", "gerente", "comercializacion", "reclamos"].includes(user.role) && !user.preview &&
   ESCRITURAS.includes(String(metodo).toUpperCase()) && !String(ruta).startsWith("/fallas");
 
 export function anotarFallaSinSenal(user, { metodo, ruta, mensaje }, { storage = globalThis.localStorage, ahora = Date.now() } = {}) {

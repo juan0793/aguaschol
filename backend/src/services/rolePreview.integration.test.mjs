@@ -30,7 +30,7 @@ const { PREVIEW_ROLES } = await import("./rolePreviewService.js");
 const { initializeProfileRealtime } = await import("./profileRealtimeService.js");
 const { initializeTransportRealtime } = await import("./transportRealtimeService.js");
 
-const READS = ["/api/entregas/config", "/api/entregas/lotes", "/api/inspecciones/config", "/api/clandestinos/config",
+const READS = ["/api/claves/consulta?q=12345", "/api/entregas/config", "/api/entregas/lotes", "/api/inspecciones/config", "/api/clandestinos/config",
   "/api/transport", "/api/admin/team-activity", "/api/gis/config"];
 
 test("MySQL real: perfiles de prueba, permisos, vencimiento, concurrencia, auditoría y sockets", async () => {
@@ -50,7 +50,7 @@ test("MySQL real: perfiles de prueba, permisos, vencimiento, concurrencia, audit
     assert.deepEqual(columns.map((c) => `${c.name}:${c.type}`), ["preview_expires_at:timestamp", "preview_role:varchar"]);
 
     const hash = await hashPassword("perfil-local-qa");
-    const accounts = { admin2: "admin", admin3: "admin", gerente_qa: "gerente", operator_qa: "operator", validadora_qa: "validadora_campo", transport_qa: "transport" };
+    const accounts = { comercial_qa: "comercializacion", reclamos_qa: "reclamos", admin2: "admin", admin3: "admin", gerente_qa: "gerente", operator_qa: "operator", validadora_qa: "validadora_campo", transport_qa: "transport" };
     for (const [username, role] of Object.entries(accounts)) {
       await pool.query("INSERT INTO app_users (username, full_name, email, role, password_hash, is_active) VALUES (?, ?, ?, ?, ?, 1)",
         [username, `QA ${username}`, `${username}@example.test`, role, hash]);

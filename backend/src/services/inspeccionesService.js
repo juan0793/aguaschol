@@ -253,7 +253,7 @@ const loadWithParticipantes = async (id) => {
 };
 
 const assertViewAccess = (inspeccion, participantes, user) => {
-  if (canReadInstitutionally(user)) return;
+  if (canReadInstitutionally(user) || user?.role === "comercializacion") return;
   if (!isActiveParticipant(participantes, user?.id) && !isResponsableDirecto(inspeccion, user?.id)) {
     throw fail("No participas en esta inspección.", 403);
   }
@@ -312,7 +312,7 @@ export const queryInspecciones = async (filters = {}, user) => {
   const tecnicoId = Number(filters.tecnico_id) || 0;
   const fechaDesde = clean(filters.fecha_desde);
   const fechaHasta = clean(filters.fecha_hasta);
-  const scopedUserId = canReadInstitutionally(user) ? 0 : Number(user?.id) || 0;
+  const scopedUserId = canReadInstitutionally(user) || user?.role === "comercializacion" ? 0 : Number(user?.id) || 0;
 
   if (env.useMemoryDb) {
     return memoryInspecciones
@@ -325,7 +325,7 @@ export const queryInspecciones = async (filters = {}, user) => {
         if (fechaDesde && item.fecha_asignacion < fechaDesde) return false;
         if (fechaHasta && item.fecha_asignacion > `${fechaHasta}T23:59:59.999Z`) return false;
         if (term) {
-          const haystack = `${item.numero_inspeccion} ${item.clave_catastral} ${item.abonado_nombre_snapshot} ${item.motivo}`.toLowerCase();
+          const haystack = `${item.numero_inspeccion} ${item.clave_catastral} ${item.abonado_numero} ${item.abonado_nombre_snapshot} ${item.motivo}`.toLowerCase();
           if (!haystack.includes(term.toLowerCase())) return false;
         }
         const activeParticipantIds = memoryParticipantes
@@ -352,8 +352,8 @@ export const queryInspecciones = async (filters = {}, user) => {
   if (fechaDesde) { clauses.push("DATE(inspecciones.fecha_asignacion) >= ?"); params.push(fechaDesde); }
   if (fechaHasta) { clauses.push("DATE(inspecciones.fecha_asignacion) <= ?"); params.push(fechaHasta); }
   if (term) {
-    clauses.push("(inspecciones.numero_inspeccion LIKE ? OR inspecciones.clave_catastral LIKE ? OR inspecciones.abonado_nombre_snapshot LIKE ? OR inspecciones.motivo LIKE ?)");
-    params.push(`%${term}%`, `%${term}%`, `%${term}%`, `%${term}%`);
+    clauses.push("(inspecciones.numero_inspeccion LIKE ? OR inspecciones.clave_catastral LIKE ? OR inspecciones.abonado_nombre_snapshot LIKE ? OR inspecciones.motivo LIKE ? OR inspecciones.abonado_numero LIKE ?)");
+    params.push(`%${term}%`, `%${term}%`, `%${term}%`, `%${term}%`, `%${term}%`);
   }
   if (tecnicoId) {
     clauses.push("(inspecciones.tecnico_responsable_id = ? OR EXISTS (SELECT 1 FROM inspeccion_tecnicos it WHERE it.inspeccion_id = inspecciones.id AND it.tecnico_id = ? AND it.removed_at IS NULL))");
@@ -397,7 +397,9 @@ export const listInspecciones = async (filters = {}, user) => {
   const sinEstado = await queryInspecciones({ ...filters, estado: "" }, user);
   const conteos = Object.fromEntries(INSPECCION_STATES.map((key) => [key, 0]));
   for (const item of sinEstado) if (item.estado in conteos) conteos[item.estado] += 1;
-  const all = sortInspecciones(estado ? sinEstado.filter((item) => item.estado === estado) : sinEstado, clean(filters.orden));
+  const filtradas = filters.estado === "PENDIENTES" ? sinEstado.filter(item => item.estado !== "FINALIZADA")
+    : estado ? sinEstado.filter(item => item.estado === estado) : sinEstado;
+  const all = sortInspecciones(filtradas, clean(filters.orden));
   const safeLimit = Math.min(Math.max(Number(filters.limit) || 10, 1), 50);
   const totalPages = Math.max(1, Math.ceil(all.length / safeLimit));
   const page = Math.min(Math.max(Number(filters.page) || 1, 1), totalPages);
@@ -587,7 +589,7 @@ export const getInspeccionDetail = async (id, user) => {
 
 export const createInspeccion = async (payload = {}, user) => {
   assertOperationalWrite(user);
-  if (!isAdmin(user)) throw fail("Solo administración puede crear inspecciones.", 403);
+  if (!isAdmin(user) && user?.role !== "comercializacion") throw fail("No tienes permiso para crear inspecciones.", 403);
   const claveCatastral = clean(payload.clave_catastral);
   if (!claveCatastral) throw fail("La clave catastral es obligatoria.");
   const motivo = clean(payload.motivo);

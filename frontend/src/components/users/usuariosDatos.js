@@ -5,6 +5,8 @@ export const PERFILES = [
   { valor: "validadora_campo", titulo: "Validación campo", descripcion: "Confirma en la calle la información levantada y entrega facturas." },
   { valor: "transport", titulo: "Transporte", descripcion: "Registra rutas y recolecciones." },
   { valor: "gerente", titulo: "Gerente General", descripcion: "Consulta y supervisa. No administra usuarios ni cambia datos." },
+  { valor: "comercializacion", titulo: "Comercialización", descripcion: "Consulta cuentas y entregas diarias. Crea y asigna inspecciones." },
+  { valor: "reclamos", titulo: "Reclamos", descripcion: "Consulta cuentas para atender reclamos, sin modificar los padrones." },
   { valor: "admin", titulo: "Administrador", descripcion: "Control total: usuarios, padrones y configuración del sistema." }
 ];
 

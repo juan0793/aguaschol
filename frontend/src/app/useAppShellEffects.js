@@ -4,7 +4,7 @@ import { suavizarCambioDeVista } from "./transicionVista";
 import { AUTH_STORAGE_KEY, SIDEBAR_COLLAPSED_STORAGE_KEY } from "../constants/storageKeys";
 import { getDefaultWorkspaceView } from "../utils/appShell";
 import { getPathForWorkspaceView, getWorkspaceViewFromPath } from "../components/sidebar/sidebarConfig";
-import { canOpenWorkspace } from "../utils/roleAccess.js";
+import { canOpenWorkspace, esConsulta } from "../utils/roleAccess.js";
 import { installSearchScrollGuard } from "../utils/searchScrollGuard";
 import { MANAGER_NAVIGATION } from "../utils/roleAccess.js";
 import { sessionMode } from "../utils/rolePreview.js";
@@ -152,7 +152,7 @@ export function useAppShellEffects({
 
   // Cargar conteo de mensajes sin leer periodicamente
   useEffect(() => {
-    if (!isAuthenticated || !session?.user?.id || session.user.role === "gerente" || session.user.preview) return;
+    if (!isAuthenticated || !session?.user?.id || esConsulta(session.user.role) || session.user.role === "gerente" || session.user.preview) return;
 
     const loadUnreadMessagesCount = async () => {
       try {
@@ -179,7 +179,7 @@ export function useAppShellEffects({
   }, [isAuthenticated, session?.user?.id, session?.user?.role, apiFetch]);
 
   useEffect(() => {
-    const allowedViews = session?.user?.preview && session.user.role === "transport" ? ["transport"] : session?.user?.role === "gerente" ? ["dashboard", ...MANAGER_NAVIGATION.map((item) => item.key)] : isFieldValidator
+    const allowedViews = esConsulta(session?.user?.role) ? ["lookup"] : session?.user?.preview && session.user.role === "transport" ? ["transport"] : session?.user?.role === "gerente" ? ["dashboard", ...MANAGER_NAVIGATION.map((item) => item.key)] : isFieldValidator
       ? ["midia", "reclamos", "profile", "inspecciones", "entregas", "records", "lookup", "sigTerritorial", "map", "fieldValidation", "planos"]
       : ["midia", "reclamos", "profile", "inspecciones", "entregas", "records", "lookup", "sigTerritorial", "map", "planos"];
     if (isAuthenticated && !isAdmin && !allowedViews.includes(workspaceView)) {

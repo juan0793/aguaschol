@@ -15,4 +15,5 @@ export const MANAGER_NAVIGATION = [
 
 // "Mi día" es la portada del equipo de campo; administración y Gerencia tienen su tablero.
 export const ROLES_CAMPO = ["operator", "validadora_campo"];
-export const canOpenWorkspace = (role, view) => view === "midia" ? ROLES_CAMPO.includes(role) : role !== "gerente" || view === "dashboard" || MANAGER_NAVIGATION.some((item) => item.key === view);
+export const esConsulta = role => ["comercializacion", "reclamos"].includes(role);
+export const canOpenWorkspace = (role, view) => esConsulta(role) ? view === "lookup" : view === "midia" ? ROLES_CAMPO.includes(role) : role !== "gerente" || view === "dashboard" || MANAGER_NAVIGATION.some((item) => item.key === view);

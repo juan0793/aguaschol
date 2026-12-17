@@ -10,6 +10,8 @@ const ROLES = [
   ["gerente", "Gerente General", "Tablero de supervisión, cartera e informes."],
   ["operator", "Técnico / Operador", "Empieza en Mi día, con permisos de operador."],
   ["validadora_campo", "Validación de campo", "Empieza en Mi día, con permisos de validación."],
+  ["comercializacion", "Comercialización", "Cuentas, inspecciones y facturas por día."],
+  ["reclamos", "Reclamos", "Consulta de cuentas para atención al usuario."],
   ["transport", "Transporte", "Empieza en Transporte."]
 ];
 const roleName = (role) => ROLES.find(([key]) => key === role)?.[1] || role;

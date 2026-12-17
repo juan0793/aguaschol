@@ -106,7 +106,13 @@ test("todos los perfiles bloquean escritura, rutas nuevas, perfil y administraci
     assert.equal(request(role, "GET", "/api/auth", "/me", true).allowed, true);
     assert.equal(request(role, "DELETE", "/api/auth", "/preview", true).allowed, true);
     assert.equal(request(role, "GET", "/api/inspecciones", "/config", true).code, 403);
-    assert.equal(request(role, "GET", "/api/inspecciones", "/config").allowed, true);
+    if (["reclamos","comercializacion"].includes(role)) {
+      assert.equal(request(role, "GET", "/api/inspecciones", "/config").code, 403);
+      assert.equal(request(role,"GET","/api/inspecciones","/").allowed, role==="comercializacion");
+      assert.equal(request(role,"GET","/api/entregas","/facturas-diarias").allowed, role==="comercializacion");
+      assert.equal(request(role,"POST","/api/inspecciones","/").code,403);
+      assert.equal(request(role, "GET", "/api/claves", "/consulta").allowed, true);
+    } else assert.equal(request(role, "GET", "/api/inspecciones", "/config").allowed, true);
   }
   assert.equal(request("gerente", "POST", "/api/reports", "/manager").allowed, true);
   assert.equal(request("operator", "POST", "/api/reports", "/manager").code, 403);

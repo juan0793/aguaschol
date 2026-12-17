@@ -1,3 +1,4 @@
+import { CONSULTA_ROLES } from "../utils/userRoles.js";
 import { WebSocketServer } from "ws";
 import { getSessionUser } from "./authService.js";
 import { registerSessionSocket } from "../utils/sessionSockets.js";
@@ -46,7 +47,7 @@ export const initializeProfileRealtime = ({ server }) => {
       registerSessionSocket(token, socket);
       const user = await getSessionUser(token);
 
-      if (!user || user.role === "gerente" || user.preview || socket.authRevoked) {
+      if (!user || user.role === "gerente" || CONSULTA_ROLES.includes(user.role) || user.preview || socket.authRevoked) {
         socket.close(1008, "No autorizado");
         return;
       }

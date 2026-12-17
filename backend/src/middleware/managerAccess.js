@@ -1,3 +1,4 @@
+import { CONSULTA_ROLES } from "../utils/userRoles.js";
 // Lista cerrada: una ruta nueva no concede acceso gerencial por ser GET.
 export const READ_ROUTES = {
   "/api/reports": /^\/manager\/RPT-\d{8}-\d{6}-[A-F0-9]{8}$/,
@@ -35,6 +36,22 @@ export const MANAGER_WRITES = {
 };
 
 export const requireManagerAccess = (req, res, next) => {
+  if (CONSULTA_ROLES.includes(req.authUser?.role)) {
+    const cuenta = req.baseUrl === "/api/auth" && (
+      (req.method === "GET" && req.path === "/me") ||
+      (req.method === "POST" && ["/logout", "/change-password"].includes(req.path)) ||
+      (req.authUser.preview && req.method === "DELETE" && req.path === "/preview"));
+    if (cuenta) return next();
+    const comercial = req.authUser.role === "comercializacion";
+    const leer = req.method === "GET";
+    const consulta = leer && req.baseUrl === "/api/claves" && req.path === "/consulta";
+    const inspecciones = req.baseUrl === "/api/inspecciones" && (
+      (leer && ["/", "/tecnicos"].includes(req.path)) ||
+      (!req.authUser.preview && req.method === "POST" && req.path === "/"));
+    const facturas = leer && req.baseUrl === "/api/entregas" && req.path === "/facturas-diarias";
+    if (!req.authUser.force_password_change && (consulta || (comercial && (inspecciones || facturas)))) return next();
+    return res.status(403).json({message:"Operación no disponible para este perfil."});
+  }
   if (req.authUser?.role !== "gerente") return next();
   if (req.authUser.preview && req.baseUrl === "/api/auth" && req.method === "DELETE" && req.path === "/preview") return next();
 

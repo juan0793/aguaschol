@@ -63,6 +63,8 @@ export const roleLabel = (role) =>
   (
     {
       admin: "Administrador",
+      comercializacion: "Comercialización",
+      reclamos: "Reclamos",
       gerente: "Gerente General",
       transport: "Transporte",
       validadora_campo: "Validación campo",

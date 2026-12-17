@@ -37,7 +37,7 @@ router.get("/resumen", resumen);
 router.get("/stats", requireRoles("admin", "gerente"), stats);
 router.get("/stats/tablero", requireRoles("admin", "gerente"), tablero);
 router.get("/", list);
-router.post("/", requireRoles("admin"), create);
+router.post("/", requireRoles("admin", "comercializacion"), create);
 router.post("/corregir-texto", corregirTexto);
 router.get("/:id", detail);
 router.patch("/:id", update);

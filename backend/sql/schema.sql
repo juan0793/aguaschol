@@ -3,7 +3,7 @@ CREATE TABLE IF NOT EXISTS app_users (
   full_name VARCHAR(180) NOT NULL,
   email VARCHAR(180) NOT NULL UNIQUE,
   username VARCHAR(120) NOT NULL UNIQUE,
-  role ENUM('admin', 'operator', 'transport', 'validadora_campo', 'gerente') NOT NULL DEFAULT 'operator',
+  role ENUM('admin', 'operator', 'transport', 'validadora_campo', 'gerente', 'comercializacion', 'reclamos') NOT NULL DEFAULT 'operator',
   password_hash VARCHAR(255) NOT NULL,
   force_password_change TINYINT(1) NOT NULL DEFAULT 0,
   is_active TINYINT(1) NOT NULL DEFAULT 1,

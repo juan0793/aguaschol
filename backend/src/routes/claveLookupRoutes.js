@@ -1,3 +1,5 @@
+import { consultaCuentas } from "../services/consultaCuentas.js";
+import { CONSULTA_ROLES } from "../utils/userRoles.js";
 import { Router } from "express";
 import { cobranza } from "../controllers/cobranzaController.js";
 import {
@@ -27,6 +29,7 @@ import { padronUpload } from "../middleware/padronUpload.js";
 
 const router = Router();
 
+router.get("/consulta", requireRoles(...CONSULTA_ROLES, "admin"), consultaCuentas);
 router.get("/meta", requireRoles("admin", "gerente"), getPadronMeta);
 router.get("/alcaldia/meta", requireRoles("admin", "gerente"), getAlcaldiaMeta);
 router.get("/alcaldia/compare", requireRoles("admin", "gerente"), compareAlcaldia);

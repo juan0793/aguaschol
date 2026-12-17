@@ -145,7 +145,7 @@ const ensureRoleEnum = async (connection) => {
   await connection.query(
     `
       ALTER TABLE ${escapeIdentifier("app_users")}
-      MODIFY COLUMN ${escapeIdentifier("role")} ENUM('admin', 'operator', 'transport', 'validadora_campo', 'gerente') NOT NULL DEFAULT 'operator'
+      MODIFY COLUMN ${escapeIdentifier("role")} ENUM('admin', 'operator', 'transport', 'validadora_campo', 'gerente', 'comercializacion', 'reclamos') NOT NULL DEFAULT 'operator'
     `
   );
 };

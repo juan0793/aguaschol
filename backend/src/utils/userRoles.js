@@ -1,4 +1,5 @@
-const USER_ROLES = new Set(["admin", "operator", "transport", "validadora_campo", "gerente"]);
+export const CONSULTA_ROLES = ["comercializacion", "reclamos"];
+const USER_ROLES = new Set(["admin", "operator", "transport", "validadora_campo", "gerente", ...CONSULTA_ROLES]);
 
 export const normalizeUserRole = (role) => {
   if (typeof role !== "string" || !USER_ROLES.has(role.trim())) {

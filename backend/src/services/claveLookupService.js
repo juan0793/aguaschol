@@ -204,6 +204,11 @@ const parseNumericValue = (value) => {
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
+const importeOpcional = value => {
+  const raw = String(value ?? "").trim().replace(/,/g, "");
+  return raw && Number.isFinite(Number(raw)) ? Number(raw) : null;
+};
+
 const normalizeServiceFlag = (value) => {
   const normalized = String(value ?? "").trim().toUpperCase();
   if (normalized === "S") return "S";
@@ -443,6 +448,8 @@ const normalizeAlcaldiaRows = (rows = []) =>
         direccion,
         codigo_caserio: String(item?.codigo_caserio ?? "").trim(),
         caserio,
+        monto: importeOpcional(item?.monto),
+        intereses: importeOpcional(item?.intereses),
         avaluo_terreno: parseNumericValue(item?.avaluo_terreno),
         avaluo_edificacion: parseNumericValue(item?.avaluo_edificacion),
         ultimo_periodo_pagado: String(item?.ultimo_periodo_pagado ?? "").trim(),
@@ -452,7 +459,7 @@ const normalizeAlcaldiaRows = (rows = []) =>
     .filter(Boolean)
     .sort((a, b) => a.clave_catastral.localeCompare(b.clave_catastral, "es"));
 
-const parseAlcaldiaWorkbookRows = (buffer) => {
+export const parseAlcaldiaWorkbookRows = (buffer) => {
   const workbook = XLSX.read(buffer, { type: "buffer", cellDates: true });
   const firstSheetName = workbook.SheetNames[0];
 
@@ -476,6 +483,8 @@ const parseAlcaldiaWorkbookRows = (buffer) => {
   const direccionKey = detectColumnKey(columns, ["direccion", "ubicacion", "domicilio", "bubic", "bdomi"]);
   const codigoCaserioKey = detectColumnKey(columns, ["codigo_caserio", "cod_caserio"]);
   const caserioKey = detectColumnKey(columns, ["descripcion_caserio", "caserio", "barrio", "colonia", "bubic"]);
+  const montoKey = detectColumnKey(columns, ["capital", "principal", "monto_principal", "monto"]);
+  const interesesMunicipalesKey = detectColumnKey(columns, ["intereses", "interes", "mora"]);
   const terrenoKey = detectColumnKey(columns, ["avaluo_terreno", "avaluo_terr", "impuesto", "impuesto2"]);
   const edificacionKey = detectColumnKey(columns, ["avaluo_edificacion", "avaluo_edif", "constru", "constru1", "constru2"]);
   const periodoKey = detectColumnKey(columns, ["ultimo_periodo_pagado", "periodo_pagado"]);
@@ -500,6 +509,8 @@ const parseAlcaldiaWorkbookRows = (buffer) => {
       direccion: direccionKey ? row[direccionKey] : "",
       codigo_caserio: codigoCaserioKey ? row[codigoCaserioKey] : "",
       caserio: caserioKey ? row[caserioKey] : "",
+      monto: montoKey ? row[montoKey] : null,
+      intereses: interesesMunicipalesKey ? row[interesesMunicipalesKey] : null,
       avaluo_terreno: terrenoKey ? row[terrenoKey] : 0,
       avaluo_edificacion: edificacionKey ? row[edificacionKey] : 0,
       ultimo_periodo_pagado: periodoKey ? row[periodoKey] : ""

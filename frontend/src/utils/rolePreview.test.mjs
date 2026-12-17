@@ -1,3 +1,5 @@
+import { canOpenWorkspace } from "./roleAccess.js";
+import { getDefaultWorkspaceView } from "./appShell.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { sessionMode, hasStoredRolePreview } from "./rolePreview.js";
@@ -42,4 +44,13 @@ test("PWA nunca intercepta APIs, medios privados o bearer; no guarda navegación
   });
   await Promise.all(pending);
   assert.equal(stored, 0);
+});
+
+test("Comercialización y Reclamos entran solo a Buscar clave",()=>{
+  for (const role of ["comercializacion","reclamos"]) {
+    assert.equal(getDefaultWorkspaceView(role),"lookup");
+    assert.equal(canOpenWorkspace(role,"lookup"),true);
+    for (const view of ["records","midia","reclamos","dashboard","users","padron"])
+      assert.equal(canOpenWorkspace(role,view),false);
+  }
 });

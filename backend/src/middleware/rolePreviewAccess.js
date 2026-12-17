@@ -9,6 +9,9 @@ export function requireRolePreviewAccess(req, res, next) {
     (req.method === "POST" && path === "/logout"));
   if (recovery) return next();
   if (req.authUser.preview.expired) return res.status(403).json({ message: "El modo de prueba venció. Vuelve a administrador." });
+  if (req.method === "GET" && req.baseUrl === "/api/claves" && path === "/consulta") return next();
+  if (req.authUser.role === "comercializacion" && req.method === "GET" &&
+      req.baseUrl === "/api/entregas" && path === "/facturas-diarias") return next();
   const read = ["GET", "HEAD"].includes(req.method);
   const media = (req.baseUrl === "" && /^\/(?:api\/)?uploads\/[^/]+$/.test(path)) ||
     (["/planos-pdf", "/api/planos-pdf"].includes(req.baseUrl) && /^\/[^/]+$/.test(path));

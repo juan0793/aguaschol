@@ -3,8 +3,8 @@ import test from "node:test";
 import { normalizeUserRole } from "./userRoles.js";
 import { createUser, updateUserRole } from "../services/userService.js";
 
-test("acepta gerente y conserva los cuatro perfiles anteriores", () => {
-  for (const role of ["admin", "operator", "transport", "validadora_campo", "gerente"]) {
+test("acepta perfiles de consulta y conserva los anteriores", () => {
+  for (const role of ["admin", "operator", "transport", "validadora_campo", "gerente", "comercializacion", "reclamos"]) {
     assert.equal(normalizeUserRole(role), role);
     assert.equal(normalizeUserRole(` ${role} `), role);
   }

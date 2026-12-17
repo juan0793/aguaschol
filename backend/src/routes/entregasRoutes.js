@@ -1,3 +1,4 @@
+import { facturasDiarias } from "../services/facturasDiarias.js";
 import { Router } from "express";
 import { requireRoles } from "../middleware/authMiddleware.js";
 import {
@@ -47,6 +48,8 @@ import {
 } from "../controllers/entregasController.js";
 
 const router = Router();
+
+router.get("/facturas-diarias", requireRoles("admin", "comercializacion"), facturasDiarias);
 
 router.get("/config", config);
 router.get("/resumen", resumen);

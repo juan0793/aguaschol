@@ -1,3 +1,4 @@
+import { esConsulta } from "../utils/roleAccess.js";
 import { desactivarAvisos } from "../utils/pushAvisos.js";
 import { API_URL } from "../config/api";
 import { AUTH_STORAGE_KEY } from "../constants/storageKeys";
@@ -90,7 +91,7 @@ export function createAuthActions({
     try {
       setAuthFx({ mode: "logout", text: "Cerrando sesión..." });
       // Este dispositivo deja de recibir los avisos de quien sale (como mucho 2 s de espera).
-      await Promise.race([desactivarAvisos(apiFetch), pause(2000)]).catch(() => {});
+      if (!esConsulta(session?.user?.role)) await Promise.race([desactivarAvisos(apiFetch), pause(2000)]).catch(() => {});
       await apiFetch("/auth/logout", { method: "POST" });
     } catch {
       // The local session should still be removed even if the request fails.

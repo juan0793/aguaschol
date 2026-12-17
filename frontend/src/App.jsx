@@ -1,6 +1,7 @@
+import ConsultaCuentas from "./modules/lookup/ConsultaCuentas";
 import { useCobranza } from "./app/useCobranza";
 import { useRegularizaciones } from "./app/useRegularizaciones";
-import { ROLES_CAMPO, canOpenWorkspace } from "./utils/roleAccess.js";
+import { ROLES_CAMPO, canOpenWorkspace, esConsulta } from "./utils/roleAccess.js";
 import { abrirMisAsignaciones } from "./modules/clandestinos/hooks/useBanco";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "@blossom-carousel/core/style.css";
@@ -254,11 +255,13 @@ function App() {
   const auditState = useAuditState();
   const { auditLogs, setAuditLogs, loadingLogs, auditFilters, auditFiltersQuery } = auditState;
   const isAuthenticated = Boolean(session?.token) && sessionVerified;
+  const soloConsulta = esConsulta(session?.user?.role);
+  const accesoOperativo = isAuthenticated && !soloConsulta;
   const cacheCortes = useMemo(() => ({}), [session?.user?.id, session?.user?.role, session?.user?.preview, isAuthenticated]);
   useEffect(() => () => cacheCortes.control?.abort(), [cacheCortes]);
   const isAdmin = session?.user?.role === "admin";
   const isManager = session?.user?.role === "gerente";
-  const isReadOnly = isManager || Boolean(session?.user?.preview);
+  const isReadOnly = soloConsulta || isManager || Boolean(session?.user?.preview);
   const isTransport = session?.user?.role === "transport";
   const isFieldValidator = session?.user?.role === "validadora_campo";
   const mustChangePassword = Boolean(session?.user?.force_password_change);
@@ -380,7 +383,7 @@ function App() {
   // Puntos de campo guardados en el celular hasta que hay señal (Puntos GPS).
   const mapPointOutbox = useMapPointOutbox({
     apiFetch,
-    session,
+    session: soloConsulta ? null : session,
     setMapPoints: fieldMapState.setMapPoints,
     setMapDiaryGroupsSummary: fieldMapState.setMapDiaryGroupsSummary,
     onPointSent: (localId, point) => {
@@ -395,7 +398,7 @@ function App() {
     ...padronState,
     ...appShellState,
     clearSession,
-    isAuthenticated
+    isAuthenticated: accesoOperativo
   });
 
   const selectedPhotoUrl = useMemo(() => {
@@ -643,7 +646,7 @@ function App() {
   });
   const { refreshDashboard } = useDashboardRefresh({
     isAdmin,
-    isAuthenticated,
+    isAuthenticated: accesoOperativo,
     loadAuditLogs,
     loadMapDiaryGroups,
     loadRecordSummary,
@@ -703,6 +706,14 @@ function App() {
 
   if (isManager && !canOpenWorkspace("gerente", workspaceView)) return <ModuleSkeleton title="Gerencia" />;
   if (session.user.preview?.expired) return <><RolePreviewBar session={session} /><section className="role-preview-expired"><h1>La prueba de perfil venció</h1><p>Vuelve a administrador para seguir trabajando. Tu cuenta nunca dejó de ser administradora.</p></section></>;
+
+  if (soloConsulta) return <>
+    <Toaster position="top-right" richColors closeButton />
+    <RolePreviewBar session={session} />
+    {passwordModalVisible && <PasswordChangeModal model={{ ...sessionState, ...authActions, mustChangePassword }} />}
+    {!mustChangePassword && <ConsultaCuentas key={session.user.id} apiFetch={apiFetch} user={session.user}
+      onLogout={handleLogout} onPassword={()=>setShowPasswordModal(true)} />}
+  </>;
 
   return (
     <div

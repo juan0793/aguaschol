@@ -1,9 +1,10 @@
+import { CONSULTA_ROLES } from "../utils/userRoles.js";
 import { getPool } from "../config/db.js";
 import { hashToken } from "../utils/password.js";
 import { createAuditLog } from "./auditService.js";
 import { closeSessionSockets } from "../utils/sessionSockets.js";
 
-export const PREVIEW_ROLES = ["gerente", "operator", "validadora_campo", "transport"];
+export const PREVIEW_ROLES = ["gerente", "operator", "validadora_campo", "transport", ...CONSULTA_ROLES];
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
 
 export function applyRolePreview(user, now = Date.now()) {
