@@ -9,7 +9,7 @@ const money = (valor) => formatCurrency(Number(valor) || 0);
 
 // Estado de cuenta de un abonado: una hoja carta para entregar en ventanilla o
 // adjuntar a un reclamo. Lo primero es cuánto debe; después de qué se compone,
-// qué servicios tiene y las firmas. Sin <header> ni <footer>: la regla global de
+// qué servicios tiene. Sin <header> ni <footer>: la regla global de
 // impresión los oculta. El PDF (estadoCuentaPdf.js) repite este mismo diseño.
 export default function EstadoCuentaImpresion({ datos }) {
   const { estado } = datos;
@@ -91,10 +91,10 @@ export default function EstadoCuentaImpresion({ datos }) {
           {lineas.map((linea,j)=><p key={j}>{linea}</p>)}
         </div>)}
       </section>}
-      <section className="pq-ec-firmas">
+      {!datos.municipio && <section className="pq-ec-firmas">
         <div><span />Atendido por (nombre y firma)</div>
         <div><span />Recibido por el abonado</div>
-      </section>
+      </section>}
 
       <div className="pq-ec-pie">
         <p><b>Información confidencial.</b> Uso interno de Aguas de Choluteca; montos según el padrón maestro.</p>
@@ -118,6 +118,11 @@ export function ImpresionEstado({hoja,setHoja}) {
     const imagenes = [...document.querySelectorAll(".pq-ec-portal img")];
     Promise.all([document.fonts?.ready, ...imagenes.map((imagen) => imagen.decode?.().catch(() => {}))]).then(() => {
       if (!vivo) return;
+      for (const mitad of document.querySelectorAll(".pq-ec-mitad")) {
+        const ficha = mitad.firstElementChild;
+        // Reservar un margen de seguridad para el redondeo al imprimir.
+        ficha.style.zoom = Math.min(1, (mitad.clientHeight - 8) / ficha.scrollHeight);
+      }
       document.body.classList.add("pq-ec-imprimiendo");
       window.addEventListener("afterprint", limpiar, { once: true });
       modoImpresion?.addEventListener?.("change", alSalir);
@@ -131,5 +136,11 @@ export function ImpresionEstado({hoja,setHoja}) {
       document.body.classList.remove("pq-ec-imprimiendo");
     };
   }, [hoja, setHoja]);
-  return createPortal(<div className="pq-ec-portal"><EstadoCuentaImpresion datos={hoja} /></div>,document.body);
+  return createPortal(
+    <div className="pq-ec-portal">
+      {hoja.cuentas ? hoja.cuentas.map((datos, i) => (
+        <div className="pq-ec-mitad" key={i}><EstadoCuentaImpresion datos={datos} /></div>
+      )) : <EstadoCuentaImpresion datos={hoja} />}
+    </div>, document.body
+  );
 }

@@ -204,3 +204,21 @@
   .bc .bc-alcaldia { grid-template-columns: minmax(0, 1fr); padding: 14px 18px; }
   .bc .bc-alcaldia-fecha { grid-column: 1; }
 }
+
+.bc .bc-doble {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 12px 22px; margin-bottom: 18px;
+  padding: 14px 18px; border: 1px solid #c5dcf4; border-radius: 14px;
+  background: #eef6ff; font-size: 14px; color: var(--bc-suave);
+}
+.bc .bc-elegida { display: flex; align-items: center; flex: 1 1 250px; min-width: 0; gap: 10px; }
+.bc .bc-elegida b, .bc .bc-elegida button {
+  display: grid; place-items: center; flex: none; width: 32px; height: 32px;
+  border: none; border-radius: 50%; color: var(--bc-hondo); background: #fff;
+}
+.bc .bc-elegida button { background: transparent; margin-left: auto; }
+.bc .bc-elegida button:hover { background: #dcecff; }
+.bc .bc-elegida strong { display: block; overflow-wrap: anywhere; color: var(--bc-tinta); }
+@media (max-width: 640px) {
+  .bc .bc-acciones .bc-agregar { grid-column: 1 / -1; }
+  .bc .bc-doble .bc-acciones { display: flex; padding: 0; }
+}

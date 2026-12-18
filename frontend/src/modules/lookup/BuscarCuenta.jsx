@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowRight, ArrowUp, Building2, CalendarClock, CalendarDays, Check, CircleAlert, CircleCheck, CircleHelp, DropletOff, ClipboardPlus, Copy, FileDown, Info, Landmark, MessageCircle, Printer, Search, Truck, X } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp, Building2, CalendarClock, CalendarDays, Check, CircleAlert, CircleCheck, CircleHelp, DropletOff, ClipboardPlus, Copy, FileDown, Files, Info, Landmark, MessageCircle, Printer, Search, Truck, X } from "lucide-react";
 import { SERVICE_COLUMNS } from "../requests/utils/serviceTable";
 import { createReportId } from "../../utils/printDocument";
 import { informeCuenta } from "./informeCuenta";
@@ -193,6 +193,7 @@ export default function BuscarCuenta({ apiFetch, puedeImprimir, onNuevaInspeccio
   const [buscando, marcarBuscando] = useState(false);
   const [lento, marcarLento] = useState(false);
   const [hoja, setHoja] = useState(null);
+  const [seleccion, seleccionar] = useState([]);
   const [generando, preparar] = useState(false);
   const [adjuntar, manual] = useState(false);
   const input = useRef(null);
@@ -245,6 +246,7 @@ export default function BuscarCuenta({ apiFetch, puedeImprimir, onNuevaInspeccio
       aplicar(data, q);
     } catch (error) {
       if (control.signal.aborted) return;
+      mostrar(null);
       avisar(error.message || "No se pudo consultar. Intenta de nuevo.");
     } finally {
       if (solicitud.current === control) marcarBuscando(false);
@@ -256,8 +258,12 @@ export default function BuscarCuenta({ apiFetch, puedeImprimir, onNuevaInspeccio
     clearTimeout(reloj.current);
     escribir(valor);
     avisar("");
-    if (!valor.trim()) { solicitud.current?.abort(); marcarBuscando(false); mostrar(null); return; }
-    if (!sePuedeBuscar(valor)) return;
+    solicitud.current?.abort();
+    if (!sePuedeBuscar(valor)) {
+      marcarBuscando(false);
+      mostrar(null);
+      return;
+    }
     if (guardado(valor)) { buscar(valor); return; }
     marcarBuscando(true);
     reloj.current = setTimeout(() => buscar(valor), /^\s*\d/.test(valor) ? 90 : 160);
@@ -276,10 +282,27 @@ export default function BuscarCuenta({ apiFetch, puedeImprimir, onNuevaInspeccio
     lista.current?.querySelectorAll("button")[siguiente]?.scrollIntoView({ block: "nearest" });
   }
 
-  async function salida(modo) {
+  const baseActual = fila?.aguas || fila?.alcaldia[0];
+  const idActual = fila?.aguas
+    ? "agua-" + baseActual.abonado + "-" + baseActual.clave
+    : "municipio-" + baseActual?.clave + "-" + baseActual?.nombre;
+  const incluida = seleccion.some(item => item.id === idActual);
+
+  function agregar() {
+    if (!fila || buscando || incluida || seleccion.length >= 2) return;
+    seleccionar([...seleccion, { id: idActual, fila, aguas: datos.aguas, alcaldia: datos.alcaldia }]);
+    if (!seleccion.length) input.current?.focus();
+  }
+
+  async function salida(modo, doble = false) {
     try {
       manual(false);
-      const documento = informeCuenta(fila, datos, createReportId());
+      const reportId = createReportId();
+      const documento = doble ? {
+        reportId, titulo: "Consulta doble",
+        nombre: seleccion.map(item => item.fila.aguas?.abonado || item.fila.alcaldia[0].clave).join(" y "),
+        cuentas: seleccion.map(item => informeCuenta(item.fila, item, reportId))
+      } : informeCuenta(fila, datos, reportId);
       if (modo === "imprimir") { setHoja(documento); return; }
       preparar(true);
       const { descargarEstadoCuentaPdf } = await import("../requests/estadoCuenta/estadoCuentaPdf");
@@ -290,6 +313,9 @@ export default function BuscarCuenta({ apiFetch, puedeImprimir, onNuevaInspeccio
   const acciones = fila && puedeImprimir ? (
     <div className="bc-acciones">
       {fila.aguas && onNuevaInspeccion ? <button type="button" className="is-principal" onClick={() => onNuevaInspeccion(fila.aguas)}><ClipboardPlus aria-hidden="true" />Nueva inspección</button> : null}
+      {seleccion.length < 2 && <button type="button" className="bc-agregar" disabled={buscando || incluida} onClick={agregar}>
+        <Files aria-hidden="true" />{incluida ? "En la hoja" : seleccion.length ? "Añadir segunda" : "Dos por hoja"}
+      </button>}
       <button type="button" disabled={generando} onClick={() => salida("imprimir")}><Printer aria-hidden="true" />Imprimir</button>
       <button type="button" disabled={generando} onClick={() => salida("pdf")}><FileDown aria-hidden="true" />PDF</button>
       <button type="button" disabled={generando} onClick={() => salida("whatsapp")}><MessageCircle aria-hidden="true" />WhatsApp</button>
@@ -331,6 +357,27 @@ export default function BuscarCuenta({ apiFetch, puedeImprimir, onNuevaInspeccio
       </div>
       <p className="bc-ayuda" role="status">{ayuda}</p>
       {adjuntar ? <p className="bc-ayuda">Adjunta el PDF descargado en <a href="https://web.whatsapp.com/" target="_blank" rel="noreferrer">WhatsApp Web</a>.</p> : null}
+
+      {puedeImprimir && seleccion.length > 0 && (
+        <section className="bc-doble" aria-label="Dos consultas por hoja" aria-live="polite">
+          {seleccion.map(({ id, fila: cuenta }, i) => (
+            <div key={id} className="bc-elegida">
+              <b>{i + 1}</b>
+              <span><strong>{nombreDe(cuenta, false)}</strong>
+                {cuenta.aguas ? "Abonado " + cuenta.aguas.abonado + " · " : "Alcaldía · "}
+                {(cuenta.aguas || cuenta.alcaldia[0]).clave}
+              </span>
+              <button type="button" onClick={() => seleccionar(seleccion.filter(item => item.id !== id))}
+                aria-label={"Quitar " + nombreDe(cuenta, false)}><X size={17} /></button>
+            </div>
+          ))}
+          {seleccion.length === 1 ? <span>Buscá otra cuenta y elegí «Añadir segunda».</span> :
+            <div className="bc-acciones">
+              <button type="button" disabled={generando} className="is-principal" onClick={() => salida("imprimir", true)}><Printer />Imprimir ambas</button>
+              <button type="button" disabled={generando} onClick={() => salida("pdf", true)}><FileDown />PDF doble</button>
+            </div>}
+        </section>
+      )}
 
       {!datos && !texto && !mensaje ? (
         <div className="bc-inicio">

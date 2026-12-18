@@ -39,6 +39,77 @@ export const descargarEstadoCuentaPdf = async (datos, compartir = false) => {
     pdf.line(x1, y1, x2, y2);
   };
 
+  if (datos.cuentas) {
+    const mitad = pdf.internal.pageSize.getHeight() / 2;
+    pdf.setLineDashPattern([2, 1], 0);
+    linea(M, mitad, derecha, mitad, SUAVE);
+    pdf.setLineDashPattern([], 0);
+    datos.cuentas.forEach((cuenta, indice) => {
+      const inicio = indice * mitad + 12;
+      const pie = (indice + 1) * mitad - 11;
+      let y = inicio;
+      if (logo) pdf.addImage(logo, "PNG", M, y, 10, 10);
+      texto("Aguas de Choluteca, S.A. de C.V.", M + 13, y + 3, { tam: 8, color: SUAVE });
+      texto(cuenta.titulo, M + 13, y + 9, { tam: 14, peso: "bold", color: PROFUNDO });
+      const meta = { tam: 8, color: SUAVE, alinear: "right" };
+      texto("Emitido  " + cuenta.emitido, derecha, y + 3, meta);
+      if (cuenta.padron) texto("Padrón  " + cuenta.padron, derecha, y + 8, meta);
+      y += 13;
+      linea(M, y, derecha, y, PROFUNDO, 0.5);
+      y += 7;
+
+      const parrafo = (contenido, tam, peso = "normal", color = TINTA) => {
+        pdf.setFont("helvetica", peso).setFontSize(tam);
+        for (const parte of pdf.splitTextToSize(contenido, util)) {
+          texto(parte, M, y, { tam, peso, color });
+          y += tam * 0.45;
+        }
+      };
+      if (!cuenta.soloMunicipal) {
+        parrafo(cuenta.nombre, 12, "bold");
+        parrafo(["Abonado " + cuenta.abonado, "Clave " + cuenta.clave, cuenta.barrio].join("    ·    "), 9);
+        y += 2;
+        pdf.setFillColor(...FONDO);
+        pdf.roundedRect(M, y, util, 25, 2, 2, "F");
+        texto(cuenta.rotuloSaldo, M + 5, y + 6, { tam: 8, color: SUAVE });
+        texto(money(Math.abs(cuenta.total)), M + 5, y + 15, { tam: 18, peso: "bold", color: cuenta.estado === "a-favor" ? VERDE : PROFUNDO });
+        texto(cuenta.notaSaldo, M + 5, y + 21, { tam: 8, color: SUAVE });
+        const x = M + util / 2;
+        const anchoBarra = derecha - x - 5;
+        if (cuenta.estado === "deuda") {
+          const capital = anchoBarra * cuenta.parteCapital / 100;
+          pdf.setFillColor(...AZUL);
+          pdf.rect(x, y + 5, capital, 2, "F");
+          pdf.setFillColor(...OCRE);
+          pdf.rect(x + capital, y + 5, anchoBarra - capital, 2, "F");
+        }
+        for (const [etiqueta, valor, dy, color] of [["Capital", cuenta.capital, 13, PROFUNDO], ["Intereses", cuenta.intereses, 20, OCRE_TEXTO]]) {
+          texto(etiqueta, x, y + dy, { color });
+          texto(money(valor), derecha - 5, y + dy, { peso: "bold", alinear: "right", color });
+        }
+        y += 31;
+        const activos = cuenta.servicios.filter(s => s.activo).map(s => s.etiqueta);
+        parrafo("Servicios activos    " + (activos.join("   ·   ") || "Ninguno"), 8.5, "bold", PROFUNDO);
+        y += 1;
+        linea(M, y, derecha, y);
+        y += 6;
+      }
+      const { fecha, nota, filas } = cuenta.municipio;
+      texto(fecha, derecha, y, meta);
+      parrafo("Alcaldía Municipal", 10, "bold", VERDE);
+      if (nota) parrafo(nota, 8, "normal", SUAVE);
+      for (const [nombre, ...detalle] of filas) {
+        parrafo(nombre, 9, "bold");
+        parrafo(detalle.join("    ·    "), 8.5);
+      }
+      if (y > pie) throw new Error("El detalle supera media hoja. Usá Imprimir ambas o descargá las fichas individuales.");
+      linea(M, pie - 3, derecha, pie - 3);
+      texto("Información confidencial. Uso interno de Aguas de Choluteca.", M, pie + 1, { tam: 7, color: SUAVE });
+      texto("ID " + datos.reportId, derecha, pie + 1, { ...meta, tam: 7 });
+    });
+    return saveReportPdf(pdf, "consulta-doble", { reportId: datos.reportId, title: datos.titulo + " · " + datos.nombre, reportType: "estado-cuenta-abonado" });
+  }
+
   // Cabecera: logo, empresa y título; a la derecha emisión y padrón.
   let y = 16;
   if (logo) pdf.addImage(logo, "PNG", M, y - 1, 13, 13);
@@ -153,15 +224,17 @@ export const descargarEstadoCuentaPdf = async (datos, compartir = false) => {
       y+=2;
     }
   }
-  if (y>226) { pdf.addPage(); y=16; }
-  y+=26;
+  if (!datos.municipio) {
+    if (y>226) { pdf.addPage(); y=16; }
+    y+=26;
 
-  // Firmas.
-  const mitad = (util - 14) / 2;
-  linea(M, y, M + mitad, y, TINTA, 0.3);
-  linea(derecha - mitad, y, derecha, y, TINTA, 0.3);
-  texto("Atendido por (nombre y firma)", M, y + 4.5, { tam: 8, color: SUAVE });
-  texto("Recibido por el abonado", derecha - mitad, y + 4.5, { tam: 8, color: SUAVE });
+    // Firmas.
+    const mitad = (util - 14) / 2;
+    linea(M, y, M + mitad, y, TINTA, 0.3);
+    linea(derecha - mitad, y, derecha, y, TINTA, 0.3);
+    texto("Atendido por (nombre y firma)", M, y + 4.5, { tam: 8, color: SUAVE });
+    texto("Recibido por el abonado", derecha - mitad, y + 4.5, { tam: 8, color: SUAVE });
+  }
 
   // Pie al final de cada hoja; con más de una, también "Página X de Y".
   const pieY = pdf.internal.pageSize.getHeight() - 14;
