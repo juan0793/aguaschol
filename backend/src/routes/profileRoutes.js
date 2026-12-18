@@ -1,3 +1,4 @@
+import { avisosPersonales } from "../services/profileService.js";
 import { Router } from "express";
 import {
   awardProfileAchievementHandler,
@@ -17,6 +18,10 @@ import { updateUserName } from "../services/userService.js";
 const router = Router();
 
 router.get("/", getProfileHandler);
+router.get("/avisos", async (req,res,next)=>{
+  try { res.json(await avisosPersonales(req.authUser.id)); }
+  catch(error) { next(error); }
+});
 router.post("/messages", sendProfileMessageHandler);
 router.post("/messages/general", imageUpload.single("image"), sendGeneralProfileMessageHandler);
 router.patch("/messages/general/:id/pin", updateGeneralProfileMessagePinHandler);

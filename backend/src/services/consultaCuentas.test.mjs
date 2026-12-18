@@ -34,6 +34,9 @@ test("ambos perfiles solo consultan cuentas y gestionan su propia sesión",()=>{
     const permitido = (method,baseUrl,path)=>requireManagerAccess({method,baseUrl,path,authUser:{role}},
       {status:code=>({json:()=>code})},()=>200);
     assert.equal(permitido("GET","/api/claves","/consulta"),200);
+    assert.equal(permitido("GET","/api/profile","/avisos"),role==="comercializacion"?200:403);
+    assert.equal(permitido("PATCH","/api/profile","/messages/32/read"),role==="comercializacion"?200:403);
+    assert.equal(permitido("POST","/api/profile","/messages"),403);
     assert.equal(permitido("POST","/api/auth","/change-password"),200);
     assert.equal(permitido("GET","/api/auth","/me"),200);
     assert.equal(permitido("POST","/api/auth","/logout"),200);
@@ -53,4 +56,15 @@ test("el Excel municipal conserva montos, distingue ceros y omisiones y separa a
   const {rows} = parseAlcaldiaWorkbookRows(XLSX.write(libro,{type:"buffer",bookType:"xlsx"}));
   assert.deepEqual(rows.map(r=>[r.monto,r.intereses]),[[4200,0],[null,null]]);
   assert.equal(rows[1].avaluo_terreno,84000);
+});
+
+test("el nombre municipal admite tildes y palabras en otro orden, sin exponer avalúos",()=>{
+  const titular = {...predio,nombre:"María Pérez López",avaluo_terreno:20000,avaluo_edificacion:35000};
+  const filas = buscarCuentas("lopez maria",[cuenta],[titular,{...titular,clave_catastral:"20-10-05"},predio]);
+  assert.equal(filas.length,2);
+  assert.equal(filas[0].aguas.abonado,cuenta.abonado);
+  assert.equal(filas[1].aguas,null);
+  assert.equal(filas[0].alcaldia[0].total,220);
+  assert.ok(!("terreno" in filas[0].alcaldia[0]) && !("edificacion" in filas[0].alcaldia[0]));
+  assert.throws(()=>buscarCuentas("ma",[],[titular]),{status:400});
 });

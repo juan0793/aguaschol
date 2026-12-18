@@ -37,11 +37,42 @@ function agua(r) {
 function municipal(r) {
   const { monto, intereses } = r;
   return { clave:r.clave_catastral, nombre:r.nombre, direccion:r.direccion || r.caserio,
-    periodo:r.ultimo_periodo_pagado, terreno:r.avaluo_terreno, edificacion:r.avaluo_edificacion,
+    periodo:r.ultimo_periodo_pagado,
     monto, intereses, total:monto == null || intereses == null ? null : Math.round((monto+intereses)*100)/100 };
 }
 
+const nombres = new WeakMap();
+const normalizarNombre = value => limpiar(value).normalize("NFD").replace(/\p{M}/gu,"").replace(/[^A-Z0-9]+/g," ").trim();
+const porNombre = q => typeof q === "string" && /\p{L}/u.test(q) && (!/\d/.test(q) || /\p{L}{2,}/u.test(q));
+const limite = 50;
+
+function buscarTitulares(query, aguas, alcaldia) {
+  const nombre = normalizarNombre(query);
+  if (nombre.replace(/ /g,"").length < 3 || query.length > 100)
+    throw Object.assign(new Error("Ingresá al menos tres letras del titular municipal."),{status:400});
+  if (!nombres.has(alcaldia)) nombres.set(alcaldia, alcaldia.map(r=>normalizarNombre(r.nombre)));
+  const terminos = nombre.split(" ");
+  const lista = nombres.get(alcaldia);
+  const a = indice(aguas);
+  const resultados = [];
+  for (let i=0; i<lista.length; i++) {
+    if (!terminos.every(t=>lista[i].includes(t))) continue;
+    const r = alcaldia[i];
+    const k = clave(r.clave_catastral);
+    const exactas = a.claves.get(k) || [];
+    const unidades = a.unidades.get(k) || [];
+    const cuentas = [...exactas,...unidades];
+    if (!cuentas.length) cuentas.push(null);
+    for (const cuenta of cuentas) {
+      resultados.push({aguas:cuenta?agua(cuenta):null, alcaldia:[municipal(r)], soloLote:unidades.includes(cuenta)});
+      if (resultados.length>limite) return resultados;
+    }
+  }
+  return resultados;
+}
+
 export function buscarCuentas(query, aguas, alcaldia) {
+  if (porNombre(query)) return buscarTitulares(query, aguas, alcaldia);
   if (typeof query !== "string" || !/^[\dA-Za-z. -]{1,32}$/.test(query) || !/\d/.test(query))
     throw Object.assign(new Error("Ingresá una clave catastral o un número de abonado."),{status:400});
   const a = indice(aguas), m = indice(alcaldia);
@@ -70,7 +101,9 @@ export async function consultaCuentas(req,res,next) {
     const aguas = getMasterRecords(), alcaldia = getAlcaldiaRecords({reload:version !== versionMunicipal});
     versionMunicipal = version;
     const resultados = buscarCuentas(req.query.q, aguas, alcaldia);
-    res.json({resultados, aguas:{fecha:meta.updated_at, disponible:!!aguas.length},
+    const nombre = porNombre(req.query.q);
+    const hayMas = nombre && resultados.length>limite;
+    res.json({porNombre:nombre, hayMas, resultados:hayMas?resultados.slice(0,limite):resultados, aguas:{fecha:meta.updated_at, disponible:!!aguas.length},
       alcaldia:{fecha:getAlcaldiaMetaInMemory().updated_at, disponible:!!alcaldia.length}});
   } catch (error) { next(error); }
 }

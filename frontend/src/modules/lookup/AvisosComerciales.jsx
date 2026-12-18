@@ -1,0 +1,65 @@
+import { useEffect, useRef, useState } from "react";
+import { Bell, Check } from "lucide-react";
+
+export default function AvisosComerciales({api,preview}) {
+  const [abierto,abrir] = useState(false);
+  const [mensajes,guardar] = useState(null);
+  const [error,avisar] = useState("");
+  const panel = useRef(null);
+  const boton = useRef(null);
+  const pendientes = mensajes?.filter(m=>!m.read_at).length || 0;
+  useEffect(()=>{
+    if (preview) return;
+    const c = new AbortController();
+    async function leer() {
+      if (document.hidden) return;
+      try {
+        const r = await api("/profile/avisos",{signal:c.signal});
+        if (!r.ok) throw new Error();
+        const data = await r.json();
+        if (!c.signal.aborted) { guardar(data); avisar(""); }
+      } catch {
+        if (!c.signal.aborted) avisar("No se pudieron actualizar los avisos.");
+      }
+    }
+    leer();
+    const timer = setInterval(leer,60000);
+    return ()=>{clearInterval(timer);c.abort();};
+  },[api,preview,abierto]);
+  useEffect(()=>{
+    if (!abierto) return;
+    function fuera(e) { if (!panel.current?.contains(e.target)) abrir(false); }
+    function escape(e) { if (e.key==="Escape") { abrir(false); boton.current.focus(); } }
+    document.addEventListener("pointerdown",fuera);
+    document.addEventListener("keydown",escape);
+    return ()=>{
+      document.removeEventListener("pointerdown",fuera);
+      document.removeEventListener("keydown",escape);
+    };
+  },[abierto]);
+  async function marcar(id) {
+    try {
+      const res = await api("/profile/messages/"+id+"/read",{method:"PATCH"});
+      if (!res.ok) throw new Error();
+      guardar(lista=>lista.map(m=>m.id===id?{...m,read_at:true}:m));
+      avisar("");
+    } catch { avisar("No se pudo marcar como leído."); }
+  }
+  return <div className="cc-avisos" ref={panel}>
+    <button type="button" ref={boton} title="Notificaciones" aria-label={"Notificaciones · "+pendientes+" sin leer"} aria-expanded={abierto} onClick={()=>abrir(!abierto)}>
+      <Bell/>{pendientes>0 && <sup>{pendientes===30?"30+":pendientes}</sup>}
+    </button>
+    {abierto && <section aria-label="Notificaciones">
+      <h2>Notificaciones</h2>
+      {error && <p role="alert">{error}</p>}
+      {preview ? <p>Los mensajes personales no se muestran en la vista previa.</p> :
+        !mensajes ? !error && <p>Cargando…</p> : !mensajes.length ? <p>No hay mensajes.</p> :
+        mensajes.map(m=><article key={m.id} className={!m.read_at?"cc-nuevo":""}>
+          <strong>{m.sender_name || "Sistema"}</strong>
+          <p>{m.body}</p>
+          <small>{new Date(m.created_at).toLocaleString("es-HN",{dateStyle:"medium",timeStyle:"short",timeZone:"America/Tegucigalpa"})}</small>
+          {!m.read_at && <button type="button" onClick={()=>marcar(m.id)}><Check/>Marcar como leído</button>}
+        </article>)}
+    </section>}
+  </div>;
+}

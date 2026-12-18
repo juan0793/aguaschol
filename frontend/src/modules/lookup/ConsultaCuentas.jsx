@@ -1,3 +1,4 @@
+import AvisosComerciales from "./AvisosComerciales";
 import { Asignar, Inspecciones, Facturas } from "./ActividadComercial";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { ClipboardList, ClipboardCheck, Receipt, Search, X, ArrowRight, Droplets, Landmark, CalendarDays, LogOut, KeyRound } from "lucide-react";
@@ -20,17 +21,14 @@ function Fuente({municipal=false, fuente, registros, soloLote}) {
       <div className="cc-clave">{!municipal && <b>Abonado {r.abonado}</b>}<span>Clave {r.clave}</span></div>
       <h3>{r.nombre || "Titular sin registrar"}</h3>
       <p>{r.direccion || "Sin dirección registrada"}</p>
-      <dl>
+      {(!municipal || r.monto!=null || r.intereses!=null) && <dl>
         <div><dt>{municipal?"Monto":"Capital"}</dt><dd>{dinero(r.monto)}</dd></div>
         <div><dt>Intereses</dt><dd>{dinero(r.intereses)}</dd></div>
         <div className="cc-total"><dt>Saldo total</dt><dd>{dinero(r.total)}</dd></div>
-      </dl>
+      </dl>}
       {municipal ? <>
-        {r.monto==null && r.intereses==null && <p>El padrón municipal no incluye importes de deuda.</p>}
         <dl className="cc-extra">
           {r.periodo && <div><dt>Último período pagado</dt><dd>{r.periodo}</dd></div>}
-          {r.terreno>0 && <div><dt>Avalúo del terreno</dt><dd>{dinero(r.terreno)}</dd></div>}
-          {r.edificacion>0 && <div><dt>Avalúo de construcción</dt><dd>{dinero(r.edificacion)}</dd></div>}
         </dl>
       </> : <p>{r.servicios.map(k=>servicios[k]).join(" · ") || "Sin servicios activos"}</p>}
     </article>)}
@@ -61,7 +59,7 @@ export default function ConsultaCuentas({user, apiFetch, onPassword, onLogout}) 
     if (!q) return input.current.focus();
     const control = new AbortController();
     solicitud.current = control;
-    avisar("Consultando…");
+    avisar("");
     try {
       const respuesta = await apiFetch("/claves/consulta?q="+encodeURIComponent(q),{signal:control.signal,cache:"no-store"});
       const data = await respuesta.json();
@@ -70,14 +68,16 @@ export default function ConsultaCuentas({user, apiFetch, onPassword, onLogout}) 
       elegir(0);
       mostrar(data);
       avisar(data.resultados.length?"":!data.aguas.disponible || !data.alcaldia.disponible?
-        "Sin resultados. Al menos uno de los padrones no está disponible.":"No encontramos esa clave o abonado. Revisá los números.");
+        "Sin resultados. Al menos uno de los padrones no está disponible.":data.porNombre?"No encontramos ese nombre en Alcaldía.":"No encontramos esa clave o abonado.");
     } catch(e) {
       if (!control.signal.aborted) { mostrar(null); avisar(e.message || "No se pudo consultar. Intentá de nuevo."); }
     }
   }
   function cambiar(valor) {
     cancelar(); manual(false); escribir(valor); mostrar(null); avisar("");
-    if (/\d$/.test(valor.trim())) timer.current=setTimeout(()=>buscar(valor),220);
+    const q = valor.trim();
+    if (/^\d+$/.test(q) || /^\d{1,3}[-. ]\d{1,3}[-. ]\d{1,3}([-. ]\d{1,3})?$/.test(q) || (q.match(/\p{L}/gu)||[]).length>=3)
+      timer.current=setTimeout(()=>buscar(valor),300);
   }
   function limpiar() { cambiar(""); input.current.focus(); }
   const fila = datos?.resultados[indice];
@@ -93,6 +93,7 @@ export default function ConsultaCuentas({user, apiFetch, onPassword, onLogout}) 
       <img src={logo} alt="Aguas de Choluteca"/>
       <b>{roleLabel(user.role)}</b>
       <span>{user.full_name || user.username}</span>
+      {comercial && <AvisosComerciales api={apiFetch} preview={user.preview}/>}
       {!user.preview && <button type="button" title="Cambiar contraseña" aria-label="Cambiar contraseña" onClick={onPassword}><KeyRound/></button>}
       <button type="button" title="Cerrar sesión" aria-label="Cerrar sesión" onClick={onLogout}><LogOut/></button>
     </div></header>
@@ -110,17 +111,16 @@ export default function ConsultaCuentas({user, apiFetch, onPassword, onLogout}) 
       <h1>Buscar clave</h1>
       <form role="search" onSubmit={e=>{e.preventDefault();buscar(texto);}}>
         <Search size={23}/>
-        <input ref={input} autoFocus autoComplete="off" spellCheck={false} maxLength={32} aria-label="Clave catastral o número de abonado"
-          placeholder="Clave o número de abonado" value={texto} onChange={e=>cambiar(e.target.value)}
+        <input ref={input} autoFocus autoComplete="off" spellCheck={false} maxLength={100} aria-label="Clave catastral, abonado o nombre en Alcaldía"
+          placeholder="Clave, abonado o nombre" value={texto} onChange={e=>cambiar(e.target.value)}
           onKeyDown={e=>{if(e.key==="Escape") limpiar();}} onFocus={e=>e.target.select()}/>
         {texto && <button type="button" onClick={limpiar} title="Limpiar (Esc)" aria-label="Limpiar"><X/></button>}
         <button type="submit" className="cc-buscar" aria-label="Buscar"><span>Buscar</span><ArrowRight/></button>
       </form>
-      {!texto && <div className="cc-ayuda">Ingresá una clave como <b>12-04-08-01</b> o un abonado como <b>12690</b>.</div>}
-      <div role="status">{mensaje}</div>
+      <div className="cc-ayuda" role="status">{mensaje || (datos?.hayMas?"Primeras 50 coincidencias. Agregá otro apellido para precisar la búsqueda.":datos?.porNombre?"Resultados por nombre en Alcaldía":!fila?"Buscá por clave, número de abonado o nombre del titular en Alcaldía.":"")}</div>
       {datos?.resultados.length>1 && <label className="cc-opciones">{datos.resultados.length} coincidencias
-        <select value={indice} onChange={e=>elegir(Number(e.target.value))}>
-          {datos.resultados.map(({aguas,alcaldia},i)=><option key={i} value={i}>{aguas?"Abonado "+aguas.abonado:"Alcaldía"} · {(aguas || alcaldia[0]).clave} · {(aguas || alcaldia[0]).nombre}</option>)}
+        <select value={indice} onChange={e=>{manual(false);elegir(Number(e.target.value));}}>
+          {datos.resultados.map(({aguas,alcaldia},i)=><option key={i} value={i}>{datos.porNombre?[alcaldia[0].nombre,alcaldia[0].clave,alcaldia[0].direccion,aguas && "Abonado "+aguas.abonado].filter(Boolean).join(" · "):[aguas?"Abonado "+aguas.abonado:"Alcaldía",(aguas || alcaldia[0]).clave,(aguas || alcaldia[0]).nombre].join(" · ")}</option>)}
         </select>
       </label>}
       {fila && comercial && <div className="cc-acciones">

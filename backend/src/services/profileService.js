@@ -924,6 +924,15 @@ export const deleteGeneralProfileMessage = async ({ authUser, messageId }) => {
   return { ok: true, id };
 };
 
+export async function avisosPersonales(userId) {
+  if (env.useMemoryDb) return [];
+  const [rows] = await getPool().query(
+    "SELECT m.id, m.body, m.created_at, m.read_at, u.full_name AS sender_name " +
+    "FROM user_profile_messages m LEFT JOIN app_users u ON u.id = m.sender_user_id " +
+    "WHERE m.recipient_user_id = ? ORDER BY (m.read_at IS NULL) DESC, m.id DESC LIMIT 30", [userId]);
+  return rows;
+}
+
 export const markProfileMessageRead = async ({ authUser, messageId }) => {
   if (env.useMemoryDb) {
     return { ok: true };

@@ -48,8 +48,10 @@ export const requireManagerAccess = (req, res, next) => {
     const inspecciones = req.baseUrl === "/api/inspecciones" && (
       (leer && ["/", "/tecnicos"].includes(req.path)) ||
       (!req.authUser.preview && req.method === "POST" && req.path === "/"));
+    const avisos = !req.authUser.preview && req.baseUrl === "/api/profile" && (
+      (leer && req.path === "/avisos") || (req.method === "PATCH" && /^\/messages\/\d+\/read$/.test(req.path)));
     const facturas = leer && req.baseUrl === "/api/entregas" && req.path === "/facturas-diarias";
-    if (!req.authUser.force_password_change && (consulta || (comercial && (inspecciones || facturas)))) return next();
+    if (!req.authUser.force_password_change && (consulta || (comercial && (inspecciones || facturas || avisos)))) return next();
     return res.status(403).json({message:"Operación no disponible para este perfil."});
   }
   if (req.authUser?.role !== "gerente") return next();
