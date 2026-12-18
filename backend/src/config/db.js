@@ -596,29 +596,6 @@ const ensureSchema = async () => {
         )
       `
     );
-    // Cuadre del supervisor: cuántos documentos le dio a cada técnico ese día y cuántos le devolvió.
-    // Se compara con lo que el técnico registró en sus lotes (asignadas y sobrantes).
-    await admin.query(
-      `
-        CREATE TABLE IF NOT EXISTS entrega_cuadres (
-          id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-          fecha DATE NOT NULL,
-          responsable_id INT UNSIGNED NOT NULL,
-          tipo_documento ENUM('FACTURA', 'NOTA_COBRO') NOT NULL DEFAULT 'FACTURA',
-          entregadas INT UNSIGNED NOT NULL,
-          devueltas INT UNSIGNED NULL,
-          nota VARCHAR(300) NULL,
-          actualizado_por INT UNSIGNED NULL,
-          actualizado_por_nombre VARCHAR(160) NOT NULL DEFAULT '',
-          created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-          updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-          UNIQUE KEY uq_entrega_cuadres (fecha, responsable_id, tipo_documento),
-          KEY idx_entrega_cuadres_fecha (fecha),
-          CONSTRAINT fk_entrega_cuadres_responsable FOREIGN KEY (responsable_id) REFERENCES personal_campo(id) ON DELETE CASCADE,
-          CONSTRAINT fk_entrega_cuadres_usuario FOREIGN KEY (actualizado_por) REFERENCES app_users(id) ON DELETE SET NULL
-        )
-      `
-    );
     // Barrio y referencia de Nominatim por celda de ~11 m: se consulta una sola vez.
     await admin.query(
       `

@@ -44,7 +44,7 @@ const SUBVISTAS = [
   { key: "lotes", label: "Lotes diarios", corto: "Hoy", hint: "Reparto y cierre", icon: "records" },
   { key: "historial", label: "Lotes anteriores", corto: "Anteriores", hint: "Historial", icon: "history" },
   { key: "pendientes", label: "No entregadas", corto: "Pendientes", cortoMovil: "Pend.", hint: "Seguimiento", icon: "warning" },
-  { key: "cuadre", label: "Cuadre por técnico", corto: "Cuadre", hint: "Lo que diste y te devolvieron", icon: "clipboard" },
+  { key: "cuadre", label: "Cuadre por técnico", corto: "Cuadre", hint: "Facturas del barrio contra los lotes", icon: "clipboard" },
   { key: "descartes", label: "Descartes", corto: "Descartes", hint: "Sin entregar y repetidos", icon: "inbox" },
   { key: "reparto", label: "Reparto por barrio", corto: "Reparto", hint: "Qué barrios le tocan a cada técnico", icon: "map" },
   { key: "prioridad", label: "Barrios por prioridad", corto: "Prioridad", hint: "Lo que falta, por urgencia", icon: "barChart" },
@@ -717,7 +717,7 @@ export default function EntregasPage({ apiFetch, session, showAlert, navigate })
       ) : null}
 
       {vista === "cuadre" && config.permissions.can_view_cuadre ? (
-        <CuadreTecnicos api={api} notify={notify} onAbrirLote={(id) => abrirDetalle({ id })} />
+        <CuadreTecnicos api={api} onAbrirLote={(id) => abrirDetalle({ id })} />
       ) : null}
 
       {vista === "exclusiones" && config.permissions.can_view_descartes ? (

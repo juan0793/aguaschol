@@ -594,21 +594,21 @@ Rules:
   - Cada comentario avisa al usuario del responsable, a quienes ya comentaron y, si escribe el técnico, a los supervisores activos. El aviso llega a la campana y por push con `entrega_lote_id`.
   - Gerencia y la vista previa no comentan.
   - El detalle del lote muestra la conversación (`LoteComentarios.jsx`): lo propio a la derecha; Ctrl+Enter envía.
-- Cuadre por técnico (`GET/PUT /api/entregas/cuadre`, `DELETE /cuadre/:id`; `entregasCuadreService.js`):
-  - Tabla `entrega_cuadres`, única por día, responsable y tipo. Guarda lo que el supervisor le dio y lo que le devolvieron.
-  - Se compara con las asignadas y los sobrantes de sus lotes. Estados: No cuadra, Sin anotar, Falta lo devuelto, Sin lote ese día, En ruta, Cuadra.
-  - Admin y Gerencia lo ven (Gerencia solo lectura); el operador recibe 403.
-  - Pantalla en `components/CuadreTecnicos.jsx` (`styles/cuadre.css`, reglas en `utils/cuadre.js`, 4 pruebas):
-    - Día con flechas y Facturas / Notas de cobro.
-    - Casillas por técnico, nota opcional y "Agregar un técnico sin lote".
-    - Lista "Por atender en los últimos 30 días".
-    - El número del lote abre su detalle.
-- Tablas en `schema.sql`, `migrations/20261218_supervisor_entregas.sql` y el arranque de `db.js`.
+- Cuadre por técnico (`GET /api/entregas/cuadre`, `entregasCuadreService.js`): automático y de solo lectura, sin tabla propia. Primero se hizo con casillas ("le diste / te devolvió"), pero el usuario pidió quitarlas: "ya se sabe cuántas facturas salen por barrio".
+  - Facturas de un barrio = cuentas del padrón con ese código (una factura por cuenta, el mismo conteo de `leerRepartoBarrios`) menos las cuentas del padrón que están en Exclusiones.
+  - Se comparan con la suma de `total_asignadas` de todos los lotes FACTURA del barrio en el ciclo vigente (`getCicloVigente`, o desde el día 1 del mes). Un barrio repartido en varios días suma todos sus lotes.
+  - Estados (`estadoBarrioCuadre` en `entregasSupervisionRules.js`): De más, Faltan, Sin padrón, En ruta (algún lote abierto), Pendiente (sin lote) y Cuadra. `armarCuadreCiclo` agrupa por técnico: el del reparto o, si el barrio no tiene, quien hizo más lotes. Si otro técnico hizo el lote, se ve "Lo trabajó …". Pruebas en `entregasSupervision.test.mjs`.
+  - Las notas de cobro no tienen total en el padrón y no entran.
+  - Lo ven admin, Gerencia y Reclamos; el operador recibe 403.
+  - Pantalla en `components/CuadreTecnicos.jsx` (`styles/cuadre.css`; textos y filtros en `utils/cuadre.js`, 4 pruebas): cifras del ciclo; filtros Con lote (el de entrada) / Con diferencia / En ruta / Cuadran / Pendientes / Todo; un grupo por técnico con sus barrios: facturas (con "−N" si hay exclusiones), registradas, diferencia, lotes con fecha (abren su detalle) y estado. En el teléfono, cada barrio es una tarjeta.
+- Tablas de comentarios en `schema.sql`, `migrations/20261218_supervisor_entregas.sql` y el arranque de `db.js`.
+- Estilos del marco de consulta (`consultaCuentas.css`): las reglas de `.cc` (botones, `h1`, `nav`) alcanzaban a Entregas y Reclamos dentro del marco. Ahora excluyen `.cc-modulo` con `:where(:not(.cc-modulo *))` y el menú usa `.cc-layout > nav`.
 - La descripción del perfil en Usuarios cambió a supervisor.
 - Verificado:
   - `npm test` del backend (409), `npm run test:entregas` (101), `test:reclamos`, `test:lookup` y `npm run build`.
-  - Contra MySQL local, con un supervisor y un técnico ficticios (después se borraron con su lote, comentarios, avisos y cuadres): el supervisor abre, cierra, reabre y vuelve a cerrar un lote; comenta; el técnico lo ve en su campana y responde; la respuesta llega al supervisor con `lote_id`; el cuadre marca diferencia, cuadra y "sin lote"; se rechaza devolver más de lo dado; el técnico recibe 403 en el cuadre; el supervisor recibe 403 en Clandestinos.
-  - En el navegador con esa sesión, a 1200 y 375 px: Cuadre, comentario con Ctrl+Enter, "Ver lote" desde la campana y la bandeja de Reclamos.
+  - Contra MySQL local, con un supervisor y un técnico ficticios (después se borraron con su lote, comentarios y avisos): el supervisor abre, cierra, reabre y vuelve a cerrar un lote; comenta; el técnico lo ve en su campana y responde; la respuesta llega al supervisor con `lote_id`; el supervisor recibe 403 en Clandestinos.
+  - En el navegador con esa sesión, a 1200 y 375 px: comentario con Ctrl+Enter, "Ver lote" desde la campana y la bandeja de Reclamos.
+  - Cuadre automático (después del cambio): `npm test` del backend (407) y `npm run test:entregas` (101). Se probó con un padrón ficticio temporal de 564 cuentas en seis barrios, dos exclusiones y lotes de cuatro técnicos; después se borró todo. Salieron Cuadra (incluido un barrio de dos días y uno con exclusiones), Faltan, De más y En ruta. La consulta tarda unos 25 ms. Se revisó en el navegador a 1366 y 390 px y el lote abre su detalle. No se probó con el padrón real.
 - No se probó con datos reales ni en producción.
 - Al desplegar:
   - Las tablas se crean al arrancar.

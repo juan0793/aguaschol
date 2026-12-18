@@ -231,9 +231,8 @@ export const getEntregasConfig = async (user) => {
       can_correct_report: isAdmin(user),
       can_view_all: canReadAll(user),
       can_view_saldo: veSaldo(user),
-      // Cuadre del supervisor: lo anotan el supervisor y administración; Gerencia lo lee.
+      // Cuadre de facturas del ciclo: solo lectura, lo calcula el sistema.
       can_view_cuadre: isAdmin(user) || user?.role === "gerente" || esSupervisor(user),
-      can_edit_cuadre: !user?.preview && (isAdmin(user) || esSupervisor(user)),
       can_send_aviso: puedeAvisar(user),
       can_view_prioridad: canReadAll(user) || Boolean(accesoPrioridad),
       // "propios": solo los barrios del reparto de quien mira (acceso adicional).

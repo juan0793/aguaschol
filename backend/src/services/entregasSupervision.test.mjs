@@ -1,12 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  armarCuadre,
-  compararCuadre,
+  armarCuadreCiclo,
   destinatariosComentario,
+  estadoBarrioCuadre,
   normalizarComentario,
-  normalizarCuadre,
-  rangoCuadre,
   textoComentario
 } from "./entregasSupervisionRules.js";
 
@@ -33,57 +31,45 @@ test("el aviso dice quién comentó, qué lote y el texto en una línea", () => 
   assert.ok(textoComentario({ lote: { id: 1 }, texto: "x".repeat(500) }).endsWith("…"));
 });
 
-test("el cuadre valida números, fecha y que no devuelva más de lo recibido", () => {
-  assert.deepEqual(
-    normalizarCuadre({ fecha: "2026-12-18", responsable_id: "4", entregadas: "120", devueltas: "", nota: "  dos  paquetes " }, { hoy: "2026-12-18" }),
-    { fecha: "2026-12-18", responsable_id: 4, tipo_documento: "FACTURA", entregadas: 120, devueltas: null, nota: "dos paquetes" }
-  );
-  assert.throws(() => normalizarCuadre({ fecha: "2026-12-19", responsable_id: 4, entregadas: 1 }, { hoy: "2026-12-18" }), /todavía no llega/);
-  assert.throws(() => normalizarCuadre({ fecha: "2026-12-18", responsable_id: 4, entregadas: "1.5" }), /número entero/);
-  assert.throws(() => normalizarCuadre({ fecha: "2026-12-18", responsable_id: 4, entregadas: 10, devueltas: 11 }), /más documentos/);
-  assert.throws(() => normalizarCuadre({ fecha: "2026-12-18", responsable_id: 4, entregadas: 10, tipo_documento: "RECIBO" }), /tipo/);
+test("el estado de un barrio sale de sus facturas y de lo registrado en el ciclo", () => {
+  assert.equal(estadoBarrioCuadre({ facturas: 120, registradas: 0, lotes: 0 }), "PENDIENTE");
+  assert.equal(estadoBarrioCuadre({ facturas: 120, registradas: 120, lotes: 2, abiertos: 1 }), "EN_RUTA");
+  assert.equal(estadoBarrioCuadre({ facturas: 120, registradas: 120, lotes: 2 }), "CUADRA");
+  assert.equal(estadoBarrioCuadre({ facturas: 120, registradas: 100, lotes: 1 }), "FALTAN");
+  assert.equal(estadoBarrioCuadre({ facturas: 120, registradas: 125, lotes: 1 }), "DE_MAS");
+  assert.equal(estadoBarrioCuadre({ facturas: 0, registradas: 30, lotes: 1 }), "SIN_PADRON");
 });
 
-test("el rango del cuadre va de un día hasta 62", () => {
-  assert.deepEqual(rangoCuadre({}, "2026-12-18"), { desde: "2026-12-18", hasta: "2026-12-18" });
-  assert.deepEqual(rangoCuadre({ desde: "2026-12-01", hasta: "2026-12-18" }, "2026-12-18"), { desde: "2026-12-01", hasta: "2026-12-18" });
-  assert.throws(() => rangoCuadre({ desde: "2026-12-18", hasta: "2026-12-01" }, "2026-12-18"), /posterior/);
-  assert.throws(() => rangoCuadre({ desde: "2026-09-01", hasta: "2026-12-18" }, "2026-12-18"), /62/);
-});
-
-test("comparar el cuadre con los lotes da cada estado", () => {
-  const cerrado = { lotes: 2, abiertos: 0, asignadas: 150, sobrantes: 12 };
-  assert.equal(compararCuadre(null, cerrado).estado, "SIN_CUADRE");
-  assert.equal(compararCuadre(null, { lotes: 0 }).estado, null);
-  assert.equal(compararCuadre({ entregadas: 10, devueltas: null }, { lotes: 0 }).estado, "SIN_LOTE");
-  assert.deepEqual(compararCuadre({ entregadas: 150, devueltas: 12 }, cerrado), { estado: "CUADRA", dif_entregadas: 0, dif_devueltas: 0 });
-  assert.deepEqual(compararCuadre({ entregadas: 155, devueltas: 12 }, cerrado), { estado: "DIFERENCIA", dif_entregadas: 5, dif_devueltas: 0 });
-  assert.deepEqual(compararCuadre({ entregadas: 150, devueltas: 10 }, cerrado), { estado: "DIFERENCIA", dif_entregadas: 0, dif_devueltas: -2 });
-  assert.equal(compararCuadre({ entregadas: 150, devueltas: null }, cerrado).estado, "FALTA_DEVOLUCION");
-  // Con un lote abierto los sobrantes todavía no son definitivos.
-  assert.deepEqual(compararCuadre({ entregadas: 150, devueltas: 3 }, { ...cerrado, abiertos: 1 }), { estado: "EN_RUTA", dif_entregadas: 0, dif_devueltas: null });
-});
-
-test("armar el cuadre junta los lotes de cada técnico por día y tipo", () => {
-  const { filas, resumen } = armarCuadre({
-    lotes: [
-      { id: 1, fecha: "2026-12-18", responsable_id: 4, tecnico: "Pedro", tipo_documento: "FACTURA", estado: "CERRADO", total_asignadas: 100, total_sobrantes: 5 },
-      { id: 2, fecha: "2026-12-18", responsable_id: 4, tecnico: "Pedro", tipo_documento: "FACTURA", estado: "REVISADO", total_asignadas: 50, total_sobrantes: 7 },
-      { id: 3, fecha: "2026-12-18", responsable_id: 5, tecnico: "Ana", tipo_documento: "FACTURA", estado: "ABIERTO", total_asignadas: 80, total_sobrantes: 0 },
-      { id: 4, fecha: "2026-12-17", responsable_id: 4, tecnico: "Pedro", tipo_documento: "NOTA_COBRO", estado: "CERRADO", total_asignadas: 20, total_sobrantes: 1 }
-    ],
-    cuadres: [
-      { id: 9, fecha: "2026-12-18", responsable_id: 4, tecnico: "Pedro", tipo_documento: "FACTURA", entregadas: 150, devueltas: 12 },
-      { id: 10, fecha: "2026-12-18", responsable_id: 6, tecnico: "Luis", tipo_documento: "FACTURA", entregadas: 30, devueltas: null }
-    ]
-  });
-  assert.deepEqual(filas.map((fila) => [fila.fecha, fila.tecnico, fila.tipo_documento, fila.estado]), [
-    ["2026-12-18", "Ana", "FACTURA", "SIN_CUADRE"],
-    ["2026-12-18", "Luis", "FACTURA", "SIN_LOTE"],
-    ["2026-12-18", "Pedro", "FACTURA", "CUADRA"],
-    ["2026-12-17", "Pedro", "NOTA_COBRO", "SIN_CUADRE"]
-  ]);
-  assert.deepEqual(filas[2].registro, { lotes: 2, abiertos: 0, asignadas: 150, sobrantes: 12, lote_ids: [1, 2] });
-  assert.equal(resumen.SIN_CUADRE, 2);
-  assert.equal(resumen.CUADRA, 1);
+test("el cuadre suma los lotes de varios días, resta las exclusiones y agrupa por técnico", () => {
+  const barrios = [
+    { codigo: "04", nombre: "Brisas", claves: 200, responsable_id: 1, orden_ruta: 2 },
+    { codigo: "05", nombre: "Campo Sol", claves: 90, responsable_id: 1, orden_ruta: 1 },
+    { codigo: "06", nombre: "El Centro", claves: 50, responsable_id: 2 },
+    { codigo: "07", nombre: "Sin técnico", claves: 40, responsable_id: null }
+  ];
+  const lotes = [
+    { id: 10, fecha: "2026-12-02", barrio_codigo: "04", responsable_id: 1, estado: "CERRADO", total_asignadas: 120, total_sobrantes: 3 },
+    { id: 11, fecha: "2026-12-03", barrio_codigo: "04", responsable_id: 1, estado: "CERRADO", total_asignadas: 75, total_sobrantes: 0 },
+    { id: 12, fecha: "2026-12-04", barrio_codigo: "05", responsable_id: 3, estado: "ABIERTO", total_asignadas: 90, total_sobrantes: 0 },
+    { id: 13, fecha: "2026-12-04", barrio_codigo: "07", responsable_id: 2, estado: "CERRADO", total_asignadas: 44, total_sobrantes: 1 }
+  ];
+  const nombres = new Map([[1, "Ana"], [2, "Luis"], [3, "Marta"]]);
+  const { tecnicos, resumen } = armarCuadreCiclo({ barrios, excluidas: new Map([["04", 5]]), lotes, nombres });
+  const ana = tecnicos.find((grupo) => grupo.tecnico === "Ana");
+  assert.deepEqual(ana.barrios.map((barrio) => barrio.codigo), ["05", "04"]);
+  const brisas = ana.barrios.find((barrio) => barrio.codigo === "04");
+  assert.equal(brisas.facturas, 195);
+  assert.equal(brisas.registradas, 195);
+  assert.equal(brisas.dias, 2);
+  assert.equal(brisas.entregadas, 192);
+  assert.equal(brisas.estado, "CUADRA");
+  // Campo Sol es de Ana en el reparto aunque el lote lo lleve Marta.
+  const campo = ana.barrios.find((barrio) => barrio.codigo === "05");
+  assert.equal(campo.estado, "EN_RUTA");
+  assert.equal(campo.lotes[0].tecnico, "Marta");
+  const luis = tecnicos.find((grupo) => grupo.tecnico === "Luis");
+  assert.deepEqual(luis.barrios.map((barrio) => [barrio.codigo, barrio.estado, barrio.diferencia]), [["06", "PENDIENTE", null], ["07", "DE_MAS", 4]]);
+  assert.equal(resumen.barrios, 4);
+  assert.equal(resumen.excluidas, 5);
+  assert.equal(resumen.estados.CUADRA, 1);
 });

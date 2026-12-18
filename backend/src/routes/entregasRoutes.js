@@ -3,9 +3,7 @@ import { Router } from "express";
 import { requireRoles } from "../middleware/authMiddleware.js";
 import {
   cicloCerrar,
-  cuadreGuardar,
   cuadreList,
-  cuadreQuitar,
   loteComentar,
   config,
   descartes,
@@ -60,10 +58,8 @@ router.get("/resumen", resumen);
 router.get("/avance-mes", avanceMes);
 router.get("/prioridad", prioridadBarrios);
 router.get("/plan", planBarrios);
-// Cuadre del supervisor: cada servicio valida el perfil (supervisor, admin; Gerencia lee).
+// Cuadre de facturas del ciclo (supervisor, administración y Gerencia; lo valida el servicio).
 router.get("/cuadre", cuadreList);
-router.put("/cuadre", cuadreGuardar);
-router.delete("/cuadre/:id", cuadreQuitar);
 router.post("/plan", planBarriosGuardar);
 router.post("/ciclos/cerrar", requireRoles("admin"), cicloCerrar);
 router.get("/descartes", requireRoles("admin", "gerente"), descartes);
