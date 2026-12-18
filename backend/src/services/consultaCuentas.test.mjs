@@ -29,13 +29,14 @@ test("conserva duplicados y toma el nuevo padrón sin mezclar saldos",()=>{
   assert.equal(buscarCuentas("123",[{...cuenta,total:0}],[])[0].aguas.total,0);
   assert.throws(()=>buscarCuentas("",[],[]),{status:400});
 });
+// Reclamos es el supervisor de entregas: además de consultar, recibe avisos en su campana.
 test("ambos perfiles solo consultan cuentas y gestionan su propia sesión",()=>{
   for(const role of ["comercializacion","reclamos"]) {
     const permitido = (method,baseUrl,path)=>requireManagerAccess({method,baseUrl,path,authUser:{role}},
       {status:code=>({json:()=>code})},()=>200);
     assert.equal(permitido("GET","/api/claves","/consulta"),200);
-    assert.equal(permitido("GET","/api/profile","/avisos"),role==="comercializacion"?200:403);
-    assert.equal(permitido("PATCH","/api/profile","/messages/32/read"),role==="comercializacion"?200:403);
+    assert.equal(permitido("GET","/api/profile","/avisos"),200);
+    assert.equal(permitido("PATCH","/api/profile","/messages/32/read"),200);
     assert.equal(permitido("POST","/api/profile","/messages"),403);
     assert.equal(permitido("POST","/api/auth","/change-password"),200);
     assert.equal(permitido("GET","/api/auth","/me"),200);

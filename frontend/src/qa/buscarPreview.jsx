@@ -1,0 +1,60 @@
+import React from "react";
+import ReactDOM from "react-dom/client";
+import "../styles.css";
+import ConsultaCuentas from "../modules/lookup/ConsultaCuentas";
+
+// Banco de "Buscar clave" (marco de consulta). Cuentas, nombres y claves ficticios (99-…).
+// Abre `qa-buscar.html`. ?rol=reclamos para el supervisor. ?lento=1 tarda 600 ms en responder.
+// Claves: 99-01-01-01 entregada · 99-01-02 sobrante · 99-01-03 reentregada · 99-02-01 en reparto
+// · 99-03-01 sin lote · 99-04-01 otro departamento · 99-05-01 al día · 99-06 solo lote municipal
+// · "Prueba" (nombre) varias coincidencias · 99-07 solo Alcaldía · 99-08 sin datos de factura.
+const parametros = new URLSearchParams(location.search);
+const rol = parametros.get("rol") || "comercializacion";
+const lento = parametros.get("lento") === "1";
+window.__registro = [];
+
+const ciclo = { desde: "2026-12-01", hasta: "2026-12-18" };
+const cuenta = (abonado, clave, nombre, direccion, monto, intereses, servicios, factura) => ({
+  abonado, clave, nombre, direccion, monto, intereses, total: monto == null ? null : Math.round((monto + intereses) * 100) / 100, servicios,
+  factura: factura === undefined ? null : factura && { ...factura, ...ciclo }
+});
+const muni = (clave, nombre, direccion, periodo, total) => ({ clave, nombre, direccion, periodo, monto: total, intereses: 0, total });
+const fila = (aguas, alcaldia = [], soloLote = false) => ({ aguas, alcaldia, soloLote });
+
+const CUENTAS = [
+  fila(cuenta("4096", "99-01-01-01", "María Prueba Ficticia Rodríguez", "Barrio Ficticio Uno", 1333.2, 19.8, ["agua", "alcantarillado", "recoleccion"], { estado: "ENTREGADA", fecha: "2026-12-03", tecnico: "Luis Prueba Herrera" }),
+    [muni("99-01-01", "María Prueba Ficticia Rodríguez", "Barrio Ficticio Uno", "2025", 2410.5)]),
+  fila(cuenta("22351", "99-01-02-01", "Comercial Prueba S. de R.L.", "Barrio Ficticio Uno", 18450.75, 6320.4, ["agua", "alcantarillado", "barrido", "recoleccion"], { estado: "SOBRANTE", fecha: "2026-12-03", motivo: "Casa cerrada", tecnico: "Luis Prueba Herrera" }),
+    [muni("99-01-02", "Comercial Prueba", "Barrio Ficticio Uno", "2024", null)]),
+  fila(cuenta("3105", "99-01-03-01", "José Ficticio Prueba", "Barrio Ficticio Uno", 412, 88.5, ["agua"], { estado: "REENTREGADA", fecha: "2026-12-03", fecha_entrega_final: "2026-12-09", tecnico: "Karen Prueba Maradiaga" })),
+  fila(cuenta("880", "99-02-01-01", "Ana Prueba Zelaya", "Colonia Ficticia Dos", 260, 0, ["agua", "recoleccion"], { estado: "LOTE_ABIERTO", fecha: "2026-12-18", tecnico: "Oscar Prueba Álvarez" }),
+    [muni("99-02-01", "Ana Prueba Zelaya", "Colonia Ficticia Dos", "2026", 0)]),
+  fila(cuenta("15020", "99-03-01-01", "Pedro Prueba Ficticio", "Residencial Ficticia Tres", 975.25, 312.1, ["agua", "alcantarillado"], { estado: "SIN_LOTE" })),
+  fila(cuenta("2945", "99-04-01-01", "Escuela Ficticia Prueba", "Barrio Ficticio Cuatro", 125840.6, 41200.15, ["agua", "alcantarillado", "barrido"], { estado: "OTRO_DEPARTAMENTO", nota: "Centros educativos, los entrega Gerencia" })),
+  fila(cuenta("771", "99-05-01-01", "Lucía Prueba al Día", "Barrio Ficticio Cinco", 0, 0, ["agua"], { estado: "ENTREGADA", fecha: "2026-12-05", tecnico: "Sindy Prueba" })),
+  fila(cuenta("1200", "99-06-01-02", "Carlos Prueba (apartamento)", "Barrio Ficticio Seis", -40, 0, ["agua"], { estado: "SIN_LOTE" }),
+    [muni("99-06-01", "Inversiones Prueba", "Barrio Ficticio Seis", "2023", 15200), muni("99-06-01", "Otro Titular Prueba", "Barrio Ficticio Seis", null, null)], true),
+  fila(cuenta("1300", "99-08-01-01", "Sin Reparto Prueba", "Barrio Ficticio Ocho", 500, 50, [], undefined))
+];
+const SOLO_ALCALDIA = fila(null, [muni("99-07-01", "Predio Prueba sin Aguas", "Aldea Ficticia", "2022", 880)]);
+
+const responder = (cuerpo, estado = 200) => new Promise((ok) => setTimeout(() => ok({ ok: estado < 400, status: estado, json: async () => cuerpo }), lento ? 600 : 40));
+const apiFetch = (ruta) => {
+  window.__registro.push(ruta);
+  const url = new URL(ruta, "http://qa");
+  if (url.pathname === "/profile/avisos") return responder([]);
+  if (url.pathname !== "/claves/consulta") return responder({ items: [], total_pages: 1 });
+  const q = (url.searchParams.get("q") || "").trim();
+  const digitos = q.replace(/\D/g, "");
+  const porNombre = /\p{L}{3}/u.test(q);
+  let resultados;
+  if (porNombre) resultados = CUENTAS.filter((f) => (f.aguas?.nombre || "").toLowerCase().includes(q.toLowerCase())).map((f) => ({ ...f, alcaldia: f.alcaldia.length ? f.alcaldia : [muni(f.aguas.clave.slice(0, 8), f.aguas.nombre, f.aguas.direccion, "2025", null)] }));
+  else if (digitos.startsWith("9907")) resultados = [SOLO_ALCALDIA];
+  else resultados = CUENTAS.filter((f) => f.aguas.abonado === digitos || f.aguas.clave.replace(/\D/g, "").startsWith(digitos) && digitos.length >= 6);
+  return responder({ porNombre, hayMas: false, resultados, ciclo, aguas: { disponible: true, fecha: "2026-12-16T12:00:00Z" }, alcaldia: { disponible: true, fecha: "2026-11-04T12:00:00Z" } });
+};
+
+const user = { id: 9, role: rol, username: "qa", full_name: "Usuario de prueba" };
+ReactDOM.createRoot(document.getElementById("root")).render(
+  <ConsultaCuentas user={user} session={{ user }} apiFetch={apiFetch} showAlert={() => {}} onPassword={() => {}} onLogout={() => {}} />
+);

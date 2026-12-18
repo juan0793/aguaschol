@@ -1,4 +1,6 @@
 import { claveCanonica, loteDeClave } from "../utils/claveCanonica.js";
+import { fotoFacturas } from "./facturaDelCicloService.js";
+import { facturaDeCuenta } from "./facturaDelCicloRules.js";
 import { getMasterRecords, getAlcaldiaRecords, getAlcaldiaVersion, getAlcaldiaMetaInMemory, getClaveLookupMeta, normalizeLookupKey } from "./claveLookupService.js";
 
 // Cada importación reemplaza el arreglo. Su índice anterior puede liberarse con él.
@@ -104,10 +106,18 @@ export async function consultaCuentas(req,res,next) {
     const version = getAlcaldiaVersion();
     const aguas = getMasterRecords(), alcaldia = getAlcaldiaRecords({reload:version !== versionMunicipal});
     versionMunicipal = version;
+    const inicio = performance.now();
     const resultados = buscarCuentas(req.query.q, aguas, alcaldia);
     const nombre = porNombre(req.query.q);
     const hayMas = nombre && resultados.length>limite;
-    res.json({porNombre:nombre, hayMas, resultados:hayMas?resultados.slice(0,limite):resultados, aguas:{fecha:meta.updated_at, disponible:!!aguas.length},
+    const lista = hayMas?resultados.slice(0,limite):resultados;
+    const busqueda = performance.now();
+    // Si la factura del ciclo ya se entregó: sale de una foto en memoria (ver facturaDelCicloService).
+    const facturas = lista.some(r=>r.aguas) ? await fotoFacturas().catch(()=>null) : null;
+    if (facturas) for (const r of lista) if (r.aguas) r.aguas.factura = facturaDeCuenta(facturas, r.aguas);
+    res.set("Server-Timing", `buscar;dur=${(busqueda-inicio).toFixed(1)}, facturas;dur=${(performance.now()-busqueda).toFixed(1)}`);
+    res.json({porNombre:nombre, hayMas, resultados:lista, aguas:{fecha:meta.updated_at, disponible:!!aguas.length},
+      ciclo:facturas?{desde:facturas.desde, hasta:facturas.hasta}:null,
       alcaldia:{fecha:getAlcaldiaMetaInMemory().updated_at, disponible:!!alcaldia.length}});
   } catch (error) { next(error); }
 }

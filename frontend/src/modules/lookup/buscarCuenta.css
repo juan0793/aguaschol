@@ -1,0 +1,206 @@
+/* Buscar clave: una hoja de cuenta que se lee de arriba abajo (quién, cuánto debe,
+   si se le entregó la factura) y la Alcaldía en una franja debajo. */
+.bc {
+  --bc-tinta: #102f4d; --bc-suave: #526b81; --bc-filete: #dce6ee;
+  --bc-azul: #115db3; --bc-hondo: #0b3f73; --bc-ocre: #c07c13; --bc-verde: #0f7a63;
+  max-width: 1240px; margin: 0 auto; color: var(--bc-tinta);
+}
+.bc ::selection { background: #cfe2fb; color: var(--bc-hondo); }
+
+/* Buscador */
+.bc .bc-buscador { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 16px 40px; }
+.bc .bc-buscador h1 { margin: 0; font-size: 34px; font-weight: 650; line-height: 1.15; letter-spacing: 0; text-align: left; color: var(--bc-tinta); }
+.bc .bc-buscador form[role=search] {
+  position: relative; display: flex; align-items: center; gap: 6px; margin: 0; padding: 7px 7px 7px 20px; overflow: hidden;
+  background: #fff; border: 1px solid #b7cde0; border-radius: 14px; box-shadow: 0 1px 2px #1236540d;
+}
+.bc .bc-buscador form[role=search]:focus-within { border-color: #2876d1; box-shadow: 0 0 0 3px #2876d11f; }
+.bc .bc-lupa { flex: none; width: 22px; height: 22px; color: #4a7194; margin-right: 6px; }
+.bc .bc-buscador form[role=search] input, .bc .bc-buscador form[role=search] input:focus {
+  flex: 1; min-width: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; outline: none;
+  font: inherit; font-size: 21px; color: var(--bc-tinta); caret-color: var(--bc-azul);
+}
+.bc .bc-buscador form[role=search] input:focus-visible { outline: none !important; box-shadow: none !important; }
+.bc .bc-buscador form[role=search] input::placeholder { color: #5b7288; }
+.bc button.bc-limpiar { width: 40px; min-width: 40px; min-height: 40px; padding: 0; color: #5b7084; }
+.bc button.bc-limpiar svg { width: 18px; height: 18px; }
+.bc button.bc-enviar { gap: 8px; min-height: 48px; padding: 0 20px; background: var(--bc-azul); color: #fff; font-size: 15px; font-weight: 650; }
+.bc button.bc-enviar:hover { background: #094988; color: #fff; }
+.bc button.bc-enviar svg { width: 18px; height: 18px; }
+.bc .bc-progreso { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; transform: scaleX(0); transform-origin: left; background: var(--bc-azul); opacity: 0; }
+.bc .is-buscando .bc-progreso { opacity: 1; animation: bc-progreso 1.1s cubic-bezier(.16, 1, .3, 1) infinite; }
+@keyframes bc-progreso { from { transform: scaleX(0); } to { transform: scaleX(1); opacity: 0; } }
+
+.bc .bc-ayuda { min-height: 22px; margin: 10px 0 14px; color: var(--bc-suave); font-size: 14px; text-align: left; }
+.bc .bc-ayuda:empty { min-height: 0; margin: 0 0 18px; }
+.bc .bc-ayuda a { color: var(--bc-azul); text-underline-offset: 3px; }
+
+/* Primera vista, sin búsqueda */
+.bc .bc-inicio { display: grid; gap: 28px; padding: 14px 0; }
+.bc .bc-inicio > p { max-width: 60ch; margin: 0; color: var(--bc-suave); font-size: 16px; }
+.bc .bc-recientes h3 { margin: 0 0 10px; font-size: 14px; font-weight: 600; color: var(--bc-suave); }
+.bc .bc-recientes ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.bc .bc-recientes button { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 0; padding: 9px 14px; min-height: 0; background: #fff; border: 1px solid var(--bc-filete); border-radius: 10px; color: var(--bc-tinta); text-align: left; }
+.bc .bc-recientes button b { font-weight: 650; font-variant-numeric: tabular-nums; }
+.bc .bc-recientes button span { max-width: 26ch; overflow: hidden; color: var(--bc-suave); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Resultado */
+.bc .bc-resultado { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+.bc .bc-resultado.con-lista { grid-template-columns: 300px minmax(0, 1fr); }
+.bc .bc-cuenta { display: grid; gap: 14px; min-width: 0; transition: opacity .12s ease-out; }
+.bc .is-buscando .bc-cuenta { opacity: .5; }
+
+/* Coincidencias */
+.bc .bc-coincidencias { position: sticky; top: 16px; display: flex; flex-direction: column; max-height: calc(100dvh - 140px); background: #fff; border: 1px solid var(--bc-filete); border-radius: 14px; overflow: hidden; }
+.bc .bc-coincidencias-cabeza { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 10px; padding: 12px 16px; border-bottom: 1px solid var(--bc-filete); }
+.bc .bc-coincidencias h3 { margin: 0; font-size: 15px; font-weight: 650; }
+.bc .bc-coincidencias-cabeza p { display: inline-flex; align-items: center; gap: 4px; margin: 0; color: var(--bc-suave); font-size: 12px; }
+.bc kbd { display: inline-grid; place-items: center; width: 20px; height: 20px; border: 1px solid #cfdbe6; border-bottom-width: 2px; border-radius: 5px; background: #f7fafc; color: #4a6782; }
+.bc kbd svg { width: 12px; height: 12px; }
+.bc .bc-coincidencias ul { margin: 0; padding: 6px; overflow: auto; list-style: none; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #c4d4e2 transparent; }
+.bc .bc-coincidencias button { display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; width: 100%; gap: 1px; justify-items: start; min-height: 0; padding: 9px 10px; border-radius: 9px; color: var(--bc-tinta); text-align: left; }
+.bc .bc-coincidencias button strong { width: 100%; overflow: hidden; font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.bc .bc-coincidencias button span { color: var(--bc-suave); font-size: 13px; font-variant-numeric: tabular-nums; }
+.bc .bc-coincidencias button[aria-current=true] { background: #e6f0fd; color: var(--bc-hondo); }
+.bc .bc-coincidencias button[aria-current=true] span { color: #33618e; }
+
+/* Hoja de la cuenta */
+.bc .bc-hoja { background: #fff; border: 1px solid var(--bc-filete); border-radius: 14px; overflow: hidden; box-shadow: 0 1px 2px #10304d0a, 0 12px 28px -18px #10304d33; overflow-wrap: anywhere; }
+.bc .bc-cabeza { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px 24px; padding: 24px 28px 20px; border-bottom: 1px solid var(--bc-filete); }
+.bc .bc-quien { min-width: 0; flex: 1 1 380px; }
+.bc .bc-quien h2 { margin: 0 0 6px; font-size: 25px; font-weight: 650; line-height: 1.22; letter-spacing: 0; color: var(--bc-tinta); }
+.bc .bc-quien p { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin: 0; color: var(--bc-suave); font-size: 15px; }
+.bc .bc-dato { display: inline-flex; align-items: center; gap: 6px; }
+.bc .bc-dato b { color: var(--bc-tinta); font-weight: 620; font-variant-numeric: tabular-nums; }
+.bc button.bc-copiar { width: 30px; min-width: 30px; min-height: 30px; margin-left: -2px; padding: 0; border-radius: 7px; color: #6c8398; }
+.bc button.bc-copiar svg { width: 15px; height: 15px; }
+
+.bc .bc-acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.bc .bc-acciones button { gap: 7px; min-height: 40px; padding: 0 14px; background: #fff; border: 1px solid #cddbe8; border-radius: 10px; color: var(--bc-tinta); font-size: 14px; font-weight: 560; }
+.bc .bc-acciones button svg { width: 17px; height: 17px; }
+.bc .bc-acciones button:hover { background: #eef4fb; border-color: #b9cde0; color: var(--bc-hondo); }
+.bc .bc-acciones button.is-principal { background: var(--bc-azul); border-color: var(--bc-azul); color: #fff; }
+.bc .bc-acciones button.is-principal:hover { background: #094988; color: #fff; }
+.bc .bc-acciones button:disabled { opacity: .55; }
+
+.bc .bc-centro { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: stretch; }
+
+.bc .bc-saldo { padding: 26px 28px 28px; }
+.bc .bc-saldo h3 { margin: 0 0 4px; font-size: 15px; font-weight: 600; color: var(--bc-suave); }
+.bc .bc-monto { display: flex; align-items: baseline; margin: 0; color: var(--bc-hondo); font-variant-numeric: tabular-nums; line-height: 1; white-space: nowrap; }
+.bc .bc-moneda { align-self: flex-start; margin: 6px 8px 0 0; font-size: 26px; font-weight: 600; color: #4d7aa6; }
+.bc .bc-entero { font-size: 62px; font-weight: 700; letter-spacing: 0; }
+.bc .bc-centavos { font-size: 28px; font-weight: 600; color: #4d7aa6; }
+.bc .bc-monto.is-vacio { font-size: 28px; color: var(--bc-suave); }
+.bc .bc-saldo.is-al-dia .bc-monto, .bc .bc-saldo.is-a-favor .bc-monto { color: var(--bc-verde); }
+.bc .bc-saldo.is-al-dia :is(.bc-moneda, .bc-centavos), .bc .bc-saldo.is-a-favor :is(.bc-moneda, .bc-centavos) { color: #4c9c88; }
+.bc .bc-saldo.is-al-dia h3, .bc .bc-saldo.is-a-favor h3 { color: var(--bc-verde); }
+
+.bc .bc-barra { display: flex; gap: 3px; height: 10px; margin: 20px 0 14px; }
+.bc .bc-barra i { min-width: 3px; border-radius: 5px; transform-origin: left; }
+.bc .is-capital { background: var(--bc-azul); }
+.bc .is-intereses { background: var(--bc-ocre); }
+.bc .bc-desglose { display: grid; gap: 4px; margin: 14px 0 0; font-size: 16px; }
+.bc .bc-barra + .bc-desglose { margin-top: 0; }
+.bc .bc-desglose > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 3px 0; }
+.bc .bc-desglose dt { display: inline-flex; align-items: center; gap: 9px; color: var(--bc-suave); }
+.bc .bc-desglose dt i { width: 10px; height: 10px; border-radius: 3px; }
+.bc .bc-desglose dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.bc .bc-desglose small { display: inline-block; width: 56px; color: var(--bc-suave); font-size: 14px; font-weight: 500; text-align: right; }
+
+/* La factura del ciclo */
+.bc .bc-factura { display: flex; gap: 14px; margin: 0; padding: 28px 28px 28px 26px; border-left: 1px solid var(--bc-filete); }
+.bc .bc-factura-icono { flex: none; width: 26px; height: 26px; margin-top: 1px; }
+.bc .bc-factura strong { display: block; font-size: 19px; font-weight: 650; line-height: 1.25; }
+.bc .bc-factura p { margin: 6px 0 0; font-size: 15px; line-height: 1.5; }
+.bc .bc-factura small { display: block; margin-top: 10px; font-size: 13px; opacity: .85; }
+.bc .bc-factura.is-verde { background: #f0f9f5; color: #0c5a49; }
+.bc .bc-factura.is-verde .bc-factura-icono { color: #0f7a63; }
+.bc .bc-factura.is-rojo { background: #fdf3f2; color: #8a2b23; }
+.bc .bc-factura.is-rojo .bc-factura-icono { color: #b4372e; }
+.bc .bc-factura.is-azul { background: #f0f6fe; color: #0d4683; }
+.bc .bc-factura.is-azul .bc-factura-icono { color: var(--bc-azul); }
+.bc .bc-factura.is-gris { background: #f6f8fa; color: #34506a; }
+.bc .bc-factura.is-gris .bc-factura-icono { color: #6c8398; }
+
+.bc .bc-pie { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; padding: 16px 28px; border-top: 1px solid var(--bc-filete); background: #fafcfe; }
+.bc .bc-servicios { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.bc .bc-servicios h3 { margin: 0; font-size: 14px; font-weight: 500; color: var(--bc-suave); }
+.bc .bc-servicios ul { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; list-style: none; }
+.bc .bc-servicios li { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 560; }
+.bc .bc-servicios li svg { width: 15px; height: 15px; color: var(--bc-verde); }
+.bc .bc-ninguno { font-size: 14px; color: var(--bc-suave); }
+.bc .bc-pie > p { display: inline-flex; align-items: center; gap: 7px; margin: 0; color: var(--bc-suave); font-size: 13px; }
+.bc .bc-pie > p svg { width: 15px; height: 15px; }
+.bc .bc-alcaldia.is-dentro { border: 0; border-top: 1px solid var(--bc-filete); border-radius: 0; }
+
+/* Alcaldía, compacta */
+.bc .bc-alcaldia { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 4px 20px; padding: 16px 22px; background: #fff; border: 1px solid var(--bc-filete); border-radius: 14px; }
+.bc .bc-alcaldia h3 { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding-top: 1px; font-size: 15px; font-weight: 650; color: #0b6a5d; }
+.bc .bc-alcaldia h3 svg { width: 18px; height: 18px; }
+.bc .bc-alcaldia-cuerpo { display: grid; gap: 10px; min-width: 0; }
+.bc .bc-alcaldia-fila { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 24px; }
+.bc .bc-alcaldia-fila + .bc-alcaldia-fila { padding-top: 10px; border-top: 1px solid #edf2f6; }
+.bc .bc-alcaldia-quien { display: grid; min-width: 0; }
+.bc .bc-alcaldia-quien strong { font-size: 15px; font-weight: 620; }
+.bc .bc-alcaldia-quien span { color: var(--bc-suave); font-size: 14px; }
+.bc .bc-alcaldia dl { display: flex; flex-wrap: wrap; gap: 4px 26px; margin: 0; }
+.bc .bc-alcaldia dl div { display: grid; }
+.bc .bc-alcaldia dt { color: var(--bc-suave); font-size: 13px; }
+.bc .bc-alcaldia dd { margin: 0; font-size: 15px; font-weight: 620; font-variant-numeric: tabular-nums; }
+.bc .bc-alcaldia-vacio { margin: 0; color: var(--bc-suave); font-size: 15px; }
+.bc .bc-lote { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 9px 12px; background: #fff8e8; border-radius: 8px; color: #774b07; font-size: 14px; }
+.bc .bc-lote svg { flex: none; width: 16px; height: 16px; margin-top: 2px; }
+.bc .bc-alcaldia-fecha { grid-column: 2; margin: 4px 0 0; color: var(--bc-suave); font-size: 13px; }
+
+.bc button:focus-visible { outline: 2px solid #2876d1; outline-offset: 2px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .bc .bc-barra i { animation: bc-crecer .52s cubic-bezier(.16, 1, .3, 1) both; }
+  .bc .bc-barra i + i { animation-delay: .06s; }
+  .bc .bc-hoja .bc-monto, .bc .bc-hoja .bc-factura { animation: bc-aparecer .28s cubic-bezier(.16, 1, .3, 1) both; }
+  .bc .bc-hoja .bc-factura { animation-delay: .05s; }
+}
+@keyframes bc-crecer { from { transform: scaleX(0); } }
+@keyframes bc-aparecer { from { opacity: 0; transform: translateY(4px); } }
+
+@media (max-width: 1100px) {
+  .bc .bc-resultado.con-lista { grid-template-columns: 250px minmax(0, 1fr); }
+  .bc .bc-centro { grid-template-columns: minmax(0, 1fr); }
+  .bc .bc-factura { border-left: 0; border-top: 1px solid var(--bc-filete); }
+}
+@media (max-width: 860px) {
+  .bc .bc-resultado.con-lista { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .bc .bc-coincidencias { position: static; max-height: 236px; }
+}
+@media (max-width: 760px) {
+  .bc .bc-buscador { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .bc .bc-buscador h1 { font-size: 27px; }
+  .bc .bc-buscador form[role=search] { padding: 5px 5px 5px 14px; border-radius: 13px; }
+  .bc .bc-lupa { display: none; }
+  .bc .bc-buscador form[role=search] input, .bc .bc-buscador form[role=search] input:focus { font-size: 18px; }
+  .bc button.bc-enviar { min-height: 44px; padding: 0 13px; }
+  .bc button.bc-enviar span { display: none; }
+  /* En el teléfono, saldo y factura antes que los botones. */
+  .bc .bc-hoja { display: flex; flex-direction: column; }
+  .bc .bc-cabeza { display: contents; }
+  .bc .bc-quien { flex: none; padding: 18px 18px 16px; border-bottom: 1px solid var(--bc-filete); }
+  .bc .bc-centro { order: 1; }
+  .bc .bc-acciones { order: 2; box-sizing: border-box; padding: 16px 14px; }
+  .bc .bc-pie { order: 3; }
+  .bc .bc-alcaldia.is-dentro { order: 4; }
+  .bc .bc-quien h2 { font-size: 21px; }
+  .bc .bc-quien p { gap: 2px 14px; font-size: 14px; }
+  .bc .bc-acciones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; gap: 6px; }
+  .bc .bc-acciones button { justify-content: center; padding: 0 6px; font-size: 13px; gap: 5px; }
+  .bc .bc-acciones button.is-principal { grid-column: 1 / -1; }
+  .bc .bc-saldo { padding: 20px 18px 22px; }
+  .bc .bc-entero { font-size: 48px; }
+  .bc .bc-moneda { font-size: 21px; margin-top: 4px; }
+  .bc .bc-centavos { font-size: 23px; }
+  .bc .bc-factura { padding: 18px; gap: 12px; }
+  .bc .bc-factura strong { font-size: 17px; }
+  .bc .bc-pie { padding: 14px 18px; }
+  .bc .bc-alcaldia { grid-template-columns: minmax(0, 1fr); padding: 14px 18px; }
+  .bc .bc-alcaldia-fecha { grid-column: 1; }
+}

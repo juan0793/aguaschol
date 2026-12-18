@@ -605,3 +605,16 @@ Prompt interno sugerido:
 - Ficha rápida › Revisión: franja de despacho fija (barra de 6px con segmentos separados 2px y grupos que filtran, con cifra tabular y cuadrito de color). Tonos: clandestino `#b8323e`, sin determinar `#986211`, en Aguas `#8a96a3`, ya tiene ficha `#1465d9`, aviso ya impreso `#7fa8e6`, fuera `#c9d3dd`. Plazo vencido en rojo, por vencer en ocre.
 - Por técnico: minibarra de 4px por técnico y franja de ruta proporcional a las claves (fondo al 13 % del tono y filete inferior de 4px). Mapa actualizado teal `#18a689`, plano base azul `#1465d9`, sin plano ocre `#d59124`; siempre con leyenda.
 - Pasar barrios: dos columnas con encabezado de filete tinta; los barrios recibidos se marcan en azul claro `#f2f7fe` con "Recibe".
+
+## Buscar clave (marco de consulta)
+
+Comercialización y el supervisor de entregas. Una sola hoja de cuenta que se lee de arriba abajo: quién, cuánto debe, si se le entregó la factura del ciclo. Estilos en `modules/lookup/buscarCuenta.css`, todo bajo `.bc`.
+
+- Letra Geist del marco, tinta `#102f4d`, fondo `#f6f9fc`. Hoja blanca, filete `#dce6ee`, radio 14, sombra suave con desplazamiento. Sin encabezados pintados ni tarjetas dentro de la hoja.
+- Saldo: "L" (26 px), entero (62 px, 700) y centavos (28 px) en cifras tabulares, azul hondo `#0b3f73`; al día o a favor en verde `#0f7a63`. Barra capital (`#115db3`) / intereses (`#c07c13`) de 10 px y desglose con %.
+- Factura del ciclo: panel derecho de la hoja a toda la altura (debajo en pantallas angostas), fondo tenue según el estado: verde entregada, rojo no entregada, azul en reparto, gris sin repartir u otro departamento. Cada estado tiene su icono propio (nunca uno que parezca "cargando").
+- Alcaldía: franja compacta debajo de la hoja; dentro de la hoja si la clave no tiene cuenta en Aguas, con el saldo municipal en grande.
+- Varias coincidencias: lista a la izquierda (arriba en el teléfono), la elegida en `#e6f0fd`; pista con teclas `kbd`.
+- Teléfono: saldo y factura antes que los botones.
+- Movimiento: la barra crece y el monto aparece (≈0.3–0.5 s, salida exponencial), solo sin `prefers-reduced-motion`. Mientras llega otra búsqueda lo anterior queda al 50 % y una línea de 2 px corre bajo el buscador si tarda más de 160 ms.
+- Textos en tuteo, como el resto de la app.
