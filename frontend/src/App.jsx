@@ -711,7 +711,7 @@ function App() {
     <Toaster position="top-right" richColors closeButton />
     <RolePreviewBar session={session} />
     {passwordModalVisible && <PasswordChangeModal model={{ ...sessionState, ...authActions, mustChangePassword }} />}
-    {!mustChangePassword && <ConsultaCuentas key={session.user.id} apiFetch={apiFetch} user={session.user}
+    {!mustChangePassword && <ConsultaCuentas key={session.user.id} apiFetch={apiFetch} user={session.user} session={session} showAlert={showAlert}
       onLogout={handleLogout} onPassword={()=>setShowPasswordModal(true)} />}
   </>;
 

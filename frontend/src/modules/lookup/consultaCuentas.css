@@ -14,12 +14,12 @@
 .cc button:hover { background:#eaf2fb; color:#124c89; transform:none; }
 .cc button:focus-visible { outline:3px solid #3b82d6; }
 .cc main { display:block; width:min(1490px,93%); margin:0 auto; align-self:start; padding:clamp(30px,4.2svh,58px) 0 56px; }
-.cc form[role=search] input:focus-visible { outline:none !important; box-shadow:none !important; }
+.cc-busqueda form[role=search] input:focus-visible { outline:none !important; box-shadow:none !important; }
 .cc h1 { color:var(--ink); font-size:clamp(29px,3.2vw,42px); font-weight:680; line-height:1.18; letter-spacing:-.045em; text-align:center; margin:0 0 22px; }
-.cc form[role=search] { display:flex; align-items:center; gap:12px; min-width:0; margin:0; padding:8px 8px 8px 22px; background:white; border:1px solid #b7cde0; border-radius:16px; color:#416784; box-shadow:0 6px 20px #12365409; }
-.cc form[role=search]:focus-within { border-color:#2876d1; box-shadow:0 0 0 3px #2876d114,0 8px 24px #1236540a; }
-.cc form[role=search] input,.cc form[role=search] input:focus { margin:0; padding:0; min-width:0; flex:1; font:inherit; font-size:clamp(17px,1.6vw,22px); background:none; color:var(--ink); box-shadow:none; outline:none; border:0; }
-.cc form[role=search] input::placeholder { color:#687f96; }
+.cc-busqueda form[role=search] { display:flex; align-items:center; gap:12px; min-width:0; margin:0; padding:8px 8px 8px 22px; background:white; border:1px solid #b7cde0; border-radius:16px; color:#416784; box-shadow:0 6px 20px #12365409; }
+.cc-busqueda form[role=search]:focus-within { border-color:#2876d1; box-shadow:0 0 0 3px #2876d114,0 8px 24px #1236540a; }
+.cc-busqueda form[role=search] input,.cc-busqueda form[role=search] input:focus { margin:0; padding:0; min-width:0; flex:1; font:inherit; font-size:clamp(17px,1.6vw,22px); background:none; color:var(--ink); box-shadow:none; outline:none; border:0; }
+.cc-busqueda form[role=search] input::placeholder { color:#687f96; }
 .cc button.cc-buscar { background:#115db3; padding:0 22px; color:white; font-size:15px; font-weight:650; min-height:48px; }
 .cc button.cc-buscar:hover { background:#094988; }
 .cc-ayuda,.cc [role=status]:not(:empty) { text-align:center; margin-top:18px; color:var(--muted); font-size:14px; }
@@ -79,9 +79,9 @@
   .cc-fuente footer { font-size:14px; }
   .cc-barra>div { gap:4px; }
   .cc-barra img { width:78px; height:38px; }
-  .cc-barra span,.cc-buscar span,.cc form[role=search]>svg { display:none; }
+  .cc-barra span,.cc-buscar span,.cc-busqueda form[role=search]>svg { display:none; }
   .cc-barra b { margin:0 auto 0 6px; padding-left:10px; font-size:13px; }
-  .cc form[role=search] { gap:2px; padding:6px 6px 6px 14px; border-radius:13px; }
+  .cc-busqueda form[role=search] { gap:2px; padding:6px 6px 6px 14px; border-radius:13px; }
   .cc button.cc-buscar { min-height:44px; padding:0 13px; }
   .cc-fuente article,.cc-fuente header,.cc-fuente footer { padding:16px 18px; }
 }
@@ -144,3 +144,8 @@ html:has(.cc-layout) { scrollbar-gutter:stable; }
   .cc-layout nav button svg { flex:none; }
   .cc-busqueda h1 { font-size:29px; }
 }
+
+/* Supervisor de entregas: Control de entregas y Reclamos dentro del mismo marco. */
+.cc .cc-modulo { min-width:0; width:auto; margin:0; padding:clamp(16px,2.4svh,28px) clamp(12px,2%,32px) 48px; }
+.cc .cc-modulo main, .cc-modulo .rc { width:auto; max-width:1490px; margin:0 auto; padding:0; }
+@media(max-width:760px){ .cc .cc-modulo { padding:12px 10px 96px; } }

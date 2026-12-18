@@ -163,12 +163,17 @@ export const descargarEstadoCuentaPdf = async (datos, compartir = false) => {
   texto("Atendido por (nombre y firma)", M, y + 4.5, { tam: 8, color: SUAVE });
   texto("Recibido por el abonado", derecha - mitad, y + 4.5, { tam: 8, color: SUAVE });
 
-  // Pie al final de la hoja.
+  // Pie al final de cada hoja; con más de una, también "Página X de Y".
   const pieY = pdf.internal.pageSize.getHeight() - 14;
-  linea(M, pieY - 4, derecha, pieY - 4);
-  texto("Información confidencial.", M, pieY, { tam: 7, peso: "bold" });
-  texto("Uso interno de Aguas de Choluteca; montos según el padrón maestro.", M + 31, pieY, { tam: 7, color: SUAVE });
-  if (datos.reportId) texto(`ID ${datos.reportId}`, derecha, pieY, { tam: 7, color: SUAVE, alinear: "right" });
+  const hojas = pdf.getNumberOfPages();
+  for (let hoja = 1; hoja <= hojas; hoja++) {
+    pdf.setPage(hoja);
+    linea(M, pieY - 4, derecha, pieY - 4);
+    texto("Información confidencial.", M, pieY, { tam: 7, peso: "bold" });
+    texto("Uso interno de Aguas de Choluteca; montos según el padrón maestro.", M + 31, pieY, { tam: 7, color: SUAVE });
+    const derechaPie = [hojas > 1 && `Página ${hoja} de ${hojas}`, datos.reportId && `ID ${datos.reportId}`].filter(Boolean).join("  ·  ");
+    if (derechaPie) texto(derechaPie, derecha, pieY, { tam: 7, color: SUAVE, alinear: "right" });
+  }
 
   const nombre = datos.soloMunicipal ? "consulta-catastral-"+datos.clave : nombreArchivo(datos);
   if (compartir && navigator.share && navigator.canShare) {

@@ -58,6 +58,11 @@ export const createEntregasApi = (apiFetch) => ({
   cerrarLote: (id, payload) => apiFetch(`/entregas/lotes/${id}/cerrar`, { method: "POST", ...jsonBody(payload) }).then(json),
   reabrirLote: (id, payload) => apiFetch(`/entregas/lotes/${id}/reabrir`, { method: "POST", ...jsonBody(payload) }).then(json),
   eliminarLote: (id, payload) => apiFetch(`/entregas/lotes/${id}`, { method: "DELETE", ...jsonBody(payload) }).then(json),
+  comentarLote: (id, texto) => apiFetch(`/entregas/lotes/${id}/comentarios`, { method: "POST", ...jsonBody({ texto }) }).then(json),
+
+  cuadre: (params = {}) => apiFetch(`/entregas/cuadre${query(params)}`).then(json),
+  guardarCuadre: (payload) => apiFetch("/entregas/cuadre", { method: "PUT", ...jsonBody(payload) }).then(json),
+  quitarCuadre: (id, params = {}) => apiFetch(`/entregas/cuadre/${id}${query(params)}`, { method: "DELETE" }).then(json),
   agregarNoEntregadas: (id, payload) =>
     apiFetch(`/entregas/lotes/${id}/no-entregadas`, { method: "POST", ...jsonBody(payload) }).then(json),
 

@@ -568,3 +568,49 @@ Rules:
 - La gráfica tiene un solo punto de tabulación (flechas, Inicio y Fin) y en el teléfono se desliza con lo más reciente o el día elegido a la vista.
 - Banco: `frontend/qa-anteriores.html` (`?rol=tecnico`, `?vacio=1`, `?falla=1`, `?lento=1`).
 - Verificado en el banco a 1440, 1100 y 390 px (rango, día por la gráfica y por "Ir a un día", semana que contiene el día, teclado, filtros, carga lenta, vacío y error), `npm run test:entregas` (92), `npm test` del backend (401), `npm run build` y eslint; la consulta nueva corre en MySQL local, pero esa base no tiene lotes. Una ronda del revisor de impeccable ("fix"): sus 9 arreglos se aplicaron y se revisaron en el banco, sin segunda ronda. No se probó con sesión iniciada ni con datos reales.
+
+## Nota para Claude: supervisor de entregas en el perfil Reclamos (2026-12-18)
+
+- Pedido del usuario: meter a un técnico al perfil Reclamos como "supervisor". Debe llevar un control propio de las facturas y mandar mensajes y comentarios sobre los lotes diarios. Lo que eligió:
+  - Pantallas: Entregas y Reclamos.
+  - Control de facturas: "Cuadre por técnico".
+  - Mensajes: "Comentario por lote".
+  - Permisos: abrir y cerrar lotes, corregir sobrantes, ver saldos y responder reclamos.
+- El perfil sigue en el marco de consulta (`ConsultaCuentas`), no en la app completa, porque su lista de rutas es cerrada.
+  - Menú: Buscar clave, Control de entregas (`EntregasPage` completa), Cuadre por técnico (`#entregas/cuadre`) y Reclamos de entrega (bandeja de la oficina: `ReclamosWorkspace` ahora trata `reclamos` como oficina).
+  - Su campana (`AvisosComerciales`) tiene "Ver lote #N" cuando el aviso trae `lote_id`.
+  - `App.jsx` le pasa `session` y `showAlert`.
+  - Los estilos del buscador de consulta pasaron a `.cc-busqueda form[role=search]`. Antes alcanzaban al buscador de Reclamos y la lupa tapaba el texto.
+- Permisos (backend):
+  - `managerAccess.js` deja pasar a `reclamos` a `/api/entregas`, `/api/entregas/reclamos` y su campana, y a nada más (prueba en `managerAccess.test.mjs`).
+  - En `entregasService.js`:
+    - `isGestor` incluye `reclamos`, así que ve todo el equipo y abre, cierra y corrige lotes.
+    - `veSaldo` y `puedeReabrir` también lo incluyen. Un lote REVISADO (ya salió en el informe semanal) solo lo reabre administración.
+    - Informe semanal y reparto siguen solo para admin y operador (`operaOficina`).
+  - `entregasReclamosService.js` lo trata como oficina: registra, responde y archiva.
+- Comentarios por lote (`POST /api/entregas/lotes/:id/comentarios`, `comentarLote`):
+  - Tablas `entrega_lote_comentarios` y `entrega_lote_comentario_avisos`.
+  - Reglas puras en `entregasSupervisionRules.js`: 2–600 caracteres.
+  - Cada comentario avisa al usuario del responsable, a quienes ya comentaron y, si escribe el técnico, a los supervisores activos. El aviso llega a la campana y por push con `entrega_lote_id`.
+  - Gerencia y la vista previa no comentan.
+  - El detalle del lote muestra la conversación (`LoteComentarios.jsx`): lo propio a la derecha; Ctrl+Enter envía.
+- Cuadre por técnico (`GET/PUT /api/entregas/cuadre`, `DELETE /cuadre/:id`; `entregasCuadreService.js`):
+  - Tabla `entrega_cuadres`, única por día, responsable y tipo. Guarda lo que el supervisor le dio y lo que le devolvieron.
+  - Se compara con las asignadas y los sobrantes de sus lotes. Estados: No cuadra, Sin anotar, Falta lo devuelto, Sin lote ese día, En ruta, Cuadra.
+  - Admin y Gerencia lo ven (Gerencia solo lectura); el operador recibe 403.
+  - Pantalla en `components/CuadreTecnicos.jsx` (`styles/cuadre.css`, reglas en `utils/cuadre.js`, 4 pruebas):
+    - Día con flechas y Facturas / Notas de cobro.
+    - Casillas por técnico, nota opcional y "Agregar un técnico sin lote".
+    - Lista "Por atender en los últimos 30 días".
+    - El número del lote abre su detalle.
+- Tablas en `schema.sql`, `migrations/20261218_supervisor_entregas.sql` y el arranque de `db.js`.
+- La descripción del perfil en Usuarios cambió a supervisor.
+- Verificado:
+  - `npm test` del backend (409), `npm run test:entregas` (101), `test:reclamos`, `test:lookup` y `npm run build`.
+  - Contra MySQL local, con un supervisor y un técnico ficticios (después se borraron con su lote, comentarios, avisos y cuadres): el supervisor abre, cierra, reabre y vuelve a cerrar un lote; comenta; el técnico lo ve en su campana y responde; la respuesta llega al supervisor con `lote_id`; el cuadre marca diferencia, cuadra y "sin lote"; se rechaza devolver más de lo dado; el técnico recibe 403 en el cuadre; el supervisor recibe 403 en Clandestinos.
+  - En el navegador con esa sesión, a 1200 y 375 px: Cuadre, comentario con Ctrl+Enter, "Ver lote" desde la campana y la bandeja de Reclamos.
+- No se probó con datos reales ni en producción.
+- Al desplegar:
+  - Las tablas se crean al arrancar.
+  - Hay que cambiar a la persona al perfil Reclamos en Usuarios.
+  - Hay que enlazar su ficha de personal si también reparte.

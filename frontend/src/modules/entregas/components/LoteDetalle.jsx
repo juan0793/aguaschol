@@ -3,6 +3,7 @@ import { Trash2, Undo2, X, Printer, Search, CircleCheck, Clock3 } from "lucide-r
 import { createPortal } from "react-dom";
 import "../styles/loteDetalle.css";
 import AvisoTecnico from "./AvisoTecnico";
+import LoteComentarios from "./LoteComentarios";
 import EntregasDrawer from "./EntregasDrawer";
 import LoteSobrantesPrint from "../print/LoteSobrantesPrint";
 import { estadoDocumentoLabel, estadoLoteLabel, formatCount, formatDate, formatLempiras, formatNumber, tipoDocumentoLabel } from "../utils/entregasFormatters";
@@ -24,7 +25,7 @@ const ACCIONES = {
   }
 };
 
-export default function LoteDetalle({ lote, permissions, motivos = [], plantillas = [], api, notify, onClose, onEdit, onCerrar, onChanged, onDeleted }) {
+export default function LoteDetalle({ lote, usuarioId, permissions, motivos = [], plantillas = [], api, notify, onClose, onEdit, onCerrar, onChanged, onDeleted }) {
   const [nota, setNota] = useState(lote.observacion_responsable || "");
   const [saving, setSaving] = useState(false);
   const [accion, setAccion] = useState("");
@@ -154,6 +155,7 @@ export default function LoteDetalle({ lote, permissions, motivos = [], plantilla
           {lote.observacion_responsable && <p><strong>Del responsable</strong> · {lote.observacion_responsable}</p>}
         </section>
       )}
+      <LoteComentarios lote={lote} api={api} notify={notify} usuarioId={usuarioId} />
       {abierto && permissions.can_edit_lote ? <section className="ent-card"><label className="cl-field">Justificar cierre pendiente<textarea rows={3} value={nota} onChange={(event) => setNota(event.target.value)} placeholder="Explica por qué el recorrido sigue abierto" /></label><button type="button" className="cl-secondary" disabled={saving || !nota.trim()} onClick={guardarNota}>Guardar justificación</button></section> : null}
       {saldo && sobrantes.length ? <section className="ent-card ent-saldo-lote" aria-labelledby={`ent-saldo-${lote.id}`}>
         <div className="ent-card-head"><h3 id={`ent-saldo-${lote.id}`}>Saldo de las cuentas del listado</h3><small>Padrón vigente</small></div>

@@ -5,7 +5,7 @@ export const READ_ROUTES = {
   "/api/inmuebles": /^\/(?:summary|clave\/[^/]+|\d+\/(?:history|aviso))?\/?$/,
   "/api/clandestinos": /^\/(?:config|expediente|seguimiento|fichas(?:\/ritmo)?|reportes|history\/[^/]+\/\d+|banco(?:\/(?:listado|refs))?)\/?$/,
   "/api/inspecciones": /^\/(?:config|tecnicos|resumen|stats(?:\/tablero)?|\d+(?:\/(?:tecnicos|gps|historial|print-data|print-history))?)?\/?$/,
-  "/api/entregas": /^\/(?:config|resumen|avance-mes|plan|prioridad|descartes|exclusiones|solares(?:\/ficha)?|personal|reparto(?:\/mapa)?|lotes(?:\/\d+)?|no-entregadas(?:\/\d+)?|reportes\/semanales(?:\/(?:preview|\d+))?)\/?$/,
+  "/api/entregas": /^\/(?:config|resumen|avance-mes|plan|prioridad|cuadre|descartes|exclusiones|solares(?:\/ficha)?|personal|reparto(?:\/mapa)?|lotes(?:\/\d+)?|no-entregadas(?:\/\d+)?|reportes\/semanales(?:\/(?:preview|\d+))?)\/?$/,
   "/api/entregas/reclamos": /^\/(?:buscar|ubicaciones)?\/?$/,
   // Portada del técnico: entra aquí por la vista previa de perfil; a Gerencia la rechaza el servicio.
   "/api/mi-dia": /^\/?$/,
@@ -51,7 +51,11 @@ export const requireManagerAccess = (req, res, next) => {
     const avisos = !req.authUser.preview && req.baseUrl === "/api/profile" && (
       (leer && req.path === "/avisos") || (req.method === "PATCH" && /^\/messages\/\d+\/read$/.test(req.path)));
     const facturas = leer && req.baseUrl === "/api/entregas" && req.path === "/facturas-diarias";
-    if (!req.authUser.force_password_change && (consulta || (comercial && (inspecciones || facturas || avisos)))) return next();
+    // Perfil "Reclamos" = supervisor de entregas: todo Control de entregas y Reclamos
+    // (cada ruta y servicio vuelve a validar el perfil) y los avisos de su campana.
+    const supervisor = req.authUser.role === "reclamos" &&
+      (["/api/entregas", "/api/entregas/reclamos"].includes(req.baseUrl) || avisos);
+    if (!req.authUser.force_password_change && (consulta || supervisor || (comercial && (inspecciones || facturas || avisos)))) return next();
     return res.status(403).json({message:"Operación no disponible para este perfil."});
   }
   if (req.authUser?.role !== "gerente") return next();

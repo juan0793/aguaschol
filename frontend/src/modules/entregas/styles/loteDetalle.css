@@ -56,3 +56,24 @@
   .ent-lote-filtros select { width: 100%; }
   .ent-lote-cuerpo .ent-card-head { flex-wrap: wrap; }
 }
+
+/* Comentarios del lote: conversación del supervisor (o la oficina) con el técnico. */
+.ent-lote-comentarios .ent-card-head h3 { display: inline-flex; align-items: center; gap: 8px; }
+.ent-lote-comentarios .ent-card-head h3 svg { color: #1c508f; }
+.ent-lote-comentarios .ent-card-head span { color: #1c508f; background: #eaf3ff; padding: 3px 10px; border-radius: 7px; font-size: 13px; font-weight: 650; }
+.ent-coment-lista { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.ent-coment-lista li { padding: 10px 12px; border-radius: 10px; background: #f5f8fc; border: 1px solid #e5edf4; max-width: 92%; }
+.ent-coment-lista li.is-propio { justify-self: end; background: #eaf3ff; border-color: #cfe1f7; }
+.ent-lote-cuerpo .ent-card .ent-coment-meta { display: flex; justify-content: space-between; gap: 12px; margin: 0; font-size: 12px; color: var(--lote-muted); }
+.ent-coment-meta strong { color: #142c48; font-weight: 650; }
+.ent-lote-cuerpo .ent-card .ent-coment-texto { margin: 4px 0 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; color: #142c48; }
+.ent-lote-cuerpo .ent-card .ent-coment-vacio { color: var(--lote-muted); }
+.ent-coment-form { margin-top: 12px; display: grid; gap: 8px; }
+.ent-coment-form textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 64px; border: 1px solid #cfdae8; border-radius: 9px; padding: 9px 12px; font: inherit; font-size: 14px; background: white; color: #142c48; }
+.ent-coment-form textarea:focus-visible { outline: 2px solid #2f6fbd; outline-offset: 1px; border-color: #2f6fbd; }
+.ent-coment-acciones { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ent-coment-acciones small { color: var(--lote-muted); font-size: 12px; }
+.ent-coment-acciones .ent-coment-error { color: #b42318; }
+.ent-coment-acciones button { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 16px; flex: none; }
+.ent-lote-comentarios .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 560px) { .ent-coment-lista li { max-width: 100%; } }

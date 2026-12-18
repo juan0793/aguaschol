@@ -36,7 +36,8 @@ const FILTRO_CAMPO = { ...FILTRO_INICIAL, estado: "SIN_RESPUESTA" };
 export default function ReclamosWorkspace({ apiFetch, session, showAlert, focusRequest, onFocusConsumed }) {
   const user = session?.user;
   // La oficina se sabe por la sesión, para que el técnico nunca vea el tablero mientras carga.
-  const oficina = user?.role === "admin" && !user?.preview;
+  // El supervisor de entregas (perfil Reclamos) también lleva la bandeja de la oficina.
+  const oficina = ["admin", "reclamos"].includes(user?.role) && !user?.preview;
   const [filtros, setFiltros] = useState(oficina ? FILTRO_INICIAL : FILTRO_CAMPO);
   const [busqueda, setBusqueda] = useState("");
   const [data, setData] = useState(null);

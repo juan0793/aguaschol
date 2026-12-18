@@ -3,6 +3,10 @@ import { Router } from "express";
 import { requireRoles } from "../middleware/authMiddleware.js";
 import {
   cicloCerrar,
+  cuadreGuardar,
+  cuadreList,
+  cuadreQuitar,
+  loteComentar,
   config,
   descartes,
   exclusionesList,
@@ -56,6 +60,10 @@ router.get("/resumen", resumen);
 router.get("/avance-mes", avanceMes);
 router.get("/prioridad", prioridadBarrios);
 router.get("/plan", planBarrios);
+// Cuadre del supervisor: cada servicio valida el perfil (supervisor, admin; Gerencia lee).
+router.get("/cuadre", cuadreList);
+router.put("/cuadre", cuadreGuardar);
+router.delete("/cuadre/:id", cuadreQuitar);
 router.post("/plan", planBarriosGuardar);
 router.post("/ciclos/cerrar", requireRoles("admin"), cicloCerrar);
 router.get("/descartes", requireRoles("admin", "gerente"), descartes);
@@ -72,17 +80,18 @@ router.get("/personal", personalList);
 router.post("/personal", requireRoles("admin"), personalCreate);
 router.patch("/personal/:id", requireRoles("admin"), personalUpdate);
 
-router.get("/reparto", requireRoles("admin", "operator", "gerente"), repartoList);
-router.get("/reparto/mapa", requireRoles("admin", "operator", "gerente"), repartoMapa);
+router.get("/reparto", requireRoles("admin", "operator", "gerente", "reclamos"), repartoList);
+router.get("/reparto/mapa", requireRoles("admin", "operator", "gerente", "reclamos"), repartoMapa);
 router.put("/reparto/barrios/:codigo", requireRoles("admin", "operator"), repartoBarrioUpdate);
 router.post("/reparto/lote", requireRoles("admin", "operator"), repartoLoteUpdate);
 
 router.get("/lotes", lotesList);
-router.post("/lotes", requireRoles("admin", "operator"), loteCreate);
+router.post("/lotes", requireRoles("admin", "operator", "reclamos"), loteCreate);
 router.get("/lotes/:id", loteDetail);
 router.patch("/lotes/:id", loteUpdate);
 router.post("/lotes/:id/cerrar", loteCerrar);
-router.post("/lotes/:id/reabrir", requireRoles("admin"), loteReabrir);
+router.post("/lotes/:id/comentarios", loteComentar);
+router.post("/lotes/:id/reabrir", requireRoles("admin", "reclamos"), loteReabrir);
 router.delete("/lotes/:id", requireRoles("admin"), loteRemove);
 router.post("/lotes/:id/no-entregadas", loteNoEntregadasCreate);
 
@@ -91,12 +100,12 @@ router.get("/no-entregadas/:id", noEntregadaDetail);
 router.patch("/no-entregadas/:id", noEntregadaUpdate);
 router.delete("/no-entregadas/:id", noEntregadaRemove);
 router.post("/no-entregadas/:id/intentos", intentoCreate);
-router.post("/no-entregadas/:id/avisos", requireRoles("admin", "gerente"), avisoDocumentoCreate);
+router.post("/no-entregadas/:id/avisos", requireRoles("admin", "gerente", "reclamos"), avisoDocumentoCreate);
 
-router.get("/reportes/semanales", requireRoles("admin", "operator", "gerente"), reportesList);
-router.get("/reportes/semanales/preview", requireRoles("admin", "operator", "gerente"), reportePreview);
+router.get("/reportes/semanales", requireRoles("admin", "operator", "gerente", "reclamos"), reportesList);
+router.get("/reportes/semanales/preview", requireRoles("admin", "operator", "gerente", "reclamos"), reportePreview);
 router.post("/reportes/semanales", requireRoles("admin", "operator"), reporteCreate);
-router.get("/reportes/semanales/:id", requireRoles("admin", "operator", "gerente"), reporteDetail);
+router.get("/reportes/semanales/:id", requireRoles("admin", "operator", "gerente", "reclamos"), reporteDetail);
 router.post("/reportes/semanales/:id/correccion", requireRoles("admin"), reporteCorreccion);
 router.post("/reportes/semanales/:id/anular", requireRoles("admin"), reporteAnular);
 

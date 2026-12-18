@@ -1,8 +1,10 @@
 // Controlador HTTP del modulo Control de Entregas: solo traduce req/res a
 // llamadas del servicio. Ninguna regla de negocio vive aqui.
 
+import { guardarCuadre, listCuadre, quitarCuadre } from "../services/entregasCuadreService.js";
 import {
   cerrarCicloEntregas,
+  comentarLote,
   cerrarLote,
   createLote,
   createNoEntregadas,
@@ -105,6 +107,12 @@ export const loteUpdate = handle(async (req, res) =>
 export const loteCerrar = handle(async (req, res) =>
   res.json(await cerrarLote(req.params.id, req.body || {}, req.authUser))
 );
+export const loteComentar = handle(async (req, res) =>
+  res.status(201).json(await comentarLote(req.params.id, req.body || {}, req.authUser))
+);
+export const cuadreList = handle(async (req, res) => res.json(await listCuadre(req.query, req.authUser)));
+export const cuadreGuardar = handle(async (req, res) => res.json(await guardarCuadre(req.body || {}, req.authUser)));
+export const cuadreQuitar = handle(async (req, res) => res.json(await quitarCuadre(req.params.id, req.query, req.authUser)));
 export const loteReabrir = handle(async (req, res) =>
   res.json(await reabrirLote(req.params.id, req.body || {}, req.authUser))
 );

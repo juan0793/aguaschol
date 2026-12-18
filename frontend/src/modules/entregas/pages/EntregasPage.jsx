@@ -13,6 +13,7 @@ import ActaSobrantesConsolidada from "../components/ActaSobrantesConsolidada";
 import LotesAnteriores from "../components/LotesAnteriores";
 import CierreLoteDialog from "../components/CierreLoteDialog";
 import LoteCerradoAviso from "../components/LoteCerradoAviso";
+import CuadreTecnicos from "../components/CuadreTecnicos";
 import LoteDetalle from "../components/LoteDetalle";
 import { NO_ENTREGADAS_FILTROS_INICIALES } from "../hooks/useNoEntregadas";
 import NoEntregadasTable from "../components/NoEntregadasTable";
@@ -43,6 +44,7 @@ const SUBVISTAS = [
   { key: "lotes", label: "Lotes diarios", corto: "Hoy", hint: "Reparto y cierre", icon: "records" },
   { key: "historial", label: "Lotes anteriores", corto: "Anteriores", hint: "Historial", icon: "history" },
   { key: "pendientes", label: "No entregadas", corto: "Pendientes", cortoMovil: "Pend.", hint: "Seguimiento", icon: "warning" },
+  { key: "cuadre", label: "Cuadre por técnico", corto: "Cuadre", hint: "Lo que diste y te devolvieron", icon: "clipboard" },
   { key: "descartes", label: "Descartes", corto: "Descartes", hint: "Sin entregar y repetidos", icon: "inbox" },
   { key: "reparto", label: "Reparto por barrio", corto: "Reparto", hint: "Qué barrios le tocan a cada técnico", icon: "map" },
   { key: "prioridad", label: "Barrios por prioridad", corto: "Prioridad", hint: "Lo que falta, por urgencia", icon: "barChart" },
@@ -433,6 +435,7 @@ export default function EntregasPage({ apiFetch, session, showAlert, navigate })
     if (item.key === "reportes") return config.permissions.can_generate_report;
     if (item.key === "reparto") return config.permissions.can_manage_reparto;
     if (item.key === "prioridad") return Boolean(config.permissions.can_view_prioridad);
+    if (item.key === "cuadre") return Boolean(config.permissions.can_view_cuadre);
     if (["descartes", "exclusiones", "solares"].includes(item.key)) return config.permissions.can_view_descartes;
     return true;
   });
@@ -713,6 +716,10 @@ export default function EntregasPage({ apiFetch, session, showAlert, navigate })
         />
       ) : null}
 
+      {vista === "cuadre" && config.permissions.can_view_cuadre ? (
+        <CuadreTecnicos api={api} notify={notify} onAbrirLote={(id) => abrirDetalle({ id })} />
+      ) : null}
+
       {vista === "exclusiones" && config.permissions.can_view_descartes ? (
         <ExclusionesEntrega
           api={api}
@@ -797,7 +804,7 @@ export default function EntregasPage({ apiFetch, session, showAlert, navigate })
         <PlanBarriosDialog api={api} responsableId={planDe.id} notify={notify} onCerrar={cerrarPlanDe} onGuardado={planGuardado} />
       ) : null}
 
-      {loteDetalle ? <LoteDetalle key={loteDetalle.id} lote={loteDetalle} permissions={config.permissions} motivos={config.motivos} plantillas={config.plantillas_aviso} api={api} notify={notify} onClose={cerrarDetalle} onEdit={abrirEdicion} onCerrar={abrirCierre} onChanged={() => { abrirDetalle(loteDetalle); refrescar(); }} onDeleted={() => { cerrarDetalle(); refrescar(); }} /> : null}
+      {loteDetalle ? <LoteDetalle key={loteDetalle.id} lote={loteDetalle} usuarioId={session?.user?.id} permissions={config.permissions} motivos={config.motivos} plantillas={config.plantillas_aviso} api={api} notify={notify} onClose={cerrarDetalle} onEdit={abrirEdicion} onCerrar={abrirCierre} onChanged={() => { abrirDetalle(loteDetalle); refrescar(); }} onDeleted={() => { cerrarDetalle(); refrescar(); }} /> : null}
 
       {documentoAbierto ? (
         <NoEntregadaDetalle

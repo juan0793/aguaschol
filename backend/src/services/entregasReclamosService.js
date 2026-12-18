@@ -36,11 +36,12 @@ const clean = (value) => String(value ?? "").trim();
 const nombreDe = (user) => clean(user?.full_name || user?.username).slice(0, 180);
 const POR_PAGINA = 30;
 
-const puedeVer = (user) => ["admin", "operator", "validadora_campo", "gerente"].includes(user?.role);
-const esOficina = (user) => user?.role === "admin" && !user?.preview;
+const puedeVer = (user) => ["admin", "operator", "validadora_campo", "gerente", "reclamos"].includes(user?.role);
+// El supervisor de entregas (perfil "Reclamos") atiende los reclamos como la oficina.
+const esOficina = (user) => ["admin", "reclamos"].includes(user?.role) && !user?.preview;
 // El archivo (reclamos cerrados) es de la oficina y de Gerencia; el equipo de campo solo ve lo activo.
-const veArchivo = (user) => (user?.role === "admin" || user?.role === "gerente") && !user?.preview;
-const puedeResponder = (user) => ["admin", "operator", "validadora_campo"].includes(user?.role) && !user?.preview;
+const veArchivo = (user) => ["admin", "gerente", "reclamos"].includes(user?.role) && !user?.preview;
+const puedeResponder = (user) => ["admin", "operator", "validadora_campo", "reclamos"].includes(user?.role) && !user?.preview;
 
 const assertVer = (user) => {
   if (!puedeVer(user)) throw fail("Tu perfil no consulta los reclamos de entrega.", 403);

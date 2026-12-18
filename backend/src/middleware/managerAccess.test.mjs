@@ -93,3 +93,22 @@ test("Gerencia avisa al técnico de un documento no entregado y nada más de ent
     assert.equal(invoke("/api/entregas", method, path).status, 403, `${method} ${path}`);
   }
 });
+
+test("el supervisor (perfil Reclamos) entra a Entregas, Reclamos y su campana, y a nada más", () => {
+  for (const [base, method, path] of [
+    ["/api/entregas", "GET", "/lotes"], ["/api/entregas", "POST", "/lotes"], ["/api/entregas", "POST", "/lotes/4/comentarios"],
+    ["/api/entregas", "POST", "/lotes/4/reabrir"], ["/api/entregas", "PUT", "/cuadre"], ["/api/entregas", "GET", "/cuadre"],
+    ["/api/entregas/reclamos", "GET", "/"], ["/api/entregas/reclamos", "POST", "/9/respuesta"],
+    ["/api/profile", "GET", "/avisos"], ["/api/profile", "PATCH", "/messages/3/read"], ["/api/claves", "GET", "/consulta"]
+  ]) {
+    assert.equal(invoke(base, method, path, "reclamos").continued, true, `${method} ${base}${path}`);
+  }
+  for (const [base, method, path] of [
+    ["/api/clandestinos", "GET", "/fichas"], ["/api/claves", "GET", "/search"], ["/api/inspecciones", "GET", "/"],
+    ["/api/profile", "GET", "/messages"], ["/api/users", "GET", "/"], ["/api/map-points", "GET", "/"]
+  ]) {
+    assert.equal(invoke(base, method, path, "reclamos").status, 403, `${method} ${base}${path}`);
+  }
+  // Comercialización sigue sin entrar a Entregas más allá de sus facturas por día.
+  assert.equal(invoke("/api/entregas", "GET", "/lotes", "comercializacion").status, 403);
+});

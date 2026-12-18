@@ -49,6 +49,7 @@ import {
 } from "./entregasRules.js";
 import { armarPrioridad, criterioValido, moraPorBarrio } from "./entregasPrioridadRules.js";
 import { accesoDe } from "./userAccesosService.js";
+import { destinatariosComentario, normalizarComentario, textoComentario } from "./entregasSupervisionRules.js";
 
 // Días antes del ciclo vigente que se leen para la carga por barrio y el ritmo por técnico.
 const DIAS_DE_HISTORIAL = 120;
@@ -56,11 +57,17 @@ const clean = (value) => String(value ?? "").trim();
 import { assertOperationalWrite } from "../utils/permissions.js";
 
 const isAdmin = (user) => user?.role === "admin";
-// "Gestor" = quien administra la operacion diaria (admin u operador autorizado).
-const isGestor = (user) => ["admin", "operator"].includes(user?.role);
+// Perfil "Reclamos": el supervisor de entregas. Abre y cierra lotes de cualquiera,
+// corrige sobrantes reabriendo el lote, ve saldos, comenta lotes y lleva el cuadre.
+const esSupervisor = (user) => user?.role === "reclamos";
+// "Gestor" = quien administra la operacion diaria (admin, operador o supervisor).
+const isGestor = (user) => ["admin", "operator", "reclamos"].includes(user?.role);
+// Reparto e informe semanal siguen siendo de administracion y operadores.
+const operaOficina = (user) => ["admin", "operator"].includes(user?.role);
 const canReadAll = (user) => isGestor(user) || user?.role === "gerente";
-// Saldo y mora del padron, y avisos al tecnico: solo administracion y Gerencia.
-const veSaldo = (user) => isAdmin(user) || user?.role === "gerente";
+// Saldo y mora del padron, y avisos al tecnico: administracion, Gerencia y supervisor.
+const veSaldo = (user) => isAdmin(user) || user?.role === "gerente" || esSupervisor(user);
+const puedeReabrir = (user) => isAdmin(user) || esSupervisor(user);
 const puedeAvisar = (user) => !user?.preview && veSaldo(user);
 const PAGE_SIZE = 12;
 
@@ -213,17 +220,20 @@ export const getEntregasConfig = async (user) => {
       can_edit_lote: !user?.preview && user?.role !== "gerente" && (Boolean(personalPropio) || isGestor(user)),
       can_close_own_lote: !user?.preview && user?.role !== "gerente" && (Boolean(personalPropio) || isGestor(user)),
       can_force_close: isAdmin(user),
-      can_reopen_lote: isAdmin(user),
+      can_reopen_lote: puedeReabrir(user),
       can_delete_lote: isAdmin(user),
       can_close_ciclo: isAdmin(user),
       can_view_descartes: isAdmin(user) || user?.role === "gerente",
       can_manage_exclusiones: !user?.preview && isAdmin(user),
       can_manage_seguimiento: !user?.preview && user?.role !== "gerente" && (isGestor(user) || Boolean(personalPropio)),
-      can_generate_report: !user?.preview && isGestor(user),
-      can_manage_reparto: !user?.preview && isGestor(user),
+      can_generate_report: !user?.preview && operaOficina(user),
+      can_manage_reparto: !user?.preview && operaOficina(user),
       can_correct_report: isAdmin(user),
       can_view_all: canReadAll(user),
       can_view_saldo: veSaldo(user),
+      // Cuadre del supervisor: lo anotan el supervisor y administración; Gerencia lo lee.
+      can_view_cuadre: isAdmin(user) || user?.role === "gerente" || esSupervisor(user),
+      can_edit_cuadre: !user?.preview && (isAdmin(user) || esSupervisor(user)),
       can_send_aviso: puedeAvisar(user),
       can_view_prioridad: canReadAll(user) || Boolean(accesoPrioridad),
       // "propios": solo los barrios del reparto de quien mira (acceso adicional).
@@ -628,12 +638,91 @@ const assertPuedeVerLote = async (lote, user) => {
 export const getLoteDetail = async (id, user) => {
   const lote = await cargarLote(id);
   await assertPuedeVerLote(lote, user);
-  const noEntregadas = conSaldo(await listNoEntregadasDeLote(lote.id), user);
+  const [noEntregadasRaw, comentarios] = await Promise.all([listNoEntregadasDeLote(lote.id), listComentariosDeLote(lote.id)]);
+  const noEntregadas = conSaldo(noEntregadasRaw, user);
   return {
     ...mapLoteRow(lote),
     no_entregadas: noEntregadas,
+    comentarios,
+    puede_comentar: puedeComentar(user),
     ...(veSaldo(user) ? { saldo_sobrantes: sumarSaldos(noEntregadas) } : {})
   };
+};
+
+// Comentarios por lote: el supervisor (o la oficina) y el técnico conversan sobre un
+// lote. Cada comentario llega a la campana (y al teléfono) de los demás de la conversación.
+const puedeComentar = (user) => Boolean(user?.id) && !user?.preview && user?.role !== "gerente";
+
+const listComentariosDeLote = async (loteId, executor = getPool()) => {
+  if (env.useMemoryDb) return [];
+  const [rows] = await executor.query(
+    `SELECT c.id, c.autor_user_id, COALESCE(u.full_name, NULLIF(c.autor_nombre, ''), 'Usuario eliminado') AS autor_nombre,
+            u.role AS autor_role, c.texto, c.created_at
+     FROM entrega_lote_comentarios c
+     LEFT JOIN app_users u ON u.id = c.autor_user_id
+     WHERE c.lote_id = ? ORDER BY c.id ASC`,
+    [loteId]
+  );
+  return rows;
+};
+
+export const comentarLote = async (id, payload = {}, user) => {
+  assertOperationalWrite(user);
+  if (!puedeComentar(user)) throw fail("Tu perfil no puede comentar lotes.", 403);
+  const texto = normalizarComentario(payload.texto);
+  const lote = await cargarLote(id);
+  await assertPuedeVerLote(lote, user);
+  const autor = user.full_name || user.username || "Usuario";
+
+  const pool = getPool();
+  const [previos] = await pool.query(
+    `SELECT DISTINCT c.autor_user_id AS id FROM entrega_lote_comentarios c
+     JOIN app_users u ON u.id = c.autor_user_id AND u.is_active = 1
+     WHERE c.lote_id = ?`,
+    [lote.id]
+  );
+  const [supervisores] = await pool.query("SELECT id FROM app_users WHERE is_active = 1 AND role = 'reclamos'");
+  const destinatarios = destinatariosComentario({
+    autorId: user.id,
+    responsableUserId: lote.responsable_user_id,
+    autoresPrevios: previos.map((fila) => fila.id),
+    supervisores: supervisores.map((fila) => fila.id)
+  });
+  const body = textoComentario({ autor, lote, texto });
+
+  const avisos = [];
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [resultado] = await connection.query(
+      "INSERT INTO entrega_lote_comentarios (lote_id, autor_user_id, autor_nombre, texto) VALUES (?, ?, ?, ?)",
+      [lote.id, user.id, autor.slice(0, 160), texto]
+    );
+    for (const destinatario of destinatarios) {
+      const [mensaje] = await connection.query(
+        "INSERT INTO user_profile_messages (sender_user_id, recipient_user_id, body) VALUES (?, ?, ?)",
+        [user.id, destinatario, body]
+      );
+      await connection.query(
+        "INSERT INTO entrega_lote_comentario_avisos (message_id, comentario_id, lote_id) VALUES (?, ?, ?)",
+        [mensaje.insertId, resultado.insertId, lote.id]
+      );
+      avisos.push({ id: mensaje.insertId, recipient_user_id: destinatario });
+    }
+    await audit({ user, action: "LOTE_COMENTADO", entityId: lote.id, summary: `Comentario en el lote #${lote.id}`.slice(0, 250), details: { lote_id: lote.id, comentario_id: resultado.insertId, destinatarios }, executor: connection });
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+
+  const creado = new Date().toISOString();
+  for (const aviso of avisos) {
+    emitProfileMessage({ id: aviso.id, sender_user_id: user.id, sender_name: autor, recipient_user_id: aviso.recipient_user_id, body, entrega_lote_id: lote.id, read_at: null, created_at: creado });
+  }
+  return { comentarios: await listComentariosDeLote(lote.id), avisados: avisos.length };
 };
 
 export const createLote = async (payload = {}, user) => {
@@ -833,7 +922,7 @@ const exigirMotivo = (payload, mensaje) => {
 // edicion, altas de no entregadas y un cierre corregido.
 export const reabrirLote = async (id, payload = {}, user) => {
   assertOperationalWrite(user);
-  if (!isAdmin(user)) throw fail("Solo un administrador puede reabrir un lote.", 403);
+  if (!puedeReabrir(user)) throw fail("Solo administración o el supervisor pueden reabrir un lote.", 403);
   const motivo = exigirMotivo(payload, "Explica por qué se reabre el lote (mínimo 5 caracteres).");
 
   let loteId;
@@ -842,6 +931,8 @@ export const reabrirLote = async (id, payload = {}, user) => {
     await connection.beginTransaction();
     const lote = await cargarLote(id, connection, true);
     if (lote.estado === "ABIERTO") throw fail("El lote ya está abierto.", 409);
+    // Un lote REVISADO ya salió en un informe semanal: solo administración lo reabre.
+    if (lote.estado === "REVISADO" && !isAdmin(user)) throw fail("El lote ya salió en el informe semanal. Pide a administración que lo reabra.", 403);
     loteId = lote.id;
     await connection.query(
       "UPDATE entrega_lotes SET estado = 'ABIERTO', closed_by = NULL, closed_at = NULL WHERE id = ?",
@@ -1644,7 +1735,7 @@ export const getNoEntregadaDetail = async (id, user) => {
 // Administracion o Gerencia avisan al tecnico del lote con un mensaje predefinido.
 // Llega a su campana y al tocarlo abre este documento.
 export const avisarTecnicoDocumento = async (id, payload = {}, user) => {
-  if (!puedeAvisar(user)) throw fail("Solo administración y Gerencia envían avisos al técnico.", 403);
+  if (!puedeAvisar(user)) throw fail("Solo administración, Gerencia y el supervisor envían avisos al técnico.", 403);
   const aviso = normalizarAviso(payload);
   const documento = await cargarNoEntregada(id);
   if (documento.estado === "CANCELADA") throw fail("El seguimiento de este documento está cancelado.");

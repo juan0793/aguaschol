@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Bell, Check } from "lucide-react";
+import { ArrowRight, Bell, Check } from "lucide-react";
 
-export default function AvisosComerciales({api,preview}) {
+export default function AvisosComerciales({api,preview,onLote}) {
   const [abierto,abrir] = useState(false);
   const [mensajes,guardar] = useState(null);
   const [error,avisar] = useState("");
@@ -58,6 +58,7 @@ export default function AvisosComerciales({api,preview}) {
           <strong>{m.sender_name || "Sistema"}</strong>
           <p>{m.body}</p>
           <small>{new Date(m.created_at).toLocaleString("es-HN",{dateStyle:"medium",timeStyle:"short",timeZone:"America/Tegucigalpa"})}</small>
+          {m.lote_id && onLote && <button type="button" onClick={()=>{if(!m.read_at) marcar(m.id); abrir(false); onLote(m.lote_id);}}><ArrowRight/>Ver lote #{m.lote_id}</button>}
           {!m.read_at && <button type="button" onClick={()=>marcar(m.id)}><Check/>Marcar como leído</button>}
         </article>)}
     </section>}

@@ -483,7 +483,9 @@ export const getProfile = async ({ authUser, userId }) => {
   );
   if (messages.length) {
     const [avisos] = await pool.query("SELECT message_id, lote_id FROM entrega_recordatorios WHERE message_id IN (?)", [messages.map((item) => item.id)]);
-    const lotes = new Map(avisos.map((item) => [Number(item.message_id), item.lote_id]));
+    // Los comentarios de un lote también abren ese lote al tocarlos.
+    const [comentarios] = await pool.query("SELECT message_id, lote_id FROM entrega_lote_comentario_avisos WHERE message_id IN (?)", [messages.map((item) => item.id)]);
+    const lotes = new Map([...avisos, ...comentarios].map((item) => [Number(item.message_id), item.lote_id]));
     messages.forEach((item) => { item.entrega_lote_id = lotes.get(Number(item.id)) || null; });
     const [asignaciones] = await pool.query("SELECT message_id FROM banco_asignacion_avisos WHERE message_id IN (?)", [messages.map((item) => item.id)]);
     const avisosBanco = new Set(asignaciones.map((item) => Number(item.message_id)));
@@ -927,8 +929,10 @@ export const deleteGeneralProfileMessage = async ({ authUser, messageId }) => {
 export async function avisosPersonales(userId) {
   if (env.useMemoryDb) return [];
   const [rows] = await getPool().query(
-    "SELECT m.id, m.body, m.created_at, m.read_at, u.full_name AS sender_name " +
+    "SELECT m.id, m.body, m.created_at, m.read_at, u.full_name AS sender_name, COALESCE(c.lote_id, r.lote_id) AS lote_id " +
     "FROM user_profile_messages m LEFT JOIN app_users u ON u.id = m.sender_user_id " +
+    "LEFT JOIN entrega_lote_comentario_avisos c ON c.message_id = m.id " +
+    "LEFT JOIN entrega_recordatorios r ON r.message_id = m.id " +
     "WHERE m.recipient_user_id = ? ORDER BY (m.read_at IS NULL) DESC, m.id DESC LIMIT 30", [userId]);
   return rows;
 }
