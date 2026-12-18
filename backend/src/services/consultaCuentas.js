@@ -7,6 +7,8 @@ const limpiar = value => String(value ?? "").trim().toUpperCase();
 const numero = value => limpiar(value).replace(/^0+(?=\d+$)/, "");
 function clave(value) {
   const raw = limpiar(value);
+  // El padrón ya trae la mayoría de las claves en bloques canónicos.
+  if (/^(?:\d{2}|[1-9]\d{2})(?:-(?:\d{2}|[1-9]\d{2})){2,3}$/.test(raw) && /[1-9]/.test(raw)) return raw;
   if (/^\d{6,9}$/.test(raw)) return claveCanonica(normalizeLookupKey(raw));
   return /^[\d\s.-]+$/.test(raw) ? claveCanonica(raw) : raw;
 }
@@ -15,12 +17,13 @@ function agregar(mapa, key, row) {
   if (!mapa.has(key)) mapa.set(key, []);
   mapa.get(key).push(row);
 }
-function indice(rows) {
+function indice(rows, municipal = false) {
   if (indices.has(rows)) return indices.get(rows);
   const claves = new Map(), abonados = new Map(), unidades = new Map();
   for (const row of rows) {
     const key = clave(row.clave_catastral);
     agregar(claves,key,row);
+    if (municipal) continue;
     agregar(abonados,numero(row.abonado),row);
     if (key.split("-").length === 4) agregar(unidades,loteDeClave(key),row);
   }
@@ -50,13 +53,14 @@ function buscarTitulares(query, aguas, alcaldia) {
   const nombre = normalizarNombre(query);
   if (nombre.replace(/ /g,"").length < 3 || query.length > 100)
     throw Object.assign(new Error("Ingresá al menos tres letras del titular municipal."),{status:400});
-  if (!nombres.has(alcaldia)) nombres.set(alcaldia, alcaldia.map(r=>normalizarNombre(r.nombre)));
-  const terminos = nombre.split(" ");
+  if (!nombres.has(alcaldia)) nombres.set(alcaldia, alcaldia.map(r=>
+    /^[A-Z0-9 ]+$/.test(r.nombre) ? r.nombre : normalizarNombre(r.nombre)));
+  const [primero,...otros] = nombre.split(" ").sort((a,b)=>b.length-a.length);
   const lista = nombres.get(alcaldia);
   const a = indice(aguas);
   const resultados = [];
   for (let i=0; i<lista.length; i++) {
-    if (!terminos.every(t=>lista[i].includes(t))) continue;
+    if (!lista[i].includes(primero) || !otros.every(t=>lista[i].includes(t))) continue;
     const r = alcaldia[i];
     const k = clave(r.clave_catastral);
     const exactas = a.claves.get(k) || [];
@@ -75,7 +79,7 @@ export function buscarCuentas(query, aguas, alcaldia) {
   if (porNombre(query)) return buscarTitulares(query, aguas, alcaldia);
   if (typeof query !== "string" || !/^[\dA-Za-z. -]{1,32}$/.test(query) || !/\d/.test(query))
     throw Object.assign(new Error("Ingresá una clave catastral o un número de abonado."),{status:400});
-  const a = indice(aguas), m = indice(alcaldia);
+  const a = indice(aguas), m = indice(alcaldia, true);
   const key = clave(query);
   const porAbonado = a.abonados.get(numero(query));
   const directas = new Set([...(a.claves.get(key) || []), ...(a.unidades.get(key) || [])]);

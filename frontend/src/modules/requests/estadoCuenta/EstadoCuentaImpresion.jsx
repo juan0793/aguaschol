@@ -1,3 +1,6 @@
+import { useEffect } from "react";
+import { createPortal } from "react-dom";
+import { announceReportGenerated } from "../../../utils/printDocument";
 import logoAguasCholuteca from "../../../assets/logo-aguas-choluteca.png";
 import { formatCurrency } from "../../../utils/formatting";
 import "./estadoCuenta.css";
@@ -16,7 +19,7 @@ export default function EstadoCuentaImpresion({ datos }) {
         <img src={logoAguasCholuteca} alt="Aguas de Choluteca" />
         <div className="pq-ec-empresa">
           <span>Aguas de Choluteca, S.A. de C.V.</span>
-          <h1>Estado de cuenta</h1>
+          <h1>{datos.titulo || "Estado de cuenta"}</h1>
         </div>
         <dl className="pq-ec-meta">
           <div><dt>Emitido</dt><dd>{datos.emitido || "--"}</dd></div>
@@ -24,6 +27,7 @@ export default function EstadoCuentaImpresion({ datos }) {
         </dl>
       </div>
 
+      {!datos.soloMunicipal && <>
       <section className="pq-ec-abonado">
         <p className="pq-ec-rotulo">Abonado</p>
         <h2>{datos.nombre}</h2>
@@ -79,6 +83,14 @@ export default function EstadoCuentaImpresion({ datos }) {
         </ul>
       </section>
 
+      </>}
+      {datos.municipio && <section className="pq-ec-municipio">
+        <h3>Alcaldía Municipal <small>{datos.municipio.fecha}</small></h3>
+        {datos.municipio.nota && <p>{datos.municipio.nota}</p>}
+        {datos.municipio.filas.map((lineas,i)=><div key={i}>
+          {lineas.map((linea,j)=><p key={j}>{linea}</p>)}
+        </div>)}
+      </section>}
       <section className="pq-ec-firmas">
         <div><span />Atendido por (nombre y firma)</div>
         <div><span />Recibido por el abonado</div>
@@ -90,4 +102,34 @@ export default function EstadoCuentaImpresion({ datos }) {
       </div>
     </article>
   );
+}
+
+export function ImpresionEstado({hoja,setHoja}) {
+  useEffect(() => {
+    if (!hoja) return undefined;
+    let vivo = true;
+    const limpiar = () => {
+      document.body.classList.remove("pq-ec-imprimiendo");
+      if (vivo) setHoja(null);
+    };
+    // Safari no siempre avisa "afterprint": también se limpia al salir del modo impresión.
+    const modoImpresion = window.matchMedia?.("print");
+    const alSalir = (evento) => { if (!evento.matches) limpiar(); };
+    const imagenes = [...document.querySelectorAll(".pq-ec-portal img")];
+    Promise.all([document.fonts?.ready, ...imagenes.map((imagen) => imagen.decode?.().catch(() => {}))]).then(() => {
+      if (!vivo) return;
+      document.body.classList.add("pq-ec-imprimiendo");
+      window.addEventListener("afterprint", limpiar, { once: true });
+      modoImpresion?.addEventListener?.("change", alSalir);
+      announceReportGenerated({ reportId: hoja.reportId, title: `${hoja.titulo || "Estado de cuenta"} · ${hoja.nombre}`, reportType: "estado-cuenta-abonado" });
+      window.print();
+    });
+    return () => {
+      vivo = false;
+      window.removeEventListener("afterprint", limpiar);
+      modoImpresion?.removeEventListener?.("change", alSalir);
+      document.body.classList.remove("pq-ec-imprimiendo");
+    };
+  }, [hoja, setHoja]);
+  return createPortal(<div className="pq-ec-portal"><EstadoCuentaImpresion datos={hoja} /></div>,document.body);
 }

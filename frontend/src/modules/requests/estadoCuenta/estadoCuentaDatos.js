@@ -15,7 +15,7 @@ export const fechaLarga = (valor, { conHora = false } = {}) => {
   return `${dia}, ${hora}`;
 };
 
-export const armarEstadoCuenta = ({ row = {}, barrio = "", clave = "", padronActualizado = "", emitido = new Date(), reportId = "" } = {}) => {
+export function desglosarSaldo(row) {
   const capital = numero(row.tarifa);
   const intereses = numero(row.intereses);
   const total = numero(row.total);
@@ -23,18 +23,19 @@ export const armarEstadoCuenta = ({ row = {}, barrio = "", clave = "", padronAct
   // La barra solo reparte una deuda: con saldo a favor o al día no hay proporción que mostrar.
   const positivo = Math.max(capital, 0) + Math.max(intereses, 0);
   const parteIntereses = estado === "deuda" && positivo ? Math.round((Math.max(intereses, 0) / positivo) * 100) : 0;
+  return {capital,intereses,total,estado,parteIntereses,parteCapital:estado === "deuda" ? 100-parteIntereses : 0};
+}
+
+export const armarEstadoCuenta = ({ row = {}, barrio = "", clave = "", padronActualizado = "", emitido = new Date(), reportId = "" } = {}) => {
+  const saldo = desglosarSaldo(row);
+  const {estado,intereses} = saldo;
   const fechaPadron = fechaLarga(padronActualizado);
   return {
     nombre: String(row.nombre || "").trim() || "Sin nombre en el padrón",
     abonado: String(row.abonado ?? "").trim() || "--",
     clave: String(clave || row.clave_catastral || "").trim() || "--",
     barrio: String(barrio || "").trim() || "--",
-    capital,
-    intereses,
-    total,
-    estado,
-    parteIntereses,
-    parteCapital: parteIntereses ? 100 - parteIntereses : estado === "deuda" ? 100 : 0,
+    ...saldo,
     rotuloSaldo: estado === "a-favor" ? "Saldo a favor" : fechaPadron ? `Saldo total al ${fechaPadron}` : "Saldo total",
     notaSaldo: estado === "a-favor" ? "La cuenta tiene saldo a favor del abonado."
       : estado === "al-dia" ? "La cuenta está al día: no tiene saldo pendiente."

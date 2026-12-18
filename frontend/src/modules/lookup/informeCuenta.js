@@ -1,26 +1,26 @@
-import { salidaPadron, descargarPdfPadron, docMoney } from "../requests/padronDocumento";
+import { armarEstadoCuenta, fechaLarga } from "../requests/estadoCuenta/estadoCuentaDatos.js";
+import { formatCurrency } from "../../utils/currency.js";
 
-const dinero = n => n == null ? "Sin dato" : docMoney(n);
-const actualizado = fuente => fuente.fecha ? "Actualizado el "+new Date(fuente.fecha).toLocaleDateString("es-HN",{timeZone:"America/Tegucigalpa"}) : "Sin fecha";
-export function informeCuenta({aguas,alcaldia,soloLote}, datos, modo) {
-  const clave = aguas?.clave || alcaldia[0].clave;
-  function seccion(r, municipal) {
-    const fuente = municipal ? datos.alcaldia : datos.aguas;
-    const titulo = municipal ? "Alcaldía Municipal" : "Aguas de Choluteca";
-    const detalle = actualizado(fuente);
-    if (!r) return {titulo,detalle,texto:fuente.disponible?"Sin coincidencia en este padrón.":"Padrón no disponible."};
-    const filas = [
-      ["Titular",r.nombre],["Clave catastral",r.clave],["Dirección",r.direccion || "Sin dato"],
-      ...(!municipal || r.monto!=null || r.intereses!=null ? [[municipal?"Monto":"Capital",dinero(r.monto)],["Intereses",dinero(r.intereses)],["Saldo total",dinero(r.total)]] : [])
-    ];
-    if (municipal) {
-      if (r.periodo) filas.push(["Último período pagado",r.periodo]);
-    } else filas.unshift(["Abonado",String(r.abonado)]);
-    return {titulo:municipal && soloLote?titulo+" · Solo coincide el lote":titulo,detalle,
-      columnas:[{titulo:"Concepto"},{titulo:"Información"}],filas};
-  }
-  const doc = {titulo:"Consulta de cuenta · "+clave,tipo:"Comercialización",padronActualizado:datos.aguas.fecha,
-    secciones:[seccion(aguas,false),...(alcaldia.length?alcaldia:[null]).map(r=>seccion(r,true))],
-    nota:soloLote?"El registro municipal corresponde al lote completo. No acredita deuda de la unidad.":"Consulta informativa."};
-  return modo==="whatsapp"?descargarPdfPadron(doc,true):salidaPadron(doc,modo);
+export function informeCuenta({aguas,alcaldia,soloLote}, datos, reportId) {
+  const r = aguas || alcaldia[0];
+  const hoja = armarEstadoCuenta({
+    row:{...r, tarifa:r.monto, servicios:Object.fromEntries((r.servicios || []).map(k=>[k,true]))},
+    barrio:r.direccion, clave:r.clave, padronActualizado:aguas?datos.aguas.fecha:datos.alcaldia.fecha, reportId
+  });
+  const fecha = fechaLarga(datos.alcaldia.fecha);
+  return {...hoja, soloMunicipal:!aguas, titulo:aguas?"Estado de cuenta":"Consulta catastral",
+    municipio:{
+      fecha:fecha?"Actualizado el "+fecha:"Fecha no disponible",
+      nota:soloLote?"Solo coincide el lote. Los datos municipales corresponden al predio completo.":
+        !aguas?(datos.aguas.disponible?"Sin coincidencia en Aguas de Choluteca.":"Padrón de Aguas no disponible."):
+        !alcaldia.length?(datos.alcaldia.disponible?"Sin coincidencia municipal.":"Padrón municipal no disponible."):"",
+      filas:alcaldia.map(m=>[
+        m.nombre || "Titular sin registrar",
+        ["Clave "+m.clave,m.direccion].filter(Boolean).join(" · "),
+        m.periodo && "Último período pagado · "+m.periodo,
+        [["Monto",m.monto],["Intereses",m.intereses],["Saldo municipal",m.total]]
+          .filter(([,v])=>v!=null).map(([k,v])=>k+" "+formatCurrency(v)).join("    ")
+      ].filter(Boolean))
+    }
+  };
 }

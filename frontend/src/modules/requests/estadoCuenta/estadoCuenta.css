@@ -100,3 +100,12 @@
 
   .pq-ec-saldo, .pq-ec-barra, .pq-ec-barra *, .pq-ec-partes th i, .pq-ec-servicios li.is-activo { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+.pq-ec-municipio { display:grid; gap:7px; border-top:1px solid var(--ec-filete); padding-top:12px; overflow-wrap:anywhere; }
+.pq-ec-municipio h3 { display:flex; justify-content:space-between; align-items:baseline; color:var(--ec-verde); font-size:13px; }
+.pq-ec-municipio small { font-size:10px; color:var(--ec-suave); }
+.pq-ec-municipio>div { display:grid; gap:3px; break-inside:avoid; }
+.pq-ec-municipio>div p:first-child { font-size:12px; font-weight:700; }
+.pq-ec-municipio>p { color:var(--ec-suave); }
+.pq-ec:has(.pq-ec-municipio) { break-inside:auto; }
+.pq-ec:has(.pq-ec-municipio) :is(.pq-ec-firmas,.pq-ec-saldo,.pq-ec-servicios) { break-inside:avoid; }

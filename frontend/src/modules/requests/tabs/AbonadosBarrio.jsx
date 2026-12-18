@@ -3,10 +3,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../../../components/Icon";
 import { formatCurrency } from "../../../utils/formatting";
-import EstadoCuentaImpresion from "../estadoCuenta/EstadoCuentaImpresion";
+import { ImpresionEstado } from "../estadoCuenta/EstadoCuentaImpresion";
 import { armarEstadoCuenta } from "../estadoCuenta/estadoCuentaDatos";
 import { imprimirAbonadosBarrios } from "../padronInformes";
-import { announceReportGenerated, createReportId } from "../../../utils/printDocument";
+import { createReportId } from "../../../utils/printDocument";
 import { ESTADOS_SALDO, ORDENES, coincide, estadoSaldo, ordenarAbonados, resumirAbonados } from "../utils/abonadosBarrio";
 import { SERVICE_COLUMNS, combinacionDe, cumpleCombinacion, fraseCombinacion, serviceLabel, servicioUnico } from "../utils/serviceTable";
 import SalidaBotones from "./SalidaBotones";
@@ -206,32 +206,7 @@ export default function AbonadosBarrio({ barrio, field = "", deuda = false, cobe
     }
     setHoja(estadoDe(row));
   };
-  useEffect(() => {
-    if (!hoja) return undefined;
-    let vivo = true;
-    const limpiar = () => {
-      document.body.classList.remove("pq-ec-imprimiendo");
-      if (vivo) setHoja(null);
-    };
-    // Safari no siempre avisa "afterprint": también se limpia al salir del modo impresión.
-    const modoImpresion = window.matchMedia?.("print");
-    const alSalir = (evento) => { if (!evento.matches) limpiar(); };
-    const imagenes = [...document.querySelectorAll(".pq-ec-portal img")];
-    Promise.all(imagenes.map((imagen) => imagen.decode?.().catch(() => {}))).then(() => {
-      if (!vivo) return;
-      document.body.classList.add("pq-ec-imprimiendo");
-      window.addEventListener("afterprint", limpiar, { once: true });
-      modoImpresion?.addEventListener?.("change", alSalir);
-      announceReportGenerated({ reportId: hoja.reportId, title: `Estado de cuenta · ${hoja.nombre}`, reportType: "estado-cuenta-abonado" });
-      window.print();
-    });
-    return () => {
-      vivo = false;
-      window.removeEventListener("afterprint", limpiar);
-      modoImpresion?.removeEventListener?.("change", alSalir);
-      document.body.classList.remove("pq-ec-imprimiendo");
-    };
-  }, [hoja]);
+
   const copiarClave = async (row) => {
     try {
       await navigator.clipboard.writeText(claveDe(row));
@@ -252,7 +227,7 @@ export default function AbonadosBarrio({ barrio, field = "", deuda = false, cobe
     filas[Math.max(0, Math.min(filas.length - 1, destino))]?.focus();
   };
 
-  return <>{hoja ? createPortal(<div className="pq-ec-portal"><EstadoCuentaImpresion datos={hoja} /></div>, document.body) : null}{createPortal(<div ref={capa} className="pq-workspace pq-abo-capa" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+  return <>{hoja ? <ImpresionEstado hoja={hoja} setHoja={setHoja} /> : null}{createPortal(<div ref={capa} className="pq-workspace pq-abo-capa" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
     <aside className="pq-abo" role="dialog" aria-modal="true" aria-labelledby="pq-abo-titulo">
       <header className="pq-abo-head">
         <div className="pq-abo-titulo">

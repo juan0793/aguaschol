@@ -20,7 +20,7 @@ const PISTA = [223, 232, 242];
 
 const money = (valor) => formatCurrency(Number(valor) || 0).replace(/ /g, " ");
 
-export const descargarEstadoCuentaPdf = async (datos) => {
+export const descargarEstadoCuentaPdf = async (datos, compartir = false) => {
   const [{ jsPDF }, logo] = await Promise.all([import("jspdf"), urlToDataUrl(logoAguasCholuteca).catch(() => "")]);
   const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "letter" });
   const M = 16;
@@ -43,88 +43,118 @@ export const descargarEstadoCuentaPdf = async (datos) => {
   let y = 16;
   if (logo) pdf.addImage(logo, "PNG", M, y - 1, 13, 13);
   texto("Aguas de Choluteca, S.A. de C.V.", M + 17, y + 3, { tam: 8, peso: "bold", color: SUAVE });
-  texto("Estado de cuenta", M + 17, y + 10, { tam: 17, peso: "bold", color: PROFUNDO });
+  texto(datos.titulo || "Estado de cuenta", M + 17, y + 10, { tam: 17, peso: "bold", color: PROFUNDO });
   texto(`Emitido  ${datos.emitido || "--"}`, derecha, y + 3, { tam: 8, color: SUAVE, alinear: "right" });
   if (datos.padron) texto(`Padrón  ${datos.padron}`, derecha, y + 7.5, { tam: 8, color: SUAVE, alinear: "right" });
   y += 16;
   linea(M, y, derecha, y, PROFUNDO, 0.6);
 
-  // Abonado y sus datos en tres columnas con filetes.
-  y += 9;
-  texto("Abonado", M, y, { tam: 7.5, peso: "bold", color: SUAVE });
-  y += 6.5;
-  texto(datos.nombre, M, y, { tam: 14, peso: "bold", maximo: util });
-  y += 6;
-  linea(M, y, derecha, y);
-  const columnas = [["Número de abonado", datos.abonado, 0.26], ["Clave catastral", datos.clave, 0.32], ["Barrio o colonia", datos.barrio, 0.42]];
-  let x = M;
-  columnas.forEach(([rotulo, valor, parte], indice) => {
-    const anchoCol = util * parte;
-    if (indice) linea(x, y, x, y + 13);
-    const dentro = indice ? x + 4 : x;
-    texto(rotulo, dentro, y + 5, { tam: 7.5, peso: "bold", color: SUAVE });
-    texto(valor, dentro, y + 10.5, { tam: 9.5, peso: "bold", maximo: anchoCol - 6 });
-    x += anchoCol;
-  });
-  y += 13;
-  linea(M, y, derecha, y);
+  if (!datos.soloMunicipal) {
+    // Abonado y sus datos en tres columnas con filetes.
+    y += 9;
+    texto("Abonado", M, y, { tam: 7.5, peso: "bold", color: SUAVE });
+    y += 6.5;
+    texto(datos.nombre, M, y, { tam: 14, peso: "bold", maximo: util });
+    y += 6 + (pdf.splitTextToSize(datos.nombre,util).length-1)*5.8;
+    linea(M, y, derecha, y);
+    const columnas = [["Número de abonado", datos.abonado, 0.26], ["Clave catastral", datos.clave, 0.32], ["Barrio o colonia", datos.barrio, 0.42]];
+    pdf.setFont("helvetica","bold").setFontSize(9.5);
+    const altoDatos = 13+4*Math.max(...columnas.map(([,valor,parte])=>pdf.splitTextToSize(String(valor),util*parte-6).length-1));
+    let x = M;
+    columnas.forEach(([rotulo, valor, parte], indice) => {
+      const anchoCol = util * parte;
+      if (indice) linea(x, y, x, y + altoDatos);
+      const dentro = indice ? x + 4 : x;
+      texto(rotulo, dentro, y + 5, { tam: 7.5, peso: "bold", color: SUAVE });
+      texto(valor, dentro, y + 10.5, { tam: 9.5, peso: "bold", maximo: anchoCol - 6 });
+      x += anchoCol;
+    });
+    y += altoDatos;
+    linea(M, y, derecha, y);
 
-  // Saldo: recuadro azul muy claro; la cifra grande a la izquierda, el desglose a la derecha.
-  y += 8;
-  const altoSaldo = 40;
-  pdf.setFillColor(...FONDO);
-  pdf.setDrawColor(...BORDE_SALDO);
-  pdf.setLineWidth(0.3);
-  pdf.roundedRect(M, y, util, altoSaldo, 2, 2, "FD");
-  const aFavor = datos.estado === "a-favor";
-  const totalVisible = money(aFavor ? Math.abs(datos.total) : datos.total);
-  texto(datos.rotuloSaldo, M + 7, y + 10, { tam: 8, peso: "bold", color: SUAVE });
-  texto(totalVisible, M + 7, y + 22, { tam: 23, peso: "bold", color: aFavor ? VERDE : datos.estado === "al-dia" ? SUAVE : PROFUNDO });
-  texto(datos.notaSaldo, M + 7, y + 30, { tam: 8, color: SUAVE, maximo: util * 0.42 });
+    // Saldo: recuadro azul muy claro; la cifra grande a la izquierda, el desglose a la derecha.
+    y += 8;
+    const altoSaldo = 40;
+    pdf.setFillColor(...FONDO);
+    pdf.setDrawColor(...BORDE_SALDO);
+    pdf.setLineWidth(0.3);
+    pdf.roundedRect(M, y, util, altoSaldo, 2, 2, "FD");
+    const aFavor = datos.estado === "a-favor";
+    const totalVisible = money(aFavor ? Math.abs(datos.total) : datos.total);
+    texto(datos.rotuloSaldo, M + 7, y + 10, { tam: 8, peso: "bold", color: SUAVE });
+    texto(totalVisible, M + 7, y + 22, { tam: 23, peso: "bold", color: aFavor ? VERDE : datos.estado === "al-dia" ? SUAVE : PROFUNDO });
+    texto(datos.notaSaldo, M + 7, y + 30, { tam: 8, color: SUAVE, maximo: util * 0.42 });
 
-  const px = M + util * 0.5;
-  const pAncho = util * 0.5 - 7;
-  let py = y + 8;
-  if (datos.estado === "deuda") {
-    pdf.setFillColor(...PISTA);
-    pdf.roundedRect(px, py, pAncho, 3, 1.5, 1.5, "F");
-    const capitalAncho = (pAncho * datos.parteCapital) / 100;
-    if (capitalAncho > 0) { pdf.setFillColor(...AZUL); pdf.rect(px, py, capitalAncho, 3, "F"); }
-    if (datos.parteIntereses > 0) { pdf.setFillColor(...OCRE); pdf.rect(px + capitalAncho, py, pAncho - capitalAncho, 3, "F"); }
-    py += 9;
-  } else {
-    py += 4;
+    const px = M + util * 0.5;
+    const pAncho = util * 0.5 - 7;
+    let py = y + 8;
+    if (datos.estado === "deuda") {
+      pdf.setFillColor(...PISTA);
+      pdf.roundedRect(px, py, pAncho, 3, 1.5, 1.5, "F");
+      const capitalAncho = (pAncho * datos.parteCapital) / 100;
+      if (capitalAncho > 0) { pdf.setFillColor(...AZUL); pdf.rect(px, py, capitalAncho, 3, "F"); }
+      if (datos.parteIntereses > 0) { pdf.setFillColor(...OCRE); pdf.rect(px + capitalAncho, py, pAncho - capitalAncho, 3, "F"); }
+      py += 9;
+    } else {
+      py += 4;
+    }
+    const filaParte = (rotulo, valor, pct, colorCuadro, colorValor) => {
+      if (colorCuadro) { pdf.setFillColor(...colorCuadro); pdf.rect(px, py - 2.6, 2.6, 2.6, "F"); }
+      texto(rotulo, px + (colorCuadro ? 4.5 : 0), py, { tam: 9 });
+      texto(valor, px + pAncho - 12, py, { tam: 9.5, peso: "bold", color: colorValor, alinear: "right" });
+      if (pct) texto(pct, px + pAncho, py, { tam: 8, color: SUAVE, alinear: "right" });
+      py += 6;
+    };
+    const deuda = datos.estado === "deuda";
+    filaParte("Capital", money(datos.capital), deuda ? `${datos.parteCapital} %` : "", AZUL, TINTA);
+    filaParte("Intereses", money(datos.intereses), deuda ? `${datos.parteIntereses} %` : "", OCRE, OCRE_TEXTO);
+    linea(px, py - 3.5, px + pAncho, py - 3.5, BORDE_SALDO);
+    py += 1;
+    texto(aFavor ? "Saldo a favor" : "Saldo total", px, py, { tam: 9.5, peso: "bold", color: PROFUNDO });
+    texto(totalVisible, px + pAncho - 12, py, { tam: 10, peso: "bold", color: PROFUNDO, alinear: "right" });
+    y += altoSaldo + 11;
+
+    // Servicios: cinco casillas iguales; la activa en azul muy claro.
+    texto("Servicios del inmueble", M, y, { tam: 9.5, peso: "bold", color: PROFUNDO });
+    y += 4;
+    const hueco = 2;
+    const casilla = (util - hueco * 4) / 5;
+    datos.servicios.forEach((servicio, indice) => {
+      const cx = M + indice * (casilla + hueco);
+      pdf.setLineWidth(0.25);
+      if (servicio.activo) { pdf.setFillColor(...FONDO); pdf.setDrawColor(185, 209, 239); pdf.roundedRect(cx, y, casilla, 17, 1.5, 1.5, "FD"); }
+      else { pdf.setDrawColor(...FILETE); pdf.roundedRect(cx, y, casilla, 17, 1.5, 1.5, "S"); }
+      texto(servicio.etiqueta, cx + 3, y + 5.5, { tam: 7.5, peso: "bold", maximo: casilla - 5 });
+      texto(servicio.activo ? "Activo" : "No tiene", cx + 3, y + 14, { tam: 7.5, peso: "bold", color: servicio.activo ? PROFUNDO : SUAVE });
+    });
+    y += 17;
   }
-  const filaParte = (rotulo, valor, pct, colorCuadro, colorValor) => {
-    if (colorCuadro) { pdf.setFillColor(...colorCuadro); pdf.rect(px, py - 2.6, 2.6, 2.6, "F"); }
-    texto(rotulo, px + (colorCuadro ? 4.5 : 0), py, { tam: 9 });
-    texto(valor, px + pAncho - 12, py, { tam: 9.5, peso: "bold", color: colorValor, alinear: "right" });
-    if (pct) texto(pct, px + pAncho, py, { tam: 8, color: SUAVE, alinear: "right" });
-    py += 6;
-  };
-  const deuda = datos.estado === "deuda";
-  filaParte("Capital", money(datos.capital), deuda ? `${datos.parteCapital} %` : "", AZUL, TINTA);
-  filaParte("Intereses", money(datos.intereses), deuda ? `${datos.parteIntereses} %` : "", OCRE, OCRE_TEXTO);
-  linea(px, py - 3.5, px + pAncho, py - 3.5, BORDE_SALDO);
-  py += 1;
-  texto(aFavor ? "Saldo a favor" : "Saldo total", px, py, { tam: 9.5, peso: "bold", color: PROFUNDO });
-  texto(totalVisible, px + pAncho - 12, py, { tam: 10, peso: "bold", color: PROFUNDO, alinear: "right" });
-  y += altoSaldo + 11;
 
-  // Servicios: cinco casillas iguales; la activa en azul muy claro.
-  texto("Servicios del inmueble", M, y, { tam: 9.5, peso: "bold", color: PROFUNDO });
-  y += 4;
-  const hueco = 2;
-  const casilla = (util - hueco * 4) / 5;
-  datos.servicios.forEach((servicio, indice) => {
-    const cx = M + indice * (casilla + hueco);
-    pdf.setLineWidth(0.25);
-    if (servicio.activo) { pdf.setFillColor(...FONDO); pdf.setDrawColor(185, 209, 239); pdf.roundedRect(cx, y, casilla, 17, 1.5, 1.5, "FD"); }
-    else { pdf.setDrawColor(...FILETE); pdf.roundedRect(cx, y, casilla, 17, 1.5, 1.5, "S"); }
-    texto(servicio.etiqueta, cx + 3, y + 5.5, { tam: 7.5, peso: "bold", maximo: casilla - 5 });
-    texto(servicio.activo ? "Activo" : "No tiene", cx + 3, y + 14, { tam: 7.5, peso: "bold", color: servicio.activo ? PROFUNDO : SUAVE });
-  });
-  y += 17 + 26;
+  if (datos.municipio) {
+    const {fecha,nota,filas} = datos.municipio;
+    const encabezado = () => {
+      y += 8;
+      linea(M,y,derecha,y);
+      y += 7;
+      texto("Alcaldía Municipal",M,y,{tam:11,peso:"bold",color:VERDE});
+      texto(fecha,derecha,y,{tam:8,alinear:"right",color:SUAVE});
+      y += 6;
+    };
+    encabezado();
+    if (nota) { texto(nota,M,y,{tam:9,color:SUAVE}); y += 6; }
+    for (const fila of filas) {
+      const lineas = fila.flatMap((contenido,i)=>{
+        const estilo = {tam:i?9:10,peso:i?"normal":"bold"};
+        pdf.setFont("helvetica",estilo.peso).setFontSize(estilo.tam);
+        return pdf.splitTextToSize(contenido.replace(/\u00a0/g," "),util).map(t=>[t,estilo]);
+      });
+      if(y+lineas.length*5>250) { pdf.addPage(); y=10; encabezado(); }
+      for (const [contenido,estilo] of lineas) { texto(contenido,M,y,estilo); y+=5; }
+      y+=2;
+    }
+  }
+  if (y>226) { pdf.addPage(); y=16; }
+  y+=26;
 
   // Firmas.
   const mitad = (util - 14) / 2;
@@ -140,5 +170,14 @@ export const descargarEstadoCuentaPdf = async (datos) => {
   texto("Uso interno de Aguas de Choluteca; montos según el padrón maestro.", M + 31, pieY, { tam: 7, color: SUAVE });
   if (datos.reportId) texto(`ID ${datos.reportId}`, derecha, pieY, { tam: 7, color: SUAVE, alinear: "right" });
 
-  return saveReportPdf(pdf, nombreArchivo(datos), { reportId: datos.reportId, title: `Estado de cuenta · ${datos.nombre}`, reportType: "estado-cuenta-abonado" });
+  const nombre = datos.soloMunicipal ? "consulta-catastral-"+datos.clave : nombreArchivo(datos);
+  if (compartir && navigator.share && navigator.canShare) {
+    const files = [new File([pdf.output("blob")],nombre+".pdf",{type:"application/pdf"})];
+    if (navigator.canShare({files})) {
+      try { await navigator.share({files}); return; }
+      catch (e) { if(e.name==="AbortError") return; }
+    }
+  }
+  const id = saveReportPdf(pdf,nombre,{reportId:datos.reportId,title:(datos.titulo || "Estado de cuenta")+" · "+datos.nombre,reportType:"estado-cuenta-abonado"});
+  return compartir ? "adjuntar" : id;
 };
