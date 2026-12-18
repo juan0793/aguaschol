@@ -225,6 +225,14 @@
   .us-acceso-bot > button { width: 100%; }
 }
 
+/* Bajo 1001 px la bandeja no tiene alto fijo y se desplaza la página entera. Si la lista y
+   la ficha siguieran siendo contenedores con `overscroll-behavior: contain`, se quedarían con
+   el gesto aunque no tengan nada que desplazar y la pantalla no bajaría con el dedo encima. */
+@media (max-width: 1000px) {
+  .us-lista, .us-cuerpo { overflow: visible; overscroll-behavior: auto; }
+  .us-cuerpo { background: #fff; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .us-marca, .us .us-fila, .us-fila-texto small { transition: none; }
   .us-cuerpo, .us-banda-fila { animation: none; }
