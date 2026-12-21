@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cambiosImpresos, analizarCobranza, seguimiento, seleccionarReporte } from "./cobranza.js";
+import { bajasDelCorte, cambiosImpresos, analizarCobranza, seguimiento, seleccionarReporte } from "./cobranza.js";
 
 const fila = (id, total, otros = {}) => ({
   abonado:String(id), clave_catastral:"01-01-01-"+String(id).padStart(2,"0"), nombre:"Cuenta "+id,
@@ -100,4 +100,13 @@ test("el abono refleja la baja neta sin sumar dos veces capital e intereses",()=
   assert.equal(comparar(150000,49000),100000);
   assert.equal(comparar(150000,51000),0);
   assert.equal(comparar(0,0),20000000);
+});
+
+test("quién abonó sin estar marcado sale de comparar con el corte anterior", async () => {
+  const { resumirCorte } = await import("./tableroCortes.js");
+  const antes = resumirCorte([fila(1,1500),fila(2,800,{agua:"N"}),fila(3,900),fila(4,700),fila(5,-10),fila(6,600),fila(6,600)]);
+  const { porId } = analizarCobranza([fila(1,1200),fila(2,0,{agua:"N"}),fila(3,950),fila(4,100,{nombre:"Otro"}),fila(5,-60),fila(6,10)]);
+  const filas = bajasDelCorte(antes.saldos,porId);
+  assert.deepEqual(filas.map(f=>[f.id,f.abono,f.estado]),[["2",80000,"Al día"],["1",30000,"Disminuyó"]]);
+  assert.equal(filas[1].capitalAntes,150000);
 });

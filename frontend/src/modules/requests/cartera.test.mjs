@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {analizar,balance,tendencia} from "./cartera.js";
+import {abonosDe,analizar,balance,dia,fechaVigente,motivos,periodo,porMonto,tendencia} from "./cartera.js";
 
 test("compara las mismas cuentas sin convertir ausencias en pagos",()=>{
   const filas=[{id:"1",saldo:600,barrio:"N"},{id:"2",saldo:400,barrio:"S"}];
@@ -19,4 +19,31 @@ test("clasifica la mora usando cortes consecutivos",()=>{
   assert.equal(tendencia([300,null,100]),"Sin comparación");
   assert.equal(tendencia([300,0]),"Nueva mora");
   assert.equal(tendencia([300,400]),"En descenso");
+});
+test("fechas de los cortes en hora de Honduras",()=>{
+  assert.equal(dia("FOXPRO-20261214-083000-AB"),"14 dic 2026");
+  assert.equal(dia("2026-12-22T03:00:00Z",true),"21 de diciembre de 2026");
+  assert.equal(periodo("FOXPRO-20261214-083000-AB","2026-12-21T15:35:00Z"),"del 14 al 21 de diciembre de 2026");
+  assert.equal(periodo("FOXPRO-20261130-083000-AB","2026-12-21T15:35:00Z"),"del 30 de noviembre al 21 de diciembre de 2026");
+  assert.equal(periodo("FOXPRO-20261230-083000-AB","2027-01-04T15:35:00Z"),"del 30 de diciembre de 2026 al 4 de enero de 2027");
+  assert.equal(dia("lote-manual"),"lote-manual");
+  assert.equal(dia("2026-12-14"),"14 dic 2026");
+  assert.equal(dia("2026-12-14T00:00:00.000Z"),"14 dic 2026");
+  assert.equal(dia(fechaVigente({corte:"FOXPRO-20261218-083000-AB",fecha:"2026-12-21T15:00:00Z"})),"18 dic 2026");
+  assert.equal(dia(fechaVigente({corte:"actual",fecha:"2026-12-21T15:00:00Z"})),"21 dic 2026");
+});
+test("junta impresas y sin marcar sin contar dos veces",()=>{
+  const cambios={filas:[{id:"1",abono:500,saldo:0,origen:"FOXPRO-20261214-1-A"},{id:"2",abono:0,saldo:90,origen:"FOXPRO-20261214-1-A"}],
+    otros:[{id:"3",abono:900,saldo:10}],previo:{codigo:"FOXPRO-20261214-1-A"}};
+  const a=abonosDe(cambios);
+  assert.deepEqual(a.todo.map(f=>[f.id,f.marcada]),[["3",false],["1",true]]);
+  assert.deepEqual([a.igual.length,a.impresas,dia(a.desde)],[1,2,"14 dic 2026"]);
+  cambios.filas[0].origen="FOXPRO-20261101-1-A";
+  assert.equal(abonosDe(cambios).desde,null);
+  assert.deepEqual(abonosDe(null).todo,[]);
+});
+test("tramos por monto y motivos por corregir",()=>{
+  assert.deepEqual(porMonto([{saldo:10000000},{saldo:499999},{saldo:500000}]).map(t=>[t.nombre,t.n]),
+    [["Más de L 100,000",1],["L 5,000 a 10,000",1],["Menos de L 5,000",1]]);
+  assert.deepEqual(motivos([{motivo:"Sin titular · Clave compartida"},{motivo:"Clave compartida"},{motivo:""}]),[["Clave compartida",2],["Sin titular",1]]);
 });

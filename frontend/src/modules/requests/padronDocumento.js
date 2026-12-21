@@ -210,7 +210,7 @@ const aBase64 = (buffer) => {
   return btoa(texto);
 };
 let fuentesPdf = null;
-const cargarFuentesPdf = () => {
+export const cargarFuentesPdf = () => {
   fuentesPdf ||= Promise.all(PESOS_FUENTE.map(async ([nombre, , url]) => {
     const respuesta = await fetch(url);
     if (!respuesta.ok) throw new Error("Sin fuente");
@@ -220,7 +220,7 @@ const cargarFuentesPdf = () => {
 };
 
 // Familias: "PJS" normal/bold y "PJS-Semi" para el seminegrita. Sin la letra, Helvetica.
-const prepararLetra = (pdf, fuentes) => {
+export const prepararLetra = (pdf, fuentes) => {
   if (!fuentes) return (peso = "normal") => pdf.setFont("helvetica", peso === "normal" ? "normal" : "bold");
   fuentes.forEach(([nombre, datos]) => pdf.addFileToVFS(`PlusJakartaSans-${nombre}.ttf`, datos));
   pdf.addFont("PlusJakartaSans-Regular.ttf", "PJS", "normal");
@@ -229,7 +229,7 @@ const prepararLetra = (pdf, fuentes) => {
   return (peso = "normal") => (peso === "semi" ? pdf.setFont("PJS-Semi", "normal") : pdf.setFont("PJS", peso));
 };
 
-const nombreArchivo = (texto) => String(texto || "consulta-padron").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
+export const nombreArchivo = (texto) => String(texto || "consulta-padron").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
 
 export const descargarPdfPadron = async (doc, compartir = false) => {
   const [{ jsPDF }, autoTableModulo, logo, fuentes] = await Promise.all([

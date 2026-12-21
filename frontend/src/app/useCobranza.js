@@ -7,12 +7,14 @@ export function useCobranza({ apiFetch, habilitada, fecha, usuario, setWorkspace
   const pedir = useRef(apiFetch);
   const historial = useRef(null);
   const lista = useRef(null);
+  const cambios = useRef(null);
   pedir.current = apiFetch;
   const clave = "cobranza-vista-" + usuario;
   useEffect(() => {
     guardar(null);
     historial.current=null;
     lista.current=null;
+    cambios.current=null;
     dirigir(null);
   }, [usuario, habilitada]);
   useEffect(() => {
@@ -39,5 +41,5 @@ export function useCobranza({ apiFetch, habilitada, fecha, usuario, setWorkspace
     dirigir({ vista });
     setWorkspaceView("requests");
   }
-  return { resumen, destino, abrir, consultar: () => { dirigir({tab:"todos"}); setWorkspaceView("requests"); }, historial, lista, consumir: () => dirigir(null), refrescar: () => actualizar(v => v + 1) };
+  return { resumen, destino, abrir, consultar: () => { dirigir({tab:"todos"}); setWorkspaceView("requests"); }, historial, lista, cambios, consumir: () => dirigir(null), refrescar: () => actualizar(v => v + 1) };
 }

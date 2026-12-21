@@ -2,7 +2,7 @@ import { getPool } from "../config/db.js";
 import { env } from "../config/env.js";
 import { getClaveLookupMeta, getMasterRecords } from "../services/claveLookupService.js";
 import { tableroCortes } from "../services/tableroCortes.js";
-import { cambiosImpresos, analizarCobranza, seguimiento, seleccionarReporte, MINIMO } from "../services/cobranza.js";
+import { bajasDelCorte, cambiosImpresos, analizarCobranza, seguimiento, seleccionarReporte, MINIMO } from "../services/cobranza.js";
 
 const memoria = { notas: new Map(), reportes: [] };
 const indices = new WeakMap();
@@ -11,10 +11,26 @@ const impresos = new Map();
 async function compararImpresos(db, corte, porId) {
   const marcas = db ? (await db.query("SELECT corte,abonado,instantanea FROM cobranza_impresos"))[0] :
     [...impresos].flatMap(([codigo, lista]) => [...lista].map(([abonado, instantanea]) => ({ corte: codigo, abonado, instantanea })));
-  if (!marcas.some(m => m.corte !== corte)) return { filas: [], verificar: 0 };
+  // Las marcadas en un corte anterior se comparan desde su impresión, no como «sin marcar».
+  const marcadas = new Set(marcas.filter(m => m.corte !== corte).map(m => m.abonado));
+  if (!marcadas.size) return { filas: [], verificar: 0, marcadas };
   const { anteriores, sinCorte, incompleto } = await tableroCortes({}, { impresiones: marcas });
   const cambios = cambiosImpresos(anteriores, porId, true);
-  return { filas: cambios.filas, verificar: cambios.verificar + sinCorte, incompleto };
+  return { filas: cambios.filas, verificar: cambios.verificar + sinCorte, incompleto, marcadas };
+}
+
+// Solo una comparación por versión. No retener el padrón anterior completo.
+function compararPrevio(indice) {
+  return indice.comparacion ??= tableroCortes({}, {previoCobranza:true}).then(previo => {
+    if (!previo) return false;
+    for (const f of indice.pendientes) {
+      const antes = previo.saldos.get(f.id);
+      f.nuevo = !f.motivo && f.saldo >= MINIMO && (!antes || antes.total < MINIMO || !(antes.servicios & 1));
+    }
+    indice.bajas = { filas:bajasDelCorte(previo.saldos, indice.porId), codigo:previo.codigo, fecha:previo.fecha };
+    indice.comparado = true;
+    return true;
+  }).catch(() => { indice.comparacion = null; return false; });
 }
 
 async function obtenerNotas(db, corte) {
@@ -47,9 +63,11 @@ export async function cobranza(req, res, next) {
     const indice = indices.get(registros);
     const { pendientes, porId } = indice;
     if (req.method === "GET" && req.query.cambios === "1") {
-      const cambios = await compararImpresos(db, corte, porId);
+      const [{ marcadas, ...cambios }] = await Promise.all([compararImpresos(db, corte, porId), compararPrevio(indice)]);
       if (registros !== getMasterRecords()) return res.status(409).json({ message: "Cambió el padrón. Actualizá el listado." });
-      return res.json({ corte, ...cambios });
+      const bajas = indice.bajas;
+      return res.json({ corte, ...cambios, otros: bajas ? bajas.filas.filter(f => !marcadas.has(f.id)) : null,
+        previo: bajas ? { codigo:bajas.codigo, fecha:bajas.fecha } : null });
     }
     if (req.method === "GET" && req.query.historial === "1") {
       indice.historial ??= tableroCortes({}, {cartera:pendientes});
@@ -124,18 +142,9 @@ export async function cobranza(req, res, next) {
       if (!filas) return res.status(404).json({message:"Reporte no encontrado."});
       return res.json({corte, filas:seguimiento(filas,porId)});
     }
-    // Solo una comparación por versión. No retener el padrón anterior completo.
-    if (!indice.comparacion) indice.comparacion = tableroCortes({}, {previoCobranza:true}).then(previo => {
-      if (!previo) return false;
-      for (const f of pendientes) {
-        const antes = previo.saldos.get(f.id);
-        f.nuevo = !f.motivo && f.saldo >= MINIMO && (!antes || antes.total < MINIMO || !(antes.servicios & 1));
-      }
-      indice.comparado = true;
-      return true;
-    }).catch(() => { indice.comparacion = null; return false; });
+    const comparacion = compararPrevio(indice);
     // La lista puede abrirse mientras R2 prepara la comparación anterior.
-    const comparado = req.query.rapido==="1" ? !!indice.comparado : await indice.comparacion;
+    const comparado = req.query.rapido==="1" ? !!indice.comparado : await comparacion;
     const resumen = { corte, fecha:meta.updated_at, comparado, revisar:0, inconsistencias:0, nuevos:0 };
     for (const f of pendientes) {
       if (f.motivo) resumen.inconsistencias++;

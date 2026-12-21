@@ -89,3 +89,17 @@ export function cambiosImpresos(anteriores, porId, incluirTodos = false) {
   }
   return { filas, verificar };
 }
+
+// Cuentas de todo el padrón que bajaron desde el corte anterior. Solo se comparan las que
+// conservan abonado, clave y titular. Una baja no confirma un pago: puede ser un ajuste.
+export function bajasDelCorte(saldos, porId) {
+  const anteriores = [];
+  for (const [id, c] of saldos) {
+    if (!c.ambiguo && c.clave && c.titular && c.total > 0)
+      anteriores.push({ id, clave:c.clave, nombre:c.titular, saldo:c.total, capital:c.capital, intereses:c.intereses });
+  }
+  return cambiosImpresos(anteriores, porId).filas
+    .map(({ id,clave,nombre,barrio,saldo,capital,intereses,antes,capitalAntes,interesesAntes,abono,estado }) =>
+      ({ id,clave,nombre,barrio,saldo,capital,intereses,antes,capitalAntes,interesesAntes,abono,estado }))
+    .sort((a,b) => b.abono - a.abono);
+}

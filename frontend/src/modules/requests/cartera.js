@@ -46,3 +46,67 @@ export function fechaCorta(valor) {
   const d=new Date(valor);
   return isNaN(d)?String(valor):d.toLocaleDateString("es-HN",{day:"numeric",month:"short",year:"2-digit",timeZone:"UTC"});
 }
+
+const HONDURAS="America/Tegucigalpa";
+// El código FoxPro lleva la fecha del corte: FOXPRO-20261214-083000-…
+export function fechaDeCorte(valor) {
+  const p=/^FOXPRO-(\d{4})(\d{2})(\d{2})-/.exec(valor||"");
+  const solo=p?p.slice(1).join("-"):/^\d{4}-\d\d-\d\d(?=$|T00:00:00(\.000)?Z$)/.exec(valor||"")?.[0];
+  const d=new Date(solo?solo+"T12:00:00-06:00":valor||NaN);
+  return isNaN(d)?null:d;
+}
+// Los saldos son del día en que se sacó el corte, no del día en que se subió.
+export const fechaVigente=({corte,fecha})=>/^FOXPRO-\d{8}-/.test(corte||"")?corte:fecha||corte;
+const partes=(d,mes)=>Object.fromEntries(new Intl.DateTimeFormat("es-HN",{day:"numeric",month:mes,year:"numeric",timeZone:HONDURAS})
+  .formatToParts(d).map(p=>[p.type,p.value.replace(".","")]));
+export function dia(valor,largo=false) {
+  const d=fechaDeCorte(valor);
+  if(!d) return String(valor||"");
+  const p=partes(d,largo?"long":"short");
+  return largo?p.day+" de "+p.month+" de "+p.year:p.day+" "+p.month+" "+p.year;
+}
+// "14 de diciembre", para decir desde cuándo.
+export function diaYMes(valor) {
+  const d=fechaDeCorte(valor);
+  if(!d) return String(valor||"");
+  const p=partes(d,"long");
+  return p.day+" de "+p.month;
+}
+export function periodo(desde,hasta) {
+  const a=fechaDeCorte(desde),b=fechaDeCorte(hasta);
+  if(!a||!b) return dia(hasta||desde,true);
+  const x=partes(a,"long"),y=partes(b,"long");
+  if(x.year!==y.year) return "del "+dia(desde,true)+" al "+dia(hasta,true);
+  if(x.month!==y.month) return "del "+x.day+" de "+x.month+" al "+dia(hasta,true);
+  return x.day===y.day?dia(hasta,true):"del "+x.day+" al "+dia(hasta,true);
+}
+
+export const porciento=(parte,todo)=>(todo?100*parte/todo:0).toFixed(1)+" %";
+export const sumar=(filas,campo)=>filas.reduce((n,f)=>n+(f[campo]||0),0);
+// Lo que se cobra: con agua, desde L 1,000, sin datos por corregir ni exclusión.
+export const porCobrar=filas=>filas.filter(f=>!f.motivo && !f.excluido && f.saldo>=100000);
+
+// Las que ya se habían impreso y las que bajaron sin que nadie las marcara, juntas.
+export function abonosDe(cambios) {
+  const impresas=(cambios?.filas||[]).map(f=>({...f,marcada:true}));
+  const otros=(cambios?.otros||[]).map(f=>({...f,origen:cambios.previo?.codigo||cambios.previo?.fecha,marcada:false}));
+  const abono=impresas.filter(f=>f.abono>0);
+  const orden=(a,b)=>b.abono-a.abono;
+  const todo=[...abono,...otros].sort(orden);
+  const origenes=new Set(todo.map(f=>dia(f.origen)));
+  return {todo,abono:abono.sort(orden),otros,igual:impresas.filter(f=>!f.abono).sort((a,b)=>b.saldo-a.saldo),
+    impresas:impresas.length,desde:origenes.size===1?todo[0].origen:null};
+}
+
+const TRAMOS=[["Más de L 100,000",10000000,Infinity],["L 50,000 a 100,000",5000000,10000000],["L 20,000 a 50,000",2000000,5000000],
+  ["L 10,000 a 20,000",1000000,2000000],["L 5,000 a 10,000",500000,1000000],["Menos de L 5,000",-Infinity,500000]];
+export const porMonto=filas=>TRAMOS.map(([nombre,a,b])=>{
+  const grupo=filas.filter(f=>f.saldo>=a && f.saldo<b);
+  return {nombre,n:grupo.length,saldo:sumar(grupo,"saldo")};
+}).filter(t=>t.n);
+
+export function motivos(filas) {
+  const cuenta=new Map();
+  for(const f of filas) for(const m of (f.motivo||"").split(" · ").filter(Boolean)) cuenta.set(m,(cuenta.get(m)||0)+1);
+  return [...cuenta].sort((a,b)=>b[1]-a[1]);
+}

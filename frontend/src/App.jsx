@@ -842,7 +842,7 @@ function App() {
         userRole={roleLabel(session?.user?.role)}
         onToggleCollapsed={() => setSidebarCollapsed((current) => !current)}
         onNavigate={key => {
-          if (key === "cobranza") return cobranza?.abrir("revisar");
+          if (key === "cobranza") return cobranza?.abrir("resumen");
           if (key === "requests" && cobranza) return cobranza.consultar();
           setWorkspaceView(key);
         }}

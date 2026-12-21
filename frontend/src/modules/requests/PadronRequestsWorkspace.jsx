@@ -104,9 +104,10 @@ export default function PadronRequestsWorkspace({ model }) {
     { key: "sin-agua", label: "con alcantarillado y sin agua", value: serviceData.profiles.sewer_without_water ?? 0 }
   ];
 
-  return <section className="pq-workspace">
+  return <section className={"pq-workspace" + (tab === "cobranza" ? " is-cobranza" : "")}>
     <div className="pq-sheet">
-      <header className="pq-header">
+      {/* Cobranza trae su propio resumen y su botón de actualizar. */}
+      {tab === "cobranza" && model.cobranza ? <h1 className="pq-oculto">Cobranza</h1> : <header className="pq-header">
         <h1>Consultas del padrón</h1>
         <button type="button" className="pq-btn pq-refresh" onClick={() => { model.onRefresh(); model.cobranza?.refrescar(); }} disabled={loading} aria-label={loading ? "Actualizando…" : "Actualizar datos"}><Icon name="refresh" className={loading ? "ds-icon-spin" : ""} /><span className="pq-btn-label">{loading ? "Actualizando…" : "Actualizar datos"}</span></button>
         {/* Una sola línea de estado. El nombre técnico del lote FoxPro no le dice nada a
@@ -121,7 +122,7 @@ export default function PadronRequestsWorkspace({ model }) {
             <LiveNumber as="dd" value={figure.value} format={figure.format} flash=".pq-figure" />
           </div>)}
         </dl>
-      </header>
+      </header>}
 
       {model.loadError ? <div className="pq-alert" role="alert">
         <Icon name="warning" />

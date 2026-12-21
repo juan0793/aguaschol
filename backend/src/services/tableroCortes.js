@@ -265,7 +265,10 @@ export async function tableroCortes(query, { pool = env.useMemoryDb ? null : get
     }
     return { fechas, incompleto, series:Object.fromEntries(cuentas.map(c=>[c.id,c.serie])) };
   }
-  if (previoCobranza) return lista[1] && !incompleto ? corte(1, true) : null;
+  if (previoCobranza) {
+    const anterior = lista[1] && !incompleto ? await corte(1, true) : null;
+    return anterior && { saldos:anterior.saldos, codigo:lista[1].codigo_lote, fecha:lista[1].fecha || null };
+  }
   if (query.fichas) {
     let ids;
     try { ids = JSON.parse(query.fichas); } catch { ids = null; }

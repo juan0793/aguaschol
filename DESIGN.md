@@ -609,6 +609,14 @@ Prompt interno sugerido:
 - Orden "Por clave" / "Mayor saldo" con el control segmentado del módulo. El índice de barrios aparece solo desde 9 barrios.
 - Teléfono: controles de 40 px o más, atajos en una fila deslizable, sin las columnas # y Tarifa, y Saldo fija a la derecha.
 
+### Cobranza (desde 2026-12-21)
+
+- Sin el encabezado de Consultas: pestañas a la izquierda (la activa en `#0c3f69`) y "Actualizar" a la derecha, con la fecha en su `title`.
+- Resumen: tarjeta azul "Por cobrar" (`#082740 → #0c3f69 → #125c97`, cifra de hasta 58px con centavos pequeños y banda capital `#6bb5ff` / intereses `#ffc45f`) y tarjeta verde "Abonaron" (`#075447 → #0b7663`) con Impresas y Sin marcar. Debajo, tres avisos en tono suave (azul sin imprimir, coral impresas sin abonar, ámbar por corregir) y tres listas de seis con barra. Todo abre su lista filtrada.
+- Listas: franja azul de cuatro cifras, la primera más grande; las que se tocan filtran y la elegida va en `#0b7663`. Una fila de herramientas, una línea para elegir y la tabla con el total arriba y una columna destacada (azul para saldo, verde para abono o cambio).
+- Teléfono: tarjetas en una columna y cada cuenta en renglones, con la cifra de la lista a la derecha.
+- Hojas: carta vertical, tinta `#12232f`, gris `#4b5d6c` y líneas finas; sin fondos ni recuadros. Título, periodo y fecha; una línea de cifras; una cuenta por renglón con una raya más marcada cada cinco; el total al final. Un nombre largo baja de renglón, un barrio largo se recorta y la clave nunca se recorta. "Informe de abono" va de a tres por hoja con línea de corte.
+
 ### Ficha rápida, Planos › Por técnico y Pasar barrios (desde 2026-12-03)
 
 - Mundo plano de la bandeja de Fichas: Plus Jakarta Sans, radio 6px, filetes `#dfe5ec`, tinta `#16283b`, sombra de capa `0 12px 32px rgba(22,40,59,.16)`, fondo de capa `rgba(22,40,59,.42)` sin desenfoque, primario `#1465d9` plano.
