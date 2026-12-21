@@ -49,6 +49,7 @@ export function dibujarFicha(pdf, opciones) {
   const barrio = identificacion.length === 1;
   const { texto, campo, linea, margen, fin, ancho, mitad, azul, verde, gris, marcaDeAgua } = formatoCarta(pdf, opciones);
   texto(barrio ? "Barrio" : "Titular registrado", margen, 49, 11, "semi", gris);
+  if (opciones.reporte) texto("Reporte #"+opciones.reporte, fin, 49, 11, "semi", gris, 75, "right");
   letra("bold");
   let tam = 20, lineas;
   do {
@@ -76,6 +77,14 @@ export function dibujarFicha(pdf, opciones) {
   campo(saldos[0], margen + 9, y + 42, ancho / 2 - 16, 17);
   campo(saldos[1], mitad + 5, y + 42, ancho / 2 - 16, 17);
   y += 76;
+  if (opciones.nota) {
+    texto("Nota de cobranza", margen, y, 12, "bold");
+    letra("normal");
+    pdf.setFontSize(10);
+    const notas = pdf.splitTextToSize(opciones.nota.replace(/\s+/g, " "), ancho - 1);
+    notas.forEach((s,i)=>texto(s, margen, y+7+i*5, 10));
+  }
+  if (opciones.reporte) texto("Documento de revisión. No autoriza suspensiones.", margen, 248, 10, "normal", gris);
   if (cambios.length) {
     texto("Movimiento entre cortes", margen, y, 15, "bold");
     linea(y + 5);

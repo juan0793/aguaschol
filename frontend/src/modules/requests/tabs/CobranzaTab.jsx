@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../../../components/Icon";
+import { fichaDeReporte } from "../datosFichaCobranza";
 import AbonosCobranza from "./AbonosCobranza";
 import ResumenCobranza from "./ResumenCobranza";
 import GraficasCobranza from "./GraficasCobranza";
@@ -213,6 +214,7 @@ export default function CobranzaTab({model, vista}) {
     if (ocupado || !salida.length) return;
     esperar(true); avisar(""); manual(false); preguntar(null);
     try {
+      let ficha = null;
       let doc = {filas:salida, corte:datos.corte, fecha:datos.fecha, seguimiento, inconsistencias:modo==="inconsistencias",
         titulo: seguimiento ? "Seguimiento #" + id : modo === "notas" ? "Notas de cobranza" : modo === "excluidos" ? "Cuentas excluidas" : "Inconsistencias"};
       if (modoSalida==="excel") {
@@ -234,6 +236,7 @@ export default function CobranzaTab({model, vista}) {
           emitir(r);
           guardar(d => ({...d,reportes:[{id:r.id,creado:r.creado,corte:r.corte,cantidad:r.filas.length}, ...d.reportes]}));
         }
+        ficha = fichaDeReporte(r, datos);
         doc = {...doc,filas:r.filas,titulo:"Cuentas por cobrar",reporte:r.id};
       } else if (original) {
         doc = {titulo:"Cuentas por cobrar",reporte:id,corte:elegido.corte,fecha:elegido.corte,
@@ -249,8 +252,8 @@ export default function CobranzaTab({model, vista}) {
         busqueda && "búsqueda «"+busqueda+"»",
         elegidas.length>0 && "solo las elegidas"
       ].filter(Boolean);
-      const {informeCobranza}=await import("../informeCobranza");
-      const resultadoSalida = await informeCobranza(doc,modoSalida);
+      const {informeCobranza,fichaCobranza}=await import("../informeCobranza");
+      const resultadoSalida = ficha ? await fichaCobranza(ficha,modoSalida) : await informeCobranza(doc,modoSalida);
       manual(resultadoSalida === "adjuntar");
       if (revisar && formato==="lista" && modoSalida==="imprimir" && !original && doc.filas.some(f=>!datos.filas.find(d=>d.id===f.id)?.impreso)) preguntar(doc.filas);
     } catch(e) { avisar(e.message); }

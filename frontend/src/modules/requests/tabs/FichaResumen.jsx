@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Printer, Download, MessageCircle, X, ChevronRight } from "lucide-react";
-import { dia, fechaVigente, analizar } from "../cartera";
+import { dia } from "../cartera";
+import { datosFichaCobranza } from "../datosFichaCobranza";
 import { L, cuentas } from "./cobranzaPiezas";
 
 export default function FichaResumen({ seleccion, datos, cerrar }) {
@@ -9,35 +10,21 @@ export default function FichaResumen({ seleccion, datos, cerrar }) {
   const [ocupado, esperar] = useState(false);
   const [mensaje, avisar] = useState("");
   const grupo = seleccion.grupo;
-  const fecha = dia(fechaVigente(datos), true);
+
   useEffect(() => {
     const dialogo = modal.current;
     dialogo.showModal();
     return () => dialogo.close();
   }, []);
 
-  const resumen = cuenta ? null : analizar(grupo, null);
-  const titulo = cuenta ? "Ficha de cobranza" : "Cobranza por barrio";
-  const nombre = cuenta ? cuenta.nombre || "Sin titular" : seleccion.nombre;
-  const identificacion = cuenta ? [
-    ["Abonado", cuenta.id || "Sin dato"], ["Clave catastral", cuenta.clave || "Sin dato"],
-    ["Barrio", cuenta.barrio || "Sin dato"]
-  ] : [["Cuentas", String(grupo.length)]];
-  const saldos = [
-    ["Capital", L(cuenta ? cuenta.capital : resumen.completo ? resumen.capital : null)],
-    ["Intereses", L(cuenta ? cuenta.intereses : resumen.completo ? resumen.intereses : null)],
-    ["Saldo actual", L(cuenta ? cuenta.saldo : resumen.total)]
-  ];
-  const cambios = cuenta?.abono > 0 ? [
-    ["Saldo anterior · "+dia(cuenta.origen), L(cuenta.antes)],
-    ["Abono estimado", L(cuenta.abono)]
-  ] : [];
+  const ficha = datosFichaCobranza(datos, cuenta, grupo, seleccion.nombre);
+  const { titulo, nombre, identificacion, saldos, cambios } = ficha;
   async function salida(modo) {
     esperar(true);
     avisar("");
     try {
       const { fichaCobranza } = await import("../informeCobranza");
-      const resultado = await fichaCobranza({ titulo, nombre, fecha:fechaVigente(datos), identificacion, saldos, cambios }, modo);
+      const resultado = await fichaCobranza(ficha, modo);
       if (resultado === "adjuntar") avisar("Se descargó la ficha. Adjuntala en WhatsApp.");
     } catch (error) { avisar(error.message); }
     finally { esperar(false); }
@@ -45,7 +32,7 @@ export default function FichaResumen({ seleccion, datos, cerrar }) {
   return <dialog className="cz-ficha" ref={modal} aria-labelledby="cz-titulo" onCancel={cerrar}
     onClick={e=>{if(e.target===modal.current) cerrar();}}>
     <article>
-      <header><div><h2 id="cz-titulo">{titulo}</h2>Corte del {fecha}</div>
+      <header><div><h2 id="cz-titulo">{titulo}</h2>Corte del {dia(ficha.fecha, true)}</div>
         <button type="button" aria-label="Cerrar ficha" onClick={cerrar}><X size={20}/></button>
       </header>
       <main>

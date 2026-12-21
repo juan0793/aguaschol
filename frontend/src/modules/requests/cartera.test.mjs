@@ -47,3 +47,14 @@ test("tramos por monto y motivos por corregir",()=>{
     [["Más de L 100,000",1],["L 5,000 a 10,000",1],["Menos de L 5,000",1]]);
   assert.deepEqual(motivos([{motivo:"Sin titular · Clave compartida"},{motivo:"Clave compartida"},{motivo:""}]),[["Clave compartida",2],["Sin titular",1]]);
 });
+
+test("Por revisar usa la ficha del resumen para una sola cuenta y conserva el reporte y su nota", async () => {
+  const { datosFichaCobranza, fichaDeReporte } = await import("./datosFichaCobranza.js");
+  const cuenta = {id:"5108", nombre:"Cuenta de ejemplo", barrio:"Centro", clave:"01-02",
+    capital:23145160, intereses:24535610, saldo:47680770, nota:"Verificar dirección"};
+  const datos = {corte:"FOXPRO-20261221-demo"};
+  const ficha = fichaDeReporte({id:12, filas:[cuenta]}, datos);
+  assert.deepEqual(ficha, {...datosFichaCobranza(datos, cuenta), reporte:12, nota:cuenta.nota});
+  assert.equal(ficha.saldos[2][1], "L 476,807.70");
+  assert.equal(fichaDeReporte({id:13, filas:[cuenta, {...cuenta,id:"5109"}]}, datos), null);
+});
