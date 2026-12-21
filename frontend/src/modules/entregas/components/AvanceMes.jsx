@@ -1,6 +1,8 @@
-import { BadgeCheck, CircleCheck, Clock3, MapPin, Search } from "lucide-react";
+import { BadgeCheck, ChartNoAxesColumn, CircleCheck, Clock3, MapPin, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import TarjetaTiempos from "../../midia/TarjetaTiempos";
+import { filaDeTecnico } from "../../midia/miDiaDatos.js";
 import FichaTecnico from "./FichaTecnico";
 import BarriosEntregaPrint from "../print/BarriosEntregaPrint";
 import { formatCount, formatNumber, formatPercent } from "../utils/entregasFormatters";
@@ -41,6 +43,7 @@ export default function AvanceMes({ mes, api, onAbrirLote, onDocumento, onPlan }
   const [busqueda, setBusqueda] = useState("");
   const [tecnico, setTecnico] = useState(null);
   const [activo, setActivo] = useState(null);
+  const [verTiempos, setVerTiempos] = useState(false);
   // Hoja de barrios por técnico: espera en un portal fuera de la vista, se imprime
   // cuando el logo ya cargó y se quita al cerrar el diálogo (como Descartes).
   const [hoja, setHoja] = useState(null);
@@ -77,6 +80,7 @@ export default function AvanceMes({ mes, api, onAbrirLote, onDocumento, onPlan }
   const { faltan } = listaAvance(mes.barrios, tecnico);
   const visibles = listaAvance(mes.barrios, tecnico, busqueda);
   const elegido = grupos.find((grupo) => grupo.id === tecnico);
+  const tiempos = elegido ? filaDeTecnico(mes, tecnico) : null;
   // Quién ya terminó todos sus barrios (un servidor anterior no lo manda).
   const completados = new Map((mes.completados || []).map((fila) => [fila.responsable_id, fila]));
   const completo = tecnico == null ? null : completados.get(tecnico);
@@ -120,6 +124,8 @@ export default function AvanceMes({ mes, api, onAbrirLote, onDocumento, onPlan }
     <>
       <div className="ent-mes-busqueda">
         <h4>{elegido ? `Barrios de ${elegido.nombre}` : "Barrios del equipo"}</h4>
+        {tiempos ? <button type="button" className="cl-quiet" aria-haspopup="dialog" onClick={() => setVerTiempos(true)}><ChartNoAxesColumn size={16} aria-hidden="true" />Tiempos por barrio</button> : null}
+        {tiempos && verTiempos ? <TarjetaTiempos fila={tiempos} onCerrar={() => setVerTiempos(false)} /> : null}
         <label><Search size={16} aria-hidden="true" />
           <input type="search" aria-label="Buscar barrio o lote" placeholder="Buscar barrio o #lote" value={busqueda} onChange={(event) => setBusqueda(event.target.value)} />
         </label>

@@ -107,6 +107,14 @@ export const armarAreas = (dia = {}) => {
 // felicitación de quien mira. Un servidor anterior solo manda a los que terminaron.
 const LUGARES = ["", "primer", "segundo", "tercer"];
 const DIA_CORTO = new Intl.DateTimeFormat("es-HN", { timeZone: ZONA, day: "numeric", month: "short" });
+const detalleLugar = (fila) => (!fila.completado_en
+  ? `Lleva ${fila.terminados} de ${plural(fila.barrios, "barrio", "barrios")}`
+  : `Terminó ${plural(fila.barrios, "barrio", "barrios")} · ${DIA_CORTO.format(new Date(fila.completado_en)).replace(".", "")}`);
+// La oficina abre la misma tarjeta desde el avance del mes, para cualquier técnico.
+export const filaDeTecnico = (mes, id) => {
+  const fila = mes?.tiempos?.find((item) => item.responsable_id === id);
+  return fila ? { lugar: fila.lugar, nombre: fila.nombre, terminado: Boolean(fila.completado_en), tiempos: fila.tiempos, detalle: detalleLugar(fila) } : null;
+};
 export const armarPodio = (completados, { vistaPrevia = false } = {}) => {
   const primeros = completados?.primeros || [];
   if (!primeros.length) return null;
@@ -118,7 +126,14 @@ export const armarPodio = (completados, { vistaPrevia = false } = {}) => {
     lista: primeros.map((fila) => ({
       lugar: fila.lugar, propio: fila.propio, nombre: fila.propio && !vistaPrevia ? "Tú" : fila.nombre,
       terminado: Boolean(fila.completado_en),
-      detalle: !fila.completado_en ? `Lleva ${fila.terminados} de ${plural(fila.barrios, "barrio", "barrios")}` : `Terminó ${plural(fila.barrios, "barrio", "barrios")} · ${DIA_CORTO.format(new Date(fila.completado_en)).replace(".", "")}`
+      tiempos: fila.tiempos || null,
+      detalle: detalleLugar(fila)
     }))
   };
+};
+
+// "3 h 20 min", "45 min", "2 h".
+export const duracion = (minutos) => {
+  const [horas, resto] = [Math.floor(minutos / 60), minutos % 60];
+  return [horas ? `${horas} h` : "", resto || !horas ? `${resto} min` : ""].filter(Boolean).join(" ");
 };

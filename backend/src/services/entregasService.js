@@ -50,7 +50,7 @@ import {
   proximaJornada
 } from "./entregasRules.js";
 import { armarPrioridad, criterioValido, moraPorBarrio } from "./entregasPrioridadRules.js";
-import { armarCompletados, marcarParciales, textoCompletado } from "./entregasCompletadoRules.js";
+import { armarCompletados, marcarParciales, textoCompletado, armarTiemposEquipo } from "./entregasCompletadoRules.js";
 import { accesoDe } from "./userAccesosService.js";
 import { destinatariosComentario, normalizarComentario, textoComentario } from "./entregasSupervisionRules.js";
 
@@ -1093,7 +1093,8 @@ export const getCicloVigente = async (executor = getPool()) => {
 // cortes declarados, el ciclo es el mes calendario en curso.
 export const getAvanceMes = async (user) => {
   if (!canReadAll(user)) throw fail("Solo quien ve a todo el equipo consulta el avance del mes.", 403);
-  return calcularAvanceMes();
+  const { cierres, ...avance } = await calcularAvanceMes();
+  return { ...avance, tiempos: armarTiemposEquipo({ ...avance, cierres }) };
 };
 
 // Quiénes ya completaron y cómo van los demás, para Mi día. Cada teléfono la pide cada minuto, así que se guarda
@@ -1101,7 +1102,7 @@ export const getAvanceMes = async (user) => {
 let completadosCache = null;
 export const getCompletados = () => {
   if (!completadosCache || Date.now() - completadosCache.en > 60_000) {
-    const nuevo = { en: Date.now(), datos: calcularAvanceMes().then(({ completados, barrios }) => ({ completados, barrios })) };
+    const nuevo = { en: Date.now(), datos: calcularAvanceMes().then(({ completados, barrios, cierres }) => ({ completados, barrios, cierres })) };
     nuevo.datos.catch(() => { if (completadosCache === nuevo) completadosCache = null; });
     completadosCache = nuevo;
   }
@@ -1159,7 +1160,9 @@ const calcularAvanceMes = async () => {
       [hoy]
     ),
     getPool().query(
-      `SELECT barrio_codigo, closed_at, IF(tipo_documento = 'FACTURA', total_asignadas, 0) AS facturas
+      `SELECT barrio_codigo, responsable_id, DATE_FORMAT(fecha, '%Y-%m-%d') AS fecha, created_at, closed_at,
+         total_asignadas AS asignadas, GREATEST(CAST(total_asignadas AS SIGNED) - CAST(total_sobrantes AS SIGNED), 0) AS entregadas,
+         IF(tipo_documento = 'FACTURA', total_asignadas, 0) AS facturas
        FROM entrega_lotes WHERE fecha >= ? AND fecha <= ? AND estado <> 'ABIERTO' AND barrio_codigo <> ''`,
       [desde, hoy]
     ),
@@ -1180,6 +1183,7 @@ const calcularAvanceMes = async () => {
   avance.barrios = marcarParciales(avance.barrios, { cierres, cargaFacturas });
   return {
     ...avance,
+    cierres,
     completados: armarCompletados({ barrios: avance.barrios, cierres, cargaFacturas, registrados }),
     documentos_asignados: avance.barrios.reduce((suma, fila) => suma + fila.asignadas, 0),
     hoy: {

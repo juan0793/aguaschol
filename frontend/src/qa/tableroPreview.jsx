@@ -163,6 +163,9 @@ const model = {
   fetchAvanceEntregas: async () => ({
     desde: "2026-11-01", total: 76, entregados: 41, en_curso: 6, documentos_entregados: 15604, documentos_asignados: 25158,
     hoy: { lotes: 6, abiertos: 4, asignadas: 2180, entregadas: 1310 },
+    tiempos: [1, 2, 3].map((id) => ({ responsable_id: id, nombre: ["Diego Andino", "Luis Herrera", "Melisa Maradiaga"][id - 1], barrios: 19, terminados: 5, lugar: null, completado_en: null, tiempos: { minutos: 830, documentos: 1204, efectividad: 96, barrios: [
+      ["Colonia Ficticia", 300, 380], ["Barrio de Prueba Norte", 240, 410], ["Barrio Ejemplo Sur", 170, 234], ["Colonia Muestra", 120, 180]
+    ].map(([nombre, minutos, documentos]) => ({ nombre, jornadas: 1, minutos, documentos, parte_tiempo: Math.round(minutos / 8.3), parte_documentos: Math.round(documentos / 12.04) })) } })),
     barrios: Array.from({ length: 76 }, (_, i) => ({
       codigo: String(i + 1).padStart(2, "0"), responsable_id: (i % 4) + 1, responsable_nombre: ["Diego Andino", "Luis Herrera", "Melisa Maradiaga", "Carlos Rivera"][i % 4],
       estado: i < 41 ? "entregado" : i < 47 ? "en_curso" : "pendiente", entregadas: i < 41 ? 380 : 0

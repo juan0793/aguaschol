@@ -720,3 +720,17 @@ Rules:
 - Marca en el ingreso (pedido del usuario): "CAS" con etiqueta "Beta" y "Control Aguas System" en pequeño. Al abrir se lee el nombre completo, las letras se borran y quedan las siglas. Las letras llevan degradado blanco a celeste, puesto letra por letra (en la palabra completa asoman las letras borradas). `GotaMarca.jsx` es la gota plana nueva; el agua de adentro se mece. `--ing-cielo` reserva el alto de la marca para que las torres no la toquen. El menú, el icono y el nombre de la app instalada siguen como "Control Aguas" hasta que el usuario lo apruebe.
 - `ingreso.css` va todo bajo `.ingreso`. "Validando sesión…" usa `.ingreso-espera`, con el mismo azul de `#arranque` en `index.html`. Las reglas `.login-*` de `styles.css` y las tres imágenes de `assets/login` se borraron (2026-12-21); `.auth-fx` se conserva porque la app lo usa.
 - Verificado en Chrome sin ventana a 1920 × 1000, 1366 × 800, 1280 × 600, 644 × 842, 390 × 844 y 320 × 568. No se probó en un teléfono real ni con el servidor real.
+
+## Nota para Claude: Reclamos rediseñado con reporte impreso y PDF (2026-12-21)
+
+- La oficina (admin y perfil Reclamos) usa `ReclamosOficina.jsx` con `LineaEspera`, `ExpedienteReclamo` y `ReporteReclamos`; `ReclamosWorkspace.jsx` conserva los datos. Reglas en `reclamosMesa.js`. Detalle visual en DESIGN.md. El técnico (`ReclamosCampo.jsx`) no cambió y sigue con la impresión HTML (`ReclamosImpresion.jsx`).
+- `GET /entregas/reclamos` manda a la oficina `abiertos` (hasta 300, del más antiguo al más nuevo, sin importar filtros) para la línea de espera. Con un servidor viejo se usa `items`.
+- Reporte: `reclamosReporte.js` trae todas las páginas del filtro, sobrantes y mapas; `reclamosPdf.js` es puro (jsPDF). Con más de 60 claves las fichas salen sin mapa. Imprimir usa `utils/imprimirPdf.js` (marco oculto; en teléfonos guarda el PDF), compartido con Cobranza.
+- Tras una acción se recarga con `recargar` (la consulta vigente), no con `cargar`: archivar varios y cambiar de pestaña mostraba la lista anterior.
+- Banco: `qa-reclamos.html` (`?reclamos=N`, `?vacio=1`, `window.__fallar`); el del técnico sigue en `?rol=tecnico`.
+
+## Nota para Claude: tiempos por barrio de cada técnico (2026-12-21)
+
+- Pedido del usuario: tocar a los primeros de Mi día y ver sus tiempos por barrio con porcentaje de tiempo y de facturas; el administrador también. Tarjeta `midia/TarjetaTiempos.jsx` + `tiempos.css`: en Mi día (los tres lugares), en el Tablero (nombre del técnico en "Entrega de facturas") y en el Avance del mes ("Tiempos por barrio" con un técnico elegido). Ahí la ven todos los que ven al equipo.
+- Reglas en `entregasCompletadoRules.js`: `armarTiempos` (uno) y `armarTiemposEquipo` (oficina, `tiempos` en `/entregas/avance-mes`; en Mi día va dentro de cada `primeros`). El tiempo de un lote va de `created_at` a `closed_at`; no se mide si se cerró otro día o sale a más de 200 documentos por hora (se anotó después). Lotes simultáneos no suman doble en el total. Solo cuentan los lotes que cerró a su nombre en barrios de su reparto.
+- Los datos de producción no se revisaron: si la oficina abre los lotes mucho antes de salir, el tiempo sale largo.

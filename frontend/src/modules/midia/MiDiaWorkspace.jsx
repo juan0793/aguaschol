@@ -3,6 +3,7 @@ import { Icon } from "../../components/Icon";
 import { greetingFor, isWelcomeVisit } from "../../utils/greeting";
 import { leerJson, textoError } from "../reclamos/reclamosFormato";
 import BandaAgua, { textoNivel } from "./BandaAgua";
+import TarjetaTiempos, { Medalla } from "./TarjetaTiempos";
 import { armarAreas, armarPodio, cuandoJornada, fechaLarga, hechoHoy, loPrimero } from "./miDiaDatos";
 import { guardarDia, guardarTecnicoVisto, leerDia, leerTecnicoVisto } from "./miDiaMemoria";
 import "./miDia.css";
@@ -129,16 +130,29 @@ export default function MiDiaWorkspace({ apiFetch, session, onIr }) {
 
 // Los tres primeros del ciclo: medalla llena si ya terminó, solo el aro si va en camino.
 function Podio({ podio }) {
+  const [lugar, setLugar] = useState(0);
   if (!podio) return null;
+  const abierto = podio.lista.find((fila) => fila.lugar === lugar && fila.tiempos);
   return <section className={`md-podio${podio.propio ? " is-propio" : ""}`} aria-labelledby="md-podio-titulo">
     <h2 id="md-podio-titulo">{podio.titulo}</h2>
     <ol>
       {podio.lista.map((fila) => <li key={fila.lugar} className={fila.propio ? "is-propio" : ""}>
-        <span className={`md-medalla is-${fila.lugar}${fila.terminado ? "" : " is-camino"}`}><span className="sr-only">Lugar </span>{fila.lugar}</span>
-        <span><b>{fila.nombre}</b><small>{fila.detalle}</small></span>
+        <Lugar fila={fila} onAbrir={() => setLugar(fila.lugar)} />
       </li>)}
     </ol>
+    {abierto ? <TarjetaTiempos fila={abierto} onCerrar={() => setLugar(0)} /> : null}
   </section>;
+}
+
+// Con tiempos, el lugar se toca y abre su tarjeta; un servidor anterior no los manda.
+function Lugar({ fila, onAbrir }) {
+  const contenido = <>
+    <Medalla fila={fila} />
+    <span><b>{fila.nombre}</b><small>{fila.detalle}</small></span>
+  </>;
+  return fila.tiempos
+    ? <button type="button" className="md-lugar" aria-haspopup="dialog" title="Ver sus tiempos por barrio" onClick={onAbrir}>{contenido}<Icon name="chevronRight" /></button>
+    : <div className="md-lugar">{contenido}</div>;
 }
 
 function Area({ area, onIr }) {

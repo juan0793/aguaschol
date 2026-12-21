@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
 import LiveNumber from "../../components/micro/LiveNumber";
+import TarjetaTiempos from "../midia/TarjetaTiempos";
+import { filaDeTecnico } from "../midia/miDiaDatos.js";
 import { plural, resumenEntregas } from "./avanceEntregasResumen.js";
 
 const CADA_MS = 60_000;
@@ -15,6 +17,7 @@ const unDecimal = (valor) => `${(Number(valor) || 0).toFixed(1)}%`;
 export default function EntregasAvance({ fetchAvance, onAbrir }) {
   const [mes, setMes] = useState(null);
   const [fallo, setFallo] = useState(false);
+  const [elegido, setElegido] = useState(null);
   // La función llega nueva en cada redibujo del tablero: va por ref para que el
   // intervalo no se reinicie.
   const fetchRef = useRef(fetchAvance);
@@ -58,6 +61,7 @@ export default function EntregasAvance({ fetchAvance, onAbrir }) {
   }
 
   const { tecnicos, hoy } = resumen;
+  const abierto = elegido == null ? null : filaDeTecnico(mes, elegido);
   const lecturaHoy = hoy.lotes
     ? [
         hoy.abiertos ? plural(hoy.abiertos, "lote abierto", "lotes abiertos") : "",
@@ -103,7 +107,9 @@ export default function EntregasAvance({ fetchAvance, onAbrir }) {
         <ul className="dw-entregas-tecnicos" aria-label="Avance por técnico">
           {tecnicos.map((tecnico) => (
             <li key={tecnico.id} title={`${tecnico.nombre}: ${plural(tecnico.facturas, "factura entregada", "facturas entregadas")}`}>
-              <span>{tecnico.nombre}</span>
+              {filaDeTecnico(mes, tecnico.id)
+                ? <button type="button" className="dw-entregas-nombre" aria-haspopup="dialog" onClick={() => setElegido(tecnico.id)}><span className="sr-only">Ver tiempos de </span>{tecnico.nombre}</button>
+                : <span>{tecnico.nombre}</span>}
               <span className="dw-entregas-mini" aria-hidden="true">
                 <i className="is-entregado" style={{ width: `${tecnico.parteEntregada}%` }} />
                 <i className="is-en-curso" style={{ width: `${tecnico.parteEnCurso}%` }} />
@@ -113,6 +119,8 @@ export default function EntregasAvance({ fetchAvance, onAbrir }) {
           ))}
         </ul>
       ) : <p className="dw-empty">Todavía no hay barrios repartidos entre técnicos.</p>}
+
+      {abierto ? <TarjetaTiempos fila={abierto} onCerrar={() => setElegido(null)} /> : null}
 
       {onAbrir ? (
         <button type="button" className="dw-link dw-entregas-abrir" onClick={onAbrir}>

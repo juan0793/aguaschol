@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { armarCompletados, armarPrimeros, marcarParciales, textoCompletado } from "./entregasCompletadoRules.js";
+import { armarCompletados, armarPrimeros, armarTiempos, armarTiemposEquipo, marcarParciales, textoCompletado } from "./entregasCompletadoRules.js";
 
 const barrio = (codigo, responsable_id, estado = "entregado") => ({ codigo, responsable_id, responsable_nombre: `Técnico ${responsable_id}`, estado, entregadas: 90 });
 const cierre = (barrio_codigo, facturas, closed_at) => ({ barrio_codigo, facturas, closed_at });
@@ -63,4 +63,21 @@ test("si terminaron menos de tres, siguen los más adelantados", () => {
 
 test("texto del aviso", () => {
   assert.equal(textoCompletado({ nombre: "Ana", barrios: 7, entregadas: 1450, lugar: 1 }), "Completado: Ana terminó sus 7 barrios de este ciclo, con 1,450 documentos entregados. Quedó en el primer lugar del equipo.");
+});
+
+test("tiempos por barrio: partes del tiempo y de los documentos, sin sumar dos veces lo simultáneo", () => {
+  const lote = (barrio_codigo, abre, cierra, asignadas, entregadas = asignadas, responsable_id = 1) => ({ barrio_codigo, responsable_id, fecha: abre.slice(0, 10), created_at: `${abre}:00Z`, closed_at: `${cierra}:00Z`, asignadas, entregadas });
+  const barrios = ["1", "2", "3", "4"].map((codigo) => ({ ...barrio(codigo, 1), nombre: `Barrio ${codigo}` }));
+  const cierres = [lote("1", "2026-12-10T14:00", "2026-12-10T17:00", 300, 280), lote("2", "2026-12-10T16:00", "2026-12-10T17:00", 100), lote("4", "2026-12-10T16:00", "2026-12-10T17:00", 50, 50, 2)];
+  const tiempos = armarTiempos({ barrios, cierres }, 1);
+  assert.equal(tiempos.minutos, 180);
+  assert.equal(tiempos.efectividad, 95);
+  assert.deepEqual(tiempos.barrios.map((fila) => [fila.nombre, fila.minutos, fila.parte_tiempo, fila.parte_documentos]), [["Barrio 1", 180, 75, 74], ["Barrio 2", 60, 25, 26]]);
+  // Cerrado al día siguiente o demasiado rápido: no hay tiempo que mostrar.
+  const dudosos = armarTiempos({ barrios, cierres: [...cierres, lote("3", "2026-12-11T20:00", "2026-12-12T15:00", 90), lote("3", "2026-12-12T15:00", "2026-12-12T15:03", 90)] }, 1);
+  assert.equal(dudosos.minutos, null);
+  assert.deepEqual([dudosos.barrios[2].minutos, dudosos.barrios[2].parte_tiempo, dudosos.barrios[2].jornadas], [null, null, 2]);
+  assert.equal(armarTiempos({ barrios, cierres }, 9), null);
+  const equipo = armarTiemposEquipo({ barrios: [...barrios, barrio("7", 3, "pendiente")], cierres });
+  assert.deepEqual(equipo.map((fila) => [fila.responsable_id, fila.barrios, fila.lugar, fila.tiempos.minutos]), [[1, 4, null, 180]]);
 });

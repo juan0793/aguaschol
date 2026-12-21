@@ -35,6 +35,7 @@ import { assertOperationalWrite } from "../utils/permissions.js";
 const clean = (value) => String(value ?? "").trim();
 const nombreDe = (user) => clean(user?.full_name || user?.username).slice(0, 180);
 const POR_PAGINA = 30;
+const MAX_ABIERTOS = 300;
 
 const puedeVer = (user) => ["admin", "operator", "validadora_campo", "gerente", "reclamos"].includes(user?.role);
 // El supervisor de entregas (perfil "Reclamos") atiende los reclamos como la oficina.
@@ -302,11 +303,16 @@ export const listReclamos = async (query = {}, user) => {
     const [cierres] = await pool.query(`SELECT reclamo.cerrado_en FROM entrega_reclamos AS reclamo ${donde}`, params);
     periodos = contarPorPeriodo(cierres.map((fila) => fila.cerrado_en), agrupar);
   }
+  // La línea de espera de la oficina: todos los abiertos, sin importar filtro ni página.
+  const abiertos = esOficina(user)
+    ? (await pool.query(`${SELECT_RECLAMO} WHERE reclamo.estado <> 'CERRADO' ORDER BY reclamo.created_at ASC, reclamo.id ASC LIMIT ${MAX_ABIERTOS}`))[0]
+    : null;
   const porEstado = Object.fromEntries(estados.map((fila) => [fila.estado, fila]));
   return {
     items: filas.map((fila) => (enCampo ? { ...mapReclamo(fila), mio: Boolean(propio) && toEntero(fila.responsable_id) === propio } : mapReclamo(fila))),
     // Los reclamos propios del técnico en el ciclo: el nivel de agua de su pantalla.
     ...(enCampo ? { mios: await contarMios(propio, desde), tecnico: observado.tecnico } : {}),
+    ...(abiertos ? { abiertos: abiertos.map(mapReclamo) } : {}),
     total: toEntero(total),
     pagina,
     por_pagina: POR_PAGINA,

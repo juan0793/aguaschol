@@ -1,0 +1,44 @@
+/* Tarjeta de tiempos por barrio: la abren el podio de Mi día, el Tablero y el Avance del mes. */
+dialog.tt {
+  --md-ink: #16283b; --md-ink-2: #3f5266; --md-ink-3: #566a7e; --md-rule: #dfe5ec; --md-hover: #f2f6fb; --md-blue: #1465d9;
+  width: min(440px, calc(100vw - 24px)); max-width: none; max-height: min(720px, calc(100dvh - 24px)); margin: auto; padding: 0; overflow: auto; border: 0; border-radius: 14px; background: #fff; color: var(--md-ink); box-shadow: 0 24px 60px -12px rgba(11, 40, 70, .45);
+  font-size: 14px; line-height: 1.5; font-variant-numeric: tabular-nums;
+}
+.tt :where(h2, p, ul) { margin: 0; padding: 0; }
+.tt ul { list-style: none; }
+.tt :focus-visible { outline: 2px solid var(--md-blue); outline-offset: 2px; }
+.tt::backdrop { background: rgba(11, 32, 54, .45); }
+.tt[open] { animation: tt-abrir .24s cubic-bezier(.16, 1, .3, 1); }
+@keyframes tt-abrir { from { opacity: 0; transform: translateY(10px); } }
+.tt-hoja { padding: 18px 20px 16px; }
+.tt header { display: flex; align-items: center; gap: 12px; }
+.tt header > div { flex: 1; min-width: 0; }
+.tt-hoja h2 { color: var(--md-ink); font-family: inherit; text-transform: none; font-size: 18px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.tt header p { color: var(--md-ink-2); font-size: 13.5px; }
+.tt .tt-cerrar { min-height: 0; box-shadow: none; cursor: pointer; display: grid; flex: none; place-items: center; align-self: flex-start; width: 40px; height: 40px; margin: -6px -10px 0 0; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--md-ink-3); }
+.tt .tt-cerrar:hover { transform: none; box-shadow: none; filter: none; background: var(--md-hover); color: var(--md-ink); }
+.tt .tt-cerrar .app-icon { margin: 0; width: 17px; height: 17px; }
+.tt dl { display: flex; flex-wrap: wrap; gap: 8px 26px; margin: 16px 0 0; }
+.tt dt { color: var(--md-ink-3); font-size: 12.5px; }
+.tt dd { margin: 0; font-size: 20px; font-weight: 700; line-height: 1.3; }
+.tt dd small { color: #11735f; font-size: 13.5px; font-weight: 650; }
+.tt .tt-leyenda { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--md-rule); color: var(--md-ink-2); font-size: 12.5px; }
+.tt-leyenda span { display: inline-flex; align-items: center; gap: 6px; }
+.tt-leyenda span::before { content: ""; width: 14px; height: 7px; border-radius: 3px; background: var(--tt-tono); }
+.tt .is-tiempo { --tt-tono: var(--md-blue); }
+.tt .is-facturas { --tt-tono: #18a689; }
+.tt li { display: grid; gap: 4px; padding: 11px 0 0; }
+.tt li p { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; }
+.tt li b { font-size: 14px; font-weight: 650; }
+.tt li p span { color: var(--md-ink-2); font-size: 13px; }
+.tt-barra { display: grid; grid-template-columns: minmax(0, 1fr) 36px; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 650; line-height: 1.1; text-align: right; }
+.tt-barra > i { display: block; height: 7px; }
+.tt-barra > i > i { display: block; height: 100%; border-radius: 3px; background: var(--tt-tono); transform-origin: left; animation: tt-crecer .5s cubic-bezier(.16, 1, .3, 1) backwards; }
+@keyframes tt-crecer { from { transform: scaleX(0); } }
+.tt .tt-nota { margin-top: 16px; color: var(--md-ink-3); font-size: 12.5px; }
+@media (prefers-reduced-motion: reduce) { .tt[open], .tt-barra > i > i { animation: none; } }
+.md-medalla { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: #3b2a00; font-size: 17px; font-weight: 800; }
+.md-medalla.is-1 { background: #f3c74a; }
+.md-medalla.is-2 { background: #cbd5df; color: #26333f; }
+.md-medalla.is-3 { background: #e2a878; color: #43220a; }
+.md-medalla.is-camino { box-sizing: border-box; border: 2.5px solid #93a9b8; background: #fff; color: #33475a; }

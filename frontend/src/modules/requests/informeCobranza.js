@@ -1,6 +1,7 @@
 import { dibujarFicha, dibujarResumen } from "./fichaCobranzaPdf";
 import logoAguasCholuteca from "../../assets/logo-aguas-choluteca.png";
 import { urlToDataUrl } from "../../utils/imageUtils";
+import { imprimirPdf } from "../../utils/imprimirPdf";
 import { saveReportPdf } from "../../utils/printDocument";
 import { cargarFuentesPdf, nombreArchivo, prepararLetra } from "./padronDocumento";
 import { abonosDe, analizar, balance, dia, fechaCorta, fechaVigente, periodo, porCobrar, porMonto, porciento, sumar } from "./cartera";
@@ -20,27 +21,6 @@ async function abrir({titulo,fecha,nota}) {
   return {pdf,hojas:crearHojas(pdf,{letra,logo,titulo,fecha:dia(fecha,true),nota})};
 }
 
-// Imprimir usa el mismo PDF: se carga en un marco oculto y se abre el diálogo de impresión.
-function imprimir(pdf,guardar) {
-  const url=URL.createObjectURL(pdf.output("blob"));
-  const marco=document.createElement("iframe");
-  marco.setAttribute("aria-hidden","true");
-  marco.style.cssText="position:fixed;width:1px;height:1px;bottom:0;opacity:0;pointer-events:none;border:0";
-  const limpiar=()=>{ marco.remove(); URL.revokeObjectURL(url); };
-  return new Promise(resolve=>{
-    const fallo=()=>{ clearTimeout(espera); limpiar(); guardar(); resolve(); };
-    const espera=setTimeout(fallo,15000);
-    marco.onerror=fallo;
-    marco.onload=()=>{
-      try { marco.contentWindow.focus(); marco.contentWindow.print(); }
-      catch { return fallo(); }
-      clearTimeout(espera); setTimeout(limpiar,120000); resolve();
-    };
-    marco.src=url;
-    document.body.append(marco);
-  });
-}
-
 async function sacar(pdf,titulo,modo) {
   const nombre=nombreArchivo(titulo)+"-"+new Date().toISOString().slice(0,10)+".pdf";
   const guardar=()=>saveReportPdf(pdf,nombre,{title:titulo,reportType:"cobranza"});
@@ -53,10 +33,9 @@ async function sacar(pdf,titulo,modo) {
     guardar();
     return "adjuntar";
   }
-  // En teléfonos y tabletas el navegador no imprime un PDF oculto: se guarda.
-  if(modo==="pdf" || window.matchMedia("(pointer: coarse)").matches) { guardar(); return; }
+  if(modo==="pdf") { guardar(); return; }
   pdf.setProperties?.({title:titulo});
-  await imprimir(pdf,guardar);
+  await imprimirPdf(pdf,guardar);
 }
 
 const N={titulo:"N.º",ancho:7.6,tipo:"gris"}, ID={titulo:"Abonado",ancho:14,tipo:"id",fuerte:true}, QUIEN={titulo:"Titular",ancho:0,tipo:"nombre"},

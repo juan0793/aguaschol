@@ -52,6 +52,12 @@ const miDia = (tecnico) => {
     const termino = (nombre, lugar, propio = false) => ({ nombre, lugar, barrios: 9 - lugar, completado_en: hace(5 - lugar), propio });
     const primeros = [termino("Técnica Prueba Tres", 1), podio === "yo" ? termino(YO.nombre, 2, true) : termino("Técnico Prueba Cuatro Con Nombre Largo", 2), termino("Técnica Prueba Cinco", 3)];
     if (podio === "camino") primeros.slice(1).forEach((fila, i) => Object.assign(fila, { completado_en: null, terminados: fila.barrios - 1 - i }));
+    const nombres = ["Colonia Ficticia", "Barrio de Prueba Norte", "Barrio Ejemplo Sur", "Residencial de Prueba Las Palmas Segunda Etapa", "Colonia Muestra", "Barrio Simulado", "Col. Demo", "Bo. Ensayo"];
+    primeros.forEach((fila, i) => {
+      const filas = nombres.slice(0, fila.terminados ?? fila.barrios).map((nombre, n) => ({ nombre, jornadas: n ? 1 : 2, documentos: 320 - n * 34 - i * 7, minutos: i === 1 && n === 3 ? null : 290 - n * 31 + (n % 3) * 26 }));
+      const [t, d] = [filas.reduce((s, f) => s + (f.minutos || 0), 0), filas.reduce((s, f) => s + f.documentos, 0)];
+      fila.tiempos = { minutos: i === 1 ? null : t, documentos: d, efectividad: 97 - i, barrios: filas.map((f) => ({ ...f, parte_tiempo: f.minutos == null ? null : Math.round(f.minutos / t * 100), parte_documentos: Math.round(f.documentos / d * 100) })) };
+    });
     datos.completados = { primeros, propio: primeros.find((fila) => fila.propio) || null };
   }
   const falla = parametros.get("falla");

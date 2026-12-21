@@ -3007,6 +3007,26 @@ body.dw-resizing * {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.dashboard-workspace .dw-entregas-tecnicos .dw-entregas-nombre {
+  min-width: 0;
+  min-height: 24px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  box-shadow: none;
+  color: var(--dw-body);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: #b5cbe2;
+  text-overflow: ellipsis;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.dashboard-workspace .dw-entregas-tecnicos .dw-entregas-nombre:hover { transform: none; box-shadow: none; color: var(--dw-blue); text-decoration-color: currentColor; }
 .dashboard-workspace .dw-entregas-tecnicos b { color: var(--dw-ink); font-weight: 700; text-align: right; }
 .dashboard-workspace .dw-entregas-abrir {
   display: inline-flex;

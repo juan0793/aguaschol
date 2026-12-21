@@ -1209,7 +1209,8 @@
 .ent-mes-busqueda { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 18px 0 8px; }
 .ent-mes-busqueda h4 { margin: 0; color: var(--navy); font-size: 16px; font-weight: 700; }
 .ent-mes-busqueda label { position: relative; max-width: 100%; }
-.ent-mes-busqueda svg { position: absolute; top: 50%; left: 10px; transform: translateY(-50%); color: var(--muted); }
+.ent-mes-busqueda h4 { margin-right: auto; }
+.ent-mes-busqueda label svg { position: absolute; top: 50%; left: 10px; transform: translateY(-50%); color: var(--muted); }
 .ent-module .ent-mes-busqueda input { min-height: 36px; width: 100%; padding: 6px 10px 6px 33px; border: 1px solid #ccdbea; border-radius: 8px; font-size: 13px; }
 .ent-mes-columnas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .ent-mes-pendientes { --estado: #965405; --fondo: #fff5e3; }
