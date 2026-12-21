@@ -40,12 +40,25 @@ test("respeta la hora ya registrada aunque se corrija un lote", () => {
 });
 
 test("Mi día recibe tres y el lugar propio, sin identificadores", () => {
-  const completados = [1, 2, 3, 4].map((id) => ({ responsable_id: id, nombre: `T${id}`, barrios: 2, entregadas: 1, lugar: id, completado_en: "" }));
-  const { primeros, propio } = armarPrimeros(completados, 4);
+  const completados = [1, 2, 3, 4].map((id) => ({ responsable_id: id, nombre: `T${id}`, barrios: 2, entregadas: 1, lugar: id, completado_en: "2026-12-16T20:00:00Z" }));
+  const { primeros, propio } = armarPrimeros({ completados }, 4);
   assert.equal(primeros.length, 3);
   assert.equal(propio.lugar, 4);
   assert.equal("responsable_id" in primeros[0], false);
-  assert.deepEqual(armarPrimeros([], null), { primeros: [], propio: null });
+  assert.deepEqual(armarPrimeros({}, null), { primeros: [], propio: null });
+});
+
+test("si terminaron menos de tres, siguen los más adelantados", () => {
+  const completados = [{ responsable_id: 1, nombre: "Técnico 1", barrios: 1, entregadas: 90, lugar: 1, completado_en: "2026-12-16T20:00:00Z" }];
+  const barrios = [
+    barrio("1", 1), barrio("2", 2), barrio("3", 2, "pendiente"), barrio("4", 3), barrio("5", 3), barrio("6", 3, "pendiente"),
+    barrio("7", 4), barrio("8", 4, "pendiente"), barrio("9", 4, "pendiente"), barrio("10", 5, "pendiente"), barrio("11", null),
+    { ...barrio("12", 6), parcial: { facturas: 10, esperadas: 90 } }
+  ];
+  const { primeros, propio } = armarPrimeros({ completados, barrios }, 3);
+  assert.deepEqual(primeros.map((fila) => [fila.nombre, fila.lugar, fila.terminados, fila.barrios, Boolean(fila.completado_en)]), [["Técnico 1", 1, 1, 1, true], ["Técnico 3", 2, 2, 3, false], ["Técnico 2", 3, 1, 2, false]]);
+  assert.equal(primeros[1].propio, true);
+  assert.equal(propio, null);
 });
 
 test("texto del aviso", () => {

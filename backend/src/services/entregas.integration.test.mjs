@@ -235,6 +235,27 @@ test("MySQL real: permisos, cierre concurrente, correcciones, recordatorios y re
     await service.cerrarLote(enSusBarrios[0].id, { total_sobrantes: 0 }, admin);
     assert.equal(await avisosCompletado(), 2);
     assert.deepEqual((await service.getAvanceMes(admin)).completados, completos);
+    // Difusión: cada "Completado" le llega a los tres técnicos una sola vez y felicita a quien terminó.
+    const { difundir, getDifusion } = await import("./difusionService.js");
+    const copias = async (id) => (await pool.query("SELECT m.id, m.body FROM difusion_avisos d INNER JOIN user_profile_messages m ON m.id = d.message_id WHERE m.recipient_user_id = ? ORDER BY m.id", [id]))[0];
+    for (const { id } of users) assert.equal((await copias(id)).filter(({ body }) => body.startsWith("Nuevo ciclo")).length, 1);
+    for (const { id } of users) assert.equal((await copias(id)).length, 3);
+    assert.equal((await copias(tecnico.id)).filter(({ body }) => body.startsWith("¡Felicidades, María Hernández!")).length, 1);
+    assert.equal((await copias(otro.id)).filter(({ body }) => body.startsWith("¡Felicidades")).length, 0);
+    assert.equal((await copias(admin.id)).length, 0);
+    const envios = await Promise.allSettled([difundir({ body: "Reunión a las 7" }, admin), difundir({ body: "Reunión a las 7" }, admin)]);
+    assert.deepEqual(envios.map((envio) => envio.status).sort(), ["fulfilled", "rejected"]);
+    assert.equal(envios.find((envio) => envio.reason).reason.status, 409);
+    await assert.rejects(difundir({ body: "Hola a todos" }, gestor), { status: 403 });
+    await assert.rejects(getDifusion({ ...admin, preview: true }), { status: 403 });
+    const { getProfile, markProfileMessageRead } = await import("./profileService.js");
+    const recibido = (await getProfile({ authUser: tecnico })).messages.find((mensaje) => mensaje.body === "Reunión a las 7");
+    assert.equal(recibido.difusion, true);
+    assert.equal((await getProfile({ authUser: admin })).messages.some((mensaje) => mensaje.difusion), false);
+    await markProfileMessageRead({ authUser: tecnico, messageId: recibido.id });
+    const { recientes, tecnicos } = await getDifusion(admin);
+    assert.equal(tecnicos.length, 3);
+    assert.deepEqual([recientes[0].destinatarios, recientes[0].leidos, recientes[0].faltan.length], [3, 1, 2]);
     const { getMiDia } = await import("./miDiaService.js");
     const { completados } = await getMiDia({}, tecnico);
     assert.equal(completados.primeros.length, 2);

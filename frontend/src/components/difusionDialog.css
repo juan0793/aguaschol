@@ -1,0 +1,29 @@
+/* Mensaje de administración para todos los técnicos. */
+.dif { width: min(520px, calc(100vw - 24px)); max-height: min(720px, calc(100dvh - 32px)); margin: auto; padding: 0; overflow-y: auto; overscroll-behavior: contain; border: 0; border-radius: 10px; background: #fff; color: #14293d; font-size: 14.5px; line-height: 1.45; box-shadow: 0 18px 48px rgba(8, 32, 56, .28); }
+.dif::backdrop { background: rgba(8, 28, 48, .5); }
+.dif :where(h2, h3, p, ul) { margin: 0; padding: 0; }
+.dif header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 12px 0 20px; }
+.dif h2 { font-size: 18px; font-weight: 700; color: #0b2f59; }
+.dif form { display: grid; gap: 10px; padding: 4px 20px 20px; }
+.dif label { font-size: 14px; font-weight: 400; color: #4c6072; }
+.dif textarea { width: 100%; min-height: 108px; padding: 11px 12px; resize: vertical; border: 1px solid #b9c7d3; border-radius: 6px; background: #fff; color: inherit; font: inherit; font-size: 16px; }
+.dif textarea:focus-visible { outline: 2px solid #1b66b0; outline-offset: 1px; }
+.dif small, .dif details { font-size: 13px; color: #56697a; }
+.dif button { box-shadow: none; transform: none; filter: none; }
+.dif .dif-cerrar { display: grid; place-items: center; width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #4c6072; }
+.dif .dif-cerrar:hover { background: #eef3f7; }
+.dif .dif-enviar { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 18px; border: 0; border-radius: 6px; background: #1b66b0; color: #fff; font: inherit; font-weight: 650; }
+.dif .dif-enviar:hover:not(:disabled) { background: #14528f; }
+.dif .dif-enviar:disabled { background: #dfe6ec; color: #56697a; cursor: default; opacity: 1; }
+.dif button:focus-visible, .dif summary:focus-visible { outline: 2px solid #1b66b0; outline-offset: 2px; }
+.dif-error { color: #a32c22; }
+.dif .dif-error button { min-height: 0; margin-left: 8px; padding: 4px 6px; border: 0; background: none; color: #1b66b0; font: inherit; font-weight: 650; text-decoration: underline; }
+.dif-listo { display: flex; align-items: center; gap: 6px; color: #14694a; font-weight: 650; }
+.dif summary { width: fit-content; padding: 4px 0; cursor: pointer; }
+.dif section { padding: 16px 20px 20px; border-top: 1px solid #dfe5ec; background: #f7f9fb; }
+.dif h3 { font-size: 14px; font-weight: 700; color: #0b2f59; }
+.dif ul { list-style: none; }
+.dif li { display: grid; gap: 2px; padding: 12px 0; border-bottom: 1px solid #dfe5ec; }
+.dif li:last-child { padding-bottom: 0; border-bottom: 0; }
+.dif li p { overflow-wrap: anywhere; white-space: pre-line; }
+.dif .dif-todos { color: #14694a; }

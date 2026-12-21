@@ -1,11 +1,12 @@
 import { AnimatePresence, motion } from "motion/react";
-import { Bell, CheckCircle2, MessageSquare, Users, Volume2, VolumeX, X } from "lucide-react";
+import { Bell, CheckCircle2, Megaphone, MessageSquare, Users, Volume2, VolumeX, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { NOTIFICATION_SOUND_MUTED_STORAGE_KEY } from "../constants/storageKeys.js";
 import { getSharedProfileWebSocketManager, releaseSharedProfileWebSocketManager } from "../utils/profileWebSocket.js";
 import { playNotificationSound, primeNotificationSound } from "../utils/notificationSound.js";
 import { agruparActividad, resumenTrabajo } from "../modules/actividad/agruparActividad.js";
 import { AvisosPush } from "./AvisosPush.jsx";
+import { DifusionDialog } from "./DifusionDialog.jsx";
 
 export function NotificationCenter({
   workspaceView, cobranza, regularizaciones, abrirRegularizaciones,
@@ -30,6 +31,7 @@ export function NotificationCenter({
   const [teamUnread, setTeamUnread] = useState(0);
   const [teamSeenAt, setTeamSeenAt] = useState(null);
   const [isOpen, setIsOpen] = useState(false);
+  const [difundiendo, setDifundiendo] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -175,7 +177,20 @@ export function NotificationCenter({
     };
   }, [isAdmin, onUnreadCountChange, session?.user?.id, sessionToken, showAlert]);
 
-  useEffect(() => { setIsOpen(false); }, [workspaceView]);
+  // Al tocar la notificación de un mensaje para todo el equipo la app llega con #avisos: la
+  // campana queda abierta aunque la app cambie sola a la primera pantalla del perfil.
+  useEffect(() => { setIsOpen(window.location.hash === "#avisos"); }, [workspaceView]);
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    return () => {
+      if (window.location.hash === "#avisos") window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+    };
+  }, [isOpen]);
+  useEffect(() => {
+    const abrir = () => { setTab("mensajes"); setIsOpen(true); };
+    window.addEventListener("controlaguas:abrir-campana", abrir);
+    return () => window.removeEventListener("controlaguas:abrir-campana", abrir);
+  }, []);
   const aviso = cobranza?.resumen;
   const pendientes = aviso?.comparado ? aviso.nuevos : aviso?.revisar;
   const hayAviso = Boolean(pendientes || aviso?.inconsistencias);
@@ -349,7 +364,19 @@ export function NotificationCenter({
               {loading ? (
                 <div className="notification-loading">Cargando...</div>
               ) : notifications.length > 0 ? (
-                notifications.slice(0, 8).map((notification) => (
+                notifications.slice(0, 8).map((notification) => notification.difusion ? (
+                  // Mensaje para todo el equipo: se lee completo aquí y se cierra con "Entendido".
+                  <div key={notification.id} className="notification-item is-difusion">
+                    <div className="notification-item-content">
+                      <strong className="notification-sender">{notification.sender_name || "Sistema"} <span>a todos los técnicos</span></strong>
+                      <p className="notification-item-body">{notification.body}</p>
+                      <div className="notification-difusion-pie">
+                        <small className="notification-item-time">{formatRelativeTime(notification.created_at)}</small>
+                        <button type="button" onClick={() => handleMarkAsRead(notification.id)}>Entendido</button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
                   <motion.div
                     key={notification.id}
                     className="notification-item"
@@ -404,6 +431,9 @@ export function NotificationCenter({
               <button className="notification-view-all" type="button" onClick={() => { onTeamActivityClick?.(); setIsOpen(false); }}>Ver toda la actividad del equipo</button>
             </div> : null}
 
+            {isAdmin && !session?.user?.preview && tab === "mensajes" ? <div className="notification-dropdown-footer">
+              <button className="notification-view-all notification-difundir" type="button" onClick={() => { setIsOpen(false); setDifundiendo(true); }}><Megaphone size={16} />Escribir a todos los técnicos</button>
+            </div> : null}
             {(!isAdmin || tab === "mensajes") && notifications.length > 8 && (
               <div className="notification-dropdown-footer">
                 <button
@@ -421,6 +451,7 @@ export function NotificationCenter({
           </motion.div>
         )}
       </AnimatePresence>
+      {difundiendo ? <DifusionDialog apiFetch={apiFetch} onClose={() => setDifundiendo(false)} /> : null}
     </div>
   );
 }

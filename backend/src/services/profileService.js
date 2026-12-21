@@ -287,6 +287,7 @@ export const normalizeMessage = (message) => ({
   entrega_reclamo_id: message.entrega_reclamo_id ?? null,
   entrega_documento_id: message.entrega_documento_id ?? null,
   banco_asignacion: Boolean(message.banco_asignacion),
+  difusion: Boolean(message.difusion),
   read_at: message.read_at,
   created_at: message.created_at,
   sender_name: message.sender_name ?? "Sistema",
@@ -475,7 +476,9 @@ export const getProfile = async ({ authUser, userId }) => {
       FROM user_profile_messages AS messages
       LEFT JOIN app_users AS sender ON sender.id = messages.sender_user_id
       LEFT JOIN app_users AS recipient ON recipient.id = messages.recipient_user_id
-      WHERE messages.sender_user_id = ? OR messages.recipient_user_id = ?
+      -- Las copias de una difusión no cuentan para quien la envió: llenarían las 50 filas.
+      WHERE messages.recipient_user_id = ? OR (messages.sender_user_id = ?
+        AND NOT EXISTS (SELECT 1 FROM difusion_avisos WHERE difusion_avisos.message_id = messages.id))
       ORDER BY messages.created_at DESC
       LIMIT 50
     `,
@@ -490,6 +493,9 @@ export const getProfile = async ({ authUser, userId }) => {
     const [asignaciones] = await pool.query("SELECT message_id FROM banco_asignacion_avisos WHERE message_id IN (?)", [messages.map((item) => item.id)]);
     const avisosBanco = new Set(asignaciones.map((item) => Number(item.message_id)));
     messages.forEach((item) => { item.banco_asignacion = avisosBanco.has(Number(item.id)); });
+    const [difundidos] = await pool.query("SELECT message_id FROM difusion_avisos WHERE message_id IN (?)", [messages.map((item) => item.id)]);
+    const avisosDifusion = new Set(difundidos.map((item) => Number(item.message_id)));
+    messages.forEach((item) => { item.difusion = avisosDifusion.has(Number(item.id)); });
     const [avisosReclamo] = await pool.query("SELECT message_id, reclamo_id FROM entrega_reclamo_avisos WHERE message_id IN (?)", [messages.map((item) => item.id)]);
     const reclamos = new Map(avisosReclamo.map((item) => [Number(item.message_id), item.reclamo_id]));
     messages.forEach((item) => { item.entrega_reclamo_id = reclamos.get(Number(item.id)) || null; });

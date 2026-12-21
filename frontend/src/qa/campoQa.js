@@ -2,7 +2,7 @@
 // comparten los mismos reclamos, así que responder uno en Reclamos se ve al volver.
 // Ningún nombre ni clave es del padrón (claves 99-…). Parámetros de la página:
 //   ?sin=1 sin nada pendiente · ?falla=inspecciones un área que no carga · ?lote=1 lote de ayer · ?pocos=1 ningún reclamo respondido
-//   ?podio=1 otros ya terminaron sus barrios · ?podio=yo también quien mira · ?sinsenal=1 abre sin red · ?suelto=1 usuario sin ficha de personal · ?previa=1 "Ver como técnico" · window.__sinSenal = true simula quedarse sin red.
+//   ?podio=1 otros ya terminaron sus barrios · ?podio=yo también quien mira · ?podio=camino solo uno terminó · ?sinsenal=1 abre sin red · ?suelto=1 usuario sin ficha de personal · ?previa=1 "Ver como técnico" · window.__sinSenal = true simula quedarse sin red.
 const parametros = new URLSearchParams(window.location.search);
 if (parametros.get("sinsenal")) window.__sinSenal = true;
 const sin = parametros.get("sin") === "1" || parametros.get("vacio") === "1";
@@ -51,6 +51,7 @@ const miDia = (tecnico) => {
   if (podio) {
     const termino = (nombre, lugar, propio = false) => ({ nombre, lugar, barrios: 9 - lugar, completado_en: hace(5 - lugar), propio });
     const primeros = [termino("Técnica Prueba Tres", 1), podio === "yo" ? termino(YO.nombre, 2, true) : termino("Técnico Prueba Cuatro Con Nombre Largo", 2), termino("Técnica Prueba Cinco", 3)];
+    if (podio === "camino") primeros.slice(1).forEach((fila, i) => Object.assign(fila, { completado_en: null, terminados: fila.barrios - 1 - i }));
     datos.completados = { primeros, propio: primeros.find((fila) => fila.propio) || null };
   }
   const falla = parametros.get("falla");

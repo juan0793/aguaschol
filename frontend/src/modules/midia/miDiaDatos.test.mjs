@@ -72,7 +72,11 @@ test("podio: felicita a quien terminó y no sale si nadie ha terminado", () => {
   assert.equal(armarPodio({ primeros: [], propio: null }), null);
   const ajeno = armarPodio({ primeros: [fila("Ana", 1)], propio: null });
   assert.equal(ajeno.titulo, "Ya terminó sus facturas del ciclo");
-  assert.match(ajeno.lista[0].detalle, /^7 barrios · 16 dic/);
+  assert.match(ajeno.lista[0].detalle, /^Terminó 7 barrios · 16 dic/);
+  const mixto = armarPodio({ primeros: [fila("Ana", 1), { ...fila("Luis", 2), completado_en: null, terminados: 5 }], propio: null });
+  assert.equal(mixto.titulo, "Los que van adelante en las facturas del ciclo");
+  assert.equal(mixto.lista[1].detalle, "Lleva 5 de 7 barrios");
+  assert.deepEqual(mixto.lista.map((item) => item.terminado), [true, false]);
   const propio = armarPodio({ primeros: [fila("Ana", 1), fila("Luis", 2, true)], propio: fila("Luis", 2, true) });
   assert.equal(propio.titulo, "¡Felicidades! Terminaste tus 7 barrios en segundo lugar.");
   assert.equal(propio.lista[1].nombre, "Tú");

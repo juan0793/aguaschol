@@ -103,7 +103,8 @@ export const armarAreas = (dia = {}) => {
   };
 };
 
-// Los primeros en terminar todos sus barrios del ciclo y la felicitación de quien mira.
+// Los tres primeros del ciclo (los que ya terminaron y, si faltan, los más adelantados) y la
+// felicitación de quien mira. Un servidor anterior solo manda a los que terminaron.
 const LUGARES = ["", "primer", "segundo", "tercer"];
 const DIA_CORTO = new Intl.DateTimeFormat("es-HN", { timeZone: ZONA, day: "numeric", month: "short" });
 export const armarPodio = (completados, { vistaPrevia = false } = {}) => {
@@ -112,11 +113,12 @@ export const armarPodio = (completados, { vistaPrevia = false } = {}) => {
   const propio = completados.propio;
   const felicitacion = !propio ? "" : `${vistaPrevia ? "Terminó" : "¡Felicidades! Terminaste"} ${propio.barrios === 1 ? (vistaPrevia ? "su barrio" : "tu barrio") : `${vistaPrevia ? "sus" : "tus"} ${propio.barrios} barrios`}${LUGARES[propio.lugar] ? ` en ${LUGARES[propio.lugar]} lugar` : ""}.`;
   return {
-    titulo: felicitacion || (primeros.length === 1 ? "Ya terminó sus facturas del ciclo" : "Ya terminaron sus facturas del ciclo"),
+    titulo: felicitacion || (primeros.every((fila) => fila.completado_en) ? (primeros.length === 1 ? "Ya terminó sus facturas del ciclo" : "Ya terminaron sus facturas del ciclo") : "Los que van adelante en las facturas del ciclo"),
     propio: Boolean(propio),
     lista: primeros.map((fila) => ({
       lugar: fila.lugar, propio: fila.propio, nombre: fila.propio && !vistaPrevia ? "Tú" : fila.nombre,
-      detalle: `${plural(fila.barrios, "barrio", "barrios")} · ${DIA_CORTO.format(new Date(fila.completado_en)).replace(".", "")}`
+      terminado: Boolean(fila.completado_en),
+      detalle: !fila.completado_en ? `Lleva ${fila.terminados} de ${plural(fila.barrios, "barrio", "barrios")}` : `Terminó ${plural(fila.barrios, "barrio", "barrios")} · ${DIA_CORTO.format(new Date(fila.completado_en)).replace(".", "")}`
     }))
   };
 };

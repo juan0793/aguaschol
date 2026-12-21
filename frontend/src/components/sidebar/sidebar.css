@@ -579,7 +579,7 @@ body:has(:is(
   .page-shell.sidebar-collapsed { --current-sidebar-width: 0px; padding-left: .65rem !important; }
   /* La sombra solo con el menú abierto: cerrado, su difuminado asomaba sobre
      el borde izquierdo de la barra y del buscador. */
-  .control-sidebar { width: min(86vw, 300px); transform: translateX(-105%); box-shadow: none; }
+  .control-sidebar { width: min(68vw, 244px); transform: translateX(-105%); box-shadow: none; }
   /* Al abrir no se desliza: el borde líquido sale desde el filo de la pantalla. */
   .control-sidebar.is-mobile-open { transform: none; transition: box-shadow 200ms ease; box-shadow: 8px 0 28px rgba(2, 24, 43, 0.28); }
   .control-sidebar:not(.is-mobile-open) :is(.control-sidebar-header > div, .control-sidebar-user > div, .control-sidebar-group-copy, .control-sidebar-item-copy) {
@@ -590,12 +590,18 @@ body:has(:is(
   .control-sidebar-backdrop { animation: control-sidebar-aparecer 200ms ease-out; }
   .control-sidebar-toggle { display: none; }
   .control-sidebar-navigation { overscroll-behavior: contain; }
-  /* Objetivos tactiles de 44px; el resto del menu queda igual de compacto. */
-  .control-sidebar-group { min-height: 46px; }
-  .control-sidebar-item { min-height: 42px; font-size: 14px; }
-  .control-sidebar-account-action { width: 44px; min-height: 44px; }
+  /* Dos tercios de la pantalla: se sigue viendo la página detrás. Renglones de 40px o más para el dedo. */
+  .control-sidebar-header { min-height: 58px; padding: 9px 12px; gap: 10px; }
+  .control-sidebar-header .control-sidebar-home, .control-sidebar-header .app-brand-mark { width: 36px; height: 36px; }
+  .control-sidebar-navigation { padding: 8px; }
+  .control-sidebar-group-items { padding-left: 32px; }
+  .control-sidebar-group { min-height: 42px; padding-inline: 12px; gap: 12px; }
+  .control-sidebar-item { min-height: 40px; font-size: 13.5px; }
+  .control-sidebar-user { grid-template-columns: minmax(0, 1fr); padding-left: 4px; }
+  .control-sidebar-user > span { display: none; }
+  .control-sidebar-account-action { width: 40px; min-height: 44px; }
   .control-sidebar-account-action .app-icon { width: 20px; height: 20px; }
-  .control-sidebar-footer { padding-bottom: max(10px, env(safe-area-inset-bottom, 0px)); }
+  .control-sidebar-footer { padding: 6px 6px max(6px, env(safe-area-inset-bottom, 0px)) 10px; }
   .control-sidebar [data-tooltip]::after { display: none; }
 }
 

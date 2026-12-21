@@ -127,14 +127,14 @@ export default function MiDiaWorkspace({ apiFetch, session, onIr }) {
   </section>;
 }
 
-// Reconocimiento a los tres primeros en terminar sus barrios. Sin nadie todavía, no sale.
+// Los tres primeros del ciclo: medalla llena si ya terminó, solo el aro si va en camino.
 function Podio({ podio }) {
   if (!podio) return null;
   return <section className={`md-podio${podio.propio ? " is-propio" : ""}`} aria-labelledby="md-podio-titulo">
     <h2 id="md-podio-titulo">{podio.titulo}</h2>
     <ol>
       {podio.lista.map((fila) => <li key={fila.lugar} className={fila.propio ? "is-propio" : ""}>
-        <span className={`md-medalla is-${fila.lugar}`}><span className="sr-only">Lugar </span>{fila.lugar}</span>
+        <span className={`md-medalla is-${fila.lugar}${fila.terminado ? "" : " is-camino"}`}><span className="sr-only">Lugar </span>{fila.lugar}</span>
         <span><b>{fila.nombre}</b><small>{fila.detalle}</small></span>
       </li>)}
     </ol>

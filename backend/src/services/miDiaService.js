@@ -91,7 +91,7 @@ export const getMiDia = async (query = {}, user) => {
   };
   const claves = Object.keys(areas);
   // Los primeros en terminar son un extra: si fallan, no se muestran y ya.
-  const completados = getCompletados().then((lista) => armarPrimeros(lista, personal?.id)).catch((error) => {
+  const completados = getCompletados().then((avance) => armarPrimeros(avance, personal?.id)).catch((error) => {
     console.error("Mi día (completados) falló:", error.message);
     return null;
   });

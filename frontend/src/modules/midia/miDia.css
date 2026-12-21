@@ -44,7 +44,7 @@
 .md .md-enlace:hover:not(:disabled) { background: none; text-decoration-color: currentColor; }
 .md .md-franja { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 10px 30px; background: #fcf4e1; color: #6d4606; font-size: 13.5px; }
 
-/* Los tres primeros en terminar sus barrios del ciclo. */
+/* Los tres primeros del ciclo. */
 .md-podio { display: grid; grid-template-columns: minmax(180px, 260px) minmax(0, 1fr); align-items: center; gap: 12px 28px; padding: 16px 30px; border-bottom: 1px solid var(--md-rule); background: #f3faf7; }
 .md .md-podio h2 { color: #0b5a47; font-size: 16px; font-weight: 700; line-height: 1.35; text-wrap: balance; }
 .md-podio.is-propio { background: #e2f5ee; }
@@ -57,6 +57,7 @@
 .md-medalla.is-1 { background: #f3c74a; }
 .md-medalla.is-2 { background: #cbd5df; color: #26333f; }
 .md-medalla.is-3 { background: #e2a878; color: #43220a; }
+.md-medalla.is-camino { box-sizing: border-box; border: 2.5px solid #93a9b8; background: #fff; color: #33475a; }
 
 /* Cuerpo: los pendientes a la izquierda; mañana y lo hecho a la derecha. */
 .md-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) 288px; }

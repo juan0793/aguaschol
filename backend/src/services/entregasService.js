@@ -6,6 +6,8 @@ import { getPool } from "../config/db.js";
 import { env } from "../config/env.js";
 import { jornadaEntregas } from "./entregasReminderService.js";
 import { createAuditLog } from "./auditService.js";
+import { textoCicloNuevo } from "./difusionRules.js";
+import { avisarATecnicos, guardarDifusion } from "./difusionService.js";
 import { emitProfileMessage } from "./profileRealtimeService.js";
 import { listBarrioCodes } from "./barrioCodeService.js";
 import { leerRepartoBarrios } from "./entregasRepartoService.js";
@@ -130,8 +132,8 @@ const notificarCambioDeLote = async ({ lote, user, tipo }) => {
 };
 
 // Al cerrar el último lote de sus barrios, el técnico queda "Completado" y se avisa una sola
-// vez por ciclo a toda la administración, también a quien cerró el lote. Usa el mismo
-// registro de los recordatorios para que el aviso abra el lote.
+// vez por ciclo a toda la administración (también a quien cerró el lote; el aviso abre el
+// lote) y, por difusión, a todos los técnicos. Quien completó recibe su felicitación.
 const avisarSiCompleto = async (lote) => {
   if (env.useMemoryDb) return;
   completadosCache = null;
@@ -159,6 +161,12 @@ const avisarSiCompleto = async (lote) => {
           );
           mensajes.push({ id: mensaje.insertId, sender_user_id: null, sender_name: "Control de entregas", recipient_user_id: id, body, entrega_lote_id: lote.id, read_at: null, created_at: new Date().toISOString() });
         }
+        const [[persona]] = await connection.query("SELECT user_id FROM personal_campo WHERE id = ?", [dueno]);
+        const difusion = await guardarDifusion(connection, {
+          remitente: "Control de entregas", body,
+          textoPara: (id) => (id === persona?.user_id ? textoCompletado(completo, true) : body)
+        });
+        mensajes.push(...difusion.mensajes);
       }
       await connection.commit();
     } catch (error) {
@@ -1088,12 +1096,12 @@ export const getAvanceMes = async (user) => {
   return calcularAvanceMes();
 };
 
-// Quiénes ya completaron, para Mi día. Cada teléfono la pide cada minuto, así que se guarda
+// Quiénes ya completaron y cómo van los demás, para Mi día. Cada teléfono la pide cada minuto, así que se guarda
 // un minuto; el cierre de un lote la descarta.
 let completadosCache = null;
 export const getCompletados = () => {
   if (!completadosCache || Date.now() - completadosCache.en > 60_000) {
-    const nuevo = { en: Date.now(), datos: calcularAvanceMes().then(({ completados }) => completados) };
+    const nuevo = { en: Date.now(), datos: calcularAvanceMes().then(({ completados, barrios }) => ({ completados, barrios })) };
     nuevo.datos.catch(() => { if (completadosCache === nuevo) completadosCache = null; });
     completadosCache = nuevo;
   }
@@ -1413,6 +1421,8 @@ export const cerrarCicloEntregas = async (payload = {}, user) => {
     connection.release();
   }
 
+  completadosCache = null;
+  await avisarATecnicos({ remitente: "Control de entregas", body: textoCicloNuevo(addDays(corte, 1), hoy) });
   return { ...(await getCicloVigente()), documentos_vencidos: vencidos };
 };
 

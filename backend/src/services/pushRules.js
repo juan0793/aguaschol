@@ -15,6 +15,8 @@ const recortar = (texto, largo) => {
 // Mismas rutas que abre la campana (AppHeader.jsx): la vista va en la ruta y el detalle
 // de Entregas o del banco en el hash, que cada módulo lee al abrir.
 export const enlaceDeAviso = (mensaje = {}) => {
+  // Un mensaje para todo el equipo se lee completo en la campana, que se abre sola.
+  if (mensaje.difusion) return "/#avisos";
   if (entero(mensaje.entrega_documento_id)) return `/entregas#entregas/pendientes?documento=${entero(mensaje.entrega_documento_id)}`;
   if (entero(mensaje.entrega_lote_id)) return `/entregas#entregas/lotes?lote=${entero(mensaje.entrega_lote_id)}`;
   if (entero(mensaje.entrega_reclamo_id)) return "/reclamos";
@@ -28,6 +30,7 @@ const tituloDeAviso = (mensaje = {}) => {
   if (entero(mensaje.entrega_reclamo_id)) return "Reclamo de entrega";
   if (mensaje.banco_asignacion) return "Banco de clandestinos";
   const remitente = recortar(mensaje.sender_name, 60);
+  if (mensaje.difusion && remitente) return entero(mensaje.sender_user_id) ? `${remitente} a todos los técnicos` : remitente;
   return remitente ? `Mensaje de ${remitente}` : "Control Aguas";
 };
 

@@ -171,6 +171,18 @@ window.fetch = (input, init) => {
   }
   if (!url.startsWith(API_URL)) return fetchOriginal(input, init);
   if (url.includes("/auth/me")) return Promise.resolve(respuesta({ user: usuario }));
+  // ?difusion=1: con rol=admin, el mensaje a todos los técnicos; con rol=operator, la campana que lo recibe.
+  if (params.get("difusion")) {
+    if (url.endsWith("/profile/difusion")) {
+      if (init?.method === "POST") difusionQa.recientes.unshift({ id: Date.now(), body: cuerpo(init).body, autor: usuario.full_name, created_at: new Date().toISOString(), destinatarios: 4, leidos: 0, faltan: difusionQa.tecnicos.map((fila) => fila.nombre) });
+      return Promise.resolve(respuesta({ enviados: 4, ...difusionQa }));
+    }
+    if (/\/profile\/messages\/\d+\/read$/.test(url)) return Promise.resolve(respuesta({ ok: true }));
+    if (url.endsWith("/profile") && rol !== "admin") return Promise.resolve(respuesta({ messages: [
+      { id: 71, sender_user_id: 9, sender_name: "Administración QA", recipient_user_id: 1, body: "Mañana nos reunimos a las 7:00 a. m. en la oficina para repartir los barrios de la semana.\nLleven el teléfono cargado.", difusion: true, read_at: null, created_at: new Date().toISOString() },
+      { id: 70, sender_user_id: null, sender_name: "Control de entregas", recipient_user_id: 1, body: "Completado: Técnica Prueba Tres terminó sus 8 barrios de este ciclo, con 1,204 documentos entregados. Quedó en el primer lugar del equipo.", difusion: true, read_at: null, created_at: new Date(Date.now() - 7200000).toISOString() }
+    ] }));
+  }
   if (url.startsWith(`${API_URL}/users`)) {
     const deUsuarios = responderUsuarios(url.slice(API_URL.length), init);
     if (deUsuarios !== undefined) return Promise.resolve(respuesta(deUsuarios));
@@ -214,6 +226,11 @@ window.fetch = (input, init) => {
   // readJsonResponse lee el texto y lo pasa por JSON.parse: esta marca vuelve como vacío.
   vacia.text = async () => MARCA_VACIA;
   return Promise.resolve(vacia);
+};
+
+const difusionQa = {
+  tecnicos: ["Técnica Prueba Tres", "Técnico Prueba Cuatro", "Técnica Prueba Cinco", "Técnico Prueba Seis"].map((nombre, i) => ({ id: 20 + i, nombre, con_avisos: i < 2 })),
+  recientes: [{ id: 1, body: "Recuerden cerrar el lote antes de las 5:00 p. m.", autor: "Usuario QA", created_at: "2026-12-18T20:00:00Z", destinatarios: 4, leidos: 3, faltan: ["Técnico Prueba Seis"] }]
 };
 
 class SocketMudo extends EventTarget {

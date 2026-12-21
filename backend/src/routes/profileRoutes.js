@@ -12,6 +12,7 @@ import {
 } from "../controllers/profileController.js";
 import { imageUpload } from "../middleware/upload.js";
 import { borrarSuscripcion, estadoPush, guardarSuscripcion } from "../services/pushService.js";
+import { difundir, getDifusion } from "../services/difusionService.js";
 import { updateUserName } from "../services/userService.js";
 
 const router = Router();
@@ -20,6 +21,13 @@ router.get("/", getProfileHandler);
 router.get("/avisos", async (req,res,next)=>{
   try { res.json(await avisosPersonales(req.authUser.id)); }
   catch(error) { next(error); }
+});
+// Difusión: un mensaje de administración para todos los técnicos, con quién lo leyó.
+router.get("/difusion", async (req, res, next) => {
+  try { res.json(await getDifusion(req.authUser)); } catch (error) { next(error); }
+});
+router.post("/difusion", async (req, res, next) => {
+  try { res.status(201).json(await difundir(req.body, req.authUser)); } catch (error) { next(error); }
 });
 router.post("/messages", sendProfileMessageHandler);
 router.post("/messages/general", imageUpload.single("image"), sendGeneralProfileMessageHandler);

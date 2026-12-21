@@ -72,15 +72,40 @@ export const armarCompletados = ({ barrios = [], cierres = [], cargaFacturas = n
 };
 
 const LUGARES = ["", "el primer lugar", "el segundo lugar", "el tercer lugar"];
-export const textoCompletado = ({ nombre, barrios, entregadas, lugar }) => {
+// `propio` es el texto para quien completó; los demás reciben la noticia.
+export const textoCompletado = ({ nombre, barrios, entregadas, lugar }, propio = false) => {
   const zona = barrios === 1 ? "su único barrio" : `sus ${barrios} barrios`;
   const documentos = `${entregadas.toLocaleString("en-US")} ${entregadas === 1 ? "documento entregado" : "documentos entregados"}`;
-  return `Completado: ${nombre} terminó ${zona} de este ciclo, con ${documentos}. Quedó en ${LUGARES[lugar] || `el lugar ${lugar}`} del equipo.`;
+  const puesto = LUGARES[lugar] || `el lugar ${lugar}`;
+  if (propio) return `¡Felicidades, ${nombre}! Completaste ${barrios === 1 ? "tu único barrio" : `tus ${barrios} barrios`} de este ciclo, con ${documentos}. Quedaste en ${puesto} del equipo.`;
+  return `Completado: ${nombre} terminó ${zona} de este ciclo, con ${documentos}. Quedó en ${puesto} del equipo.`;
 };
 
-// Lo que ve cada técnico en Mi día: los tres primeros y, si ya terminó, su propio lugar.
-export const armarPrimeros = (completados = [], personalId = null) => {
-  const fila = ({ responsable_id, nombre, barrios, lugar, completado_en }) => ({ nombre, barrios, lugar, completado_en, propio: responsable_id === entero(personalId) });
-  const lista = completados.map(fila);
-  return { primeros: lista.slice(0, PRIMEROS), propio: lista.find((item) => item.propio) || null };
+// Quienes todavía no terminan, del más adelantado al que menos: parte de sus barrios ya
+// terminados y, a igual avance, más documentos entregados. Sin ningún barrio listo no cuenta.
+const enCamino = (barrios, completados) => {
+  const listos = new Set(completados.map((fila) => fila.responsable_id));
+  const grupos = new Map();
+  for (const barrio of barrios) {
+    const id = barrio.responsable_id;
+    if (!id || listos.has(id)) continue;
+    const grupo = grupos.get(id) || { responsable_id: id, nombre: barrio.responsable_nombre, barrios: 0, terminados: 0, entregadas: 0 };
+    grupo.barrios += 1;
+    grupo.terminados += barrio.estado === "entregado" && !barrio.parcial ? 1 : 0;
+    grupo.entregadas += entero(barrio.entregadas);
+    grupos.set(id, grupo);
+  }
+  return [...grupos.values()]
+    .filter((grupo) => grupo.terminados)
+    .sort((a, b) => b.terminados / b.barrios - a.terminados / a.barrios || b.entregadas - a.entregadas || a.nombre.localeCompare(b.nombre, "es"));
+};
+
+// Lo que ve cada técnico en Mi día: siempre tres lugares (los que ya terminaron y, si faltan,
+// los más adelantados, sin `completado_en`) y, si ya terminó, su propio lugar.
+export const armarPrimeros = ({ completados = [], barrios = [] } = {}, personalId = null) => {
+  const fila = ({ responsable_id, nombre, barrios: total, terminados = total, entregadas, completado_en = null }, indice) => ({
+    nombre, barrios: total, terminados, entregadas, lugar: indice + 1, completado_en, propio: responsable_id === entero(personalId)
+  });
+  const lista = [...completados, ...enCamino(barrios, completados).slice(0, PRIMEROS)].map(fila);
+  return { primeros: lista.slice(0, PRIMEROS), propio: lista.find((item) => item.propio && item.completado_en) || null };
 };

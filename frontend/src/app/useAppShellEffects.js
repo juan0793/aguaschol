@@ -212,6 +212,8 @@ export function useAppShellEffects({
       let destino;
       try { destino = new URL(event.data.url, window.location.origin); } catch { return; }
       if (destino.origin !== window.location.origin) return;
+      // Un mensaje para todo el equipo no tiene pantalla propia: se abre la campana.
+      if (destino.hash === "#avisos") { window.dispatchEvent(new Event("controlaguas:abrir-campana")); return; }
       const view = getWorkspaceViewFromPath(destino.pathname);
       if (!view || !canOpenWorkspace(role, view)) return;
       if (destino.hash) window.location.hash = destino.hash.slice(1);

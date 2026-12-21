@@ -74,7 +74,7 @@ export default function NoEntregadasTable({ model, config, personal, api, notify
     </div>
     {corte ? <section className="ent-card ent-danger-zone">
       <h3>Cerrar ciclo de facturación</h3>
-      <p>Marca que facturación ya emitió los documentos del mes nuevo. Los pendientes hasta la fecha de corte quedan sin efecto y salen de la cola de seguimiento; las cifras de los lotes ya cerrados y los informes emitidos no cambian.</p>
+      <p>Marca que facturación ya emitió los documentos del mes nuevo. Los pendientes hasta la fecha de corte quedan sin efecto y salen de la cola de seguimiento; las cifras de los lotes ya cerrados y los informes emitidos no cambian. Al confirmar, todos los técnicos reciben el aviso del nuevo ciclo.</p>
       <label className="cl-field">Fecha de corte (inclusive)<input type="date" value={corte.fecha_corte} max={config.jornada?.fecha} min={ciclo.fecha_inicio || undefined} onChange={(event) => setCorte({ ...corte, fecha_corte: event.target.value })} /></label>
       <p className="ent-corte-preview" role="status">{afectados === null ? "Calculando cuántos documentos quedarían sin efecto…" : afectados === 0 ? "No hay pendientes hasta esa fecha: el corte solo abrirá el ciclo nuevo." : `${formatCount(afectados, "documento pendiente", "documentos pendientes")} hasta el ${formatDate(corte.fecha_corte)} ${afectados === 1 ? "quedará" : "quedarán"} sin efecto.`}</p>
       {corte.fecha_corte === config.jornada?.fecha ? <p className="cl-alert">Estás cortando en la jornada de hoy: los pendientes registrados hoy también quedarán sin efecto.</p> : null}
