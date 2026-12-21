@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../../../components/Icon";
 import { radioKeys, radioTabIndex } from "./radioKeys";
+import { ETAPA_NOMBRES as ETAPA_FICHA } from "../etapas";
 import "../styles/fichaRapida.css";
 
 // Ficha rápida (solo administración): llega una lista en papel con 20 claves o
@@ -20,7 +21,6 @@ const ESTADO = {
   repetida: ["Repetida", "is-repetida"],
   sin_clave: ["No se reconoció", "is-error"]
 };
-const ETAPA_FICHA = { draft: "Borrador", pending: "Por visitar", visit: "En visita", confirmed: "Aviso pendiente", regularization: "En seguimiento", regularized: "Cerrada", discarded: "Descartada" };
 const plural = (n, uno, varios) => `${n.toLocaleString("es-HN")} ${n === 1 ? uno : varios}`;
 const etiquetaDe = (fila) => (fila.estado === "nueva" ? ESTADO.nueva[fila.dictamen] || ["Nueva", "is-duda"] : ESTADO[fila.estado] || ["", ""]);
 const fechaHora = (valor) => (valor ? new Date(valor).toLocaleString("es-HN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : "");

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../../../components/Icon";
 import ExpedienteClave from "../../../components/ExpedienteClave";
@@ -7,15 +7,9 @@ import FichaSections, {IngresoBreve} from "./FichaSections";
 import AvisoEditor from "./AvisoEditor";
 import { buildPadronValidation } from "../services/padronValidation";
 import { clearFichaDraft, readFichaDraft, saveFichaDraft } from "../services/fichaDraftStorage";
-
-const LABELS = { draft: "Borrador", pending: "Pendiente", visit: "Visita", confirmed: "Confirmada", regularization: "Regularización", regularized: "Regularizada", discarded: "Descartada" };
-const FLOW_STEPS = [
-  { state: "pending", label: "Preparar", title: "Completar datos y programar la visita", action: "Iniciar visita" },
-  { state: "visit", label: "Visita", title: "Registrar los hallazgos de campo", action: "Confirmar hallazgo" },
-  { state: "confirmed", label: "Confirmar", title: "Revisar la ficha y preparar el aviso", action: "Iniciar regularización" },
-  { state: "regularization", label: "Seguimiento", title: "Dar seguimiento al aviso entregado", action: "Marcar regularizada" },
-  { state: "regularized", label: "Cierre", title: "Expediente regularizado y finalizado", action: "" }
-];
+import { useDialogoModal } from "../hooks/useDialogoModal";
+import { datosPorVerificar, nombreEtapa, pasoDeFicha, RECORRIDO } from "../etapas";
+import "../styles/fichaMovil.css";
 
 export default function FichaDrawer({ record, userId, api, apiFetch, config, onClose, onSaved, onPrintFicha, onPrintAviso, notify, readOnly = false }) {
   const [form, setForm] = useState({ ...emptyForm });
@@ -27,6 +21,8 @@ export default function FichaDrawer({ record, userId, api, apiFetch, config, onC
   const [numero,reiniciar]=useState(0);
   const [reason, setReason] = useState("");
   const [avisoOpen, setAvisoOpen] = useState(false);
+  const cajon = useRef(null);
+  useDialogoModal(cajon, onClose, { bloqueado: saving });
   useEffect(() => {
     const previousOverflow = [document.documentElement.style.overflow, document.body.style.overflow];
     document.documentElement.style.overflow = "hidden";
@@ -98,18 +94,28 @@ export default function FichaDrawer({ record, userId, api, apiFetch, config, onC
   };
   const setState = async (state) => { if (!form.id) return; if (state === "discarded" && !reason.trim()) { notify("Indica el motivo para descartar."); return; } setSaving(true); try { const saved = await persistForm(); const changed = await api.fichaState(saved.id, state, reason); setForm((current) => ({ ...current, ...changed })); setHistory(await api.history("ficha", saved.id)); setReason(""); clearFichaDraft(userId, record); notify("Estado actualizado y auditado."); await onSaved(changed, false); } catch (error) { notify(error.message); } finally { setSaving(false); } };
   const transitions = config.ficha_transitions[form.estado_operativo] || [];
-  const currentStep = FLOW_STEPS.findIndex((item) => item.state === form.estado_operativo);
-  const nextState = transitions.find((state) => FLOW_STEPS.findIndex((item) => item.state === state) > currentStep);
-  const previousState = transitions.find((state) => state !== "discarded" && FLOW_STEPS.findIndex((item) => item.state === state) < currentStep);
-  const stepCopy = FLOW_STEPS[Math.max(0, currentStep)];
-  // Regularizar es de administración: el botón se muestra apagado y dice por qué.
-  const soloAdmin = ["regularization", "regularized"].includes(nextState) && !config.permissions.can_confirm_or_regularize;
+  const esAdmin = Boolean(config.permissions.can_confirm_or_regularize);
+  const paso = pasoDeFicha(form.estado_operativo, transitions, esAdmin);
+  const descartada = paso.estado === "discarded";
+  const motivoDescarte = descartada ? history.find((item) => item.estado_nuevo === "discarded")?.motivo : "";
+  const faltan = ["pending", "visit"].includes(paso.estado) ? datosPorVerificar(form) : [];
 
-  return createPortal(<><div className="cl-drawer-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}><aside className="cl-drawer" role="dialog" aria-modal="true" aria-labelledby="cl-drawer-title">
-    <header><div><span className="cl-kicker">{form.id ? `Expediente #${form.id}` : "Nuevo expediente"}</span><h2 id="cl-drawer-title">{form.clave_catastral || "Ficha clandestina"}</h2><span className={`cl-status is-${form.estado_operativo || "draft"}`}><i />{LABELS[form.estado_operativo] || "Borrador"}</span></div><button type="button" className="cl-icon-button" onClick={onClose} aria-label="Cerrar ficha">×</button></header>
-    {form.id ? <div className="cl-progress" aria-label="Progreso de la ficha">{FLOW_STEPS.map((item, index) => <span key={item.state} className={index <= currentStep ? "is-done" : ""}>{index + 1}<small>{item.label}</small></span>)}</div> : null}
+  return createPortal(<><div className="cl-drawer-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}><aside ref={cajon} tabIndex={-1} className="cl-drawer" role="dialog" aria-modal="true" aria-labelledby="cl-drawer-title">
+    <header><div><span className="cl-kicker">{form.id ? `Expediente #${form.id}` : "Nuevo expediente"}</span><h2 id="cl-drawer-title">{form.clave_catastral || "Ficha clandestina"}</h2><span className={`cl-status is-${form.estado_operativo || "draft"}`}><i />{form.id ? nombreEtapa(form.estado_operativo) : "Borrador"}</span></div><button type="button" className="cl-icon-button" onClick={onClose} aria-label="Cerrar ficha">×</button></header>
+    {form.id && paso.numero ? <div className="cl-progress" role="list" aria-label="Recorrido de la ficha">{RECORRIDO.map((etapa, index) => <span key={etapa} role="listitem" aria-current={index + 1 === paso.numero ? "step" : undefined} className={index < paso.numero ? "is-done" : ""}>{index + 1}<small>{nombreEtapa(etapa)}</small></span>)}</div> : null}
     <form onSubmit={save}>
-      {form.id && stepCopy && !readOnly ? <section className={`cl-next-step ${nextState ? "" : "is-complete"}`} aria-label="Siguiente acción recomendada"><div><span>{nextState ? "Siguiente acción" : "Proceso completado"}</span><strong>{stepCopy.title}</strong><small>{soloAdmin ? "Solo administración puede avanzar esta etapa." : nextState ? "Se guardan los cambios antes de avanzar." :"Puedes consultar, imprimir o revisar el historial de la ficha."}</small></div><div>{previousState ? <button type="button" className="cl-quiet" disabled={saving} onClick={() => setState(previousState)}>Volver a {LABELS[previousState]}</button> : null}{nextState ? <button type="button" className="cl-primary" disabled={saving || soloAdmin} onClick={() => setState(nextState)}>{saving ? "Guardando…" : stepCopy.action}<Icon name="arrowRight" /></button> : null}</div></section> : null}
+      {form.id && !readOnly ? <section className={`cl-next-step ${paso.siguiente ? "" : "is-complete"} ${descartada ? "is-descartada" : ""}`.trim()} aria-label="Siguiente acción">
+        <div>
+          <span>{descartada ? "Fuera del recorrido" : paso.siguiente ? "Siguiente acción" : "Proceso completado"}</span>
+          <strong>{paso.titulo}</strong>
+          <small>{descartada ? (motivoDescarte ? `Motivo: ${motivoDescarte}` : "Puedes consultar el motivo en el historial.") : paso.soloAdmin ? "Solo administración puede avanzar esta etapa." : paso.siguiente ? "Se guardan los cambios antes de avanzar." : "Puedes consultar, imprimir o revisar el historial de la ficha."}</small>
+          {faltan.length ? <small className="cl-next-faltan">Por verificar: {faltan.join(", ")}.</small> : null}
+        </div>
+        <div>
+          {paso.anterior ? <button type="button" className="cl-quiet" disabled={saving || paso.anteriorSoloAdmin} title={paso.anteriorSoloAdmin ? "Solo administración puede devolver esta ficha." : undefined} onClick={() => setState(paso.anterior)}>Volver a {nombreEtapa(paso.anterior)}</button> : null}
+          {paso.siguiente ? <button type="button" className={descartada ? "cl-secondary" : "cl-primary"} disabled={saving || paso.soloAdmin} onClick={() => setState(paso.siguiente)}>{saving ? "Guardando…" : paso.accion}{descartada ? null : <Icon name="arrowRight" />}</button> : null}
+        </div>
+      </section> : null}
       {nueva && <div className="cl-modos" role="group" aria-label="Vista de ingreso">
         <button type="button" disabled={saving} aria-pressed={breve} onClick={()=>modoBreve(true)}>Ingreso breve</button>
         <button type="button" disabled={saving} aria-pressed={!breve} onClick={()=>modoBreve(false)}>Ficha completa</button>
@@ -124,7 +130,7 @@ export default function FichaDrawer({ record, userId, api, apiFetch, config, onC
           <strong>{form.nombre_catastral || form.inquilino || "Sin titular registrado"}</strong>
           <span>{form.barrio_colonia || "Sin barrio"} · {form.abonado?"Abonado "+form.abonado:"Sin abonado"}</span>
           <dl>{[["Técnico",form.levantamiento_datos||"Sin asignar"],["Agua",form.conexion_agua],["Alcantarillado",form.conexion_alcantarillado],["Aseo",form.recoleccion_desechos]].map(([k,v])=>
-            <div key={k}><dt>{k}</dt><dd>{v||"Por verificar"}</dd></div>)}</dl>
+            <div key={k}><dt>{k}</dt><dd>{v==="Si"?"Sí":v||"Por verificar"}</dd></div>)}</dl>
           {form.comentarios && <p>{form.comentarios}</p>}
         </div>
         <ExpedienteClave clave={record.clave_catastral} apiFetch={apiFetch} expandido/>
@@ -133,7 +139,7 @@ export default function FichaDrawer({ record, userId, api, apiFetch, config, onC
       </fieldset>}
       {nueva && <ExpedienteClave clave={form.clave_catastral} apiFetch={apiFetch}/>}
       </div>
-      <footer><div>{form.id && config.permissions.can_manage_ficha_state && transitions.includes("discarded") ? <details className="cl-discard"><summary>Descartar ficha</summary><label className="cl-reason"><span>Motivo obligatorio</span><input value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Explica por qué se descarta" /></label><button type="button" className="cl-danger" disabled={saving || !reason.trim() || !config.permissions.can_confirm_or_regularize} onClick={() => setState("discarded")}>Confirmar descarte</button></details> : null}</div><div className="cl-drawer-main-actions">{nueva && breve ? <button type="submit" value="otra" disabled={saving} className="cl-secondary">Guardar y crear otra</button> : <><button type="button" className="cl-secondary" disabled={readOnly} onClick={() => onPrintFicha(form)}><Icon name="print" />Ficha técnica</button><button type="button" className="cl-secondary" disabled={readOnly} onClick={() => setAvisoOpen(true)}><Icon name="records" />Editar aviso</button></>}{form.id && resumen && config.permissions.can_manage_ficha_state ? <button type="button" className="cl-primary" onClick={()=>verResumen(false)}>Editar ficha</button> : config.permissions.can_manage_ficha_state ? <button type="submit" className="cl-primary" disabled={saving}><Icon name="success" />{saving ? "Guardando…" : "Guardar ficha"}</button> : null}</div></footer>
+      <footer><div className="cl-drawer-extra">{form.id && config.permissions.can_manage_ficha_state && transitions.includes("discarded") ? <details className="cl-discard"><summary>Descartar ficha</summary>{esAdmin ? null : <small className="cl-discard-nota">Solo administración puede descartar una ficha.</small>}<label className="cl-reason"><span>Motivo obligatorio</span><input value={reason} onChange={(event) => setReason(event.target.value)} disabled={!esAdmin} placeholder="Explica por qué se descarta" /></label><button type="button" className="cl-danger" disabled={saving || !reason.trim() || !config.permissions.can_confirm_or_regularize} onClick={() => setState("discarded")}>Confirmar descarte</button></details> : null}</div><div className="cl-drawer-main-actions">{nueva && breve ? <button type="submit" value="otra" disabled={saving} className="cl-secondary">Guardar y crear otra</button> : <><button type="button" className="cl-secondary" disabled={readOnly} onClick={() => onPrintFicha(form)}><Icon name="print" />Ficha técnica</button><button type="button" className="cl-secondary" disabled={readOnly} onClick={() => setAvisoOpen(true)}><Icon name="records" />Editar aviso</button></>}{form.id && resumen && config.permissions.can_manage_ficha_state ? <button type="button" className="cl-primary" onClick={()=>verResumen(false)}>Editar ficha</button> : config.permissions.can_manage_ficha_state ? <button type="submit" className="cl-primary" disabled={saving}><Icon name="success" />{saving ? "Guardando…" : "Guardar ficha"}</button> : null}</div></footer>
     </form>
   </aside></div>{avisoOpen ? <AvisoEditor record={form} api={api} onClose={() => setAvisoOpen(false)} onPreview={(draft) => { setForm(draft); setAvisoOpen(false); onPrintAviso(draft); }} /> : null}</>, document.body);
 }

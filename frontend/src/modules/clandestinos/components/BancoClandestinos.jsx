@@ -6,6 +6,7 @@ import AsignarTecnicosDialog from "./AsignarTecnicosDialog";
 import { BANCO_PRINT_STYLES, buildBancoListado, dictamenParaImprimir } from "../services/bancoPrint";
 import { CountUp, DonutChart, MeterLegend, StackedBars } from "./ClCharts";
 import BarrioPicker from "./BarrioPicker";
+import "../styles/fichaMovil.css";
 
 const DICTAMENES = [
   ["clandestino", "Clandestino", "No aparece en Aguas", "warning"],
@@ -187,6 +188,8 @@ export default function BancoClandestinos({ api, model, permissions, session, no
   // Selección para asignar: solo lo que todavía hay que convertir en ficha.
   const [selected, setSelected] = useState(() => new Map());
   const [assigning, setAssigning] = useState(false);
+  // En el teléfono los gráficos quedan plegados para que la lista salga primero.
+  const [verGraficos, setVerGraficos] = useState(false);
   const selectedIds = useMemo(() => [...selected.keys()], [selected]);
   const isSelectable = (item) => canAssign && item.estado === "pendiente" && item.dictamen !== "registrado";
   const toggleSelected = (item) => setSelected((current) => { const next = new Map(current); next.has(item.id) ? next.delete(item.id) : next.set(item.id, item); return next; });
@@ -348,6 +351,10 @@ export default function BancoClandestinos({ api, model, permissions, session, no
   };
 
   return <section className={`cl-banco ${canAssign && selected.size ? "is-selecting" : ""}`.trim()} aria-label="Banco de clandestinos">
+    <button type="button" className="cl-banco-plegar" aria-expanded={verGraficos} aria-controls="cl-banco-graficos" onClick={() => setVerGraficos((abierto) => !abierto)}>
+      <Icon name="dashboard" /><span>{soloLoMio ? "Resumen y avance" : "Resumen, carga y herramientas"}{model.filters.dictamen ? <small>Dictamen: {DICTAMEN_LABELS[model.filters.dictamen]}</small> : null}</span><Icon name="chevronDown" />
+    </button>
+    <div id="cl-banco-graficos" className={`cl-banco-panorama ${verGraficos ? "" : "is-plegado"}`.trim()}>
     <section className={`cl-banco-charts ${model.refreshing ? "is-refreshing" : ""}`.trim()} aria-label="Resumen del banco">
       <div className="cl-banco-chart is-donut">
         <header><h3>Dictamen</h3><p>Toca un segmento para filtrar</p></header>
@@ -372,6 +379,7 @@ export default function BancoClandestinos({ api, model, permissions, session, no
       </aside>
     </section>
     {soloLoMio ? null : <CargaEquipo asignaciones={model.asignaciones || []} sinAsignar={model.sin_asignar || 0} canAssign={canAssign} userId={userId} filtro={model.filters.asignado} onVerTecnico={verTecnico} onSinAsignar={verSinAsignar} />}
+    </div>
     <div className="cl-toolbar">
       <label className="cl-search"><span>Buscar</span><div><Icon name="search" /><input value={model.filters.query} onChange={(event) => model.filters.setQuery(event.target.value)} placeholder="Clave, propietario, barrio o comentario" /></div></label>
       <label><span>Estado</span><select value={model.filters.estado} onChange={(event) => model.filters.setEstado(event.target.value)}>{ESTADOS.map(([value, label]) => <option key={value || "todos"} value={value}>{label}{value ? ` (${model.estados?.[value] || 0})` : ""}</option>)}</select></label>

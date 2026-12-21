@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { describeAvisoPlazo } from "../avisoPlazo";
 import { Icon } from "../../../components/Icon";
+import { ETAPA_NOMBRES } from "../etapas";
 import { printDocument } from "../../../utils/printDocument";
 import { formatSpanishDate } from "../../../utils/datesAndBusiness";
 import { CountUp, DonutChart, MeterLegend, StackedBars } from "./ClCharts";
@@ -84,7 +85,7 @@ const NoticeLetter = ({ record }) => {
 const BatchList = ({ records }) => <article className="cl-print-page cl-print-batch"><div className="cl-print-brand"><strong>AGUAS DE CHOLUTECA</strong><span>Listado resumido de fichas</span></div><h3>{records.length} fichas seleccionadas</h3><table><thead><tr><th>#</th><th>Código catastral</th><th>Nombre</th><th>Barrio / colonia</th><th>Impresión</th></tr></thead><tbody>{records.map((record, index) => <tr key={record.id}><td>{index + 1}</td><td>{record.clave_catastral || "--"}</td><td>{record.nombre_catastral || record.inquilino || "--"}</td><td>{record.barrio_colonia || "--"}</td><td>{record.printed_at ? new Date(record.printed_at).toLocaleDateString("es-HN") : "No impresa"}</td></tr>)}</tbody></table><footer>Documento generado desde Control Aguas · {new Date().toLocaleDateString("es-HN")}</footer></article>;
 
 const TEMPLATE_ICONS = { technical_sheet: "records", notice: "mail", inspection_order: "map", evidences: "eye", batch_list: "clipboard" };
-const ETAPAS = [["draft", "Borrador"], ["pending", "Por visitar"], ["visit", "En visita"], ["confirmed", "Aviso pendiente"], ["regularization", "En seguimiento"], ["regularized", "Cerrada"], ["discarded", "Descartada"]];
+const ETAPAS = Object.entries(ETAPA_NOMBRES);
 // Estado de impresión: verde = ya salió en papel, gris = aún no.
 const PRINT_STATES = [["printed", "Ya impresas", "#1f9463", "success"], ["unprinted", "Sin imprimir", "#8fa3b8", "print"]];
 const PRINT_ACCENT = "#5a4fcf";

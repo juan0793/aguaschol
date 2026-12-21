@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../../../components/Icon";
 import { diaLocal } from "../periodos";
+import { useDialogoModal } from "../hooks/useDialogoModal";
 import PlazoAvisoFields, { PLAZO_INICIAL, fechaLimiteValida } from "./PlazoAvisoFields";
 
 // Hoy en hora local (toISOString daba el día siguiente desde las 6 p. m.).
@@ -24,6 +25,8 @@ export default function AvisoEditor({ record, api, onClose, onPreview }) {
   const [plazo, setPlazo] = useState(() => plazoDeFicha(record));
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
+  const caja = useRef(null);
+  useDialogoModal(caja, onClose, { bloqueado: guardando });
   const fechaLimite = fechaLimiteValida(draft.fecha_aviso, plazo);
 
   // El plazo se guarda en la ficha (como en el lote) antes de abrir la vista previa,
@@ -53,10 +56,10 @@ export default function AvisoEditor({ record, api, onClose, onPreview }) {
 
   return createPortal(
     <div className="cl-notice-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <section className="cl-notice-editor" role="dialog" aria-modal="true" aria-labelledby="cl-notice-title">
+      <section ref={caja} tabIndex={-1} className="cl-notice-editor" role="dialog" aria-modal="true" aria-labelledby="cl-notice-title">
         <header>
           <div>
-            <span className="cl-kicker">Paso 4 · Preparar comunicación</span>
+            <span className="cl-kicker">Preparar comunicación</span>
             <h2 id="cl-notice-title">Editar aviso al abonado</h2>
             <p>Revisa las fechas y el contenido antes de abrir la vista de impresión.</p>
           </div>
