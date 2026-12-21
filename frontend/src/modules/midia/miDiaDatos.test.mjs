@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { armarAreas, cuandoJornada, diasCalendario, espera, fechaLarga, hechoHoy, loPrimero, marcaDe, nivelAgua, tonoEspera } from "./miDiaDatos.js";
+import { armarPodio, armarAreas, cuandoJornada, diasCalendario, espera, fechaLarga, hechoHoy, loPrimero, marcaDe, nivelAgua, tonoEspera } from "./miDiaDatos.js";
 
 const HOY = "2026-12-11";
 const reclamo = (dias) => ({ pendientes: 1, equipo: 0, mas_antiguo_dias: dias, items: [{ id: 5, abonado_nombre: "MARIA DE PRUEBA", dias, barrio: "Col. Ficticia", motivo: "No le llegó" }] });
@@ -64,4 +64,17 @@ test("hoy llevas y fechas", () => {
   assert.equal(fechaLarga(HOY), "Viernes 11 de diciembre");
   assert.equal(cuandoJornada("2026-12-12", HOY), "mañana");
   assert.equal(cuandoJornada("2026-12-14", "2026-12-12"), "el lunes");
+});
+
+test("podio: felicita a quien terminó y no sale si nadie ha terminado", () => {
+  const fila = (nombre, lugar, propio = false) => ({ nombre, lugar, barrios: 7, propio, completado_en: "2026-12-16T21:00:00Z" });
+  assert.equal(armarPodio(null), null);
+  assert.equal(armarPodio({ primeros: [], propio: null }), null);
+  const ajeno = armarPodio({ primeros: [fila("Ana", 1)], propio: null });
+  assert.equal(ajeno.titulo, "Ya terminó sus facturas del ciclo");
+  assert.match(ajeno.lista[0].detalle, /^7 barrios · 16 dic/);
+  const propio = armarPodio({ primeros: [fila("Ana", 1), fila("Luis", 2, true)], propio: fila("Luis", 2, true) });
+  assert.equal(propio.titulo, "¡Felicidades! Terminaste tus 7 barrios en segundo lugar.");
+  assert.equal(propio.lista[1].nombre, "Tú");
+  assert.equal(armarPodio({ primeros: [fila("Ana", 1)], propio: fila("Luis", 5, true) }).titulo, "¡Felicidades! Terminaste tus 7 barrios.");
 });

@@ -48,6 +48,7 @@ import {
   proximaJornada
 } from "./entregasRules.js";
 import { armarPrioridad, criterioValido, moraPorBarrio } from "./entregasPrioridadRules.js";
+import { armarCompletados, marcarParciales, textoCompletado } from "./entregasCompletadoRules.js";
 import { accesoDe } from "./userAccesosService.js";
 import { destinatariosComentario, normalizarComentario, textoComentario } from "./entregasSupervisionRules.js";
 
@@ -125,6 +126,51 @@ const notificarCambioDeLote = async ({ lote, user, tipo }) => {
   } catch (error) {
     // El aviso no debe bloquear la apertura o el cierre ya confirmado.
     console.error(`Notificación de lote (${tipo}) fallida:`, error.message);
+  }
+};
+
+// Al cerrar el último lote de sus barrios, el técnico queda "Completado" y se avisa una sola
+// vez por ciclo a toda la administración, también a quien cerró el lote. Usa el mismo
+// registro de los recordatorios para que el aviso abra el lote.
+const avisarSiCompleto = async (lote) => {
+  if (env.useMemoryDb) return;
+  completadosCache = null;
+  try {
+    const { desde, barrios, completados } = await calcularAvanceMes();
+    const dueno = barrios.find((barrio) => barrio.codigo === String(lote.barrio_codigo))?.responsable_id;
+    const completo = completados.find((fila) => fila.responsable_id === dueno);
+    if (!completo) return;
+    const body = textoCompletado(completo);
+    const mensajes = [];
+    const connection = await getPool().getConnection();
+    try {
+      await connection.beginTransaction();
+      const [registro] = await connection.query(
+        "INSERT IGNORE INTO entrega_completados (ciclo_desde, responsable_id, completado_en) VALUES (?, ?, ?)",
+        [desde, dueno, new Date(completo.completado_en)]
+      );
+      if (registro.affectedRows) {
+        const [administradores] = await connection.query("SELECT id FROM app_users WHERE role = 'admin' AND is_active = 1");
+        for (const { id } of administradores) {
+          const [mensaje] = await connection.query("INSERT INTO user_profile_messages (recipient_user_id, body) VALUES (?, ?)", [id, body]);
+          await connection.query(
+            "INSERT INTO entrega_recordatorios (lote_id, recipient_user_id, jornada, fase, message_id) VALUES (?, ?, ?, 'COMPLETADO', ?)",
+            [lote.id, id, desde, mensaje.insertId]
+          );
+          mensajes.push({ id: mensaje.insertId, sender_user_id: null, sender_name: "Control de entregas", recipient_user_id: id, body, entrega_lote_id: lote.id, read_at: null, created_at: new Date().toISOString() });
+        }
+      }
+      await connection.commit();
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
+    mensajes.forEach(emitProfileMessage);
+  } catch (error) {
+    // El lote ya quedó cerrado: el aviso nunca lo deshace.
+    console.error("Aviso de barrios completados fallido:", error.message);
   }
 };
 
@@ -903,6 +949,7 @@ export const cerrarLote = async (id, payload = {}, user) => {
 
   const cerrado = await getLoteDetail(lote.id, user);
   await notificarCambioDeLote({ lote: cerrado, user, tipo: "CIERRE" });
+  await avisarSiCompleto(cerrado);
   return cerrado;
 };
 
@@ -1041,6 +1088,18 @@ export const getAvanceMes = async (user) => {
   return calcularAvanceMes();
 };
 
+// Quiénes ya completaron, para Mi día. Cada teléfono la pide cada minuto, así que se guarda
+// un minuto; el cierre de un lote la descarta.
+let completadosCache = null;
+export const getCompletados = () => {
+  if (!completadosCache || Date.now() - completadosCache.en > 60_000) {
+    const nuevo = { en: Date.now(), datos: calcularAvanceMes().then(({ completados }) => completados) };
+    nuevo.datos.catch(() => { if (completadosCache === nuevo) completadosCache = null; });
+    completadosCache = nuevo;
+  }
+  return completadosCache.datos;
+};
+
 // El avance sin control de permisos: lo usan el avance del mes y el plan del técnico.
 const calcularAvanceMes = async () => {
   const hoy = jornadaEntregas().fecha;
@@ -1068,9 +1127,10 @@ const calcularAvanceMes = async () => {
   // Carga de cada barrio en los ciclos anteriores y ritmo de cada técnico por jornada:
   // unos cuatro meses atrás bastan para tres ciclos.
   const inicioHistorial = addDays(desde, -DIAS_DE_HISTORIAL);
-  const [[historial], [jornadasTecnicos], [cortes], [planes]] = await Promise.all([
+  const [[historial], [jornadasTecnicos], [cortes], [planes], [cierres], [registrados]] = await Promise.all([
     getPool().query(
-      `SELECT barrio_codigo, DATE_FORMAT(fecha, '%Y-%m-%d') AS fecha, SUM(total_asignadas) AS documentos
+      `SELECT barrio_codigo, DATE_FORMAT(fecha, '%Y-%m-%d') AS fecha, SUM(total_asignadas) AS documentos,
+         SUM(IF(tipo_documento = 'FACTURA', total_asignadas, 0)) AS facturas
        FROM entrega_lotes WHERE fecha >= ? AND fecha < ? AND barrio_codigo <> ''
        GROUP BY barrio_codigo, fecha`,
       [inicioHistorial, desde]
@@ -1089,20 +1149,30 @@ const calcularAvanceMes = async () => {
       `SELECT DATE_FORMAT(fecha, '%Y-%m-%d') AS fecha, responsable_id, barrio_codigo, anotado_por_nombre
        FROM entrega_plan_barrios WHERE fecha >= ?`,
       [hoy]
-    )
+    ),
+    getPool().query(
+      `SELECT barrio_codigo, closed_at, IF(tipo_documento = 'FACTURA', total_asignadas, 0) AS facturas
+       FROM entrega_lotes WHERE fecha >= ? AND fecha <= ? AND estado <> 'ABIERTO' AND barrio_codigo <> ''`,
+      [desde, hoy]
+    ),
+    getPool().query("SELECT responsable_id, completado_en FROM entrega_completados WHERE ciclo_desde = ?", [desde])
   ]);
+  const fechasCorte = cortes.map((fila) => fila.fecha_corte);
+  const cargaFacturas = armarCargaHistorica({ historial: historial.map((fila) => ({ ...fila, documentos: fila.facturas })), cortes: fechasCorte });
   const avance = armarAvanceMes({
     barrios,
     lotes,
     personal,
     desde,
     hasta: hoy,
-    carga: armarCargaHistorica({ historial, cortes: cortes.map((fila) => fila.fecha_corte) }),
+    carga: armarCargaHistorica({ historial, cortes: fechasCorte }),
     ritmo: armarRitmoTecnicos(jornadasTecnicos),
     planes: planesPorBarrio(planes, hoy)
   });
+  avance.barrios = marcarParciales(avance.barrios, { cierres, cargaFacturas });
   return {
     ...avance,
+    completados: armarCompletados({ barrios: avance.barrios, cierres, cargaFacturas, registrados }),
     documentos_asignados: avance.barrios.reduce((suma, fila) => suma + fila.asignadas, 0),
     hoy: {
       lotes: toEntero(jornada?.lotes),

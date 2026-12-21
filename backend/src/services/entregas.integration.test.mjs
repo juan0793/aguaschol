@@ -223,6 +223,22 @@ test("MySQL real: permisos, cierre concurrente, correcciones, recordatorios y re
     assert.equal(avanceMes.entregados + avanceMes.en_curso + avanceMes.pendientes, avanceMes.total);
     assert.ok(avanceMes.barrios.every((fila) => ["entregado", "en_curso", "pendiente"].includes(fila.estado) && fila.responsable_nombre));
     await assert.rejects(service.getAvanceMes(otro), { status: 403 });
+    // Completado: con sus barrios cerrados hay un solo aviso por ciclo, aunque se corrija un lote.
+    const enSusBarrios = (await pool.query("SELECT id FROM entrega_lotes WHERE barrio_codigo = ? AND estado = 'ABIERTO'", [barrioB.codigo]))[0];
+    for (const { id } of enSusBarrios) await service.cerrarLote(id, { total_sobrantes: 0 }, admin);
+    const avisosCompletado = async () => (await pool.query("SELECT COUNT(*) AS total FROM entrega_recordatorios WHERE fase = 'COMPLETADO'"))[0][0].total;
+    const completos = (await service.getAvanceMes(admin)).completados;
+    assert.deepEqual(completos.map((fila) => fila.responsable_id).sort(), [persona.id, sinUsuario.id].sort());
+    assert.equal(await avisosCompletado(), 2);
+    await service.reabrirLote(enSusBarrios[0].id, { motivo: "Prueba de corrección" }, admin);
+    assert.equal((await service.getAvanceMes(admin)).completados.length, 1);
+    await service.cerrarLote(enSusBarrios[0].id, { total_sobrantes: 0 }, admin);
+    assert.equal(await avisosCompletado(), 2);
+    assert.deepEqual((await service.getAvanceMes(admin)).completados, completos);
+    const { getMiDia } = await import("./miDiaService.js");
+    const { completados } = await getMiDia({}, tecnico);
+    assert.equal(completados.primeros.length, 2);
+    assert.equal(completados.propio.nombre, "María Hernández");
     const {expedienteClave,agregarReclamos}=await import("./expedienteClave.js");
     const clave="91-22-03-04";
     const [alta]=await pool.query("INSERT INTO inmuebles_clandestinos(clave_catastral,clave_norm,accion_inspeccion,comentarios) VALUES (?,?,'','')",[clave,clave]);

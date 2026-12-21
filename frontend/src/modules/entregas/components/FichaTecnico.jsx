@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CalendarDays, ChevronRight, MapPin, ClipboardList } from "lucide-react";
+import { BadgeCheck, CalendarDays, ChevronRight, MapPin, ClipboardList } from "lucide-react";
 import CalendarioEntregas from "./CalendarioEntregas";
 import { actividadTecnico, cargarActividad, textoJornadas } from "../utils/avanceMes.js";
 import { estadoLoteLabel, formatCount, formatDate, formatNumber, formatPercent } from "../utils/entregasFormatters.js";
@@ -72,7 +72,7 @@ function Historial({ mes, lotes, actividad, onAbrirLote }) {
   </>;
 }
 
-export default function FichaTecnico({ grupo, mes, api, pendiente, ritmo, anotados, onPlan, onDocumento, onAbrirLote, children }) {
+export default function FichaTecnico({ grupo, completo, mes, api, pendiente, ritmo, anotados, onPlan, onDocumento, onAbrirLote, children }) {
   const [vista, setVista] = useState("barrios");
   const consulta = useFilas(api.lotes, mes, grupo.id);
   const datos = consulta.filas && actividadTecnico(consulta.filas);
@@ -86,7 +86,7 @@ export default function FichaTecnico({ grupo, mes, api, pendiente, ritmo, anotad
   return <section className="ent-ficha" aria-label={`Supervisión de ${grupo.nombre}`}>
     <div className="ent-ficha-cab">
       <span className="ent-ficha-avatar" aria-hidden="true">{iniciales}</span>
-      <div><h4>{grupo.nombre}</h4><small>{formatDate(mes.desde)} – {formatDate(mes.hasta)}</small></div>
+      <div><h4>{grupo.nombre}{completo ? <span className="ent-ficha-completo"><BadgeCheck size={15} aria-hidden="true" />Completado</span> : null}</h4><small>{formatDate(mes.desde)} – {formatDate(mes.hasta)}</small></div>
       <div className="ent-ficha-progreso">
         <strong>{formatPercent(porcentaje)}</strong>
         <small>{grupo.entregados} de {grupo.barrios.length} barrios con cierre · {pendiente.barrios} por entregar</small>

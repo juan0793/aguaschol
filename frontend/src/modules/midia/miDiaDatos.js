@@ -102,3 +102,21 @@ export const armarAreas = (dia = {}) => {
     fallidas: areas.filter((area) => !area.dato)
   };
 };
+
+// Los primeros en terminar todos sus barrios del ciclo y la felicitación de quien mira.
+const LUGARES = ["", "primer", "segundo", "tercer"];
+const DIA_CORTO = new Intl.DateTimeFormat("es-HN", { timeZone: ZONA, day: "numeric", month: "short" });
+export const armarPodio = (completados, { vistaPrevia = false } = {}) => {
+  const primeros = completados?.primeros || [];
+  if (!primeros.length) return null;
+  const propio = completados.propio;
+  const felicitacion = !propio ? "" : `${vistaPrevia ? "Terminó" : "¡Felicidades! Terminaste"} ${propio.barrios === 1 ? (vistaPrevia ? "su barrio" : "tu barrio") : `${vistaPrevia ? "sus" : "tus"} ${propio.barrios} barrios`}${LUGARES[propio.lugar] ? ` en ${LUGARES[propio.lugar]} lugar` : ""}.`;
+  return {
+    titulo: felicitacion || (primeros.length === 1 ? "Ya terminó sus facturas del ciclo" : "Ya terminaron sus facturas del ciclo"),
+    propio: Boolean(propio),
+    lista: primeros.map((fila) => ({
+      lugar: fila.lugar, propio: fila.propio, nombre: fila.propio && !vistaPrevia ? "Tú" : fila.nombre,
+      detalle: `${plural(fila.barrios, "barrio", "barrios")} · ${DIA_CORTO.format(new Date(fila.completado_en)).replace(".", "")}`
+    }))
+  };
+};

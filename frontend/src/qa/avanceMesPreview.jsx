@@ -33,6 +33,13 @@ const api = {
     .map((lote) => ({ id: lote.id, lote_id: lote.id, barrio_nombre: lote.barrio_nombre, fecha_lote: lote.fecha, abonado_nombre: "Abonado de prueba", dias_pendiente: 12 - Number(lote.fecha.slice(-2)) })) })
 };
 // La lista completa ya está visible. ?lista=N selecciona el tramo del técnico N.
+// ?completo=1: Melissa (tramo 5) terminó todo; Alfredo (tramo 2) tiene un barrio a medias.
+if (new URLSearchParams(location.search).get("completo")) {
+  for (const barrio of barrios.filter((b) => [3, 6].includes(b.responsable_id))) Object.assign(barrio, { estado: "entregado", entregadas: 172, asignadas: 180, lotes: 1, lotes_abiertos: [], lotes_cerrados: [100 + Number(barrio.codigo)] });
+  barrios.find((b) => b.responsable_id === 3).parcial = { facturas: 180, esperadas: 372 };
+  mes.entregados = contar("entregado");
+  mes.completados = [{ responsable_id: 6, nombre: "Melissa", barrios: 7, entregadas: 1204, lugar: 1, completado_en: "2026-10-11T21:40:00Z" }];
+}
 const qaLista = new URLSearchParams(location.search).get("lista");
 if (qaLista && qaLista !== "todos") setTimeout(() => document.querySelectorAll(".ent-mes-grupo")[Number(qaLista)]?.click(), 800);
 ReactDOM.createRoot(document.getElementById("root")).render(<main className="cl-module ent-module" style={{ maxWidth: 1280, margin: "24px auto", padding: "0 20px" }}><div className="ent-card ent-resumen-avance"><AvanceMes mes={mes} api={api} onDocumento={() => {}} onPlan={() => {}} onAbrirLote={() => {}} /></div></main>);

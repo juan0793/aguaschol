@@ -9,6 +9,11 @@ export const gruposPorTecnico = (barrios = []) => {
   return grupos.map((grupo) => ({ ...grupo, entregados: grupo.barrios.filter((barrio) => barrio.estado === "entregado").length }));
 };
 
+const LUGARES = ["", "Primer lugar", "Segundo lugar", "Tercer lugar"];
+export const textoLugar = (lugar) => LUGARES[lugar] || `Lugar ${lugar}`;
+const TERMINO = new Intl.DateTimeFormat("es-HN", { timeZone: "America/Tegucigalpa", day: "numeric", month: "long" });
+export const diaTermino = (iso) => (iso ? TERMINO.format(new Date(iso)) : "");
+
 // Lista del avance del mes: lo entregado y lo que falta, de todos o de un técnico.
 // Lo que falta empieza por los barrios con lote abierto, que ya están en camino, y
 // sigue con los que el técnico anotó para los próximos días (el más cercano primero).

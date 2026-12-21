@@ -3,7 +3,7 @@ import { Icon } from "../../components/Icon";
 import { greetingFor, isWelcomeVisit } from "../../utils/greeting";
 import { leerJson, textoError } from "../reclamos/reclamosFormato";
 import BandaAgua, { textoNivel } from "./BandaAgua";
-import { armarAreas, cuandoJornada, fechaLarga, hechoHoy, loPrimero } from "./miDiaDatos";
+import { armarAreas, armarPodio, cuandoJornada, fechaLarga, hechoHoy, loPrimero } from "./miDiaDatos";
 import { guardarDia, guardarTecnicoVisto, leerDia, leerTecnicoVisto } from "./miDiaMemoria";
 import "./miDia.css";
 
@@ -93,6 +93,8 @@ export default function MiDiaWorkspace({ apiFetch, session, onIr }) {
         <button type="button" className="md-enlace" onClick={() => cargar()} disabled={cargando}>{cargando ? "Reintentando…" : "Reintentar"}</button>
       </p> : null}
 
+      <Podio podio={armarPodio(dia?.completados, { vistaPrevia })} />
+
       <div className="md-cuerpo">
         <div className="md-areas">
           {!dia ? (error ? <div className="md-sin-datos" role="alert">
@@ -122,6 +124,20 @@ export default function MiDiaWorkspace({ apiFetch, session, onIr }) {
         <Lado dia={dia} onIr={onIr} vistaPrevia={vistaPrevia} />
       </div>
     </div>
+  </section>;
+}
+
+// Reconocimiento a los tres primeros en terminar sus barrios. Sin nadie todavía, no sale.
+function Podio({ podio }) {
+  if (!podio) return null;
+  return <section className={`md-podio${podio.propio ? " is-propio" : ""}`} aria-labelledby="md-podio-titulo">
+    <h2 id="md-podio-titulo">{podio.titulo}</h2>
+    <ol>
+      {podio.lista.map((fila) => <li key={fila.lugar} className={fila.propio ? "is-propio" : ""}>
+        <span className={`md-medalla is-${fila.lugar}`}><span className="sr-only">Lugar </span>{fila.lugar}</span>
+        <span><b>{fila.nombre}</b><small>{fila.detalle}</small></span>
+      </li>)}
+    </ol>
   </section>;
 }
 

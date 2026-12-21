@@ -1,11 +1,11 @@
-import { CircleCheck, Clock3, MapPin, Search } from "lucide-react";
+import { BadgeCheck, CircleCheck, Clock3, MapPin, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import FichaTecnico from "./FichaTecnico";
 import BarriosEntregaPrint from "../print/BarriosEntregaPrint";
 import { formatCount, formatNumber, formatPercent } from "../utils/entregasFormatters";
 import { textoFechaPlan } from "../utils/planBarrios.js";
-import { anotadosPara, cargaDe, cargaMaxima, cargaPendiente, gruposPorTecnico, jornadasNecesarias, listaAvance, ritmoPorTecnico, textoJornadas } from "../utils/avanceMes.js";
+import { anotadosPara, cargaDe, cargaMaxima, cargaPendiente, diaTermino, gruposPorTecnico, jornadasNecesarias, listaAvance, ritmoPorTecnico, textoJornadas, textoLugar } from "../utils/avanceMes.js";
 
 const ESTADOS = { entregado: "Entregado", en_curso: "Lote abierto", pendiente: "Pendiente" };
 // Barra de carga de un barrio: documentos por ciclo (promedio de los últimos ciclos,
@@ -77,6 +77,10 @@ export default function AvanceMes({ mes, api, onAbrirLote, onDocumento, onPlan }
   const { faltan } = listaAvance(mes.barrios, tecnico);
   const visibles = listaAvance(mes.barrios, tecnico, busqueda);
   const elegido = grupos.find((grupo) => grupo.id === tecnico);
+  // Quién ya terminó todos sus barrios (un servidor anterior no lo manda).
+  const completados = new Map((mes.completados || []).map((fila) => [fila.responsable_id, fila]));
+  const completo = tecnico == null ? null : completados.get(tecnico);
+  const parciales = elegido ? elegido.barrios.filter((barrio) => barrio.parcial) : [];
   const maxima = cargaMaxima(mes.barrios);
   const ritmos = ritmoPorTecnico(mes.ritmo_tecnicos);
   const ritmoElegido = tecnico == null ? null : ritmos.get(tecnico);
@@ -133,7 +137,18 @@ export default function AvanceMes({ mes, api, onAbrirLote, onDocumento, onPlan }
         ].map(({ titulo, filas, vacio, clase }) => (
           <div key={clase} className={`ent-mes-${clase}`}>
             <h4>{titulo} <span>{filas.length}</span></h4>
-            {!filas.length ? <p className="ent-mes-vacio">{busqueda.trim() ? "Sin coincidencias." : vacio}</p> : (
+            {!filas.length && clase === "pendientes" && completo && !busqueda.trim() ? (
+              <div className="ent-mes-completo">
+                <BadgeCheck size={30} aria-hidden="true" />
+                <div>
+                  <strong>Completado</strong>
+                  <p>{elegido.nombre} terminó {completo.barrios === 1 ? "su barrio" : `sus ${completo.barrios} barrios`} el {diaTermino(completo.completado_en)}.</p>
+                  <small>{textoLugar(completo.lugar)} del equipo en este ciclo</small>
+                </div>
+              </div>
+            ) : !filas.length && clase === "pendientes" && parciales.length && !busqueda.trim() ? (
+              <p className="ent-mes-vacio">Todos sus barrios tienen cierre, pero {parciales.length === 1 ? "a uno le puede" : `a ${parciales.length} les puede`} faltar otra jornada: {parciales.map((barrio) => `${barrio.nombre} (${formatNumber(barrio.parcial.facturas)} de unas ${formatNumber(barrio.parcial.esperadas)} facturas)`).join(", ")}.</p>
+            ) : !filas.length ? <p className="ent-mes-vacio">{busqueda.trim() ? "Sin coincidencias." : vacio}</p> : (
               <ul>
                 {filas.map((barrio) => {
                   const listo = barrio.estado === "entregado";
@@ -217,13 +232,13 @@ export default function AvanceMes({ mes, api, onAbrirLote, onDocumento, onPlan }
               <button type="button" key={grupo.id ?? "todos"} aria-pressed={tecnico === grupo.id}
                 onClick={() => { setTecnico(grupo.id); setBusqueda(""); }}>
                 <strong>{grupo.nombre}</strong>
-                <span>{grupo.entregados}/{grupo.barrios.length}</span>
+                <span>{completados.has(grupo.id) ? <em className="ent-mes-listo"><BadgeCheck size={14} aria-hidden="true" />Completado</em> : null}{grupo.entregados}/{grupo.barrios.length}</span>
                 <i aria-hidden="true"><b style={{ width: `${100 * grupo.entregados / grupo.barrios.length}%` }} /></i>
               </button>
             ))}
           </div>
           {elegido && api ? (
-            <FichaTecnico key={elegido.id} grupo={elegido} mes={mes} api={api} pendiente={pendiente} ritmo={ritmoElegido}
+            <FichaTecnico key={elegido.id} grupo={elegido} completo={completo} mes={mes} api={api} pendiente={pendiente} ritmo={ritmoElegido}
               anotados={anotados} onPlan={onPlan} onDocumento={onDocumento} onAbrirLote={onAbrirLote}>
               {listaBarrios}
             </FichaTecnico>

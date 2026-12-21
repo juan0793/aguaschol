@@ -44,6 +44,20 @@
 .md .md-enlace:hover:not(:disabled) { background: none; text-decoration-color: currentColor; }
 .md .md-franja { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 10px 30px; background: #fcf4e1; color: #6d4606; font-size: 13.5px; }
 
+/* Los tres primeros en terminar sus barrios del ciclo. */
+.md-podio { display: grid; grid-template-columns: minmax(180px, 260px) minmax(0, 1fr); align-items: center; gap: 12px 28px; padding: 16px 30px; border-bottom: 1px solid var(--md-rule); background: #f3faf7; }
+.md .md-podio h2 { color: #0b5a47; font-size: 16px; font-weight: 700; line-height: 1.35; text-wrap: balance; }
+.md-podio.is-propio { background: #e2f5ee; }
+.md-podio ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 20px; margin: 0; padding: 0; list-style: none; }
+.md-podio li { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.md-podio li b, .md-podio li small { display: block; }
+.md-podio li b { font-size: 14.5px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.md-podio li small { color: var(--md-ink-2); font-size: 13px; }
+.md-medalla { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: #3b2a00; font-size: 17px; font-weight: 800; }
+.md-medalla.is-1 { background: #f3c74a; }
+.md-medalla.is-2 { background: #cbd5df; color: #26333f; }
+.md-medalla.is-3 { background: #e2a878; color: #43220a; }
+
 /* Cuerpo: los pendientes a la izquierda; mañana y lo hecho a la derecha. */
 .md-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) 288px; }
 .md-areas { min-width: 0; padding: 4px 0; }
@@ -123,6 +137,10 @@
 }
 @container tecnico (max-width: 640px) {
   .md h1 { font-size: 23px; }
+  .md-podio { grid-template-columns: minmax(0, 1fr); padding: 14px 18px; }
+  .md-podio ol { grid-template-columns: minmax(0, 1fr); }
+  .md-podio li b { font-size: 16px; }
+  .md-podio li small { font-size: 14px; }
   .md-saludo { display: block; }
   .md-primero { margin-top: 18px; }
   .md-primero p { font-size: 16.5px; }

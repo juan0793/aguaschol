@@ -1148,6 +1148,15 @@ CREATE TABLE IF NOT EXISTS entrega_plan_barrios (
   CONSTRAINT fk_entrega_plan_barrios_usuario FOREIGN KEY (anotado_por) REFERENCES app_users(id) ON DELETE SET NULL
 );
 
+-- Técnicos que completaron sus barrios del ciclo: hora en que terminaron; evita repetir el aviso.
+CREATE TABLE IF NOT EXISTS entrega_completados (
+  ciclo_desde DATE NOT NULL,
+  responsable_id INT UNSIGNED NOT NULL,
+  completado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (ciclo_desde, responsable_id),
+  CONSTRAINT fk_entrega_completados_responsable FOREIGN KEY (responsable_id) REFERENCES personal_campo(id) ON DELETE CASCADE
+);
+
 -- Comentarios por lote: el supervisor (o la oficina) y el técnico conversan sobre un lote.
 CREATE TABLE IF NOT EXISTS entrega_lote_comentarios (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,

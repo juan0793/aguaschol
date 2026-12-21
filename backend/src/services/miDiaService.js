@@ -4,7 +4,8 @@ import { leerRepartoBarrios } from "./entregasRepartoService.js";
 import { etiquetaMotivo } from "./entregasReclamosRules.js";
 import { fail, proximaJornada } from "./entregasRules.js";
 import { contarMios } from "./entregasReclamosService.js";
-import { getCicloVigente } from "./entregasService.js";
+import { armarPrimeros } from "./entregasCompletadoRules.js";
+import { getCicloVigente, getCompletados } from "./entregasService.js";
 import { queryInspecciones } from "./inspeccionesService.js";
 import { TECNICO_ROLES } from "./bancoClandestinosService.js";
 import { personalDe, tecnicoObservado } from "./tecnicoObservado.js";
@@ -89,6 +90,11 @@ export const getMiDia = async (query = {}, user) => {
     hecho: () => leerHecho(tecnico, personal, hoy)
   };
   const claves = Object.keys(areas);
+  // Los primeros en terminar son un extra: si fallan, no se muestran y ya.
+  const completados = getCompletados().then((lista) => armarPrimeros(lista, personal?.id)).catch((error) => {
+    console.error("Mi día (completados) falló:", error.message);
+    return null;
+  });
   const resultados = await Promise.allSettled(claves.map((clave) => areas[clave]()));
   const fallas = [];
   const datos = Object.fromEntries(claves.map((clave, indice) => {
@@ -99,5 +105,5 @@ export const getMiDia = async (query = {}, user) => {
     return [clave, null];
   }));
   if (fallas.length === claves.length) throw fail("No se pudo cargar tu día. Intenta de nuevo.", 503);
-  return { hoy, tecnico, tecnicos, vinculado: Boolean(personal), fallas, ...datos };
+  return { hoy, tecnico, tecnicos, vinculado: Boolean(personal), fallas, ...datos, completados: await completados };
 };

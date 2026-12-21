@@ -582,6 +582,18 @@ const ensureSchema = async () => {
         )
       `
     );
+    // Técnicos que completaron sus barrios del ciclo (aviso a administración y Mi día).
+    await admin.query(
+      `
+        CREATE TABLE IF NOT EXISTS entrega_completados (
+          ciclo_desde DATE NOT NULL,
+          responsable_id INT UNSIGNED NOT NULL,
+          completado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY (ciclo_desde, responsable_id),
+          CONSTRAINT fk_entrega_completados_responsable FOREIGN KEY (responsable_id) REFERENCES personal_campo(id) ON DELETE CASCADE
+        )
+      `
+    );
     // Barrio y referencia de Nominatim por celda de ~11 m: se consulta una sola vez.
     await admin.query(
       `
