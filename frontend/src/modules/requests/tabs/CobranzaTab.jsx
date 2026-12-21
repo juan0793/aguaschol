@@ -204,7 +204,7 @@ export default function CobranzaTab({model, vista}) {
     ver(m==="barrios"?"revisar":m);
     if(m==="barrios") verGraficas(true);
     if(m==="abonos") entrar(e=>({n:e.n+1,grupo:g,q})); else { buscar(q); zona(zonaElegida); mostrar(marca); }
-    document.querySelector(".pq-tabs")?.scrollIntoView({block:"start"});
+    pestanasRef.current?.scrollIntoView({block:"start"});
   };
   const actualizar = () => { recargar(n=>n+1); model.onRefresh?.(); model.cobranza.refrescar(); };
   const post = body => consultar(api.current, "", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({corte:datos.corte,...body})});
@@ -318,6 +318,11 @@ export default function CobranzaTab({model, vista}) {
       {k:"sube",titulo:"Aumentaron",valor:cantidad(n.sube),detalle:n.sube===1?"cuenta":"cuentas"}
     ];
   }
+  const posicion = datos.reportes.indexOf(elegido);
+  const verReporte = valor => {
+    ver("seguimiento");
+    elegir(String(valor));
+  };
   const todos = visibles.length>0 && visibles.every(f=>seleccion.has(f.indice));
 
   return <div className="pq-panel cz">
@@ -335,12 +340,20 @@ export default function CobranzaTab({model, vista}) {
     {modo==="resumen" ? <>{error && <p role="alert">{error}</p>}<ResumenCobranza datos={datos} cambios={cambios} ir={irA} reintentar={()=>recargar(n=>n+1)}/></> :
     modo==="abonos" ? <>{mensaje && <p className="cz-aviso" role="status">{mensaje}</p>}{error && <p role="alert">{error}</p>}
       <AbonosCobranza key={entrada.n} inicial={entrada} datos={datos} cambios={cambios} actualizar={()=>recargar(n=>n+1)} abrirFicha={abrir}/></> : <>
+    {seguimiento && elegido && <div className="cz-reportes">
+      <div>
+        <button type="button" className="pq-btn" aria-label="Reporte más reciente en la lista" disabled={posicion===0} onClick={()=>verReporte(datos.reportes[posicion-1].id)}>←</button>
+        <select aria-label="Reporte" value={id} onChange={e=>verReporte(e.target.value)}>
+          {datos.reportes.map(r=><option value={r.id} key={r.id}>Reporte {r.id} · {dia(r.creado)} · {cuentas(r.cantidad)}</option>)}
+        </select>
+        <button type="button" className="pq-btn" aria-label="Reporte más antiguo en la lista" disabled={posicion===datos.reportes.length-1} onClick={()=>verReporte(datos.reportes[posicion+1].id)}>→</button>
+      </div>
+      <span aria-live="polite">Saldo del <b>{dia(elegido.corte)}</b> frente al lote FoxPro del <b>{dia(fechaVigente(datos))}</b></span>
+    </div>}
     {casillas && <Franja casillas={casillas} activa={estado} par={revisar} elegir={k=>cambiando(()=>filtrar(estado===k?"":k))}/>}
     {(modo==="notas"||modo==="excluidos") && <p className="cz-aviso">{nombres.find(([k])=>k===modo)[1]} en este corte · {cuentas(lista.length)} <button type="button" className="pq-link" onClick={()=>ver("revisar")}>Volver a Por revisar</button></p>}
     <div className="cz-her">
       <label className="pq-search"><Icon name="search"/><input type="search" value={busqueda} placeholder="Abonado, titular o clave" aria-label="Buscar en cobranza" onChange={e=>cambiando(()=>buscar(e.target.value))}/></label>
-      {seguimiento && elegido && <select aria-label="Reporte" className="ancho" value={id} onChange={e=>{ver("seguimiento");elegir(e.target.value);}}>
-        {datos.reportes.map(r=><option value={r.id} key={r.id}>Reporte {r.id} · {dia(r.creado)} · {cuentas(r.cantidad)}</option>)}</select>}
       <select value={barrio} aria-label="Barrio" className={barrio?"act":""} onChange={e=>cambiando(()=>zona(e.target.value))}>
         <option value="">Barrio</option>{barrios.map(b=><option key={b}>{b}</option>)}</select>
       {modo==="inconsistencias" && <select aria-label="Qué corregir" className={estado?"act":""} value={estado} onChange={e=>cambiando(()=>filtrar(e.target.value))}>

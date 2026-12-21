@@ -54,6 +54,7 @@ export default function PadronRequestsWorkspace({ model }) {
   useLayoutEffect(() => { model.cobranza?.onTab?.(tab); }, [tab]);
   useLayoutEffect(() => {
     const barra = nav.current;
+    if (!barra) return;
     const activo = barra.querySelector('[aria-selected="true"]');
     if (barra.scrollWidth > barra.clientWidth && activo) {
       const caja = barra.getBoundingClientRect();
@@ -130,12 +131,12 @@ export default function PadronRequestsWorkspace({ model }) {
         <button type="button" className="pq-btn" onClick={model.onRefresh} disabled={loading}><Icon name="refresh" />Reintentar</button>
       </div> : null}
 
-      <nav ref={nav} onKeyDown={moverPestana} className="pq-tabs" role="tablist" aria-label="Consultas del padrón">
+      {tab !== "cobranza" && <nav ref={nav} onKeyDown={moverPestana} className="pq-tabs" role="tablist" aria-label="Consultas del padrón">
         {CONSULTAS.map(([grupo, consultas]) => <div key={grupo} className="pq-tabs-group" role="presentation">
           <span aria-hidden="true">{grupo}</span>
-          {(grupo === "Servicios" && model.cobranza ? [["cobranza", "Cobranza", "records"], ...consultas] : consultas).map(([key, label, icon]) => <button key={key} type="button" role="tab" tabIndex={tab === key ? 0 : -1} aria-selected={tab === key} className={tab === key ? "is-active" : ""} onClick={() => setTab(key)}><Icon name={icon} />{label}</button>)}
+          {consultas.map(([key, label, icon]) => <button key={key} type="button" role="tab" tabIndex={tab === key ? 0 : -1} aria-selected={tab === key} className={tab === key ? "is-active" : ""} onClick={() => setTab(key)}><Icon name={icon} />{label}</button>)}
         </div>)}
-      </nav>
+      </nav>}
       {tab === "cobranza" && model.cobranza && <CobranzaTab key={revision} model={model} vista={vista} />}
       {tab === "todos" ? <ServicesTab key={revision} vista={vista} model={model} /> : null}
       {tab === "servicio" ? <ServicioTab key={revision} vista={vista} model={model} /> : null}

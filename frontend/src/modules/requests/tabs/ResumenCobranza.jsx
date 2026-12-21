@@ -28,7 +28,7 @@ export default function ResumenCobranza({ datos, cambios, ir, reintentar }) {
   const listo=cambios && !cambios.error;
   const pendientes=[
     ["az","print",filas.filter(f=>!f.impreso).length,"sin imprimir",()=>ir("revisar",{impresion:"pendientes"})],
-    ["ro","history",listo?abonos.igual.length:null,"impresas sin abonar",()=>ir("abonos",{grupo:"igual"})],
+    ["ro","history",filas.filter(f=>f.impreso).length,"impresas en este lote",()=>ir("revisar",{impresion:"impresos"})],
     ["am","edit",datos.inconsistencias,"por corregir",()=>ir("inconsistencias")]
   ];
   return <>
@@ -55,6 +55,21 @@ export default function ResumenCobranza({ datos, cambios, ir, reintentar }) {
     </div>
     <div className="cz-fal">{pendientes.map(([tono,icono,n,rotulo,abrir])=><button type="button" className={tono} key={tono} onClick={abrir}>
       <span className="ico"><Icon name={icono}/></span><strong>{n==null?"…":cantidad(n)}</strong><span>{rotulo}</span><Icon name="chevronRight"/></button>)}</div>
+    <section className="cz-impresas">
+      <header><h2>Seguimiento de impresas</h2>
+        <button type="button" className="pq-link" onClick={()=>ir("seguimiento")}>Ver reportes ({cantidad(datos.reportes.length)}) →</button>
+      </header>
+      {listo && (abonos.impresas ? <>
+        <div className="cz-resultado">
+          <button type="button" onClick={()=>ir("abonos",{grupo:"abono"})}><b>{cantidad(abonos.abono.length)}</b> con abono · {L(sumar(abonos.abono,"abono"))}</button>
+          <button type="button" onClick={()=>ir("abonos",{grupo:"igual"})}><b>{cantidad(abonos.igual.length)}</b> sin abono</button>
+        </div>
+        <div className="cz-progreso" aria-hidden="true"><i style={{width:100*abonos.abono.length/abonos.impresas+"%"}}/></div>
+        <small>{porciento(abonos.abono.length,abonos.impresas)} con abono de {cuentas(abonos.impresas)} comparadas. Una baja de saldo también puede ser un ajuste.</small>
+      </> : <small>No hay impresas comparables de lotes anteriores.</small>)}
+      {listo && cambios.verificar>0 && <p>Por verificar porque no se pudieron comparar: {cantidad(cambios.verificar)}.</p>}
+      {!listo && <small>{cambios?.error || "Comparando las impresas con FoxPro…"}</small>}
+    </section>
     <div className="cz-lis">
       <Lista titulo="Quién abonó" tono="ve" enlace={"Ver "+cantidad(abonos.todo.length)} ver={()=>ir("abonos")} vacio={cambios?"Nadie bajó su saldo desde el corte anterior.":"Comparando…"}
         filas={abonos.todo.slice(0,6).map(f=>({clave:f.id,nombre:f.nombre,valor:f.abono,abrir:()=>ir("abonos",{q:f.id})}))}/>
