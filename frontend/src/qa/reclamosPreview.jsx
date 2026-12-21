@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import "../styles.css";
 import { responderCampo } from "./campoQa";
+import ConsultaCuentas from "../modules/lookup/ConsultaCuentas";
 import ReclamosWorkspace from "../modules/reclamos/ReclamosWorkspace";
 
 // Banco de pruebas de Reclamos de entrega. Datos de mentira con la forma real de
@@ -9,7 +10,9 @@ import ReclamosWorkspace from "../modules/reclamos/ReclamosWorkspace";
 //   (sin parámetro) oficina · ?rol=tecnico técnico de campo · ?rol=vista "Ver como técnico" (solo lectura)
 //   · ?vacio=1 sin reclamos · ?reclamos=N cuántos abiertos.
 const parametros = new URLSearchParams(window.location.search);
-const rol = parametros.get("rol") || "";
+// ?rol=supervisor: el perfil Reclamos dentro de su marco (campana y menú).
+const supervisor = parametros.get("rol") === "supervisor";
+const rol = supervisor ? "" : parametros.get("rol") || "";
 
 const ahora = Date.now();
 const hace = (dias) => new Date(ahora - dias * 86400000).toISOString();
@@ -57,7 +60,7 @@ const listar = (params) => {
   const abiertos = reclamos.filter((r) => r.estado !== "CERRADO").sort((a, b) => a.created_at.localeCompare(b.created_at));
   const lista = (estado === "CERRADO" ? reclamos.filter((r) => r.estado === "CERRADO").sort((a, b) => b.cerrado_en.localeCompare(a.cerrado_en)) : abiertos)
     .filter((r) => (estado === "ABIERTOS" || r.estado === estado) && (!de || String(r.responsable?.id ?? "sin") === de) && (!q || `${r.abonado_nombre} ${r.clave_catastral} ${r.numero_abonado} ${r.barrio_nombre}`.toLowerCase().includes(q)))
-    .sort((a, b) => (b.estado === "SIN_RESPUESTA") - (a.estado === "SIN_RESPUESTA"));
+    .sort((a, b) => params.get("orden") === "RECIENTES" && estado !== "CERRADO" ? b.created_at.localeCompare(a.created_at) : (b.estado === "SIN_RESPUESTA") - (a.estado === "SIN_RESPUESTA"));
   const contar = (filas, valor) => filas.filter((r) => r.estado === valor).length;
   const dias = {};
   lista.filter((r) => r.cerrado_en).forEach((r) => { const dia = new Date(r.cerrado_en).toLocaleDateString("en-CA", { timeZone: "America/Tegucigalpa" }); dias[dia] = (dias[dia] || 0) + 1; });
@@ -83,6 +86,8 @@ const apiFetch = async (ruta = "", opciones = {}) => {
   await new Promise((resolve) => window.setTimeout(resolve, 150));
   if (window.__fallar) throw new TypeError("Failed to fetch");
   if (rol) return responderCampo(ruta, opciones);
+  if (ruta === "/profile/avisos") return json([{ id: 1, body: "Técnico Prueba Dos respondió el reclamo #106 (texto de prueba).", created_at: hace(0), read_at: null, sender_name: "Técnico Prueba Dos", reclamo_id: 106 }, { id: 2, body: "Nuevo reclamo de entrega para Técnica Prueba Uno (texto de prueba).", created_at: hace(1), read_at: null, sender_name: "Oficina de prueba", reclamo_id: 114 }]);
+  if (ruta === "/profile/push") return json({ disponible: true, clave_publica: "" });
   const [camino, consulta] = String(ruta).split("?");
   const params = new URLSearchParams(consulta);
   if (camino.endsWith("/ubicaciones")) return json({ ubicaciones: Object.fromEntries(params.get("claves").split(",").map((clave, i) => [clave, { lat: 13.3 + i * 0.002, lng: -87.19 + i * 0.001 }])) });
@@ -109,5 +114,5 @@ const apiFetch = async (ruta = "", opciones = {}) => {
 };
 const session = { user: rol
   ? { id: 2, role: "operator", full_name: "Técnico Prueba Dos", preview: rol === "vista" }
-  : { id: 1, role: "admin", full_name: "Administración de prueba" } };
-ReactDOM.createRoot(document.getElementById("root")).render(<main className="reclamos-layout" style={{ padding: "0 16px" }}><ReclamosWorkspace apiFetch={apiFetch} session={session} showAlert={() => {}} /></main>);
+  : supervisor ? { id: 3, role: "reclamos", full_name: "Supervisor de prueba" } : { id: 1, role: "admin", full_name: "Administración de prueba" } };
+ReactDOM.createRoot(document.getElementById("root")).render(supervisor ? <ConsultaCuentas user={session.user} session={session} apiFetch={apiFetch} showAlert={(texto) => window.__registro.push(texto)} onPassword={() => {}} onLogout={() => {}} /> : <main className="reclamos-layout" style={{ padding: "0 16px" }}><ReclamosWorkspace apiFetch={apiFetch} session={session} showAlert={() => {}} /></main>);

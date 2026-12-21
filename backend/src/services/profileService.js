@@ -935,10 +935,11 @@ export const deleteGeneralProfileMessage = async ({ authUser, messageId }) => {
 export async function avisosPersonales(userId) {
   if (env.useMemoryDb) return [];
   const [rows] = await getPool().query(
-    "SELECT m.id, m.body, m.created_at, m.read_at, u.full_name AS sender_name, COALESCE(c.lote_id, r.lote_id) AS lote_id " +
+    "SELECT m.id, m.body, m.created_at, m.read_at, u.full_name AS sender_name, COALESCE(c.lote_id, r.lote_id) AS lote_id, x.reclamo_id " +
     "FROM user_profile_messages m LEFT JOIN app_users u ON u.id = m.sender_user_id " +
     "LEFT JOIN entrega_lote_comentario_avisos c ON c.message_id = m.id " +
     "LEFT JOIN entrega_recordatorios r ON r.message_id = m.id " +
+    "LEFT JOIN entrega_reclamo_avisos x ON x.message_id = m.id " +
     "WHERE m.recipient_user_id = ? ORDER BY (m.read_at IS NULL) DESC, m.id DESC LIMIT 30", [userId]);
   return rows;
 }

@@ -49,7 +49,9 @@ export const requireManagerAccess = (req, res, next) => {
       (leer && ["/", "/tecnicos"].includes(req.path)) ||
       (!req.authUser.preview && req.method === "POST" && req.path === "/"));
     const avisos = !req.authUser.preview && req.baseUrl === "/api/profile" && (
-      (leer && req.path === "/avisos") || (req.method === "PATCH" && /^\/messages\/\d+\/read$/.test(req.path)));
+      (leer && req.path === "/avisos") || (req.method === "PATCH" && /^\/messages\/\d+\/read$/.test(req.path)) ||
+      // Avisos con la app cerrada en su propio dispositivo.
+      (leer && req.path === "/push") || (["POST", "DELETE"].includes(req.method) && req.path === "/push/subscription"));
     const facturas = leer && req.baseUrl === "/api/entregas" && req.path === "/facturas-diarias";
     // Perfil "Reclamos" = supervisor de entregas: todo Control de entregas y Reclamos
     // (cada ruta y servicio vuelve a validar el perfil) y los avisos de su campana.

@@ -11,7 +11,7 @@ test("avisoPushDe arma el aviso del técnico de Entregas con su enlace", () => {
 });
 
 test("avisoPushDe cubre reclamos, lotes, banco y mensajes directos", () => {
-  assert.equal(avisoPushDe({ id: 1, recipient_user_id: 3, body: "x", entrega_reclamo_id: 4 }).payload.url, "/reclamos");
+  assert.equal(avisoPushDe({ id: 1, recipient_user_id: 3, body: "x", entrega_reclamo_id: 4 }).payload.url, "/reclamos?reclamo=4");
   assert.equal(avisoPushDe({ id: 1, recipient_user_id: 3, body: "x", entrega_lote_id: 8 }).payload.url, "/entregas#entregas/lotes?lote=8");
   assert.equal(avisoPushDe({ id: 1, recipient_user_id: 3, body: "x", banco_asignacion: true }).payload.url, "/clandestinos#clandestinos/banco");
   const directo = avisoPushDe({ id: 2, sender_user_id: 5, sender_name: "Ana Prueba", recipient_user_id: 3, body: "Hola" });

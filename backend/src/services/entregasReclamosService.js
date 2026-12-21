@@ -22,6 +22,7 @@ import {
   MAX_COINCIDENCIAS,
   MOTIVOS_RECLAMO,
   armarAvisosReclamo,
+  armarAvisosRespuesta,
   contarPorPeriodo,
   buscarEnPadron,
   elegirResponsable,
@@ -245,6 +246,8 @@ export const listReclamos = async (query = {}, user) => {
   const archivo = veArchivo(user);
   const pedido = clean(query.estado);
   const estado = !archivo && (pedido === "CERRADO" || pedido === "TODOS") ? "ABIERTOS" : pedido;
+  // Lo más antiguo arriba (es lo que más espera), o lo recién registrado si la oficina lo pide.
+  const recientes = clean(query.orden) === "RECIENTES";
   const agrupar = ["dia", "mes", "anio"].includes(clean(query.agrupar)) ? clean(query.agrupar) : "dia";
   if (estado === "SIN_RESPUESTA" || estado === "RESPONDIDO" || estado === "CERRADO") {
     filtros.push("reclamo.estado = ?");
@@ -272,9 +275,9 @@ export const listReclamos = async (query = {}, user) => {
   const [[filas], [[{ total }]], [estados], [porTecnico]] = await Promise.all([
     pool.query(
       `${SELECT_RECLAMO} ${donde}
-       ORDER BY FIELD(reclamo.estado, 'SIN_RESPUESTA', 'RESPONDIDO', 'CERRADO'),
+       ORDER BY ${recientes ? "reclamo.estado = 'CERRADO'" : "FIELD(reclamo.estado, 'SIN_RESPUESTA', 'RESPONDIDO', 'CERRADO')"},
          COALESCE(reclamo.responsable_id, 0) = ? DESC,
-         CASE WHEN reclamo.estado = 'CERRADO' THEN 0 ELSE UNIX_TIMESTAMP(reclamo.created_at) END ASC,
+         CASE WHEN reclamo.estado = 'CERRADO' THEN 0 ELSE UNIX_TIMESTAMP(reclamo.created_at) END ${recientes ? "DESC" : "ASC"},
          reclamo.cerrado_en DESC, reclamo.id DESC
        LIMIT ? OFFSET ?`,
       [...params, propio || -1, POR_PAGINA, (pagina - 1) * POR_PAGINA]
@@ -390,14 +393,15 @@ export const sobrantesReclamos = async (query = {}, user) => {
 /* Escrituras                                                                  */
 /* -------------------------------------------------------------------------- */
 
-// Campana: el responsable y todo el equipo de campo se enteran del reclamo nuevo. Un
+// Campana: el responsable, el equipo de campo y los supervisores (perfil Reclamos) se
+// enteran del reclamo nuevo; la respuesta llega a los supervisores y a quien lo registró. Un
 // aviso que falla nunca deshace el reclamo ya guardado.
-const avisarReclamo = async (reclamo, responsableUserId, user) => {
+const avisarReclamo = async (reclamo, user, armar) => {
   if (env.useMemoryDb) return 0;
   try {
     const pool = getPool();
-    const [tecnicos] = await pool.query("SELECT id FROM app_users WHERE is_active = 1 AND role IN ('operator', 'validadora_campo')");
-    const avisos = armarAvisosReclamo({ reclamo, responsableUserId, tecnicos, autorId: user?.id });
+    const [equipo] = await pool.query("SELECT id, role FROM app_users WHERE is_active = 1 AND role IN ('operator', 'validadora_campo', 'reclamos')");
+    const avisos = armar(equipo);
     const remitente = nombreDe(user) || "Oficina";
     for (const aviso of avisos) {
       const [resultado] = await pool.query(
@@ -479,7 +483,7 @@ export const crearReclamo = async (payload = {}, user) => {
   );
   const reclamo = mapReclamo(await leerReclamo(resultado.insertId));
   const responsableUserId = responsableId ? contexto.personal.get(responsableId)?.user_id ?? null : null;
-  reclamo.avisados = await avisarReclamo(reclamo, responsableUserId, user);
+  reclamo.avisados = await avisarReclamo(reclamo, user, (tecnicos) => armarAvisosReclamo({ reclamo, responsableUserId, tecnicos, autorId: user?.id }));
   await audit({
     user,
     action: "entrega_reclamo_creado",
@@ -502,7 +506,16 @@ export const responderReclamo = async (id, payload = {}, user) => {
     [respuesta, user?.id ?? null, nombreDe(user), toEntero(id)]
   );
   await audit({ user, action: "entrega_reclamo_respondido", entityId: toEntero(id), summary: `Reclamo #${toEntero(id)} respondido.` });
-  return mapReclamo(await leerReclamo(id));
+  const reclamo = mapReclamo(await leerReclamo(id));
+  // Guardar otra vez el mismo texto no repite el aviso.
+  if (actual.estado !== "RESPONDIDO" || clean(actual.respuesta) !== respuesta) {
+    await avisarReclamo(reclamo, user, (equipo) => armarAvisosRespuesta({
+      reclamo: { ...reclamo, created_by: actual.created_by },
+      supervisores: equipo.filter((fila) => fila.role === "reclamos"),
+      autorId: user?.id
+    }));
+  }
+  return reclamo;
 };
 
 export const cerrarReclamo = async (id, user) => {

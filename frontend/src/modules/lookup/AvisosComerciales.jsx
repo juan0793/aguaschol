@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { AvisosPush } from "../../components/AvisosPush";
 import { ArrowRight, Bell, Check } from "lucide-react";
 
-export default function AvisosComerciales({api,preview,onLote}) {
+export default function AvisosComerciales({api,preview,onLote,onReclamo}) {
   const [abierto,abrir] = useState(false);
   const [mensajes,guardar] = useState(null);
   const [error,avisar] = useState("");
@@ -24,8 +25,16 @@ export default function AvisosComerciales({api,preview,onLote}) {
     }
     leer();
     const timer = setInterval(leer,60000);
-    return ()=>{clearInterval(timer);c.abort();};
+    document.addEventListener("visibilitychange",leer);
+    return ()=>{clearInterval(timer);document.removeEventListener("visibilitychange",leer);c.abort();};
   },[api,preview,abierto]);
+  // La notificación de un mensaje para todos abre la campana.
+  useEffect(()=>{
+    const abre = ()=>abrir(true);
+    window.addEventListener("controlaguas:abrir-campana",abre);
+    if (window.location.hash==="#avisos") { window.history.replaceState(null,"",window.location.pathname); abre(); }
+    return ()=>window.removeEventListener("controlaguas:abrir-campana",abre);
+  },[]);
   useEffect(()=>{
     if (!abierto) return;
     function fuera(e) { if (!panel.current?.contains(e.target)) abrir(false); }
@@ -59,8 +68,10 @@ export default function AvisosComerciales({api,preview,onLote}) {
           <p>{m.body}</p>
           <small>{new Date(m.created_at).toLocaleString("es-HN",{dateStyle:"medium",timeStyle:"short",timeZone:"America/Tegucigalpa"})}</small>
           {m.lote_id && onLote && <button type="button" onClick={()=>{if(!m.read_at) marcar(m.id); abrir(false); onLote(m.lote_id);}}><ArrowRight/>Ver lote #{m.lote_id}</button>}
+          {m.reclamo_id && onReclamo && <button type="button" onClick={()=>{if(!m.read_at) marcar(m.id); abrir(false); onReclamo(m.reclamo_id);}}><ArrowRight/>Ver reclamo #{m.reclamo_id}</button>}
           {!m.read_at && <button type="button" onClick={()=>marcar(m.id)}><Check/>Marcar como leído</button>}
         </article>)}
+      {!preview && <AvisosPush apiFetch={api}/>}
     </section>}
   </div>;
 }

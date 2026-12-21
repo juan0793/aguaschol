@@ -99,6 +99,7 @@ test("el supervisor (perfil Reclamos) entra a Entregas, Reclamos y su campana, y
     ["/api/entregas", "GET", "/lotes"], ["/api/entregas", "POST", "/lotes"], ["/api/entregas", "POST", "/lotes/4/comentarios"],
     ["/api/entregas", "POST", "/lotes/4/reabrir"], ["/api/entregas", "PUT", "/cuadre"], ["/api/entregas", "GET", "/cuadre"],
     ["/api/entregas/reclamos", "GET", "/"], ["/api/entregas/reclamos", "POST", "/9/respuesta"],
+    ["/api/profile", "GET", "/push"], ["/api/profile", "POST", "/push/subscription"], ["/api/profile", "DELETE", "/push/subscription"],
     ["/api/profile", "GET", "/avisos"], ["/api/profile", "PATCH", "/messages/3/read"], ["/api/claves", "GET", "/consulta"]
   ]) {
     assert.equal(invoke(base, method, path, "reclamos").continued, true, `${method} ${base}${path}`);

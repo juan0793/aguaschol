@@ -391,7 +391,7 @@ dialog.rc-rep[open] { animation: rc-aparecer 220ms cubic-bezier(0.16, 1, 0.3, 1)
   .rc-filtros { padding-right: 12px; }
   .rc-filtro-texto { flex: 1 1 calc(100% - 60px); max-width: none; }
   .rc .rc-filtro-texto input, .rc .rc-filtros select { height: 44px; min-height: 44px; font-size: 16px; }
-  .rc .rc-filtros select { flex: 1; max-width: none; margin-left: 10px; }
+  .rc .rc-filtros select { flex: 1 1 0; min-width: 0; max-width: none; margin-left: 10px; padding-right: 22px; text-overflow: ellipsis; }
   .rc .rc-filtros select + select { margin-left: 0; }
   .rc-fila { margin-left: 0; }
   .rc-exp-head, .rc-exp-cuerpo, .rc-exp-pie { padding-left: 16px; padding-right: 16px; }

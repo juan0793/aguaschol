@@ -91,6 +91,14 @@ test("el aviso va al responsable y a todo el equipo, una vez y sin el autor", as
   assert.match(sinUsuario[0].body, /Elmer Gómez \(no tiene usuario en la app\)/);
 });
 
+test("la respuesta avisa a quien registró y a los supervisores, no a quien responde", async () => {
+  const { armarAvisosRespuesta } = await import("./entregasReclamosRules.js");
+  const reclamo = { id: 8, abonado_nombre: "Abonado de Prueba", clave_catastral: "99-01-01", respuesta: "La recibió la hija.", respondido_por_nombre: "Técnico Prueba", created_by: 1 };
+  const avisos = armarAvisosRespuesta({ reclamo, supervisores: [{ id: 6 }, { id: 1 }, { id: 4 }], autorId: 4 });
+  assert.deepEqual(avisos.map((aviso) => aviso.recipient_user_id), [1, 6]);
+  assert.equal(avisos[0].body, "Técnico Prueba respondió el reclamo #8 de Abonado de Prueba (99-01-01): La recibió la hija.");
+});
+
 test("el archivo cuenta por día, mes y año en hora de Honduras", async () => {
   const { contarPorPeriodo, periodoDe } = await import("./entregasReclamosRules.js");
   // 02:00 UTC del 16 es todavía el 15 en Honduras (UTC-6).

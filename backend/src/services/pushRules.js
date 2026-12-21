@@ -19,7 +19,7 @@ export const enlaceDeAviso = (mensaje = {}) => {
   if (mensaje.difusion) return "/#avisos";
   if (entero(mensaje.entrega_documento_id)) return `/entregas#entregas/pendientes?documento=${entero(mensaje.entrega_documento_id)}`;
   if (entero(mensaje.entrega_lote_id)) return `/entregas#entregas/lotes?lote=${entero(mensaje.entrega_lote_id)}`;
-  if (entero(mensaje.entrega_reclamo_id)) return "/reclamos";
+  if (entero(mensaje.entrega_reclamo_id)) return `/reclamos?reclamo=${entero(mensaje.entrega_reclamo_id)}`;
   if (mensaje.banco_asignacion) return "/clandestinos#clandestinos/banco";
   return "/perfil";
 };

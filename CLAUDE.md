@@ -734,3 +734,11 @@ Rules:
 - Pedido del usuario: tocar a los primeros de Mi día y ver sus tiempos por barrio con porcentaje de tiempo y de facturas; el administrador también. Tarjeta `midia/TarjetaTiempos.jsx` + `tiempos.css`: en Mi día (los tres lugares), en el Tablero (nombre del técnico en "Entrega de facturas") y en el Avance del mes ("Tiempos por barrio" con un técnico elegido). Ahí la ven todos los que ven al equipo.
 - Reglas en `entregasCompletadoRules.js`: `armarTiempos` (uno) y `armarTiemposEquipo` (oficina, `tiempos` en `/entregas/avance-mes`; en Mi día va dentro de cada `primeros`). El tiempo de un lote va de `created_at` a `closed_at`; no se mide si se cerró otro día o sale a más de 200 documentos por hora (se anotó después). Lotes simultáneos no suman doble en el total. Solo cuentan los lotes que cerró a su nombre en barrios de su reparto.
 - Los datos de producción no se revisaron: si la oficina abre los lotes mucho antes de salir, el tiempo sale largo.
+
+## Nota para Claude: el perfil Reclamos recibe los avisos y abre en sus reclamos (2026-12-21)
+
+- Causas: `avisarReclamo` solo avisaba a operadores y validadoras (nunca al perfil Reclamos) y una respuesta no avisaba a nadie; `managerAccess.js` le cerraba `/api/profile/push`; su marco (`ConsultaCuentas`) abría siempre en Buscar clave y su campana no tenía "Activar avisos" ni abría reclamos.
+- Ahora: reclamo nuevo → responsable, equipo de campo y supervisores; respuesta → supervisores y quien lo registró (`armarAvisosRespuesta`), salvo que se guarde el mismo texto. El perfil Reclamos también recibe las difusiones (`ROLES_DIFUSION`).
+- Entra en Reclamos de entrega. Su campana tiene "Ver reclamo #N" y "Activar avisos"; una notificación abre `/reclamos?reclamo=ID`. En la oficina, `focoId` abre el expediente (también desde la campana de administración).
+- Lista: "Más antiguos primero" / "Más recientes primero" (`orden=RECIENTES`); el reporte respeta el orden.
+- Banco: `qa-reclamos.html?rol=supervisor`.

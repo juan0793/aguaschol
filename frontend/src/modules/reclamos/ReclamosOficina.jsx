@@ -11,7 +11,7 @@ const ANCHO_LADO = "(min-width: 1180px)";
 
 // Mesa de trabajo de la oficina: buscar quién entregó, ver quién lleva más tiempo esperando
 // y despachar los reclamos con su expediente al lado. Los datos los trae ReclamosWorkspace.
-export default function ReclamosOficina({ apiFetch, user, showAlert, data, error, cargando, filtros, busqueda, onBuscar, onCambiar, onLimpiar, onRecargar, onAccion, onRegistrado, seleccion, onSeleccion, paginas }) {
+export default function ReclamosOficina({ apiFetch, user, showAlert, data, error, cargando, filtros, busqueda, onBuscar, onCambiar, onLimpiar, onRecargar, onAccion, onRegistrado, seleccion, onSeleccion, paginas, focoId, onFocoUsado }) {
   const [abiertoId, setAbiertoId] = useState(null);
   const [resaltado, setResaltado] = useState(null);
   const [reporte, setReporte] = useState(null);
@@ -47,6 +47,17 @@ export default function ReclamosOficina({ apiFetch, user, showAlert, data, error
     document.addEventListener("keydown", tecla);
     return () => document.removeEventListener("keydown", tecla);
   }, [abiertoId, cerrarExpediente, reporte]);
+
+  // El aviso de la campana abre su reclamo; si ya no está abierto, lo dice.
+  useEffect(() => {
+    if (!focoId || !data) return;
+    if (items.some((item) => item.id === focoId) || abiertos.some((item) => item.id === focoId)) {
+      setAbiertoId(focoId);
+      window.requestAnimationFrame(() => (listaRef.current?.querySelector(`[data-reclamo="${focoId}"]`) || ladoRef.current)?.scrollIntoView({ block: "center" }));
+    } else showAlert?.(`El reclamo #${focoId} ya se archivó. Búscalo en Archivo.`);
+    onFocoUsado?.();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focoId, data]);
 
   const abrir = (reclamo) => setAbiertoId((actual) => (actual === reclamo.id ? null : reclamo.id));
   const abrirPunto = (reclamo) => {
@@ -176,7 +187,8 @@ export default function ReclamosOficina({ apiFetch, user, showAlert, data, error
             <option value="">Todos los técnicos</option>
             {(data?.por_tecnico || []).map((fila) => <option key={fila.id ?? "sin"} value={String(fila.id ?? "sin")}>{fila.nombre}</option>)}
           </select>
-          {enArchivo ? <select value={filtros.agrupar} onChange={(event) => onCambiar({ agrupar: event.target.value })} aria-label="Agrupar el archivo"><option value="dia">Por día</option><option value="mes">Por mes</option><option value="anio">Por año</option></select> : null}
+          {enArchivo ? <select value={filtros.agrupar} onChange={(event) => onCambiar({ agrupar: event.target.value })} aria-label="Agrupar el archivo"><option value="dia">Por día</option><option value="mes">Por mes</option><option value="anio">Por año</option></select>
+            : <select value={filtros.orden} onChange={(event) => onCambiar({ orden: event.target.value })} aria-label="Orden"><option value="ANTIGUOS">Más antiguos primero</option><option value="RECIENTES">Más recientes primero</option></select>}
           {conFiltro ? <button type="button" className="rc-enlace" onClick={() => onLimpiar("", filtros.estado)}>Quitar filtros</button> : null}
         </div>
 

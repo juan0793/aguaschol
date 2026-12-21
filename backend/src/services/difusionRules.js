@@ -2,7 +2,7 @@
 // Lo usan difusionService.js y el aviso "Completado" de Control de entregas.
 
 // Quienes trabajan en la calle. Administración, Gerencia y los perfiles de consulta no entran.
-export const ROLES_DIFUSION = ["operator", "validadora_campo", "transport"];
+export const ROLES_DIFUSION = ["operator", "validadora_campo", "transport", "reclamos"];
 export const LARGO_DIFUSION = 1000;
 
 const fail = (message, status = 400) => Object.assign(new Error(message), { status, statusCode: status });

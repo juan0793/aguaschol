@@ -9,7 +9,7 @@ import { fechaHora, leerJson, textoError } from "./reclamosFormato";
 import "./reclamos.css";
 
 const REFRESCO_MS = 60000;
-const FILTRO_INICIAL = { estado: "ABIERTOS", responsable: "", q: "", pagina: 1, agrupar: "dia" };
+const FILTRO_INICIAL = { estado: "ABIERTOS", responsable: "", q: "", pagina: 1, agrupar: "dia", orden: "ANTIGUOS" };
 // El técnico entra directo a lo que falta responder.
 const FILTRO_CAMPO = { ...FILTRO_INICIAL, estado: "SIN_RESPUESTA" };
 
@@ -39,6 +39,7 @@ export default function ReclamosWorkspace({ apiFetch, session, showAlert, focusR
       if (filtros.responsable) params.set("responsable", filtros.responsable);
       if (filtros.q) params.set("q", filtros.q);
       if (filtros.estado === "CERRADO") params.set("agrupar", filtros.agrupar);
+      else if (filtros.orden === "RECIENTES") params.set("orden", filtros.orden);
       // En la vista previa, lo "suyo" es lo del técnico elegido en Mi día.
       if (user?.preview && leerTecnicoVisto()) params.set("tecnico", leerTecnicoVisto());
       const cuerpo = await leerJson(await apiFetch(`/entregas/reclamos?${params}`), "No se pudieron cargar los reclamos.");
@@ -147,7 +148,7 @@ export default function ReclamosWorkspace({ apiFetch, session, showAlert, focusR
   };
 
   // Quita los filtros; con `texto`, deja solo esa búsqueda.
-  const limpiar = (texto = "", estado = "ABIERTOS") => { setBusqueda(texto); setFiltros((actual) => ({ ...FILTRO_INICIAL, agrupar: actual.agrupar, estado, q: texto })); };
+  const limpiar = (texto = "", estado = "ABIERTOS") => { setBusqueda(texto); setFiltros((actual) => ({ ...FILTRO_INICIAL, agrupar: actual.agrupar, orden: actual.orden, estado, q: texto })); };
 
   const total = data?.total || 0;
   const desde = total ? (filtros.pagina - 1) * (data?.por_pagina || 30) + 1 : 0;
@@ -211,5 +212,7 @@ export default function ReclamosWorkspace({ apiFetch, session, showAlert, focusR
     seleccion={seleccion}
     onSeleccion={setSeleccion}
     paginas={paginas}
+    focoId={focusRequest?.reclamoId || null}
+    onFocoUsado={onFocusConsumed}
   />;
 }

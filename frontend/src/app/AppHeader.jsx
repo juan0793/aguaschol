@@ -183,7 +183,7 @@ export default function AppHeader({ model }) {
               window.location.hash = `entregas/pendientes?documento=${Number(documentoId)}`;
               setWorkspaceView("entregas");
             }}
-            onReclamoNotification={() => setWorkspaceView("reclamos")}
+            onReclamoNotification={(id) => model.navigateWithFocus("reclamos", Number(id) ? { reclamoId: Number(id) } : null)}
             onBancoNotification={() => {
               abrirMisAsignaciones();
               window.location.hash = "clandestinos/banco";

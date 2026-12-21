@@ -132,9 +132,18 @@ export const contarPorPeriodo = (fechas = [], agrupar = "dia") => {
 
 export const etiquetaMotivo = (codigo) => MOTIVOS_RECLAMO.find((motivo) => motivo.codigo === codigo)?.etiqueta || codigo;
 
+// Cuando el técnico responde se enteran quien registró el reclamo y los supervisores
+// (perfil Reclamos), una vez por persona y nunca quien respondió.
+export const armarAvisosRespuesta = ({ reclamo, supervisores = [], autorId = null } = {}) => {
+  const quien = reclamo.abonado_nombre || (reclamo.numero_abonado ? `abonado ${reclamo.numero_abonado}` : reclamo.clave_catastral || "sin clave");
+  const body = `${reclamo.respondido_por_nombre || "El técnico"} respondió el reclamo #${reclamo.id} de ${quien}${reclamo.clave_catastral && quien !== reclamo.clave_catastral ? ` (${reclamo.clave_catastral})` : ""}: ${reclamo.respuesta}`.slice(0, 2000);
+  const destinos = new Set([reclamo.created_by, ...supervisores.map((fila) => fila.id)].map(toEntero).filter((id) => id > 0 && id !== toEntero(autorId)));
+  return [...destinos].map((recipient_user_id) => ({ recipient_user_id, body }));
+};
+
 // A quién avisa la campana al registrar un reclamo: al responsable (si tiene usuario)
 // y a todo el equipo de campo, una vez por persona y nunca a quien lo registró.
-// tecnicos: [{ id }] usuarios activos de campo.
+// tecnicos: [{ id }] usuarios activos de campo y del perfil Reclamos.
 export const armarAvisosReclamo = ({ reclamo, responsableUserId = null, tecnicos = [], autorId = null } = {}) => {
   const quien = [
     reclamo.numero_abonado ? `abonado ${reclamo.numero_abonado}` : "",
