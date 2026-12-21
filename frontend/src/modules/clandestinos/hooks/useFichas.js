@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AUTO_REFRESH_MS } from "../../../constants/workspace";
+import { precargarEtapasFichas } from "./prefetchFichas.js";
 
 const STORAGE_KEY = "aguas.clandestinos.inbox.v1";
 const PAGE_SIZE = 15;
@@ -9,8 +10,6 @@ const CACHE_LIMIT = 24;
 // Solo el texto del buscador espera a que se termine de escribir; una pestaña,
 // un barrio o una pagina se piden en el acto.
 const TYPING_DELAY = 250;
-const ETAPAS = ["draft", "pending", "visit", "confirmed", "regularization", "regularized", "discarded"];
-
 const restore = () => { try { return JSON.parse(sessionStorage.getItem(STORAGE_KEY)) || {}; } catch { return {}; } };
 export const fichasKey = ({ query = "", state = "", barrio = "", page = 1 }) => JSON.stringify([query.trim(), state, barrio, page]);
 
@@ -82,22 +81,24 @@ export const useFichas = (api, active = true) => {
     return () => clearTimeout(timer);
   }, [key, load, query]);
 
-  // Precarga: con la respuesta se piden en segundo plano las demas etapas con
-  // fichas, para que cambiar de pestaña no espere a la red (en el telefono no
-  // hay "pasar el mouse" que anticipe el clic). Con texto en el buscador no se
-  // precarga: cada busqueda terminada dispararia siete consultas.
+  // Precarga etapas con fichas para que cambiar de pestaña no espere a la red.
+  // En ahorro de datos o 2G se conserva la carga bajo demanda y se omite este
+  // trabajo especulativo; la selección de etapa sigue usando el flujo normal.
   const counts = data.counts;
   useEffect(() => {
     if (!active || !counts || page !== 1 || query.trim()) return undefined;
-    const pendientes = ["", ...ETAPAS].filter((etapa) => etapa !== state && (etapa === "" || Number(counts[etapa] || 0) > 0));
     const idle = window.requestIdleCallback || ((callback) => setTimeout(callback, 300));
     const cancel = window.cancelIdleCallback || clearTimeout;
-    const handle = idle(() => {
-      pendientes.forEach((etapa) => {
-        const params = { query, state: etapa, barrio, page: 1 };
-        if (!cache.current.has(fichasKey(params))) request(params).catch(() => {});
-      });
-    });
+    const handle = idle(() => precargarEtapasFichas({
+      counts,
+      state,
+      query,
+      barrio,
+      page,
+      hasCached: (params) => cache.current.has(fichasKey(params)),
+      request,
+      connection: navigator.connection
+    }));
     return () => cancel(handle);
   }, [active, barrio, counts, page, query, request, state]);
 
