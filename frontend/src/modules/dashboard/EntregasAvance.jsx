@@ -70,7 +70,7 @@ export default function EntregasAvance({ fetchAvance, onAbrir }) {
       <header className="dw-panel-head">
         <div>
           <h2>Entrega de facturas</h2>
-          <small>{resumen.cicloDeclarado ? "Ciclo" : "Mes"} desde el {fechaCorta(resumen.desde)}</small>
+          <small>{resumen.cicloDeclarado ? "Ciclo de entrega" : "Mes"}, del {fechaCorta(resumen.desde)} a hoy</small>
         </div>
         <span className={`dw-entregas-estado${resumen.enVivo ? " is-vivo" : ""}`}>
           <i aria-hidden="true" />{fallo ? "Sin actualizar" : resumen.enVivo ? "En reparto" : "Sin reparto ahora"}
@@ -79,7 +79,7 @@ export default function EntregasAvance({ fetchAvance, onAbrir }) {
 
       <p className="dw-entregas-cifra">
         <LiveNumber as="strong" className="dw-figure" value={resumen.facturas} flash=".dw-entregas" duration={700} />
-        <span>facturas entregadas<small>Hoy: {lecturaHoy}</small></span>
+        <span>facturas entregadas en lotes cerrados<small>Hoy: {lecturaHoy}</small></span>
       </p>
 
       <div className="dw-entregas-avance">

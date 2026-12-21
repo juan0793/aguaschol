@@ -112,7 +112,7 @@ export default function MapaOperaciones({ apiFetch, onGo, onDownloadMemoria, com
 
     {!fuentes ? <div className="op-skeleton" role="status" aria-label="Cargando el mapa"><span /><span /><span /></div> : <>
       <section className="op-cuellos" aria-labelledby="op-cuellos-title">
-        <h2 id="op-cuellos-title">Pendientes de operación</h2>
+        <h2 id="op-cuellos-title">Pendientes de operación{compacto && actualizado ? <small>Actualizado a las {hora(actualizado)}</small> : null}</h2>
         {mapa.cuellos.length ? <ol>
           {mapa.cuellos.map((cuello) => <li key={cuello.key} className={cuello.grado >= 3 ? "is-critico" : "is-atencion"}>
             <i aria-hidden="true" />

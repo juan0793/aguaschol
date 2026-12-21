@@ -25,6 +25,9 @@ const corto = new Intl.DateTimeFormat("es-HN",formatoFecha);
 const largo = new Intl.DateTimeFormat("es-HN",{...formatoFecha,year:"numeric"});
 function fechaCorta(iso) { return iso ? corto.format(new Date(iso)).replace(".","") : ""; }
 const fechaFiltro = c => c.etiqueta || (c.fecha ? largo.format(new Date(c.fecha)) : c.codigo || "Actual");
+// El corte que se carga primero, antes de conocer los lotes, trae la fecha de carga
+// del padrón y no la del corte: por eso solo se nombra "corte" si tiene código.
+const nombreCorte = c => c?.codigo && c.fecha ? "Corte del "+dia(c) : "Padrón vigente";
 const normalizar = s => s.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase();
 
 function useCortes(model) {
@@ -141,6 +144,8 @@ const Desglose = memo(function Desglose({ cortes, lista, cargando, error, actual
   const primero = grupos[0];
   const descenso = anterior && actual.datos.global.total < anterior.datos.global.total;
   return <section className="ct-breakdown">
+    <h2>Detalle de la mora</h2>
+    <p className="ct-ref">{anterior ? "Cambio del "+dia(anterior)+" al "+dia(actual) : nombreCorte(actual)+" · sin corte anterior para comparar"} · {barrio || "todos los barrios"}</p>
     <div className="ct-tabs">
       {["barrio","servicio","abonado"].map(t=><button key={t} aria-pressed={tab===t} onClick={()=>cambiar({tab:t})}>Por {t}</button>)}
       <input type="search" value={buscar} aria-label={"Buscar "+tab} placeholder={"Buscar "+tab} onChange={e=>cambiar({...vista,buscar:e.target.value,pagina:0})}/>
@@ -170,7 +175,7 @@ const Desglose = memo(function Desglose({ cortes, lista, cargando, error, actual
       <thead><tr><th>{cuenta && <input type="checkbox" aria-label="Seleccionar todos los abonados de esta página"
         disabled={!filas.length} checked={enPagina>0 && enPagina===filas.length}
         ref={el=>{if(el) el.indeterminate = enPagina>0 && enPagina<filas.length;}}
-        onChange={e=>marcar(filas,e.target.checked)}/>}{cuenta?"Abonado":porServicio?"Servicio":"Barrio o colonia"}</th><th>{cuenta?"Barrio":"En mora"}</th>
+        onChange={e=>marcar(filas,e.target.checked)}/>}{cuenta?"Abonado":porServicio?"Servicio":"Barrio o colonia"}</th><th>{cuenta?"Barrio":"Cuentas en mora"}</th>
         <th>{anterior?"Saldo al "+dia(anterior):"Sin comparar"}</th><th>Saldo al {dia(actual)}</th><th>Variación</th><th>Cambio en L ↓</th></tr></thead>
       <tbody>{filas.map(f=>{
         const delta = f.antes==null || f.total==null ? null : f.total-f.antes;
@@ -242,6 +247,8 @@ export default function CarteraCortes({model, separador, columnas, oculto, alter
   const delta = antes && hoy ? hoy.total-antes.total : null;
   const serie = useMemo(()=>cortes.slice(0,cantidad || cortes.length).reverse().map(corte=>({corte,valor:grupo(corte.datos,barrio)?.total})),[cortes,cantidad,barrio]);
   const fotos = model.alertas?.noPhoto ?? model.attention?.find(a=>a.title==="Fichas sin foto")?.count;
+  const comparado = anterior ? "comparado con el "+dia(anterior) : cargando ? "cargando el corte anterior…" : "sin corte anterior para comparar";
+  const referencia = nombreCorte(actual)+" · "+comparado+" · "+(barrio || "todos los barrios");
   const mostrar = filtro => model.abrirAlertas ? model.abrirAlertas(filtro) : model.navigate("records");
   return <section className="ct" aria-label="Análisis del padrón">
     <div className="ct-tools">
@@ -252,10 +259,10 @@ export default function CarteraCortes({model, separador, columnas, oculto, alter
         {!anterior && <option value="">Sin corte previo</option>}
         {previos.map(c=><option key={c.codigo} value={c.codigo} title={c.codigo}>{fechaFiltro(c)}</option>)}
       </select></label>
-      <select aria-label="Filtrar el padrón por barrio" value={barrio} onChange={e=>seleccionarBarrio(e.target.value)}>
+      <label>Barrio <select aria-label="Filtrar el padrón por barrio" value={barrio} onChange={e=>seleccionarBarrio(e.target.value)}>
         <option value="">Todos los barrios</option>
         {barrios.map(b=><option key={b}>{b}</option>)}
-      </select>
+      </select></label>
       {cargando && <span role="status">Cargando cortes{total ? ` · ${progreso} de ${total}` : ""}</span>}
       {actualizando && <span role="status">Actualizando cortes…</span>}
       {error && <button onClick={recargar}>Historial incompleto · Reintentar</button>}
@@ -263,7 +270,7 @@ export default function CarteraCortes({model, separador, columnas, oculto, alter
     </div>
     <div className="dw-grid" style={columnas}>
       <section id="ct-main">
-        <div className="ct-heading"><h2>Cartera en mora</h2>
+        <div className="ct-heading"><div><h2>Cartera en mora</h2><p className="ct-ref">{referencia}</p></div>
           <div className="ct-grafica-tools">
           <select aria-label="Tipo de gráfica" value={tipo} onChange={cambiarTipo}>
             {Object.entries(tiposGrafica).map(([id,texto])=><option key={id} value={id}>{texto}</option>)}
@@ -288,14 +295,16 @@ export default function CarteraCortes({model, separador, columnas, oculto, alter
       {separador}
       <aside>
         <h2>Cuentas del padrón</h2>
-        <table><thead><tr><th>Estado</th><th>{dia(actual)}</th><th>Cambio</th></tr></thead>
+        <p className="ct-ref">{referencia}</p>
+        <table><thead><tr><th>Estado</th><th>{dia(actual)}</th><th>{anterior ? "Cambio desde el "+dia(anterior) : "Cambio"}</th></tr></thead>
         <tbody>{[["Total","",s=>s.cuentas],["Al día","dia",s=>s.cuentas-s.mora],["En mora","mora",s=>s.mora],["Mora alta","alta",s=>s.alta]].map(([nombre,filtro,leer])=>
           <tr key={nombre} onClick={()=>cambiar({tab:"abonado",filtro})} title={cortes.filter(c=>resumen(c)).map(c=>dia(c)+" · "+numero(leer(resumen(c)))).join("\n")}>
             <td><button disabled={oculto}>{nombre}</button></td><td>{hoy ? numero(leer(hoy)) : "—"}</td><td>{hoy && antes?variacion(leer(hoy),leer(antes)):"—"}</td>
           </tr>)}</tbody>
         </table>
         {!model.hideDeadlines && <>
-          <h2>Seguimiento de fichas <small>Hoy · todas las zonas</small></h2>
+          <h2>Seguimiento de fichas</h2>
+          <p className="ct-ref">Hoy, todas las zonas. No depende del corte ni del barrio</p>
           <button className="ct-link" onClick={()=>model.navigate("records")}>Activas <span>{numero(activas)}　›</span></button>
           {plazos.map((p,i)=>p.value>0 && <button className="ct-link" key={p.key} onClick={()=>mostrar(["critical","today","upcoming"][i])}>{p.label}<span className={i?"":"ct-red"}>{numero(p.value)}　›</span></button>)}
           {fotos!=null && <button className="ct-link" onClick={()=>mostrar("no-photo")}>Sin fotografía <span>{numero(fotos)}　›</span></button>}

@@ -182,7 +182,7 @@ Paleta (tokens `--s-*`, solo dentro del tablero):
 - Gris de planta `#e2e5e8` (`--s-ground`): el suelo de toda la página mientras se ve el tablero.
 - Módulo `#f6f7f8` (`--s-panel`) y pozo `#eceef0` (`--s-well`: cabecera de tabla, pistas, desglose, selección, control segmentado). El blanco `#fff` queda para el hover de filas y botones y para el campo de búsqueda.
 - Filetes: `#c2c8ce` (`--s-rule`, borde de módulo y de control), `#d8dce0` (`--s-rule-soft`, divisiones internas) y `#e3e6e9` (`--s-grid`, rejilla del gráfico).
-- Tinta en tres pasos: `#1b2229` cifras y texto, `#47525e` secundario (y el capital del medidor), `#5f6a75` terciario (escalas, rango, sin dato).
+- Tinta en tres pasos: `#1b2229` cifras y texto, `#3a4550` secundario (y el capital del medidor), `#4f5a65` terciario (escalas, rango, sin dato).
 - Neutro de dato `#8e98a2` y su claro `#c4cad0`: puntos del gráfico, días anteriores, lo próximo a vencer y el rayado de intereses.
 - Azul de medida `#1465d9`, profundo `#0b3f73` y lavado `#dce8fa`: la magnitud medida, el foco, la fila elegida, los enlaces y el botón primario.
 - Alarma `#c42b1c` con lavado `#f6e1de`: solo lo crítico y lo que sube la mora.
@@ -191,13 +191,14 @@ Paleta (tokens `--s-*`, solo dentro del tablero):
 Reglas:
 - Color solo para lo anormal. Lo normal va en gris y tinta. No hay verde como "bueno": lo que baja la mora va en tinta y lo que la sube en rojo (cambios del lote, columna Cambio y deltas de los medidores).
 - Gravedad también por forma: Crítico es un cuadrado rojo, Atención un triángulo ámbar y Aviso un rombo gris (12px; el rombo 11px). La forma dice el nivel aun sin color. El cambio lleva un triángulo sólido hacia arriba o hacia abajo.
-- Una familia en cuatro tamaños: Archivo Variable en 12, 14, 20 y 44 px, con cifras tabulares en todo el tablero. Rótulos, cabeceras, escalas y ejes van condensados por ancho (82–88 %) y las cifras grandes a 85 %. Títulos de módulo de 14px, peso 720, en caso oración, sin mayúsculas ni tracking; título de la página de 20px, peso 750. Sin tracking negativo, tampoco en la cifra de 44px.
-- Módulos planos: fondo de módulo, filete de 1px, esquinas de 4px, sin sombra. Encabezado de 48px de alto mínimo con el título a la izquierda y los controles a la derecha, separado por un filete suave; cuerpo con 14 × 16 px de relleno; pie con filete arriba para la ayuda y el enlace al informe. 12px entre módulos y ancho máximo de 1680px.
+- Una familia en cinco tamaños: Archivo Variable en 13, 14, 16, 20 y 44 px (nada bajo 13px desde 2026-12-20), con cifras tabulares en todo el tablero. Rótulos, cabeceras, escalas y ejes van condensados por ancho (82–88 %) y las cifras grandes a 85 %. Títulos de módulo de 16px, peso 720, en caso oración, sin mayúsculas ni tracking; título de la página de 20px, peso 750. Sin tracking negativo, tampoco en la cifra de 44px.
+- Módulos planos: fondo de módulo, filete de 1px, esquinas de 4px, sin sombra. Encabezado de 48px de alto mínimo con el título a la izquierda y los controles a la derecha, separado por un filete suave; cuerpo con 14 × 16 px de relleno; pie con filete arriba para la ayuda y el enlace al informe. 20px entre módulos (28px entre secciones de la página) y ancho máximo de 1680px.
+- Cada módulo lleva bajo su título de qué corte es y contra cuál se compara ("Corte del 4 nov · comparado con el 28 oct · todos los barrios"). "Corte" es la fecha del lote; la fecha de carga del padrón se dice "cargado el …". Lo que no sigue los filtros de arriba lo declara ("Siempre con el padrón vigente").
 - Un gráfico se lee o no va: todo gráfico lleva escala, rótulos o una frase que lo lee debajo.
 - Verdad de datos: no hay historial de mora por lote (solo el lote anterior), así que no van series de mora; el cambio por barrio solo existe para los que más cambiaron (el resto dice "—"); los plazos de fichas no tienen dato de la semana anterior (sin delta ni marca).
 
 Orden de la pantalla:
-- Encabezado de página: "Tablero" y debajo la línea de origen ("Padrón maestro", "Corte del …" en tinta fuerte, o "Sin padrón cargado" en ámbar con "Importar padrón"; "· lote …"; "Hace N días" en ámbar con su triángulo si el corte pasa de 7 días; "· cifras de las HH:MM" o, si falla, "No se pudo actualizar · reintentando" en ámbar). Las acciones van al lado, o debajo cuando no caben: las secundarias como botones silenciosos de icono y texto, "Actualizar" y al final la primaria "Nueva ficha". En el teléfono, rejilla de dos columnas con borde.
+- Encabezado de página: "Tablero" y debajo la línea de origen ("Padrón maestro", "Corte vigente: …" en tinta fuerte y "cargado el …", o "Sin padrón cargado" en ámbar con "Importar padrón"; "· lote …"; "Hace N días" en ámbar con su triángulo si el corte pasa de 7 días; "· cifras de las HH:MM" o, si falla, "No se pudo actualizar · reintentando" en ámbar). "Actualizar" va junto a la hora de las cifras. Las acciones van al lado, o debajo cuando no caben: el menú "Más acciones" (Registrar punto, Ver reportes, Importar padrón) y la primaria "Nueva ficha". En el teléfono, rejilla de dos columnas con borde.
 - "Requiere atención" a todo el ancho: una fila por aviso, ordenada por gravedad, con la forma y "Crítico / Atención / Aviso", qué pasa, el detalle, la cifra (20px) y las acciones "Marcar visto" y la que lleva al módulo. La fila se tiñe con el lavado de su gravedad. "Marcar visto" quita el tinte y deja el símbolo en contorno; la fila sigue hasta que el problema se resuelve y vuelve a encenderse si cambia su cifra. Sin avisos: "No hay prioridades pendientes."
 - Fila de medidores en proporción 5 : 4 : 3 (dos columnas bajo 1180px con Plazos a todo el ancho; una en el teléfono):
   - "Cartera en mora": la cifra de 44px con su cambio desde el lote anterior; un medidor horizontal de 14px con el capital en tinta secundaria, los intereses rayados y la marca vertical en tinta (2px) del lote anterior; escala debajo y leyenda de capital e intereses.
@@ -215,7 +216,7 @@ Orden de la pantalla:
 Controles:
 - Botón: 36px de alto, 4px, filete y fondo de módulo, 14px peso 600; hover a blanco. Silencioso: sin borde ni fondo. Primario: azul de medida con texto blanco (hover `#0f56bd`). Botón de icono: 36 × 36, sin caja, tinta secundaria, hover al pozo.
 - Enlace: azul profundo subrayado de 1px; hover al azul de medida.
-- Control segmentado: pozo con filete; opciones de 28px en 12px condensado; la elegida en fondo de módulo con filete.
+- Control segmentado: pozo con filete; opciones de 28px en 13px condensado; la elegida en fondo de módulo con filete.
 - Foco: anillo azul de 2px a 2px de distancia. La selección de texto va en lavado azul.
 - Movimiento: cambios de color de 120ms, tinte del aviso en 200ms, chevrones en 160ms y barras de la tabla en 400ms con `cubic-bezier(0.23, 1, 0.32, 1)`. Con movimiento reducido no hay transiciones.
 
@@ -520,7 +521,7 @@ Hacer:
 - Preferir componentes simples y mantenibles.
 - Separar visual de impresion con clases `no-print` y reglas `@media print`.
 - Diseñar primero para flujo operativo real.
-- En el Tablero, usar solo los tokens `--s-*` de `dashboardSala.css` y su escala de 12, 14, 20 y 44 px.
+- En el Tablero, usar solo los tokens `--s-*` de `dashboardSala.css` y su escala de 13, 14, 16, 20 y 44 px.
 - Mantener la barra superior igual en todas las pantallas: lo propio de cada módulo va en su página.
 
 No hacer:

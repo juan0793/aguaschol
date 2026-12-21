@@ -12,7 +12,7 @@ const signo = (valor) => (Number(valor) > 0 ? "+" : Number(valor) < 0 ? MENOS : 
 export const deltaCuentas = (valor) => `${signo(valor)}${entero(valor)}`;
 export const deltaMonto = (valor) => `${signo(valor)}${formatCompactCurrency(Math.abs(Number(valor) || 0))}`;
 export const fechaCorta = (iso) => (iso ? new Date(iso).toLocaleDateString("es-HN", { day: "numeric", month: "short", timeZone: "America/Tegucigalpa" }).replace(".", "") : "");
-const fechaLote = (lote) => fechaCorta(lote?.fecha_extraccion || lote?.fecha_aplicacion || lote?.fecha_recepcion || lote?.fecha_corte);
+export const fechaLote = (lote) => fechaCorta(lote?.fecha_extraccion || lote?.fecha_aplicacion || lote?.fecha_recepcion || lote?.fecha_corte);
 
 // Pide la comparación al abrir el tablero y cada vez que cambia el corte del padrón.
 export function useLotesComparacion(fetcher, corte) {

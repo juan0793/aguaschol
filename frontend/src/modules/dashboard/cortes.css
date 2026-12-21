@@ -1,19 +1,19 @@
 html:has(.dashboard-workspace.ct-page), body:has(.dashboard-workspace.ct-page),
 .page-shell:has(.dashboard-workspace.ct-page) { background:white !important; }
 .dashboard-workspace.dws.ct-page {
-  --s-ink:#102941; --s-ink-2:#475e72; --s-rule:#d5dfe8; --s-rule-soft:#e4eaf0;
+  --s-ink:#102941; --s-ink-2:#35495c; --s-ink-3:#4c5d6d; --s-rule:#d5dfe8; --s-rule-soft:#e4eaf0;
   --s-panel:white; --s-well:#f6f9fb; --s-ground:white;
   font-family:"IBM Plex Sans", "Segoe UI", sans-serif;
   grid-template-columns:minmax(0,1fr);
 }
 .dashboard-workspace.dws.ct-page .dws-pagehead {align-items:center}
 .dashboard-workspace.dws.ct-page .dws-pagehead h1 {font:600 24px/1.2 "IBM Plex Sans",sans-serif}
-.dashboard-workspace.dws.ct-page .dws-source {font-size:12px}
+.dashboard-workspace.dws.ct-page .dws-source {font-size:13px}
 .dashboard-workspace.dws.ct-page .dws-source strong {font-weight:500}
 .dashboard-workspace.dws.ct-page .dws-btn {font-weight:500;font-size:14px}
 .ct-extra {min-width:0}
 .ct-extra summary {cursor:pointer;padding:12px 0;color:var(--s-ink-2);border-block:1px solid var(--s-rule-soft)}
-.ct-extra[open] > * {margin-bottom:12px}
+.ct-extra[open] > * {margin-bottom:20px}
 .dws:not(.ct-page) .ct-extra summary {display:none}
 .dashboard-workspace.dws .ct {
   --rule:1px solid #e4eaf0;
@@ -30,9 +30,9 @@ html:has(.dashboard-workspace.ct-page), body:has(.dashboard-workspace.ct-page),
   & button:disabled {opacity:.55;cursor:default}
   & button:not(:disabled):hover {color:var(--blue)}
   & select {font-weight:500;max-width:min(100%,265px);padding-right:6px}
-  & label {display:flex;align-items:center;gap:10px;font:inherit;color:#40556a;margin:0;white-space:nowrap}
-  & h2 {display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;font:600 17px/1.4 "IBM Plex Sans",sans-serif;color:#102941;margin:0}
-  & small {font-size:12px;font-weight:400;color:#506478}
+  & label {display:flex;align-items:center;gap:10px;font:inherit;color:var(--s-ink-2);margin:0;white-space:nowrap}
+  & h2 {display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;font:600 18px/1.35 "IBM Plex Sans",sans-serif;color:#102941;margin:0}
+  & small {font-size:13px;font-weight:400;color:var(--s-ink-2)}
   & strong {font-weight:600}
   & .ct-red {color:#ae3824}
   & .ct-green {color:#087468}
@@ -40,13 +40,13 @@ html:has(.dashboard-workspace.ct-page), body:has(.dashboard-workspace.ct-page),
     display:flex;align-items:center;gap:8px 24px;flex-wrap:wrap;
   }
   & .ct-tools {border-block:var(--rule);padding:8px 0;margin-bottom:18px}
-  & .ct-tools span, & .ct-pages {font-size:13px;color:#53687c}
+  & .ct-tools span, & .ct-pages {font-size:13px;color:var(--s-ink-2)}
   & .ct-eye {margin-left:auto;padding:6px}
   & .ct-heading {justify-content:space-between}
   & .ct-heading select {font-weight:400}
   & .ct-value {margin-top:8px;font-weight:500;gap:4px 16px}
   & .ct-value strong {font-size:clamp(24px,2vw,34px);font-weight:500}
-  & .ct-money {border-top:var(--rule);padding:10px 0;color:#43596f}
+  & .ct-money {border-top:var(--rule);padding:10px 0;color:var(--s-ink-2)}
   & .ct-money strong {margin-left:8px;color:var(--s-ink)}
   & #ct-main, & aside {min-width:0;padding-inline:8px}
   & aside {background:white;position:static;width:auto;display:block;color:inherit}
@@ -54,8 +54,8 @@ html:has(.dashboard-workspace.ct-page), body:has(.dashboard-workspace.ct-page),
   & aside h2:last-of-type {margin-bottom:6px}
   & .ct-link {display:flex;justify-content:space-between;align-items:center;width:100%;padding:6px 4px;border-bottom:var(--rule)}
   & .ct-link span {font-weight:500}
-  & .ct-empty {display:grid;place-items:center;min-height:160px;color:#53687c}
-  & .ct-chart {position:relative;margin:44px 34px 40px 68px;height:clamp(145px,17vh,230px);font-size:12px;color:#52677d}
+  & .ct-empty {display:grid;place-items:center;min-height:160px;color:var(--s-ink-2)}
+  & .ct-chart {position:relative;margin:44px 34px 40px 68px;height:clamp(145px,17vh,230px);font-size:13px;color:var(--s-ink-2)}
   & figcaption {position:absolute;bottom:calc(100% + 14px);left:-64px}
   & .ct-guide {position:absolute;width:100%;border-top:1px dashed #d8e0e9}
   & .ct-guide span {position:absolute;right:calc(100% + 8px);transform:translateY(-50%)}
@@ -78,7 +78,7 @@ html:has(.dashboard-workspace.ct-page), body:has(.dashboard-workspace.ct-page),
   & .ct-scroll {overflow:auto}
   & table {width:100%;border-collapse:collapse;white-space:nowrap;font:inherit;color:inherit}
   & th, & td {padding:6px 8px;border:0;border-bottom:var(--rule);text-align:right;background:white;font:inherit}
-  & th {font-size:13px;color:#51677a;font-weight:500}
+  & th {font-size:13px;color:var(--s-ink-2);font-weight:500}
   & td:first-child, & th:first-child {text-align:left;padding-left:4px}
   & td button {padding:0}
   & tbody tr:hover td {background:#f3f8fc}
@@ -114,8 +114,8 @@ html:has(.dashboard-workspace.ct-page), body:has(.dashboard-workspace.ct-page),
   & .ct-tick button.ct-bar:is(:hover,:focus-visible) {filter:brightness(.83)}
   & .ct-tick button.ct-bar span {bottom:calc(100% + 6px)}
   & .ct-tick button span {max-width:min(220px,70cqw);white-space:normal;width:max-content}
-  & .ct-missing {position:absolute;top:45%;transform:translateX(-50%);color:#708193;background:white}
-  & .ct-gap-note {margin:0 0 10px;color:#53687c;font-size:12px}
+  & .ct-missing {position:absolute;top:45%;transform:translateX(-50%);color:var(--s-ink-2);background:white}
+  & .ct-gap-note {margin:0 0 10px;color:var(--s-ink-2);font-size:13px}
 }
 
 .dashboard-workspace.dws .ct {
@@ -136,8 +136,26 @@ html:has(.dashboard-workspace.ct-page), body:has(.dashboard-workspace.ct-page),
   & .ct-exportar button:hover {filter:brightness(.94)}
   & .ct-exportar p {width:100%;margin:0;font-size:13px}
 }
-.ct-ficha footer p[role="status"] {color:#40556a}
+.ct-ficha footer p[role="status"] {color:var(--s-ink-2)}
 .ct-ficha footer a, .ct-exportar a {color:#075eae;text-decoration:underline}
 @media (max-width:520px) {
   .ct-ficha footer button {flex:auto;font-size:13px;padding:7px 8px}
+}
+
+/* Claridad (2026-12-20): la referencia de cada bloque (corte y comparación) va
+   debajo de su título, y las secciones se separan con espacio y un filete. */
+.dashboard-workspace.dws.ct-page {gap:28px}
+.dashboard-workspace.dws .ct {
+  & .ct-ref {margin:2px 0 0;font-size:14px;line-height:1.4;color:var(--s-ink-2)}
+  & .ct-tools {margin-bottom:24px}
+  & .ct-tools select {font-size:15px;font-weight:600;color:var(--s-ink)}
+  & .ct-tools label {font-size:14px}
+  & .ct-value {margin-top:12px}
+  & th, & .ct-scroll thead th {font-size:14px;color:var(--s-ink-2)}
+  & input::placeholder {color:var(--s-ink-3);opacity:1}
+  & aside .ct-ref + table, & aside .ct-ref + .ct-link {margin-top:8px}
+  & aside table + h2 {margin-top:30px}
+  & .ct-breakdown {margin-top:32px;padding-top:24px;border-top:1px solid #b9c8d6}
+  & .ct-breakdown .ct-ref {margin:2px 0 0}
+  & .ct-breakdown .ct-tabs {margin-top:8px}
 }

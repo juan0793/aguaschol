@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
+import AccionesTablero from "./AccionesTablero";
 import LiveNumber from "../../components/micro/LiveNumber";
 import { formatCurrency } from "../../utils/currency.js";
 import { formatSpanishDate } from "../../utils/datesAndBusiness";
@@ -10,7 +11,7 @@ import { buildDebtRankingPrintMarkup } from "./debtRankingPrint";
 import { buildCarteraMoraMarkup, carteraMoraEstilos } from "./carteraMoraPrint";
 import ServiceDotPlot from "./ServiceDotPlot";
 import EntregasAvance from "./EntregasAvance";
-import { CambiosDelLote, deltaCuentas, deltaMonto, fechaCorta, imprimirComparacionLotes, nivelesPrevios, useLotesComparacion } from "./LotesCambios";
+import { CambiosDelLote, deltaCuentas, deltaMonto, fechaLote, imprimirComparacionLotes, nivelesPrevios, useLotesComparacion } from "./LotesCambios";
 import logoAguasCholuteca from "../../assets/logo-aguas-choluteca.png";
 import "@fontsource-variable/archivo/wdth.css";
 import "./dashboard.css";
@@ -596,8 +597,16 @@ export default function DashboardWorkspace({ model }) {
     ? new Date(model.lastUpdatedAt).toLocaleTimeString("es-HN", { hour: "2-digit", minute: "2-digit", timeZone: "America/Tegucigalpa" })
     : "";
   const acciones = (model.quickActions || QUICK_ACTIONS).filter(([view]) => view !== "lookup");
-  const accionPrincipal = acciones.find(([view]) => view === "records");
-  const accionesSecundarias = acciones.filter(([view]) => view !== "records");
+
+  // De qué corte son las cifras y contra cuál se comparan. `updatedAt` es el día en
+  // que se cargó el padrón, no el del corte: el corte sale del lote.
+  const loteActual = lotes.data?.actual;
+  const fechaCorteVigente = fechaLote(loteActual);
+  const fechaCorteAnterior = fechaLote(previos?.lote);
+  const referenciaPadron = fechaCorteVigente ? `Padrón vigente, corte del ${fechaCorteVigente}` : padronDate ? `Padrón vigente, cargado el ${padronDate}` : "Padrón vigente";
+  // Estos módulos no siguen el corte ni el barrio elegidos arriba.
+  const referenciaBarrios = embebido ? referenciaPadron : `Siempre con el ${referenciaPadron[0].toLowerCase()}${referenciaPadron.slice(1)}`;
+  const comparadoCon = previos ? `comparado con ${fechaCorteAnterior ? `el ${fechaCorteAnterior}` : "el lote anterior"}` : "sin corte anterior para comparar";
 
   // Medidor de la cartera: escala redonda que cubre este lote y el anterior.
   const moraAntes = previos?.total?.antes ?? null;
@@ -658,41 +667,28 @@ export default function DashboardWorkspace({ model }) {
             <h1>{model.title || "Tablero"}</h1>
             <p className="dws-source">
               <span>Padrón maestro</span>
-              {padronDate ? <strong>Corte del {padronDate}</strong> : <strong className="is-missing">Sin padrón cargado</strong>}
-
+              {padronDate ? (
+                <>
+                  {fechaCorteVigente ? <strong>Corte vigente: {fechaCorteVigente}</strong> : null}
+                  <span>{fechaCorteVigente ? "· cargado" : "Cargado"} el {padronDate}</span>
+                </>
+              ) : <strong className="is-missing">Sin padrón cargado</strong>}
               {diasCorte != null && diasCorte > 7 ? (
                 <span className="dws-stale"><i className="dws-shape is-2" aria-hidden="true" />Hace {diasCorte} días</span>
               ) : null}
               {model.connectionStatus === "retrying" ? (
                 <span className="dws-stale" role="status"><i className="dws-shape is-2" aria-hidden="true" />No se pudo actualizar · reintentando</span>
               ) : horaCifras ? <span>· cifras de las {horaCifras}</span> : null}
+              <button type="button" className="dws-actualizar" onClick={model.refresh} disabled={model.manualRefreshing} aria-label="Actualizar las cifras del tablero">
+                <Icon name="refresh" className={model.manualRefreshing ? "ds-icon-spin" : ""} />
+                <span>{model.manualRefreshing ? "Actualizando…" : "Actualizar"}</span>
+              </button>
               {!padronDate && model.canImport !== false ? (
                 <button type="button" className="dws-link" onClick={() => model.navigate("importacion")}>Importar padrón</button>
               ) : null}
             </p>
           </div>
-          <nav className="dws-pageactions" aria-label="Acciones del tablero">
-            {accionesSecundarias.map(([view, icon, label]) => (
-              <button type="button" key={view} className="dws-btn is-quiet"
-                onPointerEnter={() => model.prefetchModule?.(view)} onFocus={() => model.prefetchModule?.(view)}
-                onClick={() => model.navigate(view)}>
-                <Icon name={icon} />
-                <span>{label}</span>
-              </button>
-            ))}
-            <button type="button" className="dws-btn is-quiet" onClick={model.refresh} disabled={model.manualRefreshing} aria-label="Actualizar las cifras del tablero">
-              <Icon name="refresh" className={model.manualRefreshing ? "ds-icon-spin" : ""} />
-              <span>Actualizar</span>
-            </button>
-            {accionPrincipal ? (
-              <button type="button" className="dws-btn is-primary"
-                onPointerEnter={() => model.prefetchModule?.(accionPrincipal[0])} onFocus={() => model.prefetchModule?.(accionPrincipal[0])}
-                onClick={() => model.navigate(accionPrincipal[0])}>
-                <Icon name="plus" />
-                <span>{accionPrincipal[2]}</span>
-              </button>
-            ) : null}
-          </nav>
+          <AccionesTablero acciones={acciones} navigate={model.navigate} prefetch={model.prefetchModule} />
         </header>
       ) : null}
 
@@ -757,7 +753,10 @@ export default function DashboardWorkspace({ model }) {
         {/* Cartera: la cifra es la lectura del medidor, no un KPI suelto. */}
         <article className="dws-mod dws-cartera" aria-labelledby="dws-cartera-titulo">
           <header className="dws-mod-head">
-            <h2 id="dws-cartera-titulo">Cartera en mora</h2>
+            <div className="dws-titulo">
+              <h2 id="dws-cartera-titulo">Cartera en mora</h2>
+              <small>{referenciaPadron} · {comparadoCon}</small>
+            </div>
             <span className="dws-head-tools">
               <button
                 type="button"
@@ -783,7 +782,7 @@ export default function DashboardWorkspace({ model }) {
                 <span className="dws-delta" title={`Lote anterior: ${formatCurrency(previos.total.antes)}`}>
                   <i className={`dws-tri ${previos.total.cambio > 0 ? "is-up" : "is-down"}`} aria-hidden="true" />
                   <b className="dw-figure">{deltaMonto(previos.total.cambio)}</b>
-                  <span>desde el lote anterior</span>
+                  <span>{fechaCorteAnterior ? `desde el ${fechaCorteAnterior}` : "desde el lote anterior"}</span>
                 </span>
               ) : null}
             </div>
@@ -824,10 +823,13 @@ export default function DashboardWorkspace({ model }) {
 
         <article className="dws-mod dws-cuentas" aria-labelledby="dws-cuentas-titulo">
           <header className="dws-mod-head">
-            <h2 id="dws-cuentas-titulo">Cuentas del padrón</h2>
+            <div className="dws-titulo">
+              <h2 id="dws-cuentas-titulo">Cuentas del padrón</h2>
+              <small>{referenciaPadron} · {comparadoCon}</small>
+            </div>
             {previos ? (
               <span className="dws-keymark" title={previos.lote?.codigo ? `Lote ${previos.lote.codigo}` : undefined}>
-                <i aria-hidden="true" />lote anterior{previos.lote?.codigo ? ` (${fechaCorta(previos.lote.fecha_extraccion || previos.lote.fecha_aplicacion) || previos.lote.codigo})` : ""}
+                <i aria-hidden="true" />{fechaCorteAnterior || previos.lote?.codigo || "lote anterior"}
               </span>
             ) : null}
           </header>
@@ -878,7 +880,10 @@ export default function DashboardWorkspace({ model }) {
         {!model.hideDeadlines ? (
           <article className="dws-mod dws-plazos" aria-labelledby="dws-plazos-titulo">
             <header className="dws-mod-head">
-              <h2 id="dws-plazos-titulo">Plazos de fichas</h2>
+              <div className="dws-titulo">
+                <h2 id="dws-plazos-titulo">Plazos de fichas</h2>
+                <small>Hoy, todas las zonas</small>
+              </div>
               {fichasActivas ? <span className="dws-aside dw-figure">{whole(fichasActivas)} activas</span> : null}
             </header>
             <div className="dws-mod-body">
@@ -928,7 +933,10 @@ export default function DashboardWorkspace({ model }) {
         <div className="dw-col dw-col-main" id="dw-col-main">
           <article className="dws-mod dws-board-mod" data-plegado={plegados.has("mora")}>
             <header className="dws-mod-head">
-              <h2>Barrios con mayor mora</h2>
+              <div className="dws-titulo">
+                <h2>Barrios con mayor mora</h2>
+                <small>{referenciaBarrios}</small>
+              </div>
               <div className="dws-controls">
                 <div className="dws-switch" role="group" aria-label="Ordenar barrios por">
                   {[["total", "Mora total"], ["accounts", "Abonados con mora"], ["critical", "Mora alta"]].map(([metric, label]) => (
@@ -1031,10 +1039,10 @@ export default function DashboardWorkspace({ model }) {
                           <th scope="col" className="is-rank">N.º</th>
                           <th scope="col">Barrio</th>
                           <th scope="col" className="is-bar">{debtMetric === "total" ? "Mora total" : debtMetric === "accounts" ? "Abonados con mora" : "Cuentas con mora alta"}</th>
-                          <th scope="col" className="is-num is-opt">% del total</th>
+                          <th scope="col" className="is-num is-opt">% de la mora</th>
                           <th scope="col" className="is-num is-opt">Con mora</th>
                           <th scope="col" className="is-num is-opt">Mora alta</th>
-                          <th scope="col" className="is-num">Cambio</th>
+                          <th scope="col" className="is-num">Cambio en mora{fechaCorteAnterior ? <small>desde el {fechaCorteAnterior}</small> : null}</th>
                           <th scope="col" className="is-more"><span className="dw-sr">Desglose</span></th>
                         </tr>
                       </thead>
@@ -1190,7 +1198,7 @@ export default function DashboardWorkspace({ model }) {
 
                 <footer className="dws-mod-foot">
                   <span className="dws-hint" id="dws-board-hint">
-                    Clic en un barrio para sumarlo a la selección; la flecha abre su desglose.{lotes.data?.anterior?.codigo ? ` «Cambio» compara con el lote ${lotes.data.anterior.codigo}.` : ""}
+                    Clic en un barrio para sumarlo a la selección; la flecha abre su desglose.{previos?.lote?.codigo ? ` «Cambio en mora» compara con el lote ${previos.lote.codigo}; «—» es un barrio fuera de los que más cambiaron.` : ""}
                   </span>
                   <button type="button" className="dws-link" onClick={() => model.navigate(model.hideDeadlines ? "fieldValidation" : "mapReports")}>Ver informe completo</button>
                 </footer>
@@ -1201,7 +1209,10 @@ export default function DashboardWorkspace({ model }) {
           {serviceDebt.length ? (
             <article className="dws-mod dws-servicios" data-plegado={plegados.has("servicios")}>
               <header className="dws-mod-head">
-                <h2>Mora por servicio</h2>
+                <div className="dws-titulo">
+                  <h2>Mora por servicio</h2>
+                  <small>{referenciaBarrios}</small>
+                </div>
                 <div className="dws-controls">
                   <button type="button" className="dws-icon-btn" onClick={printDebtSummary} hidden={model.canExport === false} title="Ver / imprimir resumen PDF" aria-label="Ver o imprimir el resumen de mora por servicio">
                     <Icon name="print" />
@@ -1287,7 +1298,7 @@ export default function DashboardWorkspace({ model }) {
 
           {fieldMetrics.length ? (
             <article className="dws-mod dws-campo" aria-labelledby="dws-campo-titulo">
-              <header className="dws-mod-head"><h2 id="dws-campo-titulo">Campo</h2></header>
+              <header className="dws-mod-head"><div className="dws-titulo"><h2 id="dws-campo-titulo">Campo</h2><small>Al momento; las barras son los últimos 7 días</small></div></header>
               <ul className="dws-rows">
                 {fieldMetrics.map((item) => (
                   <li key={item.key}>
@@ -1307,7 +1318,7 @@ export default function DashboardWorkspace({ model }) {
 
           {model.aside ? model.aside : (
             <article className="dws-mod dws-feed" aria-labelledby="dws-feed-titulo">
-              <header className="dws-mod-head"><h2 id="dws-feed-titulo">Bitácora</h2></header>
+              <header className="dws-mod-head"><div className="dws-titulo"><h2 id="dws-feed-titulo">Bitácora</h2><small>Últimos movimientos</small></div></header>
               {model.feed.length ? (
                 <ol className="dws-rows is-log">
                   {model.feed.slice(0, 6).map((item) => (
