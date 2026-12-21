@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "../components/Icon";
 import { greetingFor, isWelcomeVisit } from "../utils/greeting";
 import ManagerNotifications from "./ManagerNotifications";
@@ -103,6 +103,17 @@ export default function AppHeader({ model }) {
     if (pedirBusqueda(texto)) setWorkspaceView("lookup");
   };
 
+  // El menú de la cuenta se cierra al tocar fuera o al cambiar de pantalla: antes quedaba
+  // abierto y se encimaba con la campana.
+  const cuentaRef = useRef(null);
+  useEffect(() => { setShowUserMenu(false); }, [setShowUserMenu, workspaceView]);
+  useEffect(() => {
+    if (!showUserMenu) return undefined;
+    const cerrar = (event) => { if (!cuentaRef.current?.contains(event.target)) setShowUserMenu(false); };
+    document.addEventListener("pointerdown", cerrar, true);
+    return () => document.removeEventListener("pointerdown", cerrar, true);
+  }, [setShowUserMenu, showUserMenu]);
+
   const isManager = session?.user?.role === "gerente";
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -185,6 +196,7 @@ export default function AppHeader({ model }) {
               setNotificationUserId(userId);
             }}
           /> : <><ManagerNotifications apiFetch={apiFetch} session={session} onOpenView={setWorkspaceView} /><span className="panel-pill">Solo lectura</span></>}
+          <div className="app-cuenta" ref={cuentaRef}>
           <button type="button" className="app-user-chip is-avatar" aria-haspopup="menu" aria-expanded={showUserMenu} aria-label={`Tu cuenta: ${nombreUsuario}, ${roleLabel(session?.user?.role)}`} title={nombreUsuario} onClick={() => setShowUserMenu((current) => !current)}>
             <span className="app-avatar" aria-hidden="true">{inicialesDe(nombreUsuario)}</span>
           </button>
@@ -196,6 +208,7 @@ export default function AppHeader({ model }) {
               <button type="button" role="menuitem" onClick={handleLogout}><Icon name="logout" />Cerrar sesión</button>
             </div>
           ) : null}
+          </div>
         </div>
       </div>
 

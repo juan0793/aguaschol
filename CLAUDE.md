@@ -699,6 +699,12 @@ Rules:
 - El técnico lo lee completo en la campana y lo cierra con "Entendido"; abrir Mi perfil también lo marca leído. La notificación abre `/#avisos`, que muestra la campana.
 - Banco: `qa-shell-preview.html?difusion=1` (admin) y `&rol=operator&vista=/mi-dia`.
 
+## Nota para Claude: campana y menús de la barra (2026-12-21)
+
+- En Puntos GPS el panel de la campana salía cortado: `.page-shell` recorta (overflow) y medía 143 px porque el visor es `position: fixed`. Ahora tiene `min-height: 100dvh` solo en pantalla (`app/appChrome.css`). Auditoría recortaba la barra con `overflow: hidden`, y el panel de Control territorial (z-index 500) pasaba por encima: `isolation: isolate` ahí y en todo `.leaflet-container` de la app.
+- El menú de la cuenta no se cerraba al tocar fuera ni al cambiar de pantalla y se encimaba con la campana. Los dos cierran con `pointerdown` en captura (el mapa puede cancelar el toque y `mousedown` no llega).
+- Verificado con el banco `qa-shell-preview.html` en 20 pantallas a 375 y 1366 px, midiendo qué elemento queda encima de cada panel. No se probó en un teléfono real.
+
 ## Nota para Claude: entrada y salida de la sesión suavizadas (2026-12-21)
 
 - Antes, al ingresar salía una tarjeta borrosa "Abriendo sesión…" y la app aparecía de golpe. Ahora el botón muestra que está trabajando, el agua cubre la pantalla con el saludo y la app aparece en 0.56 s; con el menú lateral a la vista (≥ 769 px), la gota viaja hasta el icono de la app. Cerrar sesión usa el mismo fundido.

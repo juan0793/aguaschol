@@ -98,10 +98,11 @@ export function NotificationCenter({
     };
 
     if (isOpen) {
-      document.addEventListener("mousedown", handleClickOutside);
+      // pointerdown en captura: el mapa cancela el toque y "mousedown" no llegaba a cerrarla.
+      document.addEventListener("pointerdown", handleClickOutside, true);
       const escape = (event) => { if (event.key === "Escape") { setIsOpen(false); dropdownRef.current?.querySelector(".notification-bell")?.focus(); } };
       document.addEventListener("keydown", escape);
-      return () => { document.removeEventListener("mousedown", handleClickOutside); document.removeEventListener("keydown", escape); };
+      return () => { document.removeEventListener("pointerdown", handleClickOutside, true); document.removeEventListener("keydown", escape); };
     }
   }, [isOpen]);
 

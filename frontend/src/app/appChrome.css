@@ -15,7 +15,17 @@
    pantalla corta a una larga el contenido ya no se corre 15 px de lado. */
 html { scrollbar-gutter: stable; }
 
-.page-shell { --chrome-bleed: var(--app-shell-gap, 1rem); }
+.page-shell {
+  --chrome-bleed: var(--app-shell-gap, 1rem);
+}
+@media screen {
+  .page-shell {
+    /* El marco recorta lo que sale de él (overflow). En pantallas de contenido flotante o corto
+       (Puntos GPS) medía 143 px y cortaba los paneles de la barra: campana, cuenta, fallas. */
+    box-sizing: border-box;
+    min-height: 100dvh;
+  }
+}
 @media (max-width: 768px) {
   .page-shell { --chrome-bleed: 0.65rem; }
 }
@@ -34,6 +44,8 @@ html { scrollbar-gutter: stable; }
 
 .page-shell .app-topbar,
 .page-shell .app-topbar:hover {
+  /* Auditoría la recortaba y sus menús no se veían. */
+  overflow: visible !important;
   min-height: 56px !important;
   padding: 0 !important;
   border: 0 !important;
@@ -203,6 +215,7 @@ html { scrollbar-gutter: stable; }
   font-weight: 700;
   letter-spacing: 0.02em;
 }
+.app-cuenta { display: contents; }
 .app-user-menu-who { display: grid; gap: 1px; margin: 0 0 4px; padding: 6px 8px 8px; border-bottom: 1px solid #e3e8ee; }
 .app-user-menu-who strong { color: #16283b; font-size: 14px; }
 .app-user-menu-who small { color: #5f6b78; font-size: 12px; }
@@ -245,3 +258,8 @@ html { scrollbar-gutter: stable; }
   font: 600 13px var(--font-sans);
 }
 .page-shell .app-topbar .aviso-cobranza button:hover { background: #eff6ff; }
+
+/* Los mapas y sus paneles usan capas altas (400 a 1000): encerradas aquí no pasan por encima
+   de los menús de la barra. */
+.page-shell .leaflet-container,
+.field-control-map-shell { isolation: isolate; }
