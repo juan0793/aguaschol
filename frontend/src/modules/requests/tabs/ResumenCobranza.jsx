@@ -1,4 +1,6 @@
-import { useMemo } from "react";
+import FichaResumen from "./FichaResumen";
+import { ContactRound } from "lucide-react";
+import { useEffect, useRef, useState, useMemo } from "react";
 import { Icon } from "../../../components/Icon";
 import { abonosDe, analizar, diaYMes, porCobrar, porciento, sumar } from "../cartera";
 import { L, cantidad, cuentas, lempiras } from "./cobranzaPiezas";
@@ -10,12 +12,36 @@ const Grande = ({ n }) => {
 const Ola = () => <svg className="cz-ola" viewBox="0 0 800 200" preserveAspectRatio="none" aria-hidden="true">
   <path d="M0 120c130-60 250-70 400-20s270 40 400-40v140H0z"/><path d="M0 165c150-50 270-10 420 0s260-40 380-70v105H0z"/></svg>;
 
-function Lista({ titulo, tono, ver, enlace, filas, vacio }) {
+function Lista({ titulo, tono, ver, enlace, filas, vacio, detalle, ajustar }) {
+  const pendiente=useRef();
+  useEffect(()=>()=>clearTimeout(pendiente.current),[]);
+  function clic(e,f) {
+    clearTimeout(pendiente.current);
+    if(!e.detail) return f.abrir();
+    if(e.detail===1) pendiente.current=setTimeout(f.abrir,350);
+  }
+  function mostrar(f) {
+    clearTimeout(pendiente.current);
+    detalle(f);
+  }
   const mayor=Math.max(1,...filas.map(f=>f.valor));
   return <section className={tono}>
+    {ajustar && <div className="cz-divisor" role="separator" aria-orientation="vertical" aria-label={"Ajustar ancho de "+titulo} tabIndex={0}
+      onPointerDown={e=>e.currentTarget.setPointerCapture(e.pointerId)}
+      onPointerMove={e=>{
+        if(!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+        const caja=e.currentTarget.closest(".cz-lis").getBoundingClientRect();
+        ajustar((e.clientX-caja.left)/caja.width*100);
+      }}
+      onKeyDown={e=>{
+        if(["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();ajustar(null,e.key==="ArrowLeft"?-2:2);}
+      }}/>}
     <header><h2>{titulo}</h2>{filas.length>0 && <button type="button" className="pq-link" onClick={ver}>{enlace}</button>}</header>
-    {filas.map(f=><button type="button" className="fl" key={f.clave} onClick={f.abrir} title={f.nombre}>
-      <span>{f.nombre}</span><b>{lempiras(f.valor)}</b><i style={{width:100*f.valor/mayor+"%"}}/></button>)}
+    {filas.map(f=><div className="cz-renglon" key={f.clave}>
+      <button type="button" className="fl" onClick={e=>clic(e,f)} onDoubleClick={()=>mostrar(f)} title={f.nombre+" · Doble clic para ver ficha"}>
+      <span>{f.nombre}</span><b>{lempiras(f.valor)}</b><i style={{width:100*f.valor/mayor+"%"}}/></button>
+      <button type="button" className="cz-ver" aria-label={"Ver ficha de "+f.nombre} title="Ver ficha" onClick={()=>mostrar(f)}><ContactRound size={17}/></button>
+    </div>)}
     {!filas.length && <p>{vacio}</p>}
   </section>;
 }
@@ -25,6 +51,16 @@ export default function ResumenCobranza({ datos, cambios, ir, reintentar }) {
   const filas=useMemo(()=>porCobrar(datos.filas),[datos.filas]);
   const a=useMemo(()=>analizar(filas,null),[filas]);
   const abonos=useMemo(()=>abonosDe(cambios),[cambios]);
+  const [seleccion,detalle]=useState(null);
+  const [limite,limitar]=useState(6);
+  const [ancho,dimensionar]=useState([100/3,200/3]);
+  const ajustar=i=>(valor,paso)=>dimensionar(prev=>{
+    const nuevo=[...prev];
+    const min=i===0?23:prev[0]+23;
+    const max=i===0?prev[1]-23:77;
+    nuevo[i]=Math.min(max,Math.max(min,valor??prev[i]+paso));
+    return nuevo;
+  });
   const listo=cambios && !cambios.error;
   const pendientes=[
     ["az","print",filas.filter(f=>!f.impreso).length,"sin imprimir",()=>ir("revisar",{impresion:"pendientes"})],
@@ -70,13 +106,21 @@ export default function ResumenCobranza({ datos, cambios, ir, reintentar }) {
       {listo && cambios.verificar>0 && <p>Por verificar porque no se pudieron comparar: {cantidad(cambios.verificar)}.</p>}
       {!listo && <small>{cambios?.error || "Comparando las impresas con FoxPro…"}</small>}
     </section>
-    <div className="cz-lis">
-      <Lista titulo="Quién abonó" tono="ve" enlace={"Ver "+cantidad(abonos.todo.length)} ver={()=>ir("abonos")} vacio={cambios?"Nadie bajó su saldo desde el corte anterior.":"Comparando…"}
-        filas={abonos.todo.slice(0,6).map(f=>({clave:f.id,nombre:f.nombre,valor:f.abono,abrir:()=>ir("abonos",{q:f.id})}))}/>
-      <Lista titulo="Quién debe más" tono="az" enlace={"Ver "+cantidad(filas.length)} ver={()=>ir("revisar")} vacio="Sin cuentas por cobrar."
-        filas={filas.slice(0,6).map(f=>({clave:f.indice,nombre:f.nombre,valor:f.saldo,abrir:()=>ir("revisar",{q:f.id})}))}/>
-      <Lista titulo="Barrios que más deben" tono="ho" enlace="Ver todos" ver={()=>ir("barrios")} vacio="Sin barrios por cobrar."
-        filas={a.barrios.slice(0,6).map(b=>({clave:b.nombre,nombre:b.nombre,valor:b.saldo,abrir:()=>ir("revisar",{barrio:b.nombre})}))}/>
+    <div className="cz-config">
+      <span>Doble clic para ver la ficha</span>
+      <label>Filas <select value={limite} onChange={e=>limitar(Number(e.target.value))}>
+        {[6,10,15,25,50].map(n=><option key={n}>{n}</option>)}
+      </select></label>
+      <button type="button" className="pq-link" onClick={()=>{dimensionar([100/3,200/3]);limitar(6);}}>Restablecer</button>
     </div>
+    <div className="cz-lis" style={{"--anchos":ancho[0]+"fr "+(ancho[1]-ancho[0])+"fr "+(100-ancho[1])+"fr"}}>
+      <Lista detalle={detalle} ajustar={ajustar(0)} titulo="Quién abonó" tono="ve" enlace={"Ver "+cantidad(abonos.todo.length)} ver={()=>ir("abonos")} vacio={cambios?"Nadie bajó su saldo desde el corte anterior.":"Comparando…"}
+        filas={abonos.todo.slice(0,limite).map(f=>({cuenta:f,clave:f.id,nombre:f.nombre,valor:f.abono,abrir:()=>ir("abonos",{q:f.id})}))}/>
+      <Lista detalle={detalle} ajustar={ajustar(1)} titulo="Quién debe más" tono="az" enlace={"Ver "+cantidad(filas.length)} ver={()=>ir("revisar")} vacio="Sin cuentas por cobrar."
+        filas={filas.slice(0,limite).map(f=>({cuenta:f,clave:f.indice,nombre:f.nombre,valor:f.saldo,abrir:()=>ir("revisar",{q:f.id})}))}/>
+      <Lista detalle={b=>detalle({...b,grupo:filas.filter(f=>f.barrio===b.nombre)})} titulo="Barrios que más deben" tono="ho" enlace="Ver todos" ver={()=>ir("barrios")} vacio="Sin barrios por cobrar."
+        filas={a.barrios.slice(0,limite).map(b=>({clave:b.nombre,nombre:b.nombre,valor:b.saldo,abrir:()=>ir("revisar",{barrio:b.nombre})}))}/>
+    </div>
+    {seleccion && <FichaResumen seleccion={seleccion} datos={datos} cerrar={()=>detalle(null)}/>}
   </>;
 }

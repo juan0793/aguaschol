@@ -108,16 +108,17 @@ export function crearHojas(pdf,{letra,logo=null,fecha,titulo,nota=NOTA}) {
   }
 
   // Tres columnas de "nombre … monto"; la tercera junta varios grupos. Todo en una hoja.
-  function columnas(y,grupos) {
-    const hueco=7, w=(util-hueco*(grupos.length-1))/grupos.length, h=6.05;
+  function columnas(y,grupos,{margen=X,fondoLista=fondo}={}) {
+    const hueco=6, w=(ancho-2*margen-hueco*(grupos.length-1))/grupos.length, h=6.05;
     grupos.forEach((secciones,g)=>{
-      const x=X+g*(w+hueco);
+      const x=margen+g*(w+hueco);
       let py=y;
       const fijas=secciones.slice(1).reduce((n,s)=>n+s.filas.length*h+13,0);
       secciones.forEach((s,k)=>{
         if(k) py+=6;
-        const caben=Math.max(1,Math.floor((fondo-(k?0:fijas)-py-7)/h));
-        texto(s.titulo,x,py+4.2,{peso:"bold",tam:9.2}); raya(py+6,NEGRO,.4,x,w); py+=6;
+        const caben=Math.max(1,Math.floor((fondoLista-(k?0:fijas)-py-7)/h));
+        const tono=[[8,104,86],[20,91,178],[16,55,84]][g] || NEGRO;
+        texto(s.titulo,x,py+4.2,{peso:"bold",tam:10.5,color:tono}); raya(py+6,tono,.55,x,w); py+=6;
         (k?s.filas:s.filas.slice(0,caben)).forEach(([nombre,valor],i)=>{
           const m=medir(valor,"bold",7.5);
           texto(nombre,x,py+4,{tam:7.5,cabe:w-m-2.5,recortar:true});

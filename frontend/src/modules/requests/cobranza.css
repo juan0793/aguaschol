@@ -259,3 +259,41 @@
   .pq-workspace .cz-pta { padding:8px 12px; }
   .pq-workspace .cz-franja>* { min-height:82px; padding-block:10px; }
 }
+
+.cz-config { display:flex; align-items:center; flex-wrap:wrap; gap:12px; font-size:13px; color:#48657c; }
+.cz-config span { margin-right:auto; }
+.cz-config select { width:auto; padding:4px 8px; background:white; color:#14334e; border:1px solid #cad9e6; border-radius:7px; }
+.cz-lis section { min-width:0; position:relative; }
+.cz-lis header { flex-wrap:wrap; }
+.cz-renglon { display:grid; grid-template-columns:minmax(0,1fr) 30px; align-items:center; border-bottom:1px solid #e3ebf3; }
+.pq-workspace .cz-renglon .fl { border:0; min-width:0; user-select:none; }
+.pq-workspace .cz-renglon .cz-ver { display:grid; place-items:center; width:30px; height:34px; margin:0; padding:0; border:none; box-shadow:none; color:var(--c); background:transparent; }
+.pq-workspace .cz-renglon .cz-ver:hover { background:#eaf3fb; }
+.cz-divisor { display:none; }
+@media(min-width:1181px) {
+  .cz-lis { grid-template-columns:var(--anchos); }
+  .cz-divisor { display:block; position:absolute; right:-24px; top:0; bottom:0; width:14px; cursor:col-resize; touch-action:none; background:linear-gradient(#d7e3ed,#d7e3ed) center/1px 100% no-repeat; }
+  .cz-divisor::after { content:""; display:block; margin:40px auto; width:4px; height:38px; background:#a6bdd1; border-radius:6px; }
+  .cz-divisor:is(:hover,:focus,:active)::after { background:#1465d9; }
+}
+.cz-ficha { width:min(530px,94vw); max-height:92dvh; padding:0; margin:auto; border:0; border-radius:18px; color:#123552; background:white; box-shadow:0 20px 80px #06254644; }
+.cz-ficha::backdrop { background:#06233c80; }
+.cz-ficha article { display:flex; flex-direction:column; max-height:90dvh; }
+.cz-ficha article>header,.cz-ficha article>footer { display:flex; align-items:center; justify-content:space-between; padding:16px 20px; gap:8px; flex-wrap:wrap; }
+.cz-ficha article>header { background:#0c3f69; color:white; font-size:13px; }
+.cz-ficha article h2 { margin:0 0 3px; font-size:20px; color:white; }
+.cz-ficha article main { padding:18px 22px; overflow:auto; }
+.cz-ficha article h3 { margin:5px 0 14px; font-size:19px; overflow-wrap:anywhere; }
+.cz-ficha small { display:block; color:#526d85; font-size:13px; }
+.cz-ficha dl { margin:0 0 10px; }
+.cz-ficha dl div { display:flex; justify-content:space-between; gap:12px; border-bottom:1px solid #e3ebf3; padding:10px 0; font-size:14px; }
+.cz-ficha dd { margin:0; text-align:right; font-weight:700; overflow-wrap:anywhere; }
+.cz-ficha dl div:last-child { background:#e9f3fc; border:0; padding:14px 12px; border-radius:9px; color:#08467b; font-weight:700; font-size:17px; }
+.pq-workspace .cz-ficha button { display:inline-flex; align-items:center; justify-content:center; gap:6px; margin:0; width:auto; padding:10px; font-size:14px; background:white; color:#103d63; border:1px solid #ceddea; border-radius:8px; box-shadow:none; }
+.pq-workspace .cz-ficha header button { background:#ffffff20; color:white; border:0; }
+.pq-workspace .cz-ficha button:hover { filter:brightness(.93); }
+.cz-ficha article>footer { justify-content:flex-end; padding:10px 20px; border-top:1px solid #dce6ef; font-size:13px; }
+.pq-workspace .cz-ficha footer button { width:34px; height:34px; min-height:0; padding:0; flex:none; }
+.pq-workspace .cz-ficha footer button:nth-child(2) { background:#08765c; color:white; border-color:transparent; }
+.pq-workspace .cz-ficha .cz-vecinos button { width:100%; justify-content:space-between; text-align:left; margin-top:6px; font-weight:500; }
+.cz-vecinos b { margin-left:auto; white-space:nowrap; }

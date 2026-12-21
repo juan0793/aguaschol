@@ -1,3 +1,4 @@
+import { dibujarFicha, dibujarResumen } from "./fichaCobranzaPdf";
 import logoAguasCholuteca from "../../assets/logo-aguas-choluteca.png";
 import { urlToDataUrl } from "../../utils/imageUtils";
 import { saveReportPdf } from "../../utils/printDocument";
@@ -8,10 +9,15 @@ import { L, cantidad, crearHojas, monto, redondo } from "./cobranzaHojas";
 const mayuscula=s=>s.charAt(0).toUpperCase()+s.slice(1);
 const corto=barrio=>String(barrio||"—").replace(/^(BO|COL|RES)\. /,"");
 
-async function abrir({titulo,fecha,nota}) {
+async function documento() {
   const [{jsPDF},logo,fuentes]=await Promise.all([import("jspdf"),urlToDataUrl(logoAguasCholuteca).catch(()=>null),cargarFuentesPdf()]);
   const pdf=new jsPDF({unit:"mm",format:"letter",compress:true});
-  return {pdf,hojas:crearHojas(pdf,{letra:prepararLetra(pdf,fuentes),logo,titulo,fecha:dia(fecha,true),nota})};
+  return {pdf,logo,letra:prepararLetra(pdf,fuentes)};
+}
+
+async function abrir({titulo,fecha,nota}) {
+  const {pdf,logo,letra}=await documento();
+  return {pdf,hojas:crearHojas(pdf,{letra,logo,titulo,fecha:dia(fecha,true),nota})};
 }
 
 // Imprimir usa el mismo PDF: se carga en un marco oculto y se abre el diálogo de impresión.
@@ -138,16 +144,24 @@ export async function informeIndividual(filas,{corte,fecha},modo) {
 export async function informeResumen(datos,cambios,modo) {
   const titulo="Resumen de cobranza", hasta=fechaVigente(datos);
   const filas=porCobrar(datos.filas), a=analizar(filas,null), abonos=abonosDe(cambios);
-  const {pdf,hojas}=await abrir({titulo,fecha:hasta});
-  let y=hojas.encabezado(hojas.inicio,titulo,abonos.desde?"Abonos "+periodo(abonos.desde,hasta):"Cuentas con agua desde L 1,000");
-  y=hojas.cifras(y,[["Por cobrar · "+cantidad(filas.length),L(a.total)],...(a.completo?[["Capital",L(a.capital)],["Intereses",L(a.intereses)]]:[]),["Abonaron · "+cantidad(abonos.todo.length),L(sumar(abonos.todo,"abono"))]]);
-  hojas.columnas(y+3.5,[
+  const {pdf,logo,letra}=await documento();
+  const fecha=dia(hasta,true);
+  const hojas=crearHojas(pdf,{letra,logo,titulo,fecha});
+  const detalle="Cuentas con agua desde L 1,000"+(abonos.desde?"  ·  Abonos "+periodo(abonos.desde,hasta):"");
+  const cifras=[["Por cobrar · "+cantidad(filas.length),L(a.total)],...(a.completo?[["Capital",L(a.capital)],["Intereses",L(a.intereses)]]:[]),["Abonaron · "+cantidad(abonos.todo.length),L(sumar(abonos.todo,"abono"))]];
+  const columnas=[
     [{titulo:"Quién abonó",filas:abonos.todo.slice(0,60).map(f=>[f.nombre,redondo(f.abono)]),vacio:"Nadie desde el corte anterior"}],
     [{titulo:"Quién debe más",filas:filas.slice(0,60).map(f=>[f.nombre,redondo(f.saldo)])}],
     [{titulo:"Barrios que más deben",filas:a.barrios.map(b=>[b.nombre||"Sin barrio",redondo(b.saldo)])},
       {titulo:"Cuánto deben",filas:porMonto(filas).map(t=>[t.nombre+" · "+cantidad(t.n),redondo(t.saldo)])},
       {titulo:"Pendiente",filas:[["Cuentas sin imprimir",cantidad(filas.filter(f=>!f.impreso).length)],["Impresas sin abonar",cantidad(abonos.igual.length)],["Por corregir",cantidad(datos.inconsistencias)]]}]
-  ]);
-  hojas.pie();
+  ];
+  dibujarResumen(pdf,{letra,logo,titulo,fecha,hojas,detalle,cifras,columnas});
   return sacar(pdf,titulo,modo);
+}
+
+export async function fichaCobranza(ficha,modo) {
+  const {pdf,logo,letra}=await documento();
+  dibujarFicha(pdf,{...ficha,fecha:dia(ficha.fecha,true),logo,letra});
+  return sacar(pdf,ficha.titulo+" "+ficha.identificacion[0][1],modo);
 }
