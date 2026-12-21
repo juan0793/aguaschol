@@ -219,7 +219,7 @@ Rules:
 - `FichaDrawer.jsx`: el botón solo se apaga para regularizar o cerrar sin permiso, y entonces dice "Solo administración puede avanzar esta etapa."
 - Verificado: `npm test` del backend (325, con una prueba nueva del flujo) y `npm run build`. No se probó con sesión iniciada.
 
-## Nota para Claude: mapa del equipo con GPS en vivo (2026-11-03)
+## Nota para Claude: mapa del equipo con GPS en vivo (2026-11-03; quitado el 2026-12-20)
 
 - Pedido del usuario: en Actividad del equipo, un mapa "más renderizado" (no el de levantamiento) con los clandestinos asignados a cada técnico como puntos iluminados y el GPS del teléfono de cada uno.
 - Actividad del equipo tiene "Registro / Mapa" en el encabezado (se recuerda en `localStorage` como `controlaguas.actividad.vista`). El mapa es `modules/actividad/EquipoMapa.jsx` (MapLibre, cargado solo al abrir la vista) y sus reglas puras están en `equipoMapaDatos.js` (4 pruebas).
@@ -652,5 +652,7 @@ Rules:
   - `compression` en `app.js` (brotli o gzip; `/api/auth` queda fuera) y `maxAge` de 2 horas en CORS. `frontend/server.js` comprime js, css, html, json y svg una vez y los guarda en memoria.
   - Cobranza conserva la última lista en memoria (`useCobranza().lista`): al volver se ve al instante y se actualiza por detrás. Se borra al cambiar de usuario y al recargar; no va a `localStorage`.
 - Campana: `enlaceDe` (`teamActivityService.js`) ahora también da enlace a inspección (con su id), reclamo, plan de entregas, punto GPS, plano, hallazgo y código de barrio; `abrirActividadEquipo` (`App.jsx`) los abre. Lo que no tiene registro abre la lista de Actividad del equipo. Gerencia usa `vistaGerencia` (`roleAccess.js`), que solo devuelve pantallas que puede abrir.
-- El mapa del equipo salió de Territorio. "Actividad del equipo" está en Sistema y siempre abre en Registro; el mapa sigue detrás del botón "Mapa" (ya no se recuerda). No se borró el mapa ni el envío de GPS del teléfono: falta que el usuario decida.
+- El mapa del equipo y el envío de GPS desde el teléfono se quitaron de la app a pedido del usuario (mismo día). Para recuperarlos: el commit `f9907fd` (etiqueta local `mapa-del-equipo`) es el último que los tiene; el que los quita se deshace con `git revert`. "Actividad del equipo" está en Sistema y es solo el registro.
+  - `POST /api/profile/ubicacion` sigue respondiendo 204 sin guardar, para los teléfonos con la versión anterior abierta (un error llenaría "Fallas"). Se puede borrar en 2027.
+  - La tabla `tecnico_ubicaciones` ya no se crea ni recibe datos. En producción sigue existiendo: lo que tenga vence a los 30 días al arrancar el servidor (`db.js`), y no se borró nada más.
 - Verificado con backend y app compilada en local, padrones sintéticos (19,000 cuentas y 43,000 claves de Alcaldía): Cobranza abre en 0.28 s y al volver en 0.09 s; la lista viaja en 388 KB (4.6 MB sin comprimir), el cruce resumido en 366 KB, el JS + CSS inicial en 352 KB, y `alcaldia/meta` pasa de ~400 ms a 2 ms. Seis tipos de aviso probados desde la campana con datos simulados. El service worker guarda sus 126 archivos y abre sin servidor igual que antes. No se probó en producción ni en un teléfono real.

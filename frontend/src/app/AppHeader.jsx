@@ -3,7 +3,6 @@ import { Icon } from "../components/Icon";
 import { greetingFor, isWelcomeVisit } from "../utils/greeting";
 import ManagerNotifications from "./ManagerNotifications";
 import FallasIndicator from "./FallasIndicator";
-import UbicacionCompartida from "./UbicacionCompartida";
 import { NotificationCenter } from "../components/NotificationCenter.jsx";
 import { abrirMisAsignaciones } from "../modules/clandestinos/hooks/useBanco";
 import { formatMapDiaryLabel } from "../utils/datesAndBusiness";
@@ -155,7 +154,6 @@ export default function AppHeader({ model }) {
               {uploadingPadron ? "Actualizando padrón…" : "Cambios sin guardar"}
             </span>
           )}
-          {["operator", "validadora_campo"].includes(session?.user?.role) && !session?.user?.preview ? <UbicacionCompartida apiFetch={apiFetch} /> : null}
           {(isAdmin || isManager) && !session?.user?.preview ? <FallasIndicator apiFetch={apiFetch} onOpenView={setWorkspaceView} /> : null}
           {!isManager ? <NotificationCenter
             workspaceView={workspaceView} cobranza={model.cobranza}

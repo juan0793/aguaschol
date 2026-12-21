@@ -12,7 +12,6 @@ import {
 } from "../controllers/profileController.js";
 import { imageUpload } from "../middleware/upload.js";
 import { borrarSuscripcion, estadoPush, guardarSuscripcion } from "../services/pushService.js";
-import { registrarUbicacion } from "../services/teamLocationService.js";
 import { updateUserName } from "../services/userService.js";
 
 const router = Router();
@@ -43,10 +42,9 @@ router.patch("/name", async (req, res, next) => {
     next(error);
   }
 });
-// GPS del teléfono del técnico para el mapa del equipo (el servicio valida el rol).
-router.post("/ubicacion", async (req, res, next) => {
-  try { res.json(await registrarUbicacion(req.body, req.authUser)); } catch (error) { next(error); }
-});
+// El mapa del equipo se quitó el 2026-12-20. Un teléfono con la versión anterior abierta
+// todavía manda su GPS: se responde vacío, sin guardar nada, para no llenar "Fallas".
+router.post("/ubicacion", (_req, res) => res.status(204).end());
 
 // Avisos con la app cerrada (Web Push): clave pública, alta y baja de este dispositivo.
 router.get("/push", (req, res) => res.json(estadoPush(req.authUser)));

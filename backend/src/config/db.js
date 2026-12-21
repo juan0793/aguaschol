@@ -531,23 +531,9 @@ const ensureSchema = async () => {
         )
       `
     );
-    // GPS del teléfono de los técnicos (mapa del equipo); se purga a los 30 días.
-    await admin.query(
-      `
-        CREATE TABLE IF NOT EXISTS tecnico_ubicaciones (
-          id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-          user_id INT UNSIGNED NOT NULL,
-          latitude DECIMAL(10,7) NOT NULL,
-          longitude DECIMAL(10,7) NOT NULL,
-          accuracy_m INT UNSIGNED NULL,
-          heading SMALLINT UNSIGNED NULL,
-          speed DECIMAL(6,1) NULL,
-          created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-          KEY idx_tecnico_ubicaciones_usuario (user_id, created_at),
-          KEY idx_tecnico_ubicaciones_fecha (created_at)
-        )
-      `
-    );
+    // El mapa del equipo se quitó: ya no se guarda GPS. Lo que quede en la base sigue
+    // venciendo a los 30 días, como antes; en una base nueva la tabla no existe.
+    await admin.query("DELETE FROM tecnico_ubicaciones WHERE created_at < (CURRENT_TIMESTAMP - INTERVAL 30 DAY)").catch(() => {});
     // Web Push: un navegador o teléfono por fila; se borra cuando el servicio responde 404/410.
     await admin.query(
       `
