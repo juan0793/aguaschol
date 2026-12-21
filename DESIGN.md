@@ -30,8 +30,8 @@ No asumir que shadcn debe instalarse por defecto. La app actual usa React + Vite
 
 ### Icono de la app y logo de la empresa (desde 2026-10-13)
 
-- El escudo de Aguas de Choluteca sigue siendo el logo de la empresa: login, menú, barra superior, avisos e informes.
-- La app instalada (PWA), el favicon y la pestaña usan su propio icono: una gota clara con un visto bueno azul profundo (`#0d47c2`), sobre un degradado azul (`#0a2f9e` → `#1465d9` → `#1fa2f2`) con un resplandor turquesa en la esquina superior derecha.
+- El escudo de Aguas de Choluteca sigue siendo el logo de la empresa: avisos, informes e impresos.
+- El menú lateral (desde 2026-12-20), la app instalada (PWA), el favicon y la pestaña usan el icono de la app: una gota clara con un visto bueno azul profundo (`#0d47c2`), sobre un degradado azul (`#0a2f9e` → `#1465d9` → `#1fa2f2`) con un resplandor turquesa en la esquina superior derecha.
 - La fuente es `frontend/public/icons/app-icon.svg`, a sangre completa: el sistema recorta las esquinas, así que el archivo no lleva margen ni esquinas redondeadas. La gota cabe en el círculo seguro de Android (radio 40 %), por eso el mismo PNG de 512 sirve como `maskable`.
 - `favicon.svg` es la versión para 16–32 px: gota más grande, check más grueso, sin sombra ni brillo.
 - Las direcciones de los iconos llevan versión (`?v=2`) en el manifiesto, `index.html` y `sw.js`. El acceso directo instalado guarda su copia del icono y no la cambia si la dirección es la misma: al cambiar el icono, sube esa versión y la de las cachés del service worker.
@@ -126,8 +126,17 @@ La barra es marco de la página y es igual en todas las pantallas (`frontend/src
 - El sonido de los avisos se activa o se silencia dentro del panel de notificaciones, junto a su título; no está en la barra.
 - Cuenta: avatar circular de 30px con las iniciales en blanco sobre azul profundo `#0b3f73`. El nombre y el rol van arriba de su menú (Mi perfil, Cambiar contraseña, Cerrar sesión), no en la barra.
 - En algunos módulos la franja de herramientas del módulo queda dentro de la banda blanca, debajo de la barra, sin movimiento propio. Debajo de todo, una línea fina avisa cuando la app está pidiendo datos.
-- Cambio de pantalla: el contenido nuevo entra con un solo fundido de opacidad de 160ms, sin moverse (`app/transicionVista.js`), y las entradas propias de cada módulo se terminan al instante. La barra, el menú lateral y los diálogos no se animan. Con movimiento reducido no hay fundido.
+- Cambio de pantalla: el contenido nuevo entra con un solo fundido de opacidad de 160ms, sin moverse (`app/transicionVista.js`), y las entradas propias de cada módulo se terminan al instante. En ese cambio, la barra, el menú lateral y los diálogos no se animan. Con movimiento reducido no hay fundido.
 - El hueco de la barra de desplazamiento queda reservado (`scrollbar-gutter: stable`): al pasar de una pantalla corta a una larga el contenido no se corre de lado.
+
+### Menú lateral (desde 2026-12-20)
+
+- Azul profundo de la marca, 264px abierto y 72px angosto, con las esquinas derechas de 18px. Los íconos no se mueven al abrir o cerrar: su eje queda siempre a 36px.
+- Al abrir, el filo derecho se mueve como agua: sale primero arriba, donde está el botón, la onda baja, se pasa unos 16px y se asienta en unos 0.6 s. Los nombres se descubren de izquierda a derecha, fila tras fila. Al contraer casi no rebota. En el teléfono la misma onda sale desde el borde de la pantalla.
+- El botón es un círculo blanco de 26px montado en el filo.
+- Los subelementos cuelgan de guías curvas de 1px. En el modo angosto, tocar un grupo abre sitio en el riel para esas guías y muestra los nombres en una tarjeta blanca a la misma altura; al abrir el menú, ese grupo queda abierto. Con menos de 720px de alto la tarjeta flota junto al ícono, sin guías.
+- Con un modal abierto el menú queda debajo de su fondo, igual que el resto de la pantalla. Un cajón o modal que se centra en el área útil reserva `--current-sidebar-width`, que vale también en `<body>`.
+- Con movimiento reducido no hay onda ni deslizamiento. En un teléfono lento tampoco: el menú abre y cierra de una vez.
 
 ## 5. Componentes
 
@@ -290,7 +299,7 @@ Resúmenes de proceso sin tarjetas (desde 2026-09-30, primero: "Resumen de cland
   - La memoria en PDF sigue disponible como botón discreto.
   - En pantallas angostas, los pasos bajan uno debajo del otro y la flecha apunta hacia abajo.
 - Marca de la aplicación (desde 2026-10-05):
-  - El menú lateral conserva el logo con el nombre "Aguas de Choluteca / Panel ejecutivo".
+  - El menú lateral lleva el icono de la app y el nombre "Control Aguas" (desde 2026-12-20; antes, el escudo y "Aguas de Choluteca").
   - La barra superior no repite el nombre ni el título, porque el título ya lo dice la página. Desde 2026-11-15 tampoco lleva el logo ni cifras del módulo: el logo queda en el menú lateral y la barra es la misma en todas las pantallas (ver 4 › Barra superior global).
   - El menú usa el mismo nombre que la página: "Consultas del padrón" (antes "Impresión e informes").
 - "Servicios por barrio" en Consultas del padrón permite elegir un servicio (desde 2026-10-05):

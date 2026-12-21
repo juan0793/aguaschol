@@ -5,7 +5,6 @@ import BuscadorGlobal from "../app/BuscadorGlobal";
 import "../app/appChrome.css";
 import AppSidebar from "../components/sidebar/AppSidebar.jsx";
 import { buildSidebarSections } from "../components/sidebar/sidebarConfig.js";
-import logo from "../assets/logo-aguas-choluteca.png";
 import DashboardWorkspace from "../modules/dashboard/DashboardWorkspace";
 import { corteInicial } from "../modules/dashboard/cortes";
 import { Icon } from "../components/Icon";
@@ -188,7 +187,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     {conMarco ? (
       <div className="page-shell dashboard-refactor-mode">
-        <AppSidebar sections={secciones} activeKey="dashboard" collapsed={false} mobileOpen={false} logo={logo} userName="Ana Díaz" userRole="Administradora" onToggleCollapsed={() => {}} onNavigate={() => {}} onCloseMobile={() => {}} onLogout={() => {}} />
+        <AppSidebar sections={secciones} activeKey="dashboard" collapsed={false} mobileOpen={false} userName="Ana Díaz" userRole="Administradora" onToggleCollapsed={() => {}} onNavigate={() => {}} onCloseMobile={() => {}} onLogout={() => {}} />
         <header className="hero app-chrome no-print hero-admin">
           <div className="app-topbar">
             <button type="button" className="app-menu-button" aria-label="Abrir menú">

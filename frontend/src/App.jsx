@@ -11,7 +11,6 @@ import AppSidebar from "./components/sidebar/AppSidebar";
 import { ModuleSkeleton } from "./components/ds/Skeleton";
 import "./components/ds/design-system.css";
 import "./styles/request-workspace.css";
-import logoAguasCholuteca from "./assets/logo-aguas-choluteca.png";
 import { API_URL } from "./config/api";
 import {
   AUTH_STORAGE_KEY,
@@ -829,7 +828,6 @@ function App() {
         activeKey={workspaceView === "requests" && cobranza && consultaTab === "cobranza" ? "cobranza" : workspaceView}
         collapsed={sidebarCollapsed}
         mobileOpen={showMobileModuleMenu}
-        logo={logoAguasCholuteca}
         userName={session?.user?.full_name || session?.user?.username || "Usuario"}
         userRole={roleLabel(session?.user?.role)}
         onToggleCollapsed={() => setSidebarCollapsed((current) => !current)}

@@ -1,6 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "../Icon";
+import { useOlaBorde } from "./useOlaBorde";
 
+// Misma dirección que precarga sw.js, para que el icono salga también sin señal.
+const ICONO_APP = "/icons/icon-192.png?v=2";
 const GROUPS_STORAGE_KEY = "controlAguas.sidebarGroups";
 
 const loadOpenGroup = () => {
@@ -18,7 +21,6 @@ export default function AppSidebar({
   activeKey,
   collapsed,
   mobileOpen,
-  logo,
   userName,
   userRole,
   onToggleCollapsed,
@@ -39,6 +41,7 @@ export default function AppSidebar({
   const flyoutRef = useRef(null);
   const [isMobile, setIsMobile] = useState(() => window.matchMedia("(max-width: 768px)").matches);
   const effectiveCollapsed = collapsed && !mobileOpen && !isMobile;
+  const ola = useOlaBorde({ sidebarRef, collapsed: effectiveCollapsed, isMobile, mobileOpen });
 
   useEffect(() => {
     const media = window.matchMedia("(max-width: 768px)");
@@ -47,10 +50,13 @@ export default function AppSidebar({
     return () => media.removeEventListener?.("change", update);
   }, []);
 
+  // Depende de la llave, no de `sections`: la app arma esa lista en cada redibujo y el grupo
+  // que la persona habia abierto se cerraba solo.
+  const activeSection = sections.find((section) => section.items.some((item) => item.key === activeKey));
+  const activeGroupKey = activeSection?.collapsible ? activeSection.key : "";
   useEffect(() => {
-    const activeSection = sections.find((section) => section.items.some((item) => item.key === activeKey));
-    if (activeSection?.collapsible) setOpenGroupKey(activeSection.key);
-  }, [activeKey, sections]);
+    if (activeGroupKey) setOpenGroupKey(activeGroupKey);
+  }, [activeKey, activeGroupKey]);
 
   useEffect(() => {
     window.localStorage.setItem(GROUPS_STORAGE_KEY, JSON.stringify(openGroupKey));
@@ -75,7 +81,8 @@ export default function AppSidebar({
         return;
       }
       if (!mobileOpen || event.key !== "Tab") return;
-      const buttons = [...(sidebarRef.current?.querySelectorAll("button:not(:disabled)") || [])];
+      const buttons = [...(sidebarRef.current?.querySelectorAll("button:not(:disabled)") || [])]
+        .filter((button) => button.getClientRects().length && !button.closest("[inert]"));
       if (!buttons.length) return;
       const first = buttons[0];
       const last = buttons[buttons.length - 1];
@@ -88,7 +95,8 @@ export default function AppSidebar({
       }
     };
     const handlePointerDown = (event) => {
-      if (flyoutKey && !sidebarRef.current?.contains(event.target)) setFlyoutKey("");
+      // Tambien al tocar el pie o el logo: "Probar como otro rol" se abria encima de la tarjeta.
+      if (flyoutKey && !event.target.closest?.(".control-sidebar-flyout, .control-sidebar-group, .control-sidebar-toggle")) setFlyoutKey("");
     };
     window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("pointerdown", handlePointerDown);
@@ -98,21 +106,35 @@ export default function AppSidebar({
     };
   }, [flyoutKey, mobileOpen, onCloseMobile]);
 
-  // El menu flotante del modo colapsado nace a la altura de su grupo; en pantallas bajas los
-  // grupos inferiores lo empujaban fuera de la ventana y sus ultimas opciones no se alcanzaban.
-  // Se sube lo necesario para que quepa (su max-height ya es 100vh - 24px).
+  // Al abrir el menu, la tarjeta flotante se desvanece sobre las mismas filas que se descubren
+  // debajo; despues se quita.
+  useEffect(() => {
+    if (effectiveCollapsed || !flyoutKey) return undefined;
+    const timer = window.setTimeout(() => setFlyoutKey(""), 200);
+    return () => window.clearTimeout(timer);
+  }, [effectiveCollapsed, flyoutKey]);
+
+  // En ventanas altas el riel abre sitio para las guias y la tarjeta queda a la altura de sus
+  // filas; en las bajas la tarjeta flota junto al icono y los grupos inferiores la empujaban
+  // fuera de la ventana. En ambos casos se sube lo necesario para que quepa.
   useLayoutEffect(() => {
     const flyout = flyoutRef.current;
-    if (!flyout) return undefined;
+    if (!flyout || !effectiveCollapsed) return undefined;
     const fit = () => {
-      flyout.style.top = "0px";
+      flyout.style.top = "";
       const overflow = flyout.getBoundingClientRect().bottom - (window.innerHeight - 12);
-      if (overflow > 0) flyout.style.top = `${-overflow}px`;
+      if (overflow > 0) flyout.style.top = `${flyout.offsetTop - overflow}px`;
     };
-    fit();
+    // Con guias, el grupo se mueve mientras se cierra el anterior: se mide al terminar.
+    const conGuias = window.matchMedia("(min-height: 720px)").matches;
+    if (!conGuias) fit();
+    const timer = conGuias ? window.setTimeout(fit, 420) : 0;
     window.addEventListener("resize", fit);
-    return () => window.removeEventListener("resize", fit);
-  }, [flyoutKey]);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("resize", fit);
+    };
+  }, [flyoutKey, effectiveCollapsed]);
 
   const navigate = (key) => {
     onNavigate(key);
@@ -126,16 +148,23 @@ export default function AppSidebar({
     }
     setOpenGroupKey((current) => current === section.key ? "" : section.key);
   };
-  const renderItem = (item, flyout = false) => {
+  const alternar = () => {
+    // El grupo que estaba a la vista en la tarjeta es el que queda abierto.
+    if (effectiveCollapsed && flyoutKey) setOpenGroupKey(flyoutKey);
+    onToggleCollapsed();
+  };
+  // Cada fila visible lleva su turno: los nombres se descubren de arriba hacia abajo.
+  let fila = 0;
+  const turno = (visible = true) => ({ "--fila": visible ? (fila += 1) : fila });
+  const renderItem = (item, { flyout = false, visible = true } = {}) => {
     const active = activeKey === item.key;
     return (
       <button
         key={item.key}
         type="button"
         className={`control-sidebar-item ${active ? "is-active" : ""} ${flyout ? "is-flyout" : ""}`}
+        style={flyout ? undefined : turno(visible)}
         aria-current={active ? "page" : undefined}
-        aria-label={effectiveCollapsed || flyout ? item.label : undefined}
-        data-tooltip={effectiveCollapsed && !flyout ? item.label : undefined}
         onClick={() => navigate(item.key)}
         onPointerEnter={() => onPrefetch?.(item.key)}
         onFocus={() => onPrefetch?.(item.key)}
@@ -151,42 +180,50 @@ export default function AppSidebar({
   return (
     <>
       <aside id="control-sidebar" ref={sidebarRef} className={`control-sidebar no-print ${effectiveCollapsed ? "is-collapsed" : ""} ${mobileOpen ? "is-mobile-open" : ""}`} aria-label="Navegación principal" aria-hidden={isMobile && !mobileOpen ? "true" : undefined} inert={isMobile && !mobileOpen ? "" : undefined}>
+        <svg className="control-sidebar-ola" aria-hidden="true" focusable="false">
+          <defs><linearGradient id="control-sidebar-tinta" x1="0" y1="0" x2="0" y2="1"><stop offset="0" /><stop offset="1" /></linearGradient></defs>
+          <path ref={ola.trazoRef} fill="url(#control-sidebar-tinta)" />
+        </svg>
+        <button ref={ola.botonRef} type="button" className="control-sidebar-toggle" onClick={alternar} aria-label={effectiveCollapsed ? "Expandir menú lateral" : "Contraer menú lateral"} aria-expanded={!effectiveCollapsed}><Icon name="chevronRight" /></button>
+        <div ref={ola.cuerpoRef} className="control-sidebar-cuerpo">
         <header className="control-sidebar-header">
           <button type="button" className="control-sidebar-home" onClick={() => navigate(homeKey)} aria-label="Ir al inicio">
-            <span className="app-brand-mark" aria-hidden="true"><img src={logo} alt="" /></span>
+            <span className="app-brand-mark" aria-hidden="true"><img src={ICONO_APP} alt="" /></span>
           </button>
-          <div><strong>Aguas de Choluteca</strong></div>
-          <button type="button" className="control-sidebar-toggle" onClick={onToggleCollapsed} aria-label={effectiveCollapsed ? "Expandir menú lateral" : "Contraer menú lateral"} aria-pressed={effectiveCollapsed}><Icon name="arrowLeft" /></button>
+          <div><strong>Control Aguas</strong></div>
         </header>
         <nav className="control-sidebar-navigation">
           {sections.map((section) => {
-            const open = openGroupKey === section.key;
+            const flotante = flyoutKey === section.key;
+            const open = effectiveCollapsed ? flotante : openGroupKey === section.key;
             const activeGroup = section.items.some((item) => item.key === activeKey);
             if (!section.collapsible) {
               return <section className="control-sidebar-section" key={section.key}><span className="control-sidebar-section-label">{section.title}</span>{section.items.map((item) => renderItem(item))}</section>;
             }
             return (
-              <section className={`control-sidebar-section is-group ${activeGroup ? "has-active" : ""}`} key={section.key}>
-                <button type="button" className="control-sidebar-group" aria-expanded={effectiveCollapsed ? flyoutKey === section.key : open} aria-controls={`sidebar-group-${section.key}`} data-tooltip={effectiveCollapsed ? section.title : undefined} onClick={() => toggleGroup(section)}>
+              <section className={`control-sidebar-section is-group ${activeGroup ? "has-active" : ""} ${open ? "is-open" : ""}`} key={section.key}>
+                <button type="button" className="control-sidebar-group" style={turno()} aria-label={section.title} aria-expanded={open} aria-controls={effectiveCollapsed ? `sidebar-flyout-${section.key}` : `sidebar-group-${section.key}`} data-tooltip={effectiveCollapsed ? section.title : undefined} onClick={() => toggleGroup(section)}>
                   <Icon name={section.icon} />
                   <span className="control-sidebar-group-copy">{section.title}</span>
                   <Icon name="chevronRight" className="control-sidebar-chevron" />
                 </button>
-                {!effectiveCollapsed ? <div id={`sidebar-group-${section.key}`} className={`control-sidebar-group-panel ${open ? "is-open" : ""}`} aria-hidden={!open} inert={open ? undefined : ""}><div className="control-sidebar-group-items">{section.items.map((item) => renderItem(item))}</div></div> : null}
-                {effectiveCollapsed && flyoutKey === section.key ? <div id={`sidebar-group-${section.key}`} ref={flyoutRef} className="control-sidebar-flyout" role="menu"><strong>{section.title}</strong>{section.items.map((item) => renderItem(item, true))}</div> : null}
+                {/* En el modo angosto quedan solo las guias; los nombres van en la tarjeta. */}
+                <div id={`sidebar-group-${section.key}`} className={`control-sidebar-group-panel ${open ? "is-open" : ""}`} aria-hidden={!open || effectiveCollapsed} inert={open && !effectiveCollapsed ? undefined : ""}><div className="control-sidebar-group-items">{section.items.map((item) => renderItem(item, { visible: open }))}</div></div>
+                {flotante ? <div id={`sidebar-flyout-${section.key}`} ref={flyoutRef} className="control-sidebar-flyout" role="group" aria-label={section.title} inert={effectiveCollapsed ? undefined : ""}>{section.items.map((item) => renderItem(item, { flyout: true }))}</div> : null}
               </section>
             );
           })}
         </nav>
-        <footer className="control-sidebar-footer">
+        <footer className="control-sidebar-footer" style={turno()}>
           <button type="button" className="control-sidebar-user" onClick={() => navigate(profileKey)} aria-label={`${profileKey === "dashboard" ? "Gerencia" : "Mi perfil"}: ${userName}, ${userRole}`} data-tooltip={effectiveCollapsed ? `${userName} · ${userRole}` : undefined}>
             <span>{String(userName || "U").trim().charAt(0).toUpperCase()}</span>
             <div><strong>{userName}</strong><small>{userRole}</small></div>
           </button>
-          {onRolePreview && <button type="button" className={`control-sidebar-account-action${rolePreviewOpen ? " is-open" : ""}`} onClick={(event) => onRolePreview(event.currentTarget)} aria-label="Probar como otro rol" aria-haspopup="dialog" aria-expanded={rolePreviewOpen} data-tooltip="Probar como otro rol"><Icon name="eye" /></button>}
-          {onChangePassword && <button type="button" className="control-sidebar-account-action" onClick={() => { onCloseMobile(); onChangePassword(); }} aria-label="Cambiar contraseña" data-tooltip="Cambiar contraseña"><Icon name="key" /></button>}
+          {onRolePreview && <button type="button" className={`control-sidebar-account-action${rolePreviewOpen ? " is-open" : ""}`} onClick={(event) => { setFlyoutKey(""); onRolePreview(event.currentTarget); }} aria-label="Probar como otro rol" aria-haspopup="dialog" aria-expanded={rolePreviewOpen} data-tooltip="Probar como otro rol"><Icon name="eye" /></button>}
+          {onChangePassword && <button type="button" className="control-sidebar-account-action" onClick={() => { setFlyoutKey(""); onCloseMobile(); onChangePassword(); }} aria-label="Cambiar contraseña" data-tooltip="Cambiar contraseña"><Icon name="key" /></button>}
           <button type="button" className="control-sidebar-account-action is-logout" onClick={onLogout} aria-label="Cerrar sesión" data-tooltip="Cerrar sesión"><Icon name="logout" /></button>
         </footer>
+        </div>
       </aside>
       {mobileOpen ? <button type="button" className="control-sidebar-backdrop no-print" aria-label="Cerrar menú" onClick={onCloseMobile} /> : null}
     </>
