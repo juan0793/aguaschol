@@ -553,7 +553,11 @@ let alcaldiaMeta = readJsonFile(alcaldiaMetaPath, {
 });
 
 // El padron de Alcaldia sigue siendo un archivo independiente y se recarga bajo demanda.
+// El archivo pesa 29 MB y leerlo detiene todo el servidor: solo se relee si cambio en disco.
+let alcaldiaLeida = "";
 const reloadAlcaldiaRecords = () => {
+  const version = getAlcaldiaVersion();
+  if (version === alcaldiaLeida) return;
   try {
     alcaldiaRecords = normalizeAlcaldiaRows(readJsonFile(alcaldiaPath, []));
     alcaldiaMeta = readJsonFile(alcaldiaMetaPath, {
@@ -567,6 +571,7 @@ const reloadAlcaldiaRecords = () => {
         changed: 0
       }
     });
+    alcaldiaLeida = version;
   } catch (error) {
     console.error("Error recargando alcaldia records:", error);
   }
@@ -1553,6 +1558,23 @@ export const compareAlcaldiaWithAguas = async () => {
     matched_by_base: baseMatches,
     matched_exact: exactMatches
   };
+};
+
+// Lo que usa la pestaña "Alcaldía vs Aguas": totales, barrios y las claves sin coincidencia
+// con los campos que se muestran. El cruce completo son 42 MB y se arma en unos segundos;
+// este se guarda hasta que cambie uno de los dos padrones.
+const CAMPOS_CRUCE = ["clave_catastral", "clave_aguas_formato", "nombre", "identificador", "direccion", "caserio", "barrio_comparacion", "ultimo_periodo_pagado"];
+let cruceResumido = { version: "", datos: null };
+export const resumenCruceAlcaldia = async () => {
+  const version = `${getMasterVersion()}|${getAlcaldiaVersion()}`;
+  if (cruceResumido.version !== version) {
+    const { ok, summary, barrio_stats, candidates } = await compareAlcaldiaWithAguas();
+    cruceResumido = {
+      version,
+      datos: { ok, summary, barrio_stats, candidates: candidates.map((fila) => Object.fromEntries(CAMPOS_CRUCE.map((campo) => [campo, fila[campo]]))) }
+    };
+  }
+  return cruceResumido.datos;
 };
 
 export const reprocessClavePadron = async (options = {}) => {

@@ -1138,8 +1138,8 @@ export function createPadronReportPrinters({
     setPrintingComparison(true);
     try {
       let comparisonByClave = alcaldiaComparisonByClave;
-      if (!alcaldiaComparison?.summary) {
-        const comparisonData = await loadAlcaldiaComparison({ silent: true }).catch(() => null);
+      if (!alcaldiaComparison?.matched_exact) {
+        const comparisonData = await loadAlcaldiaComparison({ silent: true, completo: true }).catch(() => null);
         const comparisonRows = [
           ...(comparisonData?.candidates || []),
           ...(comparisonData?.matched_by_base || []),

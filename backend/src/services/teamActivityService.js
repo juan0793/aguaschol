@@ -46,10 +46,16 @@ const parseDetails = (value) => {
 // A dónde lleva cada evento en la app (lo resuelve el frontend).
 const enlaceDe = (row, details) => {
   if (row.entity_type === "inmueble" && Number(row.entity_id) > 0) return { view: "records", fichaId: Number(row.entity_id) };
-  if (row.entity_type === "inspeccion") return { view: "inspecciones" };
+  if (row.entity_type === "inspeccion") return { view: "inspecciones", ...(Number(row.entity_id) > 0 ? { inspeccionId: Number(row.entity_id) } : {}) };
+  if (row.entity_type === "entrega" && String(row.action).startsWith("entrega_reclamo")) return { view: "reclamos", ...(Number(row.entity_id) > 0 ? { reclamoId: Number(row.entity_id) } : {}) };
   if (row.entity_type === "entrega" && String(row.action).startsWith("LOTE_") && Number(row.entity_id) > 0) return { view: "entregas", loteId: Number(row.entity_id) };
   if (row.entity_type === "banco_clandestinos") return { view: "banco" };
   if (details?.lote_id) return { view: "entregas", loteId: Number(details.lote_id) };
+  if (row.entity_type === "entrega") return { view: "entregas" };
+  if (row.entity_type === "technical_report") return { view: "records" };
+  if (row.entity_type === "map_point") return { view: "map" };
+  if (/^planos_/.test(row.entity_type || "")) return { view: "planos" };
+  if (row.entity_type === "barrio_code") return { view: "barrioCodes" };
   return null;
 };
 

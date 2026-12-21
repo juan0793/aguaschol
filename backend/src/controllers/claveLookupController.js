@@ -9,6 +9,7 @@ import {
   getClaveLookupMeta,
   getPadronRequestTemplates,
   reprocessClavePadron,
+  resumenCruceAlcaldia,
   searchAlcaldiaClaveCatastral,
   searchClaveCatastral,
   sugerenciasPadron,
@@ -186,10 +187,10 @@ export const searchAlcaldia = async (req, res, next) => {
   }
 };
 
-export const compareAlcaldia = async (_req, res, next) => {
+export const compareAlcaldia = async (req, res, next) => {
   try {
     noStore(res);
-    const result = await compareAlcaldiaWithAguas();
+    const result = req.query.resumen === "1" ? await resumenCruceAlcaldia() : await compareAlcaldiaWithAguas();
     res.json(result);
   } catch (error) {
     next(error);

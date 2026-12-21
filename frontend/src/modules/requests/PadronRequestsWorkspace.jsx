@@ -93,7 +93,7 @@ export default function PadronRequestsWorkspace({ model }) {
   }
   const vista = memoria[tab] ??= {};
   const { serviceData, serviceReport } = model;
-  const loading = model.loadingServices || model.loadingComparison;
+  const loading = model.loadingServices;
   // Cifras del padrón como una línea de libro contable, no como tarjetas: la
   // tabla de abajo es la que manda.
   const figures = [

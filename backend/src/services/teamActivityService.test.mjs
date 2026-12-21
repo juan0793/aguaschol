@@ -32,6 +32,16 @@ test("el evento lleva a la ficha o al lote de entregas", () => {
   assert.deepEqual(lote.enlace, { view: "entregas", loteId: 12 });
 });
 
+test("cada trabajo del equipo abre su pantalla", () => {
+  const enlace = (action, entity_type, entity_id = "7") => mapActividad({ id: 1, action, entity_type, entity_id, created_at: "2026-12-20T15:00:00Z" }).enlace;
+  assert.deepEqual(enlace("inspeccion.finalized", "inspeccion"), { view: "inspecciones", inspeccionId: 7 });
+  assert.deepEqual(enlace("entrega_reclamo_respondido", "entrega"), { view: "reclamos", reclamoId: 7 });
+  assert.deepEqual(enlace("PLAN_BARRIOS", "entrega"), { view: "entregas" });
+  assert.deepEqual(enlace("map_point.created", "map_point"), { view: "map" });
+  assert.deepEqual(enlace("technical_report.created", "technical_report"), { view: "records" });
+  assert.equal(enlace("report.generated", "report"), null);
+});
+
 test("solo administración consulta la actividad", async () => {
   await assert.rejects(() => listTeamActivity({}, { id: 2, role: "operator" }), (error) => error.status === 403);
   const vacio = await listTeamActivity({}, { id: 1, role: "admin" });

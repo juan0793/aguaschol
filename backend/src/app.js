@@ -1,3 +1,4 @@
+import compression from "compression";
 import cors from "cors";
 import express from "express";
 import fs from "node:fs";
@@ -55,6 +56,12 @@ const getOriginHost = (value) => {
   }
 };
 
+// Los listados del padrón pesan varios MB en JSON y comprimidos bajan a una fracción: sin
+// esto el celular los bajaba completos. /api/auth queda fuera porque responde secretos.
+app.use(compression({
+  filter: (req, res) => !req.originalUrl.startsWith("/api/auth") && compression.filter(req, res)
+}));
+
 if (frontendDistAvailable) {
   if (frontendAssetsAvailable) {
     app.use("/assets", express.static(frontendAssetsDir));
@@ -90,7 +97,9 @@ app.use(
       // ETag no es un encabezado de respuesta expuesto por defecto en CORS: sin
       // esto el frontend lo leia como null y no podia revalidar (If-None-Match).
       // Solo se expone ese encabezado; los origenes permitidos no cambian.
-      callback(null, { origin: true, credentials: true, exposedHeaders: ["ETag"] });
+      // maxAge: el navegador recuerda el permiso dos horas en vez de preguntar (OPTIONS)
+      // antes de cada consulta, que en datos moviles era un viaje de mas por peticion.
+      callback(null, { origin: true, credentials: true, exposedHeaders: ["ETag"], maxAge: 7200 });
       return;
     }
 

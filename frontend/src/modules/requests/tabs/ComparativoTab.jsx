@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Icon } from "../../../components/Icon";
 import ClavesSinAguas from "./ClavesSinAguas";
 
@@ -16,6 +16,8 @@ const MODES = [
 export default function ComparativoTab({ model }) {
   const { stats, comparison } = model;
   const summary = comparison?.summary;
+  // El cruce se pide al abrir esta pestaña, no al entrar a Consultas.
+  useEffect(() => { if (!summary && !model.loadingComparison) model.onAbrirCruce?.(); }, []);
   // "graficos" = los modos de siempre; "claves" = lista de claves sin registrar por barrio.
   const [view, setView] = useState("graficos");
   const [clavesBarrio, setClavesBarrio] = useState("");

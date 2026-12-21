@@ -3,6 +3,8 @@ import http from "node:http";
 import https from "node:https";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import zlib from "node:zlib";
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(rootDir, "dist");
@@ -35,14 +37,45 @@ const resolveRequestPath = (urlPath) => {
   return path.resolve(distDir, `.${safePath}`);
 };
 
-const sendFile = async (filePath, res) => {
+// El código y los estilos se mandan comprimidos (la app baja de ~1.6 MB a una fracción).
+// Cada archivo se comprime una vez, fuera del hilo principal, y queda en memoria.
+const compressible = new Set([".css", ".html", ".js", ".json", ".webmanifest", ".svg", ".txt"]);
+const encoders = {
+  br: (content) => promisify(zlib.brotliCompress)(content, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: content.length } }),
+  gzip: (content) => promisify(zlib.gzip)(content, { level: 9 })
+};
+const encodedFiles = new Map();
+
+const acceptedEncoding = (req) => {
+  const offered = String(req.headers["accept-encoding"] ?? "").toLowerCase().split(",").map((item) => item.trim());
+  const accepts = (name) => offered.some((item) => item.split(";")[0].trim() === name && !/;\s*q=0(\.0*)?$/.test(item));
+  return accepts("br") ? "br" : accepts("gzip") ? "gzip" : "";
+};
+
+const readEncoded = async (filePath, encoding) => {
+  const { mtimeMs } = await fs.stat(filePath);
+  const key = `${encoding}:${filePath}`;
+  const saved = encodedFiles.get(key);
+  if (saved?.mtimeMs === mtimeMs) return saved.content;
+  const content = fs.readFile(filePath).then(encoders[encoding]);
+  encodedFiles.set(key, { mtimeMs, content });
+  content.catch(() => encodedFiles.delete(key));
+  return content;
+};
+
+const sendFile = async (filePath, req, res) => {
   const extension = path.extname(filePath).toLowerCase();
-  const content = await fs.readFile(filePath);
+  const canEncode = compressible.has(extension);
+  const encoding = canEncode ? acceptedEncoding(req) : "";
+  const content = encoding ? await readEncoded(filePath, encoding) : await fs.readFile(filePath);
   const revalidate = ["index.html", "manifest.webmanifest", "sw.js"].includes(path.basename(filePath));
   // Solo /assets/ lleva hash en el nombre; iconos y demás archivos de public/ pueden cambiar sin renombrarse.
   const hashed = path.relative(distDir, filePath).split(path.sep)[0] === "assets";
   res.writeHead(200, {
     "Content-Type": mimeTypes[extension] ?? "application/octet-stream",
+    "Content-Length": content.length,
+    ...(canEncode ? { Vary: "Accept-Encoding" } : {}),
+    ...(encoding ? { "Content-Encoding": encoding } : {}),
     "Cache-Control": revalidate ? "no-cache" : hashed ? "public, max-age=31536000, immutable" : "public, max-age=86400"
   });
   res.end(content);
@@ -101,7 +134,7 @@ const server = http.createServer(async (req, res) => {
     try {
       const stats = await fs.stat(filePath);
       if (stats.isFile()) {
-        await sendFile(filePath, res);
+        await sendFile(filePath, req, res);
         return;
       }
     } catch {
@@ -117,7 +150,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    await sendFile(path.resolve(distDir, "index.html"), res);
+    await sendFile(path.resolve(distDir, "index.html"), req, res);
   } catch (error) {
     res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
     res.end(`No fue posible servir el frontend: ${error.message}`);

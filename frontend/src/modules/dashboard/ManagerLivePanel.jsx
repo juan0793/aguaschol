@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Icon } from "../../components/Icon";
 import { useManagerActivity } from "../../app/ManagerNotifications.jsx";
 import { activityKind, refreshManagerActivity, relativeTime } from "../../utils/managerActivityFeed.js";
+import { vistaGerencia } from "../../utils/roleAccess.js";
 import "../../app/managerActivity.css";
 
 const FILTERS = [["todo", "Todo"], ["inspecciones", "Inspecciones"], ["entregas", "Entregas"], ["fichas", "Fichas"]];
@@ -25,7 +26,7 @@ export default function ManagerLivePanel({ apiFetch, navigate }) {
       {items.slice(0, 8).map((item) => {
         const kind = activityKind(item.action);
         return <li key={item.id} className={feed.fresh.includes(item.id) ? "is-fresh" : ""}>
-          <button type="button" onClick={() => navigate(item.enlace?.view === "banco" ? "records" : item.enlace?.view || "teamActivity")}>
+          <button type="button" onClick={() => navigate(vistaGerencia(item.enlace))}>
             <span className={`mn-icon is-${kind.tone}`} aria-hidden="true"><Icon name={kind.icon} /></span>
             <span className="mn-text"><strong>{kind.label}</strong><span>{item.actor_name} · {item.summary}</span></span>
             <span className="mn-time">{relativeTime(item.created_at)}</span>

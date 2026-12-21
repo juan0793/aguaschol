@@ -12,9 +12,6 @@ const PERIODOS = [["hoy", "Hoy", 0], ["7d", "7 días", 6], ["30d", "30 días", 2
 const AREAS_POR_DEFECTO = { fichas: "Fichas y banco", inspecciones: "Inspecciones", entregas: "Entregas", campo: "GPS y planos", padron: "Padrón y barrios" };
 const PAGINA = 50;
 const EquipoMapa = lazyWithRetry(() => import("./EquipoMapa"));
-// Registro o mapa: se recuerda por navegador (solo una comodidad).
-const VISTA_KEY = "controlaguas.actividad.vista";
-const leerVista = () => { try { return localStorage.getItem(VISTA_KEY) === "mapa" ? "mapa" : "registro"; } catch { return "registro"; } };
 const TZ = new Date().getTimezoneOffset();
 
 const isoDia = (date) => {
@@ -61,8 +58,8 @@ export default function TeamActivityWorkspace({ apiFetch, session, onOpen }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [recientes, setRecientes] = useState(() => new Set());
-  const [vista, setVistaState] = useState(() => location.hash === "#mapa" ? "mapa" : location.hash === "#registro" ? "registro" : leerVista());
-  const setVista = (valor) => { setVistaState(valor); try { localStorage.setItem(VISTA_KEY, valor); } catch { /* sin almacenamiento */ } };
+  // Siempre abre en el registro: es lo que se busca al llegar desde la campana.
+  const [vista, setVista] = useState("registro");
 
   const filtros = useMemo(() => {
     const def = PERIODOS.find(([key]) => key === periodo);

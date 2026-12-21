@@ -279,6 +279,7 @@ export default function AdminWorkspace({ model }) {
                 comparison: alcaldiaComparison,
                 loadingComparison: loadingAlcaldiaComparison,
                 onCompare: () => loadAlcaldiaComparison(),
+                onAbrirCruce: () => loadAlcaldiaComparison({ silent: true }),
                 apiFetch,
                 notify: showAlert,
                 onOpenBanco: () => {

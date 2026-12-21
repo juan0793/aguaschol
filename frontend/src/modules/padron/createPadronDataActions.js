@@ -243,12 +243,13 @@ export function createPadronDataActions({
     }
   };
 
-  const loadAlcaldiaComparison = async ({ silent = false } = {}) => {
+  // El cruce completo pesa 42 MB: solo lo pide la impresión que compara fichas (completo).
+  const loadAlcaldiaComparison = async ({ silent = false, completo = false } = {}) => {
     if (!isAuthenticated || !isAdmin) return;
     setLoadingAlcaldiaComparison(true);
 
     try {
-      const response = await apiFetch("/claves/alcaldia/compare");
+      const response = await apiFetch(`/claves/alcaldia/compare${completo ? "" : "?resumen=1"}`);
       const data = await response.json();
 
       if (!response.ok) {

@@ -2,13 +2,11 @@ import { useEffect } from "react";
 import { DASHBOARD_REFRESH_INTERVAL_MS, PRESENCE_REFRESH_MS } from "../constants/workspace";
 
 export function useAdminDataEffects({
-  alcaldiaComparison,
   apiFetch,
   auditFilters,
   auditFiltersQuery,
   isAdmin,
   isAuthenticated,
-  loadAlcaldiaComparison,
   loadAlcaldiaMeta,
   loadAuditLogs,
   loadBarrioCodes,
@@ -53,9 +51,6 @@ export function useAdminDataEffects({
       loadPadronMeta();
       loadAlcaldiaMeta();
       loadBarrioCodes({ silent: true });
-      if (!alcaldiaComparison?.summary) {
-        loadAlcaldiaComparison({ silent: true });
-      }
     }
 
   }, [isAuthenticated, isAdmin, workspaceView]);

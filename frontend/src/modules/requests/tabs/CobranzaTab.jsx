@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../../../components/Icon";
 import AbonosImpresos from "./AbonosImpresos";
 import GraficasCobranza from "./GraficasCobranza";
@@ -40,7 +40,12 @@ export default function CobranzaTab({model, vista}) {
   const hasta = max === "" ? null : Math.round(Number(max)*100);
   const invalido = !Number.isSafeInteger(desde) || desde < 0 ||
     (hasta !== null && (!Number.isSafeInteger(hasta) || hasta < desde));
-  const [datos, guardar] = useState(null);
+  // La última lista queda en memoria: al volver a entrar se ve al instante y se
+  // actualiza por detrás. Se borra al cambiar de usuario y al recargar la página.
+  const memoria=model.cobranza.lista;
+  const [datos, guardar] = useState(()=>memoria?.current ?? null);
+  const vigente=useRef(datos);
+  useLayoutEffect(()=>{ vigente.current=datos; if(memoria && datos) memoria.current=datos; },[datos,memoria]);
   const [reporte, elegir] = useState("");
   const [historia, comparar] = useState(null);
   const [estado, filtrar] = useState("");
@@ -90,9 +95,21 @@ export default function CobranzaTab({model, vista}) {
 
   useEffect(() => {
     const c = new AbortController();
-    avisar(""); guardar(null); emitir(null); marcar(new Set()); modificar(null); ir(0);
+    const previo=intento===0?vigente.current:null;
+    const reiniciar=()=>{ emitir(null); marcar(new Set()); modificar(null); ir(0); };
+    avisar("");
+    if(!previo) { guardar(null); reiniciar(); }
     consultar(api.current, "?rapido=1", {signal:c.signal}).then(async d => {
       if(c.signal.aborted) return;
+      if(previo) {
+        // Si mientras tanto se guardó una nota o una marca, lo que hay en pantalla es más nuevo.
+        if(previo.corte===d.corte && vigente.current!==previo) return;
+        if(previo.corte!==d.corte) reiniciar();
+        else if(previo.comparado && !d.comparado) {
+          const nuevas=new Set(previo.filas.filter(f=>f.nuevo).map(f=>f.indice));
+          d={...d,comparado:true,nuevos:previo.nuevos,filas:d.filas.map(f=>nuevas.has(f.indice)?{...f,nuevo:true}:f)};
+        }
+      }
       guardar(d);
       if(!d.comparado) {
         const nuevos=await consultar(api.current,"?nuevos=1",{signal:c.signal});

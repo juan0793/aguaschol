@@ -4,6 +4,7 @@ import { Icon } from "../components/Icon";
 import { NOTIFICATION_SOUND_MUTED_STORAGE_KEY } from "../constants/storageKeys";
 import { playNotificationSound } from "../utils/notificationSound.js";
 import { activityKind, markManagerActivitySeen, relativeTime, subscribeManagerActivity } from "../utils/managerActivityFeed.js";
+import { vistaGerencia } from "../utils/roleAccess.js";
 import "./managerActivity.css";
 
 export function useManagerActivity(apiFetch) {
@@ -42,7 +43,7 @@ export default function ManagerNotifications({ apiFetch, session, onOpenView }) 
     setOpen((value) => !value);
   };
   const isNew = (item) => !seenAtOpen || Date.parse(item.created_at) > Date.parse(seenAtOpen);
-  const go = (item) => { setOpen(false); onOpenView(item.enlace?.view === "banco" ? "records" : item.enlace?.view || "teamActivity"); };
+  const go = (item) => { setOpen(false); onOpenView(vistaGerencia(item.enlace)); };
 
   return <div className="mn" ref={ref}>
     <button type="button" className={`mn-bell${feed.unread ? " has-unread" : ""}`} onClick={toggle} aria-haspopup="dialog" aria-expanded={open} aria-label={feed.unread ? `Notificaciones: ${feed.unread} sin ver` : "Notificaciones"}>

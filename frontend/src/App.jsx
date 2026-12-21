@@ -1,7 +1,7 @@
 import ConsultaCuentas from "./modules/lookup/ConsultaCuentas";
 import { useCobranza } from "./app/useCobranza";
 import { useRegularizaciones } from "./app/useRegularizaciones";
-import { ROLES_CAMPO, canOpenWorkspace, esConsulta } from "./utils/roleAccess.js";
+import { ROLES_CAMPO, canOpenWorkspace, esConsulta, vistaGerencia } from "./utils/roleAccess.js";
 import { abrirMisAsignaciones } from "./modules/clandestinos/hooks/useBanco";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "@blossom-carousel/core/style.css";
@@ -188,11 +188,21 @@ function App() {
   // Abre el registro de un evento de la actividad del equipo (campana o pantalla).
   const abrirActividadEquipo = (activity) => {
     const enlace = activity?.enlace;
+    if (isManager && vistaGerencia(enlace) === "teamActivity") return setWorkspaceView("teamActivity");
+    if (enlace?.view === "map" && isManager) return setWorkspaceView("fieldValidation");
     if (enlace?.view === "records" && enlace.fichaId) navigateWithFocus("records", { fichaId: enlace.fichaId });
     else if (enlace?.view === "entregas" && enlace.loteId) { window.location.hash = `entregas/lotes?lote=${Number(enlace.loteId)}`; setWorkspaceView("entregas"); }
     else if (enlace?.view === "banco") { window.location.hash = "clandestinos/banco"; setWorkspaceView("records"); }
-    else if (enlace?.view === "inspecciones") setWorkspaceView("inspecciones");
-    else setWorkspaceView("teamActivity");
+    else if (enlace?.view === "inspecciones") {
+      window.location.hash = enlace.inspeccionId ? `inspecciones/resumen?inspeccion=${Number(enlace.inspeccionId)}` : "inspecciones/ver";
+      setWorkspaceView("inspecciones");
+    }
+    else {
+      // Sin registro propio en el hash: se quita el del aviso anterior.
+      if (window.location.hash) window.history.replaceState(null, "", window.location.pathname);
+      if (enlace?.view === "reclamos") navigateWithFocus("reclamos", enlace.reclamoId ? { reclamoId: enlace.reclamoId } : null);
+      else setWorkspaceView(enlace?.view || "teamActivity");
+    }
   };
   const dashboardState = useDashboardState();
   const {
@@ -834,7 +844,6 @@ function App() {
         onNavigate={key => {
           if (key === "cobranza") return cobranza?.abrir("revisar");
           if (key === "requests" && cobranza) return cobranza.consultar();
-          if (key === "teamActivity") window.location.hash = "mapa";
           setWorkspaceView(key);
         }}
         onPrefetch={prefetchModule}

@@ -13,6 +13,13 @@ export const MANAGER_NAVIGATION = [
   { key: "fallas", label: "Fallas del equipo", icon: "fallas", helper: "Lo que no se pudo guardar" }
 ];
 
+// A qué pantalla lleva un trabajo del equipo para Gerencia: la suya si la puede abrir y,
+// si no tiene, la lista de actividad.
+export const vistaGerencia = (enlace) => {
+  const vista = { banco: "records", map: "fieldValidation" }[enlace?.view] || enlace?.view;
+  return MANAGER_NAVIGATION.some((item) => item.key === vista) ? vista : "teamActivity";
+};
+
 // "Mi día" es la portada del equipo de campo; administración y Gerencia tienen su tablero.
 export const ROLES_CAMPO = ["operator", "validadora_campo"];
 export const esConsulta = role => ["comercializacion", "reclamos"].includes(role);
