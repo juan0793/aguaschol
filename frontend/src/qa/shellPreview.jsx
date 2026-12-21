@@ -17,7 +17,10 @@ const rol = params.get("rol") || "admin";
 // ?vista=/entregas abre esa pantalla: la App elige la vista por la ruta.
 if (params.get("vista")) window.history.replaceState(null, "", params.get("vista"));
 const usuario = { id: 1, username: "qa", full_name: "Usuario QA", email: "qa@local.test", role: rol, force_password_change: false, ...(params.get("previa") ? { preview: true } : {}) };
-window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ token: "qa-token", user: usuario }));
+// ?ingreso=1 empieza en la pantalla de ingreso: entra con cualquier dato; la contraseña "mala" falla.
+const ingreso = params.get("ingreso") === "1";
+if (ingreso) window.localStorage.removeItem(AUTH_STORAGE_KEY);
+else window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ token: "qa-token", user: usuario }));
 
 // "Vacío universal": una lista vacía que además acepta cualquier campo (y el
 // campo de un campo), para que cada módulo arme su pantalla sin datos sin caerse.
@@ -171,6 +174,10 @@ window.fetch = (input, init) => {
   if (url.startsWith(`${API_URL}/users`)) {
     const deUsuarios = responderUsuarios(url.slice(API_URL.length), init);
     if (deUsuarios !== undefined) return Promise.resolve(respuesta(deUsuarios));
+  }
+  if (ingreso && url.endsWith("/auth/login")) {
+    const falla = cuerpo(init).password === "mala";
+    return new Promise((listo) => window.setTimeout(() => listo(falla ? new Response(JSON.stringify({ message: "Usuario o contraseña incorrectos." }), { status: 401, headers: { "Content-Type": "application/json" } }) : respuesta({ token: "qa-token", user: usuario })), 500));
   }
   // ?banco=1: candidatos de mentira (con copias y con posible desmembración).
   if (params.get("banco") === "equipo") {

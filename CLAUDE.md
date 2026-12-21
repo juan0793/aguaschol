@@ -676,3 +676,29 @@ Rules:
 - `prepararCobranza()` arma la comparación con el corte anterior al arrancar el servidor, y la de impresas se conserva mientras no cambien las marcas de otros cortes (antes volvía a R2 cada minuto). Si MySQL tarda en estar listo no se reintenta: la arma la primera consulta.
 - Vista: avisos y "Seguimiento de impresas" en un solo renglón, fecha de los saldos en "Por cobrar", barras con fondo, "Al día" y número de cuentas en las listas, control de filas abajo y esqueleto de carga (`EsperaResumen`).
 - Verificado: `npm test` del backend (431), `npm run test:requests` (30), `npm run build`, `qa-cobranza.html` (`?portada=1`, `?lento=1`, `?falla=1`) a 1560 y 375 px, y la app compilada con sesión de prueba, MySQL local y 25,200 cuentas ficticias: abre en 130 ms y repetir la lista pasa de 834 KB a 300 bytes. No se probó con R2, con el padrón real ni en producción.
+
+## Nota para Claude: técnico "Completado" y los tres primeros (2026-12-21)
+
+- Pedido del usuario: un aviso cuando un técnico completa sus barrios, un mensaje "Completado" en el avance y felicitar en la portada de los técnicos a los tres primeros en terminar.
+- Completado = todos los barrios de su reparto tienen lote cerrado en el ciclo, ninguno abierto y las FACTURAS repartidas llegan al 80 % de lo esperado (la menor entre el promedio y el último ciclo). Lo del 80 % es porque los barrios grandes van en varios días: con el primer lote ya salen "con cierre". Sin historial de facturas basta el cierre. Reglas en `entregasCompletadoRules.js` (6 pruebas).
+- `GET /entregas/avance-mes` manda `completados` (lugar y hora) y `parcial` en el barrio a medias; la pantalla dice cuál y cuántas facturas lleva.
+- Aviso: al cerrar un lote (`avisarSiCompleto`), una vez por ciclo y técnico, a todos los administradores (también a quien cerró). Campana y push; abre el lote. Tabla `entrega_completados` (`schema.sql`, `migrations/20261221_entrega_completados.sql` y arranque de `db.js`): guarda la hora, que no cambia al reabrir y corregir. El mensaje usa `entrega_recordatorios` con fase `COMPLETADO`. Quien quede completo por un cambio del reparto sale "Completado", pero sin aviso.
+- Mi día: `completados` (`getCompletados`, guardado 60 s) y la franja `Podio`. Los técnicos ven nombre, número de barrios y día de los tres primeros.
+- Bancos: `qa-avance-mes.html?completo=1&lista=5` (completo) y `lista=2` (a medias); `qa-shell-preview.html?rol=operator&vista=/mi-dia&podio=1` o `podio=yo`. Vistos a 1366 y 390 px.
+- Verificado: `npm test` del backend (437), `npm run test:entregas` del backend contra MySQL local en base temporal (`ENTREGAS_TEST_PORT=3306` y `ENTREGAS_TEST_PASSWORD`), `test:entregas` (101) y `test:midia` (8) del frontend, eslint y `npm run build`. No se probó con sesión iniciada, con datos reales ni la notificación en un teléfono.
+
+## Nota para Claude: entrada y salida de la sesión suavizadas (2026-12-21)
+
+- Antes, al ingresar salía una tarjeta borrosa "Abriendo sesión…" y la app aparecía de golpe. Ahora el botón muestra que está trabajando, el agua cubre la pantalla con el saludo y la app aparece en 0.56 s; con el menú lateral a la vista (≥ 769 px), la gota viaja hasta el icono de la app. Cerrar sesión usa el mismo fundido.
+- `app/transicionSesion.js` (`cambiarSesion`, 3 pruebas en `npm run test:role-preview`) usa View Transitions con `flushSync`; `html[data-sesion]` existe solo mientras dura. Sin soporte, con movimiento reducido o con la pestaña oculta, el cambio es directo. Estilos en `app/transicionSesion.css`.
+- Durante el saludo se baja la primera pantalla del perfil (`MODULE_LOADERS`): mínimo 0.55 s, como antes, y 1.5 s como máximo si la señal es mala.
+- Banco: `qa-shell-preview.html?ingreso=1&rol=operator&vista=/mi-dia` (la contraseña "mala" falla).
+- Verificado en Chrome sin ventana a 1366 y 390 px: entrar, fallo, salir y movimiento reducido; `npm run build`. No se probó contra el servidor real ni en un teléfono.
+
+## Nota para Claude: ingreso con estilo líquido (2026-12-21)
+
+- `app/LoginScreen.jsx` + `app/ingreso/`: un puente colgante dibujado (`PuenteIngreso.jsx`, SVG; reemplazó la foto, que el usuario ya no quería), agua baja y un panel blanco sin caja con el filo líquido (a la derecha en computadora; desde abajo en el teléfono, ≤ 860 px). El usuario descartó antes un formulario de vidrio flotante: pidió minimalismo, poco movimiento y que el puente luzca.
+- El agua sube al escribir usuario y contraseña, al enviar (Enter o botón) el botón se hunde y suelta una onda que empuja el agua, se agita al consultar y cubre la pantalla con el saludo al aprobarse; si falla, baja. `AguaIngreso.jsx` dibuja agua y panel en un canvas y mide el panel del DOM; `nivelAgua.js` es solo cálculo (3 pruebas en `npm run test:role-preview`). Con movimiento reducido todo queda quieto.
+- Marca en el ingreso (pedido del usuario): "CAS" con etiqueta "Beta" y "Control Aguas System" en pequeño. Al abrir se lee el nombre completo, las letras se borran y quedan las siglas. Las letras llevan degradado blanco a celeste, puesto letra por letra (en la palabra completa asoman las letras borradas). `GotaMarca.jsx` es la gota plana nueva; el agua de adentro se mece. `--ing-cielo` reserva el alto de la marca para que las torres no la toquen. El menú, el icono y el nombre de la app instalada siguen como "Control Aguas" hasta que el usuario lo apruebe.
+- `ingreso.css` va todo bajo `.ingreso`. "Validando sesión…" usa `.ingreso-espera`, con el mismo azul de `#arranque` en `index.html`. Las reglas `.login-*` de `styles.css` y los PNG `control-aguas-droplet` y `control-aguas-splash` y la foto `login-bridge-background.webp` ya no se usan; falta borrarlos.
+- Verificado en Chrome sin ventana a 1920 × 1000, 1366 × 800, 1280 × 600, 644 × 842, 390 × 844 y 320 × 568. No se probó en un teléfono real ni con el servidor real.

@@ -1,10 +1,14 @@
+import { flushSync } from "react-dom";
+import { toast } from "sonner";
 import { esConsulta } from "../utils/roleAccess.js";
 import { desactivarAvisos } from "../utils/pushAvisos.js";
 import { API_URL } from "../config/api";
 import { AUTH_STORAGE_KEY } from "../constants/storageKeys";
 import { getWorkspaceViewByRole, readJsonResponse } from "../utils/appShell";
 import { pause } from "../utils/printDocument";
-import { markWelcome } from "../utils/greeting";
+import { greetingFor, markWelcome } from "../utils/greeting";
+import { MODULE_LOADERS } from "./lazyModules";
+import { cambiarSesion } from "./transicionSesion";
 
 export function createAuthActions({
   apiFetch,
@@ -67,17 +71,24 @@ export function createAuthActions({
       markWelcome(data.user);
       sessionInvalidatingRef.current = false;
       setSessionVerified(true);
-      setAuthFx({ mode: "login", text: "Abriendo sesión..." });
-      await pause(550);
-      setSession(data);
-      setShowPasswordModal(Boolean(data?.user?.force_password_change));
-      setPasswordFeedback("");
-      setPasswordForm({
-        current_password: loginForm.password,
-        new_password: "",
-        confirm_password: ""
-      });
-      setWorkspaceView(getWorkspaceViewByRole(data?.user?.role));
+      toast.dismiss(); // el aviso de un intento fallido ya no viene al caso
+      setAuthFx({ mode: "login", text: greetingFor({ fullName: data.user?.full_name, username: data.user?.username, firstVisit: Boolean(data.user?.first_login) }) });
+      // Mientras se lee el saludo se baja la primera pantalla. Con poca señal no se espera más de 1.5 s.
+      const vista = getWorkspaceViewByRole(data?.user?.role);
+      const descarga = Promise.resolve(MODULE_LOADERS[vista]?.()).catch(() => {});
+      await Promise.all([pause(550), Promise.race([descarga, pause(1500)])]);
+      await cambiarSesion("entrar", () => flushSync(() => {
+        setSession(data);
+        setShowPasswordModal(Boolean(data?.user?.force_password_change));
+        setPasswordFeedback("");
+        setPasswordForm({
+          current_password: loginForm.password,
+          new_password: "",
+          confirm_password: ""
+        });
+        setWorkspaceView(vista);
+        setAuthFx(null);
+      }));
     } catch (error) {
       showAlert(error.message);
     } finally {
@@ -97,10 +108,11 @@ export function createAuthActions({
       // The local session should still be removed even if the request fails.
     } finally {
       await pause(450);
-      clearSession();
-      // Quien entre despues no debe caer en la ultima vista de esta sesion.
-      window.history.replaceState(null, "", "/");
-      setAuthFx(null);
+      await cambiarSesion("salir", () => {
+        flushSync(() => { clearSession(); setAuthFx(null); });
+        // Quien entre despues no debe caer en la ultima vista de esta sesion.
+        window.history.replaceState(null, "", "/");
+      });
     }
   };
 

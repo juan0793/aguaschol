@@ -436,6 +436,7 @@ Pantallas de los técnicos (operador y validación de campo). "Mi día" (`module
 - La banda de Mi día saluda, dice en una frase por dónde empezar y da un solo botón blanco.
 - Áreas en orden fijo: Reclamos, Entregas, Inspecciones, Clandestinos. La cantidad va en tinta; rojo (más de 3 días) y ocre solo para la espera ("hace 8 días", "Toca hoy"). Hasta tres casos por área, cada uno se abre de un toque. Las áreas sin pendientes se recogen en una línea.
 - Lateral (288px): atajos, plan de la próxima jornada y "Hoy llevas". En el teléfono los atajos suben junto a la banda y, si falta el plan, su pregunta va antes de las casas por revisar; cada área lleva una franja `#edf3fa`.
+- Primeros en terminar (`.md-podio`): franja verde pálida bajo la banda con los tres primeros técnicos que completaron sus barrios del ciclo (medalla oro, plata y bronce con su número). Si quien mira ya terminó, el título lo felicita y su fila dice "Tú". Sin nadie, no sale.
 - Sin señal: franja ocre con la hora de lo último cargado; los atajos siguen disponibles.
 - Reclamos en campo: los propios primero y los del equipo recogidos al final ("Ver los 2 del resto del equipo", con "Lo lleva …" arriba). El renglón empieza por los días en grande y se abre ahí mismo: detalle, Cómo llegar, respuestas de un toque y el cuadro de texto. Al enviar, la pantalla sube a la banda, el agua crece y se ofrece el siguiente.
 - En el teléfono el texto secundario es de 14.5px en `#3f5266`, la clave va en negrita sin partirse y los controles miden 44px o más.
@@ -636,3 +637,7 @@ Comercialización y el supervisor de entregas. Una sola hoja de cuenta que se le
 - Teléfono: saldo y factura antes que los botones.
 - Movimiento: la barra crece y el monto aparece (≈0.3–0.5 s, salida exponencial), solo sin `prefers-reduced-motion`. Mientras llega otra búsqueda lo anterior queda al 50 % y una línea de 2 px corre bajo el buscador si tarda más de 160 ms.
 - Textos en tuteo, como el resto de la app.
+
+## Ingreso líquido (2026-12-21)
+
+El puente es el protagonista: colgante, dibujado plano en blanco sobre cielo azul, con sol, cerros y río; sus torres quedan siempre por debajo de la marca. La marca, con degradado `#fff` a `#86dafb` en las siglas, va en el cielo (arriba a la izquierda; centrada en el teléfono). El formulario no lleva caja: es un panel blanco `#fbfdfe` con el filo líquido, campos de una sola línea que el agua recorre al enfocar y un botón liso `#053e66` que se llena mientras se consulta. El agua queda baja y sube con cada dato escrito. Tinta `#062c44`, agua `#0a7cbd`.

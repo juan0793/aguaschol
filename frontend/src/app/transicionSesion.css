@@ -1,0 +1,13 @@
+/* Entrada y salida de la sesión: la app aparece sobre el agua. El ingreso está en ingreso/. */
+/* La pantalla anterior queda quieta debajo y la nueva aparece encima. */
+html[data-sesion]::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
+html[data-sesion]::view-transition-new(root) { animation: sesion-aparecer .56s cubic-bezier(.4, 0, .2, 1) both; mix-blend-mode: normal; }
+@keyframes sesion-aparecer { from { opacity: 0; } }
+
+/* Con el menú lateral a la vista, la gota del ingreso viaja hasta el icono de la app. */
+@media (min-width: 769px) {
+  html[data-sesion="entrar"] :is(.ing-gota, .control-sidebar .app-brand-mark) { view-transition-name: marca-aguas; }
+  html[data-sesion="entrar"]::view-transition-group(marca-aguas) { animation-duration: .62s; animation-timing-function: cubic-bezier(.3, 0, .15, 1); }
+  html[data-sesion="entrar"]::view-transition-old(marca-aguas),
+  html[data-sesion="entrar"]::view-transition-new(marca-aguas) { height: 100%; animation-duration: .4s; object-fit: contain; }
+}

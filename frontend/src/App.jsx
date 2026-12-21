@@ -78,6 +78,7 @@ import PrintBatchDialog from "./modules/clandestinos/dialogs/PrintBatchDialog";
 import MapDiaryArchiveDialog from "./modules/campo/MapDiaryArchiveDialog";
 import FieldDebtDialog from "./modules/campo/FieldDebtDialog";
 import PasswordChangeModal from "./components/PasswordChangeModal";
+import GotaMarca from "./app/ingreso/GotaMarca";
 import LoginScreen from "./app/LoginScreen";
 import { useLookupState } from "./modules/lookup/useLookupState";
 import { useLookupActions } from "./modules/lookup/useLookupActions";
@@ -698,10 +699,8 @@ function App() {
   const auditView = useAuditView({ auditFilters, auditFiltersQuery, loadingLogs, safeAuditLogs });
   if (session?.token && !sessionVerified) {
     return (
-      <div className="login-shell login-scene" role="status" aria-live="polite">
-        <div className="auth-fx auth-fx-login">
-          <div className="auth-fx-card"><span className="auth-fx-dot" /><strong>Validando sesión…</strong></div>
-        </div>
+      <div className="ingreso-espera" role="status" aria-live="polite">
+        <GotaMarca />Validando sesión…
       </div>
     );
   }

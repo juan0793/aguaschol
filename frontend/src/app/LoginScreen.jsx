@@ -1,8 +1,15 @@
+import { useRef } from "react";
 import { Icon } from "../components/Icon";
 import { Toaster } from "sonner";
-import loginBridgeBackground from "../assets/login/login-bridge-background.webp";
-import loginDroplet from "../assets/login/control-aguas-droplet.png";
-import loginSplash from "../assets/login/control-aguas-splash.png";
+import AguaIngreso from "./ingreso/AguaIngreso";
+import GotaMarca from "./ingreso/GotaMarca";
+import PuenteIngreso from "./ingreso/PuenteIngreso";
+import { nivelDe } from "./ingreso/nivelAgua";
+import "./ingreso/ingreso.css";
+import "./transicionSesion.css";
+
+// Al abrir se lee el nombre completo; las letras se borran y quedan las siglas.
+const NOMBRE = ["Control", "Aguas", "System"];
 
 export default function LoginScreen({ model }) {
   const {
@@ -15,83 +22,70 @@ export default function LoginScreen({ model }) {
     showLoginPassword
   } = model;
 
-  return (
-    <div
-      className="login-shell login-scene"
-      style={{ "--login-bridge-background": `url(${loginBridgeBackground})` }}
-    >
-      {authFx ? (
-        <div className={`auth-fx auth-fx-${authFx.mode}`}>
-          <div className="auth-fx-card">
-            <span className="auth-fx-dot" />
-            <strong>{authFx.text}</strong>
-          </div>
-        </div>
-      ) : null}
-      <Toaster position="top-right" richColors closeButton duration={5000} visibleToasts={3} />
-      <div className="login-droplet-sequence" aria-hidden="true">
-        <img className="login-droplet-fall" src={loginDroplet} alt="" />
-        <img className="login-droplet-splash" src={loginSplash} alt="" />
-        <img className="login-droplet-resolve" src={loginDroplet} alt="" />
-      </div>
-      <div className="login-layout">
-        <main className="login-card" aria-labelledby="login-title">
-          <header className="login-card-head">
-            <img src={loginDroplet} alt="Logo de Control Aguas" className="login-logo" />
-            <p className="login-brand-kicker">AGUAS DE CHOLUTECA</p>
-            <h1 id="login-title">Control Aguas</h1>
-            <p className="login-subtitle">Acceso al sistema de registro y seguimiento.</p>
-          </header>
+  const abriendo = Boolean(authFx);
+  const panelRef = useRef(null);
 
-          <form className="login-form" onSubmit={handleLogin}>
-            <div className="login-field">
+  return (
+    <div className={`ingreso${abriendo ? " is-abriendo" : ""}`}>
+      <Toaster position="top-right" richColors closeButton duration={5000} visibleToasts={3} />
+      <AguaIngreso
+        nivel={nivelDe({ usuario: loginForm.username, clave: loginForm.password, cargando: loginLoading, abriendo })}
+        agitada={loginLoading}
+        abriendo={abriendo}
+        panelRef={panelRef}
+      />
+      <main className="ing-escena" aria-labelledby="login-title">
+        <div className="ing-paisaje"><PuenteIngreso /></div>
+        <header className="ing-marca">
+          <GotaMarca className="ing-gota" />
+            <h1 id="login-title" aria-label="CAS, Control Aguas System, versión beta">
+              <span className="ing-siglas" aria-hidden="true">
+                <span className="ing-letras">{NOMBRE.map((palabra, i) => (
+                  <span key={palabra}>
+                    <b>{palabra[0]}</b>
+                    {[...palabra.slice(1)].map((letra, j) => <i key={j} style={{ "--n": i * 2 + j }}>{letra}</i>)}
+                  </span>
+                ))}</span>
+              </span>
+              <small aria-hidden="true">Beta</small>
+            </h1>
+            <p><b>{NOMBRE.join(" ")}</b><span>Aguas de Choluteca</span></p>
+            {abriendo ? <strong className="ing-saludo" role="status">{authFx.text}</strong> : null}
+        </header>
+
+        <div className="ing-panel" ref={panelRef}>
+          <form className="ing-form" onSubmit={handleLogin} inert={abriendo ? "" : undefined}>
+            <h2>Ingresa a tu cuenta</h2>
+            <div className="ing-campo">
               <label htmlFor="login-username">Usuario o correo</label>
-              <div className="login-input-shell">
-                <span className="login-input-icon" aria-hidden="true"><Icon name="users" /></span>
-                <input
-                  id="login-username"
-                  name="username"
-                  value={loginForm.username}
-                  onChange={handleLoginChange}
-                  autoComplete="username"
-                  placeholder="Ingresa tu usuario o correo"
-                />
+              <div className="ing-entrada">
+                <input id="login-username" name="username" value={loginForm.username} onChange={handleLoginChange} autoComplete="username" autoCapitalize="none" spellCheck={false} />
               </div>
             </div>
-
-            <div className="login-field">
+            <div className="ing-campo">
               <label htmlFor="login-password">Contraseña</label>
-              <div className="login-input-shell">
-                <span className="login-input-icon" aria-hidden="true"><Icon name="auth" /></span>
-                <input
-                  id="login-password"
-                  name="password"
-                  type={showLoginPassword ? "text" : "password"}
-                  value={loginForm.password}
-                  onChange={handleLoginChange}
-                  autoComplete="current-password"
-                  placeholder="Ingresa tu contraseña"
-                />
+              <div className="ing-entrada">
+                <input id="login-password" name="password" type={showLoginPassword ? "text" : "password"} value={loginForm.password} onChange={handleLoginChange} autoComplete="current-password" />
                 <button
                   type="button"
-                  className="login-password-toggle"
+                  className="ing-ver"
+                  title={showLoginPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
                   onClick={() => setShowLoginPassword((current) => !current)}
                   aria-label={showLoginPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
                   aria-pressed={showLoginPassword}
                 >
-                  {showLoginPassword ? "Ocultar" : "Mostrar"}
+                  <Icon name={showLoginPassword ? "eyeOff" : "eye"} />
                 </button>
               </div>
             </div>
-
-            <button className="login-submit" type="submit" disabled={loginLoading}>
-              {loginLoading ? "Ingresando..." : "Ingresar"}
+            <button className={`ing-boton${loginLoading ? " is-cargando" : ""}`} type="submit" disabled={loginLoading}>
+              <i className="ing-ola" aria-hidden="true" />
+              <span>{loginLoading ? "Ingresando…" : "Ingresar"}</span>
             </button>
+            <p className="ing-nota">Acceso exclusivo para personal autorizado.</p>
           </form>
-
-          <p className="login-footnote">Acceso exclusivo para personal autorizado.</p>
-        </main>
-      </div>
+        </div>
+      </main>
     </div>
   );
 }

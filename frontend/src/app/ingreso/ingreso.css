@@ -1,0 +1,110 @@
+/* Ingreso líquido: el puente dibujado, el agua que sube con lo que se escribe y un panel blanco de filo líquido.
+   Los selectores llevan .ingreso por delante para ganarle a las reglas globales de styles.css. */
+.ingreso { --ing-panel: clamp(430px, 40vw, 620px); --ing-tinta: #062c44; --ing-hondo: #053e66; --ing-agua: #0a7cbd; position: relative; isolation: isolate; min-height: 100dvh; overflow: hidden; background: #3aa5d3; color: var(--ing-tinta); }
+/* El paisaje ocupa lo que deja el panel y sigue un poco por debajo de su filo. */
+.ingreso .ing-paisaje { grid-area: 1 / 1 / 2 / 2; position: absolute; inset: 0 -60px 0 0; z-index: -2; overflow: hidden; background: linear-gradient(180deg, #0a639c 0, #2795cb 34%, #8fd3ee 64%, #d9f2fb 82%); }
+/* La cima de las torres queda siempre por debajo de la marca (--ing-cielo), también en pantallas bajas. */
+.ingreso .ing-puente { --ing-cielo: 184px; --ing-alto: 100%; position: absolute; left: 0; bottom: 0; display: block; width: 100%; height: min(var(--ing-alto), (var(--ing-alto) - var(--ing-cielo)) * 1.36); overflow: visible; }
+.ingreso .ing-agua { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; }
+
+.ingreso .ing-escena { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) var(--ing-panel); align-items: center; width: 100%; min-height: 100dvh; margin: 0; padding: 0; }
+
+.ingreso .ing-marca { grid-area: 1 / 1; position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-self: start; align-items: center; column-gap: 20px; margin: clamp(32px, 5.4vh, 56px) 24px 0 clamp(28px, 4vw, 64px); color: #fff; text-align: left; }
+.ingreso .ing-gota { grid-row: 1 / 3; display: block; width: auto; height: 118px; filter: drop-shadow(0 10px 20px rgba(2, 30, 52, .28)); animation: ing-caer .85s cubic-bezier(.3, 0, .3, 1) both; transform-origin: 50% 90%; }
+.ingreso .ing-marca h1 { grid-area: 1 / 2; position: relative; align-self: end; justify-self: start; margin: 0; color: #fff; font-size: 5.2rem; font-weight: 700; letter-spacing: -.035em; line-height: .8; }
+/* El nombre completo entra pequeño y crece mientras pierde letras. El ancho es fijo para que nada alrededor se mueva. */
+.ingreso .ing-siglas { position: relative; display: block; white-space: nowrap; transform-origin: 0 78%; animation: ing-siglas .95s 1s cubic-bezier(.6, 0, .2, 1) both; }
+.ingreso .ing-siglas::before { content: "CAS"; visibility: hidden; }
+.ingreso .ing-letras { position: absolute; top: 0; left: 0; }
+/* Degradado letra por letra: puesto en la palabra, el recorte también pinta las letras ya borradas. */
+.ingreso .ing-letras :is(b, i) { background: linear-gradient(180deg, #fff 42%, #86dafb 82%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.ingreso .ing-letras b { margin-right: -.05em; padding-right: .05em; font-weight: inherit; }
+.ingreso .ing-letras > span { animation: ing-juntar .7s .95s cubic-bezier(.6, 0, .2, 1) backwards; }
+.ingreso .ing-siglas i { display: inline-block; margin-block: -.25em; padding-block: .25em; max-width: 0; opacity: 0; font-style: normal; vertical-align: baseline; animation: ing-borrar .36s calc(.7s + var(--n) * .035s) ease-in backwards; }
+.ingreso .ing-marca h1 small { position: absolute; top: 0; left: calc(100% + 14px); padding: .36em .68em .4em; border-radius: 2em; background: rgba(255, 255, 255, .94); color: var(--ing-hondo); font-size: .95rem; font-weight: 700; letter-spacing: 0; line-height: 1; animation: ing-aparecer .5s 1.75s cubic-bezier(.2, 1.5, .4, 1) backwards; }
+.ingreso .ing-marca p { animation: ing-saludo .5s 1.6s ease-out backwards; }
+.ingreso .ing-marca p { grid-area: 2 / 2; display: grid; align-self: start; margin: 13px 0 0 3px; color: #dcf2fc; font-size: .98rem; font-weight: 500; line-height: 1.4; }
+.ingreso .ing-marca p b { color: #fff; font-size: 1.1rem; font-weight: 700; letter-spacing: -.01em; }
+
+/* Panel: sin caja. El blanco y su filo líquido los dibuja el lienzo; aquí va solo el contenido. */
+.ingreso .ing-panel { display: grid; align-items: center; box-sizing: border-box; min-height: 100dvh; padding: 48px clamp(40px, 5.4vw, 96px) 48px clamp(64px, 6.6vw, 116px); }
+.ingreso .ing-form { display: grid; gap: 30px; width: 100%; max-width: 400px; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; animation: ing-saludo .55s .35s ease-out both; }
+.ingreso .ing-form h2 { margin: 0 0 6px; color: var(--ing-tinta); font-size: 1.75rem; font-weight: 700; letter-spacing: -.03em; line-height: 1.15; }
+.ingreso .ing-campo { display: grid; gap: 2px; }
+.ingreso .ing-campo label { display: block; margin: 0; color: #46687d; font-size: .9rem; font-weight: 500; line-height: 1.3; transition: color .2s; }
+.ingreso .ing-campo:focus-within label { color: var(--ing-agua); }
+/* Una sola línea; al entrar al campo, el agua la recorre. */
+.ingreso .ing-entrada { position: relative; border-bottom: 1.5px solid #9db6c5; }
+.ingreso .ing-entrada::after { content: ""; position: absolute; right: 0; bottom: -2px; left: 0; height: 2.5px; border-radius: 2px; background: var(--ing-agua); transform: scaleX(0); transform-origin: left; transition: transform .45s cubic-bezier(.3, 0, .1, 1); }
+.ingreso .ing-entrada:hover { border-color: #5f8399; }
+.ingreso .ing-entrada:focus-within::after { transform: none; }
+.ingreso .ing-form .ing-entrada input[name] { box-sizing: border-box; width: 100%; height: 48px; min-height: 48px; margin: 0; padding: 0; border: 0; border-radius: 0; outline: 0; background: none; box-shadow: none; color: var(--ing-tinta); font: inherit; font-size: 1.15rem; font-weight: 500; transform: none; }
+.ingreso .ing-form .ing-entrada input[name="password"] { padding-right: 52px; }
+.ingreso .ing-form .ing-entrada input[name]:-webkit-autofill { -webkit-text-fill-color: var(--ing-tinta); box-shadow: inset 0 0 0 60px #fbfdfe; }
+.ingreso .ing-form .ing-entrada button.ing-ver { position: absolute; top: 2px; right: -10px; display: grid; place-items: center; width: 44px; min-width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: none; color: #46687d; transform: none; }
+.ingreso .ing-form .ing-entrada button.ing-ver:hover { background: #e8f3f9; box-shadow: none; color: var(--ing-hondo); transform: none; }
+.ingreso .ing-form .ing-ver .app-icon { width: 21px; height: 21px; margin: 0; }
+
+.ingreso .ing-form button.ing-boton { position: relative; overflow: hidden; display: grid; place-items: center; width: 100%; height: 56px; min-height: 56px; margin: 10px 0 0; padding: 0 24px; border: 0; border-radius: 28px; background: var(--ing-hondo); box-shadow: none; color: #fff; font: inherit; font-size: 1.05rem; font-weight: 600; transform: none; transition: background-color .2s; }
+.ingreso .ing-form button.ing-boton::before, .ingreso .ing-form button.ing-boton::after { display: none; }
+.ingreso .ing-form button.ing-boton:hover:not(:disabled) { background: #075a92; box-shadow: none; transform: none; }
+.ingreso .ing-form button.ing-boton:active:not(:disabled) { background: #04304f; transform: none; }
+.ingreso .ing-form button.ing-boton:disabled { opacity: 1; cursor: progress; }
+.ingreso .ing-form button:focus-visible { outline: 2.5px solid var(--ing-agua); outline-offset: 3px; }
+.ingreso .ing-form .ing-boton > span { position: relative; }
+/* Mientras se consulta, el botón se llena de agua. */
+.ingreso .ing-ola { position: absolute; inset: 0; transform: translateY(112%); transition: transform 1.3s cubic-bezier(.3, 0, .2, 1); }
+.ingreso .ing-boton.is-cargando .ing-ola { transform: translateY(-14%); }
+.ingreso .ing-ola::before { content: ""; position: absolute; top: 0; left: 0; width: calc(100% + 280px); height: 90px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='90'%3E%3Cpath fill='%230a7cbd' d='M0 7C35 -2 35 16 70 7S105 -2 140 7V90H0Z'/%3E%3C/svg%3E") repeat-x; animation: ing-correr 1.8s linear infinite; }
+@keyframes ing-correr { to { transform: translateX(-140px); } }
+.ingreso .ing-nota { margin: -8px 0 0; color: #56758a; font-size: .86rem; line-height: 1.4; }
+
+/* Al aprobarse: el panel se retira, el agua cubre la pantalla y queda el saludo. */
+.ingreso .ing-panel { transition: opacity .16s ease; }
+.ingreso.is-abriendo .ing-panel { opacity: 0; }
+.ingreso .ing-saludo { grid-area: 1 / 2 / 3 / 3; position: absolute; top: 50%; left: 0; translate: 0 -50%; width: max-content; max-width: min(720px, 60vw); margin: 0; color: #fff; font-size: clamp(1.9rem, 3.6vw, 2.8rem); font-weight: 700; letter-spacing: -.035em; line-height: 1.12; text-wrap: balance; overflow-wrap: anywhere; pointer-events: none; animation: ing-saludo .42s .14s cubic-bezier(.2, .8, .3, 1) both; }
+.ingreso .ing-marca :is(h1, p) { transition: opacity .16s ease; }
+.ingreso.is-abriendo .ing-marca :is(h1, p) { opacity: 0; }
+
+/* La gota: el agua de adentro va y viene. */
+.gota-olas { animation: gota-mecer 3.4s ease-in-out infinite alternate; transform-origin: 50px 98px; }
+@keyframes gota-mecer { from { transform: translateX(-11px) rotate(-3deg); } to { transform: translateX(11px) rotate(3deg); } }
+@media (prefers-reduced-motion: reduce) { .gota-olas { animation: none; } }
+
+@keyframes ing-siglas { from { transform: scale(.235); } }
+@keyframes ing-juntar { from { margin-right: .28em; } }
+@keyframes ing-borrar { from { max-width: 1em; opacity: 1; } 40% { max-width: 1em; opacity: 0; } to { max-width: 0; opacity: 0; } }
+@keyframes ing-aparecer { from { opacity: 0; transform: scale(.4); } }
+@keyframes ing-caer { 0% { opacity: 0; transform: translateY(-46vh) scale(.8, 1.1); } 62% { opacity: 1; transform: none; } 76% { transform: scale(1.1, .86); } 89% { transform: scale(.97, 1.04); } }
+@keyframes ing-saludo { from { opacity: 0; transform: translateY(16px); } }
+
+@media (max-width: 860px) {
+  .ingreso .ing-paisaje { inset: 0 0 -30px; }
+  .ingreso .ing-puente { --ing-cielo: 124px; --ing-alto: (100% - 30px); bottom: 30px; }
+  .ingreso .ing-nube { display: none; }
+  .ingreso .ing-escena { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(200px, 1fr) auto; align-items: stretch; }
+  .ingreso .ing-panel { justify-items: center; min-height: 0; padding: 48px 26px calc(30px + env(safe-area-inset-bottom)); }
+  .ingreso .ing-form { gap: 26px; max-width: 420px; }
+  .ingreso .ing-form h2 { margin: 0; font-size: 1.5rem; }
+  /* Teléfono: gota y siglas centradas, y el nombre centrado debajo. */
+  .ingreso .ing-marca { grid-template-columns: auto auto; align-content: start; justify-content: center; column-gap: 12px; margin: 20px 0 0; }
+  .ingreso .ing-marca p span { display: none; }
+  .ingreso .ing-gota { grid-row: 1; height: 62px; }
+  .ingreso .ing-saludo { grid-area: 1 / 2 / 2 / 3; max-width: calc(100vw - 130px); font-size: clamp(1.6rem, 7.4vw, 2rem); }
+  .ingreso .ing-marca h1 { align-self: center; font-size: 3.7rem; }
+  .ingreso .ing-marca h1 small { font-size: .74rem; }
+  .ingreso .ing-marca p { grid-area: 2 / 1 / 3 / 3; justify-self: center; margin: 7px 0 0; font-size: .92rem; text-align: center; }
+  .ingreso .ing-marca p b { font-size: 1.05rem; }
+}
+@media (max-width: 860px) and (max-height: 700px) { .ingreso .ing-escena { grid-template-rows: minmax(160px, 1fr) auto; } .ingreso .ing-form { gap: 18px; } .ingreso .ing-panel { padding-top: 34px; } .ingreso .ing-gota { height: 58px; } .ingreso .ing-marca h1 { font-size: 3.4rem; } .ingreso .ing-marca p { margin-top: 10px; } }
+@media (prefers-reduced-motion: reduce) {
+  .ingreso :is(.ing-gota, .ing-form, .ing-saludo) { animation: none; }
+  .ingreso :is(.ing-marca h1 *, .ing-marca p), .ingreso .ing-ola::before { animation: none !important; }
+  .ingreso * { transition-duration: .01ms !important; }
+}
+
+/* Validando sesión: mismo azul que la pantalla de arranque de index.html, para no parpadear. */
+.ingreso-espera { display: grid; place-content: center; justify-items: center; gap: 18px; min-height: 100dvh; background: #0b3a5c; color: #fff; font-size: 1.05rem; font-weight: 600; }
+.ingreso-espera svg { width: auto; height: 84px; animation: ing-latir 1.5s ease-in-out infinite; transform-origin: 50% 90%; }
+@keyframes ing-latir { 50% { transform: scale(1.05, .95); } }
+@media (prefers-reduced-motion: reduce) { .ingreso-espera svg { animation: none; } }
