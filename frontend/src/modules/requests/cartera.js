@@ -7,10 +7,10 @@ export function tendencia([saldo,previo,antes]=[]) {
   return saldo>previo?"Aumentó":"Sin cambios";
 }
 
-export function analizar(filas,historial) {
+export function analizar(filas,historial,{detalle=true}={}) {
   const barrios=new Map();
   let total=0, capital=0, intereses=0, completo=true;
-  const serie=(historial?.fechas || []).map(fecha=>({fecha,saldo:0,cuentas:0}));
+  const serie=(detalle && historial?.fechas || []).map(fecha=>({fecha,saldo:0,cuentas:0}));
   const disponibles=serie.map((_,i)=>i).filter(i=>filas.some(f=>historial.series[f.id]?.[i]!=null));
   let cambio=0, comparables=0;
   for (const f of filas) {
@@ -18,12 +18,14 @@ export function analizar(filas,historial) {
     if(f.capital==null || f.intereses==null) completo=false;
     capital+=f.capital;
     intereses+=f.intereses;
-    if(!barrios.has(f.barrio)) barrios.set(f.barrio,{nombre:f.barrio,saldo:0,n:0});
-    const b=barrios.get(f.barrio);
-    b.n++; b.saldo+=f.saldo;
+    if(detalle) {
+      if(!barrios.has(f.barrio)) barrios.set(f.barrio,{nombre:f.barrio,saldo:0,n:0});
+      const b=barrios.get(f.barrio);
+      b.n++; b.saldo+=f.saldo;
+    }
     const historia=historial?.series[f.id];
     if(historia?.[1]!=null) {cambio+=f.saldo-historia[1]; comparables++;}
-    if(historia && disponibles.every(i=>historia[i]!=null)) historia.forEach((saldo,i)=>{
+    if(detalle && historia && disponibles.every(i=>historia[i]!=null)) historia.forEach((saldo,i)=>{
       if (saldo!=null) {serie[i].saldo+=saldo; serie[i].cuentas++;}
     });
   }
@@ -57,7 +59,9 @@ export function fechaDeCorte(valor) {
 }
 // Los saldos son del día en que se sacó el corte, no del día en que se subió.
 export const fechaVigente=({corte,fecha})=>/^FOXPRO-\d{8}-/.test(corte||"")?corte:fecha||corte;
-const partes=(d,mes)=>Object.fromEntries(new Intl.DateTimeFormat("es-HN",{day:"numeric",month:mes,year:"numeric",timeZone:HONDURAS})
+const formatoDia = month => new Intl.DateTimeFormat("es-HN", {day:"numeric",month,year:"numeric",timeZone:HONDURAS});
+const formatosDia = { short:formatoDia("short"), long:formatoDia("long") };
+const partes=(d,mes)=>Object.fromEntries(formatosDia[mes]
   .formatToParts(d).map(p=>[p.type,p.value.replace(".","")]));
 export function dia(valor,largo=false) {
   const d=fechaDeCorte(valor);
@@ -93,7 +97,13 @@ export function abonosDe(cambios) {
   const abono=impresas.filter(f=>f.abono>0);
   const orden=(a,b)=>b.abono-a.abono;
   const todo=[...abono,...otros].sort(orden);
-  const origenes=new Set(todo.map(f=>dia(f.origen)));
+  // Muchas cuentas comparten un lote. Distintos lotes pueden caer en el mismo día.
+  const lotes = new Set(todo.map(f=>f.origen));
+  const origenes = new Set();
+  for (const lote of lotes) {
+    origenes.add(dia(lote));
+    if (origenes.size > 1) break;
+  }
   return {todo,abono:abono.sort(orden),otros,igual:impresas.filter(f=>!f.abono).sort((a,b)=>b.saldo-a.saldo),
     impresas:impresas.length,desde:origenes.size===1?todo[0].origen:null};
 }

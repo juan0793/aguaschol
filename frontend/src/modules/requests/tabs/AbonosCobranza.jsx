@@ -1,6 +1,7 @@
+import { crearBuscador } from "../buscarCobranza";
 import { useMemo, useState } from "react";
 import { Icon } from "../../../components/Icon";
-import { abonosDe, dia, sumar } from "../cartera";
+import { dia, sumar } from "../cartera";
 import { fichaDeAbonos } from "../datosFichaCobranza";
 import SalidaBotones from "./SalidaBotones";
 import { Casilla, ConBarra, Franja, L, Paginas, cantidad, cuentas, texto } from "./cobranzaPiezas";
@@ -9,7 +10,7 @@ const PAGINA=50;
 const TITULOS={ todo:"Quién abonó", abono:"Impresas que abonaron", otros:"Abonaron sin marcar", igual:"Impresas sin abonar" };
 const antes=(a,b)=>a==null?"Sin dato":a===b?"Sin cambio":"Antes "+L(a);
 
-export default function AbonosCobranza({ datos, cambios, actualizar, inicial={}, abrirFicha }) {
+export default function AbonosCobranza({ datos, abonos, cambios, actualizar, inicial={}, abrirFicha }) {
   const [grupo,cambiar]=useState(inicial.grupo||"todo");
   const [q,buscar]=useState(inicial.q||"");
   const [barrio,zona]=useState("");
@@ -18,14 +19,14 @@ export default function AbonosCobranza({ datos, cambios, actualizar, inicial={},
   const [pagina,ir]=useState(0);
   const [error,avisar]=useState("");
   const [trabajando,esperar]=useState(false);
-  const abonos=useMemo(()=>abonosDe(cambios),[cambios]);
+  const coincide=useMemo(()=>crearBuscador(),[]);
   const filas=abonos[grupo];
   const barrios=useMemo(()=>[...new Set(filas.map(f=>f.barrio).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es")),[filas]);
   const lista=useMemo(()=>{
     const t=texto(q);
     return filas.filter(f=>(!barrio||f.barrio===barrio) && (!resultado||(f.saldo<=0)===(resultado==="dia")) &&
-      (!t||texto([f.nombre,f.id,f.clave,f.barrio].join(" ")).includes(t)));
-  },[filas,barrio,resultado,q]);
+      coincide(f,t));
+  },[filas,barrio,resultado,q,coincide]);
   if(!cambios) return <p className="cb-mensaje" role="status">Comparando los saldos con el corte anterior…</p>;
   if(cambios.error) return <p className="cb-mensaje" role="alert">{cambios.error} <button type="button" className="pq-link" onClick={actualizar}>Reintentar</button></p>;
 

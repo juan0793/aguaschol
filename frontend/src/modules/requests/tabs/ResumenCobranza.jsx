@@ -2,7 +2,7 @@ import FichaResumen from "./FichaResumen";
 import { ContactRound } from "lucide-react";
 import { useEffect, useRef, useState, useMemo } from "react";
 import { Icon } from "../../../components/Icon";
-import { abonosDe, analizar, diaYMes, porCobrar, porciento, sumar } from "../cartera";
+import { analizar, diaYMes, porCobrar, porciento, sumar } from "../cartera";
 import { L, cantidad, cuentas, lempiras } from "./cobranzaPiezas";
 
 const Grande = ({ n }) => {
@@ -47,10 +47,9 @@ function Lista({ titulo, tono, ver, enlace, filas, vacio, detalle, ajustar }) {
 }
 
 // Lo primero que se ve al entrar: cuánto se debe, quién abonó y qué falta. Todo abre su lista.
-export default function ResumenCobranza({ datos, cambios, ir, reintentar }) {
+export default function ResumenCobranza({ datos, abonos, cambios, ir, reintentar }) {
   const filas=useMemo(()=>porCobrar(datos.filas),[datos.filas]);
   const a=useMemo(()=>analizar(filas,null),[filas]);
-  const abonos=useMemo(()=>abonosDe(cambios),[cambios]);
   const [seleccion,detalle]=useState(null);
   const [limite,limitar]=useState(6);
   const [ancho,dimensionar]=useState([100/3,200/3]);

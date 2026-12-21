@@ -8,7 +8,7 @@ export const cantidad = n => entero.format(n);
 export const L = n => n==null ? "Sin dato" : (n<0?"-":"")+"L "+moneda.format(Math.abs(n)/100);
 export const lempiras = n => "L "+entero.format(Math.round(n/100));
 export const cuentas = n => cantidad(n)+(n===1?" cuenta":" cuentas");
-export const texto = s => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+export { texto } from "../buscarCobranza";
 
 // Cifras que dicen de qué se compone la lista; las que llevan `k` la filtran.
 export function Franja({ casillas, activa, elegir, par=false }) {

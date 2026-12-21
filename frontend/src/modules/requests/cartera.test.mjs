@@ -71,3 +71,26 @@ test("Abonos emite ficha para una cuenta, conserva el movimiento y deja los lote
   assert.equal(fichaDeAbonos([{...cuenta,abono:0,saldo:cuenta.antes,marcada:true}],datos).cambios[1][1], "L 0.00");
   assert.equal(fichaDeAbonos([cuenta,{...cuenta,id:"2"}], datos), null);
 });
+
+test("la vista rápida conserva los totales y el cambio anterior sin construir gráficos",()=>{
+  const filas=[{id:"1",saldo:180,capital:160,intereses:20,barrio:"Centro"}];
+  const hist={fechas:["a","b"],series:{"1":[180,200]}};
+  const completo=analizar(filas,hist);
+  assert.deepEqual(analizar(filas,hist,{detalle:false}),{...completo,barrios:[],serie:[]});
+});
+
+test("la búsqueda conserva tildes equivalentes y reconoce las notas editadas",async()=>{
+  const { crearBuscador, texto }=await import("./buscarCobranza.js");
+  const buscar=crearBuscador(true);
+  const fila={nombre:"María López",id:"701",nota:"Revisar medidor"};
+  assert.ok(buscar(fila,texto("MARIA")));
+  assert.ok(buscar(fila,"medidor"));
+  assert.ok(!buscar({...fila,nota:""}, "medidor"));
+  assert.ok(!crearBuscador()(fila,"medidor"));
+});
+
+test("los abonos de distintos lotes del mismo día comparten fecha",()=>{
+  const origen="FOXPRO-20261214-1-A";
+  const datos={filas:[{id:"1",abono:5,origen}],otros:[{id:"2",abono:3}],previo:{codigo:"FOXPRO-20261214-2-B"}};
+  assert.equal(abonosDe(datos).desde,origen);
+});

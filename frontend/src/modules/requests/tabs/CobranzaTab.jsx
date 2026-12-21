@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../../../components/Icon";
+import { crearBuscador } from "../buscarCobranza";
 import { fichaDeReporte } from "../datosFichaCobranza";
 import AbonosCobranza from "./AbonosCobranza";
 import ResumenCobranza from "./ResumenCobranza";
@@ -74,9 +75,10 @@ export default function CobranzaTab({model, vista}) {
   const ancla=useRef(null);
   const pestanasRef=useRef(null);
   const cache=model.cobranza.historial;
+  const revisar = modo === "revisar" || modo === "nuevos";
   const corte=datos?.corte;
   useEffect(()=>{
-    if(!corte) return;
+    if(!corte || !revisar) return;
     const c=new AbortController();
     cargar(null); clasificar("");
     if(cache?.current?.corte===corte) {cargar(cache.current); return;}
@@ -85,7 +87,7 @@ export default function CobranzaTab({model, vista}) {
       if(!c.signal.aborted) cargar(h.corte===corte?h:{error:true});
     }).catch(()=>{if(!c.signal.aborted)cargar({error:true});});
     return ()=>c.abort();
-  },[corte,cache]);
+  },[corte,cache,revisar]);
   const memoriaCambios=model.cobranza.cambios;
   useEffect(()=>{
     if (!corte) return;
@@ -102,7 +104,6 @@ export default function CobranzaTab({model, vista}) {
   },[corte,intento,memoriaCambios]);
   const hist=historico?.corte===corte && corte?historico:null;
   const seguimiento = modo === "seguimiento";
-  const revisar = modo === "revisar" || modo === "nuevos";
   const resumen = model.cobranza.resumen;
 
   useEffect(() => {
@@ -150,7 +151,10 @@ export default function CobranzaTab({model, vista}) {
     return () => c.abort();
   }, [id, datos?.corte]);
 
-  const filas = seguimiento ? (historia?.id === id ? historia.filas : vacio) : datos?.filas || vacio;
+  const coincide = useMemo(()=>crearBuscador(true), []);
+  const listaPropia = modo==="resumen" || modo==="abonos";
+  const reporteCargado = seguimiento && historia && historia.id === id;
+  const filas = listaPropia ? vacio : seguimiento ? (reporteCargado ? historia.filas : vacio) : datos?.filas || vacio;
   const grupo = useMemo(() => filas.filter(f => {
     if (seguimiento) return !estado || (GRUPOS[estado]?GRUPOS[estado](f):f.estado===estado);
     if (modo === "inconsistencias") return !!f.motivo && (!estado || f.motivo.split(" · ").includes(estado));
@@ -165,12 +169,22 @@ export default function CobranzaTab({model, vista}) {
   const lista = useMemo(() => {
     const q = texto(busqueda);
     return grupo.filter(f => (!barrio || f.barrio === barrio) &&
-      (!q || texto([f.nombre,f.id,f.clave,f.barrio,f.motivo,f.nota].join(" ")).includes(q)));
-  }, [grupo, barrio, busqueda]);
-  const elegidas = useMemo(()=>lista.filter(f => seleccion.has(f.indice)),[lista,seleccion]);
+      coincide(f,q));
+  }, [grupo, barrio, busqueda, coincide]);
+  const elegidas = useMemo(()=>seleccion.size ? lista.filter(f => seleccion.has(f.indice)) : vacio,[lista,seleccion]);
   const salida = elegidas.length ? elegidas : lista;
-  const analisis=useMemo(()=>revisar?analizar(lista,hist):null,[lista,hist,revisar]);
-  const abonaron=useMemo(()=>cambios && !cambios.error?abonosDe(cambios).todo.length:null,[cambios]);
+  const analisis=useMemo(()=>revisar?analizar(lista,hist,{detalle:graficas}):null,[lista,hist,revisar,graficas]);
+  const abonos=useMemo(()=>abonosDe(cambios),[cambios]);
+  const abonaron=cambios && !cambios.error ? abonos.todo.length : null;
+  const correcciones=useMemo(()=>modo==="inconsistencias" ? motivos(filas) : vacio,[modo,filas]);
+  const {conNota,excluidos}=useMemo(()=>{
+    let conNota=0, excluidos=0;
+    for(const f of datos?.filas || vacio) {
+      if(f.nota) conNota++;
+      if(f.excluido) excluidos++;
+    }
+    return {conNota,excluidos};
+  },[datos?.filas]);
   const enCobro=useMemo(()=>porCobrar(datos?.filas||vacio).length,[datos?.filas]);
   const pag = Math.min(pagina, Math.max(0,Math.ceil(lista.length / PAGINA)-1));
   const visibles = lista.slice(pag*PAGINA, pag*PAGINA+PAGINA);
@@ -289,14 +303,13 @@ export default function CobranzaTab({model, vista}) {
   if (!datos) return <div className="cb-mensaje" role="status">{error || "Leyendo las cuentas…"}
     {error && <button type="button" className="pq-btn" onClick={()=>recargar(n=>n+1)}>Reintentar</button>}</div>;
   const limite = salida.length > 1000;
-  const conNota = datos.filas.filter(f=>f.nota).length, excluidos = datos.filas.filter(f => f.excluido).length;
   const cambiando = f => { limpiar(); f(); };
   const pestanas = [["resumen","Resumen"],["revisar","Por revisar",enCobro],["abonos","Abonos",abonaron],["inconsistencias","Inconsistencias",datos.inconsistencias],["seguimiento","Seguimiento",datos.reportes.length]];
   const nombres = [["notas","Con nota",conNota],["excluidos","Excluidas",excluidos]];
   const monto = min+"|"+max;
   const libre = rangoLibre || !MONTOS.some(([v])=>v===monto);
   const resultado = seguimiento ? balance(lista) : null;
-  const capital = sumar(lista,"capital"), intereses = sumar(lista,"intereses"), saldo = sumar(lista,"saldo");
+  const capital = analisis?.capital ?? sumar(lista,"capital"), intereses = analisis?.intereses ?? sumar(lista,"intereses"), saldo = analisis?.total ?? sumar(lista,"saldo");
   const conDesglose = !seguimiento && modo!=="inconsistencias";
 
   let casillas = null;
@@ -309,9 +322,9 @@ export default function CobranzaTab({model, vista}) {
   ];
   else if (modo==="inconsistencias") casillas = [
     {k:"",titulo:"Por corregir",valor:cantidad(datos.inconsistencias),detalle:"fuera de la lista de cobro"},
-    ...motivos(datos.filas).slice(0,3).map(([m,n])=>({k:m,titulo:m,valor:cantidad(n),detalle:(100*n/datos.inconsistencias).toFixed(1)+" %"}))
+    ...correcciones.slice(0,3).map(([m,n])=>({k:m,titulo:m,valor:cantidad(n),detalle:(100*n/datos.inconsistencias).toFixed(1)+" %"}))
   ];
-  else if (seguimiento && historia?.id===id) {
+  else if (reporteCargado) {
     const n = Object.fromEntries(Object.entries(GRUPOS).map(([k,f])=>[k,filas.filter(f).length]));
     const b = balance(filas);
     casillas = [
@@ -340,9 +353,9 @@ export default function CobranzaTab({model, vista}) {
           <Icon name="refresh" className={model.loadingServices?"ds-icon-spin":""}/><span className="pq-btn-label">Actualizar</span></button>
       </p>
     </div>
-    {modo==="resumen" ? <>{error && <p role="alert">{error}</p>}<ResumenCobranza datos={datos} cambios={cambios} ir={irA} reintentar={()=>recargar(n=>n+1)}/></> :
+    {modo==="resumen" ? <>{error && <p role="alert">{error}</p>}<ResumenCobranza datos={datos} abonos={abonos} cambios={cambios} ir={irA} reintentar={()=>recargar(n=>n+1)}/></> :
     modo==="abonos" ? <>{mensaje && <p className="cz-aviso" role="status">{mensaje}</p>}{error && <p role="alert">{error}</p>}
-      <AbonosCobranza key={entrada.n} inicial={entrada} datos={datos} cambios={cambios} actualizar={()=>recargar(n=>n+1)} abrirFicha={abrir}/></> : <>
+      <AbonosCobranza key={entrada.n} inicial={entrada} datos={datos} abonos={abonos} cambios={cambios} actualizar={()=>recargar(n=>n+1)} abrirFicha={abrir}/></> : <>
     {seguimiento && elegido && <div className="cz-reportes">
       <div>
         <button type="button" className="pq-btn" aria-label="Reporte más reciente en la lista" disabled={posicion===0} onClick={()=>verReporte(datos.reportes[posicion-1].id)}>←</button>
@@ -360,7 +373,7 @@ export default function CobranzaTab({model, vista}) {
       <select value={barrio} aria-label="Barrio" className={barrio?"act":""} onChange={e=>cambiando(()=>zona(e.target.value))}>
         <option value="">Barrio</option>{barrios.map(b=><option key={b}>{b}</option>)}</select>
       {modo==="inconsistencias" && <select aria-label="Qué corregir" className={estado?"act":""} value={estado} onChange={e=>cambiando(()=>filtrar(e.target.value))}>
-        <option value="">Qué corregir</option>{motivos(datos.filas).map(([m,n])=><option key={m} value={m}>{m} · {cantidad(n)}</option>)}</select>}
+        <option value="">Qué corregir</option>{correcciones.map(([m,n])=><option key={m} value={m}>{m} · {cantidad(n)}</option>)}</select>}
       {seguimiento && filas.length>0 && <select aria-label="Estado" className={estado?"act":""} value={estado} onChange={e=>cambiando(()=>filtrar(e.target.value))}>
         <option value="">Estado</option>{Object.entries(ROTULOS).map(([k,v])=><option key={k} value={k}>{v}</option>)}
         {[...new Set(filas.map(f=>f.estado))].filter(s=>s==="Al día"||s==="Ausente").map(s=><option key={s} value={s}>{s}</option>)}</select>}
