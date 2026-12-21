@@ -677,7 +677,8 @@ function App() {
     isAdmin,
     isAuthenticated,
     loadUsers,
-    refreshDashboard
+    refreshDashboard,
+    enCobranza: workspaceView === "requests" && Boolean(cobranza && (cobranza.destino?.vista || consultaTab === "cobranza"))
   });
   useAppShellEffects({
     ...apiSession,

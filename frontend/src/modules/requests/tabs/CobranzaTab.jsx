@@ -3,16 +3,19 @@ import { Icon } from "../../../components/Icon";
 import { crearBuscador } from "../buscarCobranza";
 import { fichaDeReporte } from "../datosFichaCobranza";
 import AbonosCobranza from "./AbonosCobranza";
-import ResumenCobranza from "./ResumenCobranza";
+import ResumenCobranza, { EsperaResumen } from "./ResumenCobranza";
 import GraficasCobranza from "./GraficasCobranza";
 import { useFiltro } from "../useVistaConsulta";
 import FichasConsulta from "./FichasConsulta";
 import SalidaBotones from "./SalidaBotones";
 import { Casilla, ConBarra, Franja, L, MenuMas, Paginas, cantidad, cuentas, texto } from "./cobranzaPiezas";
-import { abonosDe, analizar, balance, dia, fechaVigente, motivos, porCobrar, sumar, tendencia } from "../cartera";
+import { abonosDe, analizar, balance, dia, fechaVigente, motivos, portadaDe, sumar, tendencia } from "../cartera";
 import "../cobranza.css";
 
 const base = "/claves/cobranza";
+// `revalidate`: si nada cambió, el servidor contesta 304 y no se baja la lista otra vez.
+const alDia = signal => ({signal,revalidate:true});
+const OTRO_CORTE = {error:"Los datos cambiaron. Toca Actualizar."};
 const PAGINA = 50;
 const vacio = [];
 const MONTOS = [["1000|","Desde L 1,000"],["1000|4999.99","L 1,000 a 5,000"],["5000|9999.99","L 5,000 a 10,000"],["10000|49999.99","L 10,000 a 50,000"],["50000|","Más de L 50,000"]];
@@ -39,7 +42,7 @@ export default function CobranzaTab({model, vista}) {
   const [barrio, zona] = useFiltro(vista, "barrio", "");
   const [min,minimo] = useFiltro(vista,"min","1000");
   const [max,maximo] = useFiltro(vista,"max","");
-  const [cambios, compararImpresos] = useState(()=>model.cobranza.cambios?.current ?? null);
+  const [comparado, compararImpresos] = useState(()=>model.cobranza.cambios?.current ?? null);
   const [entrada, entrar] = useState({n:0});
   const [impresion,mostrar] = useFiltro(vista,"impresion","");
   const [mensaje,confirmar] = useState("");
@@ -61,6 +64,7 @@ export default function CobranzaTab({model, vista}) {
   const [ficha, abrir] = useState("");
   const [editar, modificar] = useState(null);
   const [ocupado, esperar] = useState(false);
+  const [leyendo, leer] = useState(false);
   const [error, avisar] = useState("");
   const [adjuntar, manual] = useState(false);
   const [intento, recargar] = useState(0);
@@ -90,29 +94,30 @@ export default function CobranzaTab({model, vista}) {
   },[corte,cache,revisar]);
   const memoriaCambios=model.cobranza.cambios;
   useEffect(()=>{
-    if (!corte) return;
-    // Lo comparado de este mismo corte sigue a la vista mientras se actualiza.
-    compararImpresos(c=>c?.corte===corte && !c.error?c:null);
+    // Va a la par de la lista. Lo ya comparado sigue a la vista mientras se actualiza.
+    compararImpresos(c=>c?.error?null:c);
     const c = new AbortController();
-    consultar(api.current,"?cambios=1",{signal:c.signal}).then(r=>{
+    consultar(api.current,"?cambios=1",alDia(c.signal)).then(r=>{
       if (c.signal.aborted) return;
-      const vigentes=r.corte===corte;
-      if(vigentes && memoriaCambios) memoriaCambios.current=r;
-      compararImpresos(vigentes?r:{error:"Los datos cambiaron. Toca Actualizar."});
+      if(memoriaCambios) memoriaCambios.current=r;
+      compararImpresos(r);
     }).catch(e=>{if (!c.signal.aborted) compararImpresos(previo=>previo && !previo.error?previo:{error:e.message});});
     return ()=>c.abort();
-  },[corte,intento,memoriaCambios]);
+  },[intento,memoriaCambios]);
+  const cambios = !comparado || comparado.error || !corte || comparado.corte===corte ? comparado :
+    leyendo ? null : OTRO_CORTE;
   const hist=historico?.corte===corte && corte?historico:null;
   const seguimiento = modo === "seguimiento";
   const resumen = model.cobranza.resumen;
 
   useEffect(() => {
     const c = new AbortController();
-    const previo=intento===0?vigente.current:null;
+    const previo=vigente.current;
     const reiniciar=()=>{ emitir(null); marcar(new Set()); modificar(null); ir(0); };
     avisar("");
-    if(!previo) { guardar(null); reiniciar(); }
-    consultar(api.current, "?rapido=1", {signal:c.signal}).then(async d => {
+    if(intento>0) reiniciar();
+    leer(true);
+    consultar(api.current, "?rapido=1", alDia(c.signal)).then(async d => {
       if(c.signal.aborted) return;
       if(previo) {
         // Si mientras tanto se guardó una nota o una marca, lo que hay en pantalla es más nuevo.
@@ -132,7 +137,8 @@ export default function CobranzaTab({model, vista}) {
           nuevos:actual.filas.filter(f=>ids.has(f.indice)&&!f.excluido).length,
           filas:actual.filas.map(f=>ids.has(f.indice)?{...f,nuevo:true}:f)}:actual);
       }
-    }).catch(e => { if (!c.signal.aborted) avisar(e.message); });
+    }).catch(e => { if (!c.signal.aborted) avisar(e.message); })
+      .finally(() => { if (!c.signal.aborted) leer(false); });
     return () => c.abort();
   }, [intento]);
   useEffect(()=>{
@@ -175,7 +181,13 @@ export default function CobranzaTab({model, vista}) {
   const salida = elegidas.length ? elegidas : lista;
   const analisis=useMemo(()=>revisar?analizar(lista,hist,{detalle:graficas}):null,[lista,hist,revisar,graficas]);
   const abonos=useMemo(()=>abonosDe(cambios),[cambios]);
-  const abonaron=cambios && !cambios.error ? abonos.todo.length : null;
+  // Mientras llega la lista, el Resumen sale con lo que el servidor ya mandó sumado.
+  const portada=useMemo(()=>{
+    if(!datos) return resumen?.deudores?resumen:null;
+    const p=portadaDe(datos,cambios,abonos);
+    return p.abonos || resumen?.corte!==datos.corte ? p : {...p,abonos:resumen.abonos};
+  },[datos,cambios,abonos,resumen]);
+  const abonaron=portada?.abonos?.todo.n;
   const correcciones=useMemo(()=>modo==="inconsistencias" ? motivos(filas) : vacio,[modo,filas]);
   const {conNota,excluidos}=useMemo(()=>{
     let conNota=0, excluidos=0;
@@ -185,7 +197,6 @@ export default function CobranzaTab({model, vista}) {
     }
     return {conNota,excluidos};
   },[datos?.filas]);
-  const enCobro=useMemo(()=>porCobrar(datos?.filas||vacio).length,[datos?.filas]);
   const pag = Math.min(pagina, Math.max(0,Math.ceil(lista.length / PAGINA)-1));
   const visibles = lista.slice(pag*PAGINA, pag*PAGINA+PAGINA);
   function seleccionar(s) {
@@ -300,11 +311,9 @@ export default function CobranzaTab({model, vista}) {
     finally { esperar(false); }
   }
 
-  if (!datos) return <div className="cb-mensaje" role="status">{error || "Leyendo las cuentas…"}
-    {error && <button type="button" className="pq-btn" onClick={()=>recargar(n=>n+1)}>Reintentar</button>}</div>;
   const limite = salida.length > 1000;
   const cambiando = f => { limpiar(); f(); };
-  const pestanas = [["resumen","Resumen"],["revisar","Por revisar",enCobro],["abonos","Abonos",abonaron],["inconsistencias","Inconsistencias",datos.inconsistencias],["seguimiento","Seguimiento",datos.reportes.length]];
+  const pestanas = [["resumen","Resumen"],["revisar","Por revisar",portada?.revisar],["abonos","Abonos",abonaron],["inconsistencias","Inconsistencias",portada?.inconsistencias],["seguimiento","Seguimiento",portada?.reportes]];
   const nombres = [["notas","Con nota",conNota],["excluidos","Excluidas",excluidos]];
   const monto = min+"|"+max;
   const libre = rangoLibre || !MONTOS.some(([v])=>v===monto);
@@ -313,14 +322,14 @@ export default function CobranzaTab({model, vista}) {
   const conDesglose = !seguimiento && modo!=="inconsistencias";
 
   let casillas = null;
-  if (revisar) casillas = [
+  if (datos && revisar) casillas = [
     {titulo:"Por cobrar",valor:L(saldo),detalle:cuentas(lista.length)},
     {titulo:"Capital",valor:L(capital),parte:saldo?100*capital/saldo:0,detalle:(saldo?100*capital/saldo:0).toFixed(1)+" %"},
     {titulo:"Intereses",valor:L(intereses),parte:saldo?100*intereses/saldo:0,tono:"amb",detalle:(saldo?100*intereses/saldo:0).toFixed(1)+" %"},
     {titulo:"Desde el corte anterior",valor:analisis.cambio==null?"—":(analisis.cambio>0?"+":"")+L(analisis.cambio),tono:analisis.cambio>0?"sube":analisis.cambio<0?"baja":"",
       detalle:!historico?"Comparando…":analisis.cambio==null?"Sin corte para comparar":dia(hist.fechas[1])}
   ];
-  else if (modo==="inconsistencias") casillas = [
+  else if (datos && modo==="inconsistencias") casillas = [
     {k:"",titulo:"Por corregir",valor:cantidad(datos.inconsistencias),detalle:"fuera de la lista de cobro"},
     ...correcciones.slice(0,3).map(([m,n])=>({k:m,titulo:m,valor:cantidad(n),detalle:(100*n/datos.inconsistencias).toFixed(1)+" %"}))
   ];
@@ -334,7 +343,7 @@ export default function CobranzaTab({model, vista}) {
       {k:"sube",titulo:"Aumentaron",valor:cantidad(n.sube),detalle:n.sube===1?"cuenta":"cuentas"}
     ];
   }
-  const posicion = datos.reportes.indexOf(elegido);
+  const posicion = datos?.reportes.indexOf(elegido);
   const verReporte = valor => {
     ver("seguimiento");
     elegir(String(valor));
@@ -348,12 +357,14 @@ export default function CobranzaTab({model, vista}) {
           return <button type="button" key={k} className={activa?"is-active":""} aria-pressed={activa} onClick={()=>{ver(k);entrar(e=>({n:e.n+1}));}}>{rotulo}{n!=null && <span>{cantidad(n)}</span>}</button>; })}
       </div>
       <p>
-        {modo==="resumen" && <span className="cz-sal"><SalidaBotones imprimir="Imprimir resumen" notify={avisar} onSalida={async m=>{ try { const {informeResumen}=await import("../informeCobranza"); await informeResumen(datos,cambios,m); } catch(e) { avisar(e.message); } }}/></span>}
-        <button type="button" className="pq-btn" onClick={actualizar} disabled={model.loadingServices} title={"Datos del "+dia(fechaVigente(datos),true)} aria-label="Actualizar datos">
-          <Icon name="refresh" className={model.loadingServices?"ds-icon-spin":""}/><span className="pq-btn-label">Actualizar</span></button>
+        {modo==="resumen" && <span className="cz-sal"><SalidaBotones disabled={!datos || !cambios} imprimir="Imprimir resumen" notify={avisar} onSalida={async m=>{ try { const {informeResumen}=await import("../informeCobranza"); await informeResumen(datos,cambios,m); } catch(e) { avisar(e.message); } }}/></span>}
+        <button type="button" className="pq-btn" onClick={actualizar} disabled={leyendo} title={portada?"Datos del "+dia(fechaVigente(portada),true):undefined} aria-label="Actualizar datos">
+          <Icon name="refresh" className={leyendo?"ds-icon-spin":""}/><span className="pq-btn-label">Actualizar</span></button>
       </p>
     </div>
-    {modo==="resumen" ? <>{error && <p role="alert">{error}</p>}<ResumenCobranza datos={datos} abonos={abonos} cambios={cambios} ir={irA} reintentar={()=>recargar(n=>n+1)}/></> :
+    {modo==="resumen" ? <>{error && <p role="alert">{error} <button type="button" className="pq-link" onClick={()=>recargar(n=>n+1)}>Reintentar</button></p>}
+      {portada ? <ResumenCobranza r={portada} datos={datos} falla={cambios?.error} ir={irA} reintentar={()=>recargar(n=>n+1)}/> : !error && <EsperaResumen/>}</> :
+    !datos ? <div className="cb-mensaje" role="status">{error || "Leyendo las cuentas…"} {error && <button type="button" className="pq-btn" onClick={()=>recargar(n=>n+1)}>Reintentar</button>}</div> :
     modo==="abonos" ? <>{mensaje && <p className="cz-aviso" role="status">{mensaje}</p>}{error && <p role="alert">{error}</p>}
       <AbonosCobranza key={entrada.n} inicial={entrada} datos={datos} abonos={abonos} cambios={cambios} actualizar={()=>recargar(n=>n+1)} abrirFicha={abrir}/></> : <>
     {seguimiento && elegido && <div className="cz-reportes">

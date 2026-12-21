@@ -69,9 +69,11 @@
 .pq-workspace .cz-lis section>p { padding:14px 4px; color:#587086; }
 .pq-workspace .cz-lis .fl { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:2px 12px; width:100%; min-height:0; margin:0; padding:10px 4px; border:0; border-bottom:1px solid #e3ebf3; border-radius:0; background:none; box-shadow:none; color:inherit; font-weight:400; text-align:left; cursor:pointer; }
 .pq-workspace .cz-lis .fl:hover { background:#f3f8fd; }
+.cz-lis .fl span small { margin-left:8px; color:#587086; font-size:12.5px; font-weight:500; }
 .cz-lis .fl span { overflow:hidden; font-size:14px; font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
 .cz-lis .fl b { font-size:15px; font-weight:700; }
-.cz-lis .fl i { grid-column:1/-1; height:6px; margin-top:4px; border-radius:3px; background:var(--c); }
+.cz-lis .fl i { grid-column:1/-1; height:5px; margin-top:5px; overflow:hidden; border-radius:3px; background:#e8eff6; }
+.cz-lis .fl i::before { content:""; display:block; width:var(--parte); height:100%; border-radius:3px; background:var(--c); }
 
 /* ---------- Franja de cifras: la primera manda y las que se tocan filtran la tabla ---------- */
 .cz-franja { display:grid; grid-template-columns:1.3fr 1fr 1fr 1fr; gap:4px; padding:6px; border-radius:16px; background:linear-gradient(115deg,#082740,#0c3f69 60%,#125c97); }
@@ -237,7 +239,18 @@
   flex-wrap:wrap;
   gap:8px;
 }
-.cz-impresas h2 { margin:0; font-size:16px; }
+.cz-impresas h2 { margin:0; font-size:15px; font-weight:700; }
+/* Los avisos y el seguimiento comparten renglón y siguen las columnas de las dos tarjetas. */
+.cz-medio { display:grid; grid-template-columns:minmax(0,1.75fr) minmax(0,1fr); gap:14px; }
+.pq-workspace .cz-medio .cz-fal button { height:100%; }
+
+/* Mientras llegan los datos */
+.cz-hueco { display:grid; gap:14px; }
+.cz-hueco i { display:block; border-radius:14px; background:#e6eef6; animation:cz-late 1.1s ease-in-out infinite alternate; }
+.cz-hueco .cz-res i { height:230px; border-radius:18px; background:#cddcea; }
+.cz-hueco .cz-medio i { height:112px; }
+.cz-hueco .cz-lis { padding:12px 0 0; } .cz-hueco .cz-lis i { height:300px; }
+@keyframes cz-late { to { opacity:.55; } }
 .cz-resultado { margin:10px 0 6px; }
 .pq-workspace .cz-resultado button {
   padding:0; margin:0; background:none; border:0; box-shadow:none;
@@ -260,9 +273,10 @@
   .pq-workspace .cz-franja>* { min-height:82px; padding-block:10px; }
 }
 
-.cz-config { display:flex; align-items:center; flex-wrap:wrap; gap:12px; font-size:13px; color:#48657c; }
+.cz-config { display:flex; align-items:center; flex-wrap:wrap; gap:8px 16px; padding:0 6px; font-size:13px; color:#48657c; }
+.pq-workspace .cz-config label { display:inline-flex; align-items:center; gap:8px; margin:0; color:inherit; font-size:13px; font-weight:500; }
 .cz-config span { margin-right:auto; }
-.cz-config select { width:auto; padding:4px 8px; background:white; color:#14334e; border:1px solid #cad9e6; border-radius:7px; }
+.pq-workspace .cz-config select { width:auto; min-height:34px; margin:0; padding:4px 8px; box-shadow:none; font-size:13px; background:white; color:#14334e; border:1px solid #cad9e6; border-radius:7px; }
 .cz-lis section { min-width:0; position:relative; }
 .cz-lis header { flex-wrap:wrap; }
 .cz-renglon { display:grid; grid-template-columns:minmax(0,1fr) 30px; align-items:center; border-bottom:1px solid #e3ebf3; }
@@ -297,3 +311,12 @@
 .pq-workspace .cz-ficha footer button:nth-child(2) { background:#08765c; color:white; border-color:transparent; }
 .pq-workspace .cz-ficha .cz-vecinos button { width:100%; justify-content:space-between; text-align:left; margin-top:6px; font-weight:500; }
 .cz-vecinos b { margin-left:auto; white-space:nowrap; }
+@media(min-width:761px) {
+  .cz-fal strong { font-size:28px; }
+  .pq-workspace .cz-fal button { grid-template-columns:42px minmax(0,1fr) auto; gap:2px 14px; align-content:center; padding:10px 16px; }
+  .cz-fal .ico { width:42px; height:42px; border-radius:11px; }
+  .pq-workspace .cz-fal .ico .app-icon { width:20px; height:20px; }
+}
+@media(max-width:1180px) { .cz-medio { grid-template-columns:minmax(0,1fr); } }
+@media(max-width:760px) { .cz-lis .fl span small { display:none; } }
+@media(prefers-reduced-motion:reduce) { .cz-hueco i { animation:none; } }

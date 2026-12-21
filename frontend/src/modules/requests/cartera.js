@@ -108,6 +108,19 @@ export function abonosDe(cambios) {
     impresas:impresas.length,desde:origenes.size===1?todo[0].origen:null};
 }
 
+// Lo que se ve en el Resumen. El servidor manda lo mismo ya sumado (`portadaCobranza`) para que
+// la pantalla abra sin esperar la lista; con la lista en memoria se calcula aquí.
+export function portadaDe(datos,cambios,abonos=abonosDe(cambios)) {
+  const filas=porCobrar(datos.filas), a=analizar(filas,null);
+  const suma=lista=>({n:lista.length,suma:sumar(lista,"abono")});
+  return {corte:datos.corte,fecha:datos.fecha,revisar:filas.length,inconsistencias:datos.inconsistencias,reportes:datos.reportes.length,
+    total:a.total,capital:a.capital,intereses:a.intereses,completo:a.completo,impresas:filas.filter(f=>f.impreso).length,deudores:filas,barrios:a.barrios,
+    abonos:!cambios||cambios.error?null:{todo:suma(abonos.todo),abono:suma(abonos.abono),otros:cambios.otros?suma(abonos.otros):null,igual:abonos.igual.length,
+      impresas:abonos.impresas,verificar:cambios.verificar,origenes:[...new Set(abonos.todo.map(f=>f.origen))],primeros:abonos.todo}};
+}
+// Desde qué día se cuentan los abonos, si todos se comparan contra el mismo.
+export const desdeCuando=origenes=>origenes?.length && new Set(origenes.map(o=>dia(o))).size===1?origenes[0]:null;
+
 const TRAMOS=[["Más de L 100,000",10000000,Infinity],["L 50,000 a 100,000",5000000,10000000],["L 20,000 a 50,000",2000000,5000000],
   ["L 10,000 a 20,000",1000000,2000000],["L 5,000 a 10,000",500000,1000000],["Menos de L 5,000",-Infinity,500000]];
 export const porMonto=filas=>TRAMOS.map(([nombre,a,b])=>{

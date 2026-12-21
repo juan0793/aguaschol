@@ -2,7 +2,7 @@ import FichaResumen from "./FichaResumen";
 import { ContactRound } from "lucide-react";
 import { useEffect, useRef, useState, useMemo } from "react";
 import { Icon } from "../../../components/Icon";
-import { analizar, diaYMes, porCobrar, porciento, sumar } from "../cartera";
+import { desdeCuando, diaYMes, fechaVigente, porCobrar, porciento } from "../cartera";
 import { L, cantidad, cuentas, lempiras } from "./cobranzaPiezas";
 
 const Grande = ({ n }) => {
@@ -39,20 +39,25 @@ function Lista({ titulo, tono, ver, enlace, filas, vacio, detalle, ajustar }) {
     <header><h2>{titulo}</h2>{filas.length>0 && <button type="button" className="pq-link" onClick={ver}>{enlace}</button>}</header>
     {filas.map(f=><div className="cz-renglon" key={f.clave}>
       <button type="button" className="fl" onClick={e=>clic(e,f)} onDoubleClick={()=>mostrar(f)} title={f.nombre+" · Doble clic para ver ficha"}>
-      <span>{f.nombre}</span><b>{lempiras(f.valor)}</b><i style={{width:100*f.valor/mayor+"%"}}/></button>
+      <span>{f.nombre||"Sin titular"}{f.dato && <small>{f.dato}</small>}</span><b>{lempiras(f.valor)}</b><i style={{"--parte":Math.max(1,100*f.valor/mayor)+"%"}}/></button>
       <button type="button" className="cz-ver" aria-label={"Ver ficha de "+f.nombre} title="Ver ficha" onClick={()=>mostrar(f)}><ContactRound size={17}/></button>
     </div>)}
     {!filas.length && <p>{vacio}</p>}
   </section>;
 }
 
+// Mientras llegan los datos: el mismo acomodo, para que nada salte al llenarse.
+export const EsperaResumen=()=><div className="cz-hueco" role="status" aria-label="Leyendo las cuentas…">
+  <div className="cz-res"><i/><i/></div><div className="cz-medio"><i/><i/></div><div className="cz-lis" style={{"--anchos":"1fr 1fr 1fr"}}><i/><i/><i/></div></div>;
+
+const PARTES=[100/3,200/3];
+
 // Lo primero que se ve al entrar: cuánto se debe, quién abonó y qué falta. Todo abre su lista.
-export default function ResumenCobranza({ datos, abonos, cambios, ir, reintentar }) {
-  const filas=useMemo(()=>porCobrar(datos.filas),[datos.filas]);
-  const a=useMemo(()=>analizar(filas,null),[filas]);
+// `r` trae las cifras ya sumadas y puede llegar antes que la lista completa (`datos`).
+export default function ResumenCobranza({ r, datos, falla, ir, reintentar }) {
   const [seleccion,detalle]=useState(null);
   const [limite,limitar]=useState(6);
-  const [ancho,dimensionar]=useState([100/3,200/3]);
+  const [ancho,dimensionar]=useState(PARTES);
   const ajustar=i=>(valor,paso)=>dimensionar(prev=>{
     const nuevo=[...prev];
     const min=i===0?23:prev[0]+23;
@@ -60,66 +65,69 @@ export default function ResumenCobranza({ datos, abonos, cambios, ir, reintentar
     nuevo[i]=Math.min(max,Math.max(min,valor??prev[i]+paso));
     return nuevo;
   });
-  const listo=cambios && !cambios.error;
+  const { abonos }=r;
+  const desde=desdeCuando(abonos?.origenes);
+  // La ficha de un barrio lleva todas sus cuentas: espera a la lista si aún no llega.
+  const grupo=useMemo(()=>seleccion?.barrio && datos ? porCobrar(datos.filas).filter(f=>f.barrio===seleccion.nombre) : undefined,[seleccion,datos]);
   const pendientes=[
-    ["az","print",filas.filter(f=>!f.impreso).length,"sin imprimir",()=>ir("revisar",{impresion:"pendientes"})],
-    ["ro","history",filas.filter(f=>f.impreso).length,"impresas en este lote",()=>ir("revisar",{impresion:"impresos"})],
-    ["am","edit",datos.inconsistencias,"por corregir",()=>ir("inconsistencias")]
+    ["az","print",r.revisar-r.impresas,"sin imprimir",()=>ir("revisar",{impresion:"pendientes"})],
+    ["ro","history",r.impresas,"impresas en este lote",()=>ir("revisar",{impresion:"impresos"})],
+    ["am","edit",r.inconsistencias,"por corregir",()=>ir("inconsistencias")]
   ];
   return <>
     <div className="cz-res">
       <section className="cz-deu"><Ola/>
-        <div><h2>Por cobrar</h2><Grande n={a.total}/><p>{cuentas(filas.length)}</p></div>
-        {a.completo && a.total>0 && <div><div className="cz-ban" aria-hidden="true"><i style={{width:100*a.capital/a.total+"%"}}/><i/></div>
+        <div><h2>Por cobrar</h2><Grande n={r.total}/><p>{cuentas(r.revisar)} · saldos del {diaYMes(fechaVigente(r))}</p></div>
+        {r.completo && r.total>0 && <div><div className="cz-ban" aria-hidden="true"><i style={{width:100*r.capital/r.total+"%"}}/><i/></div>
           <div className="cz-dos">
-            <div><span>Capital<em>{porciento(a.capital,a.total)}</em></span><b>{L(a.capital)}</b></div>
-            <div><span>Intereses<em>{porciento(a.intereses,a.total)}</em></span><b>{L(a.intereses)}</b></div>
+            <div><span>Capital<em>{porciento(r.capital,r.total)}</em></span><b>{L(r.capital)}</b></div>
+            <div><span>Intereses<em>{porciento(r.intereses,r.total)}</em></span><b>{L(r.intereses)}</b></div>
           </div></div>}
       </section>
-      <section className="cz-abo" aria-busy={!cambios}><Ola/>
-        <h2>{abonos.desde?"Abonaron desde el "+diaYMes(abonos.desde):"Abonaron"}</h2>
-        {!cambios ? <p className="cz-espera" role="status">Comparando con el corte anterior…</p> :
-        cambios.error ? <><p role="alert">{cambios.error}</p><div><button type="button" className="cz-pta" onClick={reintentar}><span>Reintentar</span><Icon name="refresh"/></button></div></> : <>
-          <Grande n={sumar(abonos.todo,"abono")}/><p>{cuentas(abonos.todo.length)}</p>
+      <section className="cz-abo" aria-busy={!abonos && !falla}><Ola/>
+        <h2>{desde?"Abonaron desde el "+diaYMes(desde):"Abonaron"}</h2>
+        {!abonos ? falla ? <><p role="alert">{falla}</p><div><button type="button" className="cz-pta" onClick={reintentar}><span>Reintentar</span><Icon name="refresh"/></button></div></> :
+          <p className="cz-espera" role="status">Comparando con el corte anterior…</p> : <>
+          <Grande n={abonos.todo.suma}/><p>{cuentas(abonos.todo.n)}</p>
           <div>
-            <button type="button" className="cz-pta" onClick={()=>ir("abonos",{grupo:"abono"})}><span>Impresas · {cantidad(abonos.abono.length)}</span><b>{L(sumar(abonos.abono,"abono"))}</b><Icon name="chevronRight"/></button>
-            {cambios.otros ? <button type="button" className="cz-pta" onClick={()=>ir("abonos",{grupo:"otros"})}><span>Sin marcar · {cantidad(abonos.otros.length)}</span><b>{L(sumar(abonos.otros,"abono"))}</b><Icon name="chevronRight"/></button>
+            <button type="button" className="cz-pta" onClick={()=>ir("abonos",{grupo:"abono"})}><span>Impresas · {cantidad(abonos.abono.n)}</span><b>{L(abonos.abono.suma)}</b><Icon name="chevronRight"/></button>
+            {abonos.otros ? <button type="button" className="cz-pta" onClick={()=>ir("abonos",{grupo:"otros"})}><span>Sin marcar · {cantidad(abonos.otros.n)}</span><b>{L(abonos.otros.suma)}</b><Icon name="chevronRight"/></button>
               : <p>No hay un corte anterior para comparar las demás.</p>}
           </div></>}
       </section>
     </div>
-    <div className="cz-fal">{pendientes.map(([tono,icono,n,rotulo,abrir])=><button type="button" className={tono} key={tono} onClick={abrir}>
-      <span className="ico"><Icon name={icono}/></span><strong>{n==null?"…":cantidad(n)}</strong><span>{rotulo}</span><Icon name="chevronRight"/></button>)}</div>
-    <section className="cz-impresas">
-      <header><h2>Seguimiento de impresas</h2>
-        <button type="button" className="pq-link" onClick={()=>ir("seguimiento")}>Ver reportes ({cantidad(datos.reportes.length)}) →</button>
-      </header>
-      {listo && (abonos.impresas ? <>
-        <div className="cz-resultado">
-          <button type="button" onClick={()=>ir("abonos",{grupo:"abono"})}><b>{cantidad(abonos.abono.length)}</b> con abono · {L(sumar(abonos.abono,"abono"))}</button>
-          <button type="button" onClick={()=>ir("abonos",{grupo:"igual"})}><b>{cantidad(abonos.igual.length)}</b> sin abono</button>
-        </div>
-        <div className="cz-progreso" aria-hidden="true"><i style={{width:100*abonos.abono.length/abonos.impresas+"%"}}/></div>
-        <small>{porciento(abonos.abono.length,abonos.impresas)} con abono de {cuentas(abonos.impresas)} comparadas. Una baja de saldo también puede ser un ajuste.</small>
-      </> : <small>No hay impresas comparables de lotes anteriores.</small>)}
-      {listo && cambios.verificar>0 && <p>Por verificar porque no se pudieron comparar: {cantidad(cambios.verificar)}.</p>}
-      {!listo && <small>{cambios?.error || "Comparando las impresas con FoxPro…"}</small>}
-    </section>
+    <div className="cz-medio">
+      <div className="cz-fal">{pendientes.map(([tono,icono,n,rotulo,abrir])=><button type="button" className={tono} key={tono} onClick={abrir}>
+        <span className="ico"><Icon name={icono}/></span><strong>{cantidad(n)}</strong><span>{rotulo}</span><Icon name="chevronRight"/></button>)}</div>
+      <section className="cz-impresas">
+        <header><h2>Seguimiento de impresas</h2>
+          <button type="button" className="pq-link" onClick={()=>ir("seguimiento")}>Ver reportes ({cantidad(r.reportes)})</button>
+        </header>
+        {!abonos ? <small>{falla || "Comparando las impresas con FoxPro…"}</small> : abonos.impresas ? <>
+          <div className="cz-resultado">
+            <button type="button" onClick={()=>ir("abonos",{grupo:"abono"})}><b>{cantidad(abonos.abono.n)}</b> con abono</button>
+            <button type="button" onClick={()=>ir("abonos",{grupo:"igual"})}><b>{cantidad(abonos.igual)}</b> sin abono</button>
+          </div>
+          <div className="cz-progreso" aria-hidden="true"><i style={{width:100*abonos.abono.n/abonos.impresas+"%"}}/></div>
+          <small>{porciento(abonos.abono.n,abonos.impresas)} de {cuentas(abonos.impresas)}{abonos.verificar>0 && " · "+cantidad(abonos.verificar)+" por verificar"}. Una baja puede ser un ajuste.</small>
+        </> : <small>No hay impresas comparables de lotes anteriores{abonos.verificar>0 && " · "+cantidad(abonos.verificar)+" por verificar"}.</small>}
+      </section>
+    </div>
+    <div className="cz-lis" style={{"--anchos":ancho[0]+"fr "+(ancho[1]-ancho[0])+"fr "+(100-ancho[1])+"fr"}}>
+      <Lista detalle={detalle} ajustar={ajustar(0)} titulo="Quién abonó" tono="ve" enlace={abonos?"Ver "+cantidad(abonos.todo.n):""} ver={()=>ir("abonos")} vacio={abonos?"Nadie bajó su saldo desde el corte anterior.":falla||"Comparando…"}
+        filas={(abonos?.primeros||[]).slice(0,limite).map(f=>({cuenta:f,clave:f.id,nombre:f.nombre,dato:f.saldo<=0&&"Al día",valor:f.abono,abrir:()=>ir("abonos",{q:f.id})}))}/>
+      <Lista detalle={detalle} ajustar={ajustar(1)} titulo="Quién debe más" tono="az" enlace={"Ver "+cantidad(r.revisar)} ver={()=>ir("revisar")} vacio="Sin cuentas por cobrar."
+        filas={r.deudores.slice(0,limite).map(f=>({cuenta:f,clave:f.indice,nombre:f.nombre,valor:f.saldo,abrir:()=>ir("revisar",{q:f.id})}))}/>
+      <Lista detalle={b=>detalle({nombre:b.nombre,barrio:true})} titulo="Barrios que más deben" tono="ho" enlace="Ver todos" ver={()=>ir("barrios")} vacio="Sin barrios por cobrar."
+        filas={r.barrios.slice(0,limite).map(b=>({clave:b.nombre,nombre:b.nombre,dato:cuentas(b.n),valor:b.saldo,abrir:()=>ir("revisar",{barrio:b.nombre})}))}/>
+    </div>
     <div className="cz-config">
-      <span>Doble clic para ver la ficha</span>
+      <span>Un clic abre la lista; doble clic, la ficha.</span>
+      {(limite!==6 || ancho!==PARTES) && <button type="button" className="pq-link" onClick={()=>{dimensionar(PARTES);limitar(6);}}>Restablecer</button>}
       <label>Filas <select value={limite} onChange={e=>limitar(Number(e.target.value))}>
         {[6,10,15,25,50].map(n=><option key={n}>{n}</option>)}
       </select></label>
-      <button type="button" className="pq-link" onClick={()=>{dimensionar([100/3,200/3]);limitar(6);}}>Restablecer</button>
     </div>
-    <div className="cz-lis" style={{"--anchos":ancho[0]+"fr "+(ancho[1]-ancho[0])+"fr "+(100-ancho[1])+"fr"}}>
-      <Lista detalle={detalle} ajustar={ajustar(0)} titulo="Quién abonó" tono="ve" enlace={"Ver "+cantidad(abonos.todo.length)} ver={()=>ir("abonos")} vacio={cambios?"Nadie bajó su saldo desde el corte anterior.":"Comparando…"}
-        filas={abonos.todo.slice(0,limite).map(f=>({cuenta:f,clave:f.id,nombre:f.nombre,valor:f.abono,abrir:()=>ir("abonos",{q:f.id})}))}/>
-      <Lista detalle={detalle} ajustar={ajustar(1)} titulo="Quién debe más" tono="az" enlace={"Ver "+cantidad(filas.length)} ver={()=>ir("revisar")} vacio="Sin cuentas por cobrar."
-        filas={filas.slice(0,limite).map(f=>({cuenta:f,clave:f.indice,nombre:f.nombre,valor:f.saldo,abrir:()=>ir("revisar",{q:f.id})}))}/>
-      <Lista detalle={b=>detalle({...b,grupo:filas.filter(f=>f.barrio===b.nombre)})} titulo="Barrios que más deben" tono="ho" enlace="Ver todos" ver={()=>ir("barrios")} vacio="Sin barrios por cobrar."
-        filas={a.barrios.slice(0,limite).map(b=>({clave:b.nombre,nombre:b.nombre,valor:b.saldo,abrir:()=>ir("revisar",{barrio:b.nombre})}))}/>
-    </div>
-    {seleccion && <FichaResumen seleccion={seleccion} datos={datos} cerrar={()=>detalle(null)}/>}
+    {seleccion && (seleccion.cuenta || grupo) && <FichaResumen seleccion={{...seleccion,grupo}} datos={datos||r} cerrar={()=>detalle(null)}/>}
   </>;
 }

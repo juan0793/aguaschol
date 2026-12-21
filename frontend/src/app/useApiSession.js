@@ -47,6 +47,7 @@ export function useApiSession({ clearSession, intentionalLogoutRef, session, ses
   // preguntar), pero cuando nada cambio responde 304 sin cuerpo y se reutiliza
   // lo ya recibido. Solo para las rutas que se sondean, via `revalidate: true`.
   const apiRevalidateCacheRef = useRef(new Map());
+  useEffect(() => () => apiRevalidateCacheRef.current.clear(), [session?.token]);
 
   // Fallas sin señal: se envían a "Fallas del equipo" al volver la conexión, o tras una
   // respuesta buena, como mucho cada 30 s. Van con fetch directo para no anotarse a sí mismas.

@@ -1,22 +1,59 @@
+import { createHash } from "node:crypto";
 import { getPool } from "../config/db.js";
 import { env } from "../config/env.js";
 import { getClaveLookupMeta, getMasterRecords } from "../services/claveLookupService.js";
 import { tableroCortes } from "../services/tableroCortes.js";
-import { bajasDelCorte, cambiosImpresos, analizarCobranza, seguimiento, seleccionarReporte, MINIMO } from "../services/cobranza.js";
+import { bajasDelCorte, cambiosImpresos, analizarCobranza, portadaCobranza, contarCobranza, seguimiento, seleccionarReporte, MINIMO } from "../services/cobranza.js";
 
 const memoria = { notas: new Map(), reportes: [] };
 const indices = new WeakMap();
 const impresos = new Map();
+const vacio = new Map();
 
-async function compararImpresos(db, corte, porId) {
+// Sello de lo que se responde: si el navegador ya tiene el mismo, basta un 304 sin rearmar ni
+// bajar la lista. Lleva el arranque porque otro despliegue puede cambiar la forma de los datos.
+const ARRANQUE = Date.now();
+const huella = datos => createHash("sha1").update(JSON.stringify(datos)).digest("base64url");
+function sinCambios(req, res, partes) {
+  const sello = huella([ARRANQUE, ...partes]);
+  res.set("ETag", '"'+sello+'"');
+  if (!String(req.headers?.["if-none-match"] || "").includes(sello)) return false;
+  res.status(304).end();
+  return true;
+}
+
+async function compararImpresos(db, corte, indice) {
   const marcas = db ? (await db.query("SELECT corte,abonado,instantanea FROM cobranza_impresos"))[0] :
     [...impresos].flatMap(([codigo, lista]) => [...lista].map(([abonado, instantanea]) => ({ corte: codigo, abonado, instantanea })));
   // Las marcadas en un corte anterior se comparan desde su impresión, no como «sin marcar».
-  const marcadas = new Set(marcas.filter(m => m.corte !== corte).map(m => m.abonado));
+  const otras = marcas.filter(m => m.corte !== corte);
+  const marcadas = new Set(otras.map(m => m.abonado));
   if (!marcadas.size) return { filas: [], verificar: 0, marcadas };
+  // Con el mismo padrón y las mismas marcas el resultado no cambia: no se vuelve a R2.
+  const clave = huella(otras);
+  if (indice.impresas?.clave === clave) return indice.impresas;
   const { anteriores, sinCorte, incompleto } = await tableroCortes({}, { impresiones: marcas });
-  const cambios = cambiosImpresos(anteriores, porId, true);
-  return { filas: cambios.filas, verificar: cambios.verificar + sinCorte, incompleto, marcadas };
+  const cambios = cambiosImpresos(anteriores, indice.porId, true);
+  const resultado = { clave, filas: cambios.filas, verificar: cambios.verificar + sinCorte, incompleto, marcadas };
+  if (!incompleto) indice.impresas = resultado;
+  return resultado;
+}
+
+const indiceDe = registros => {
+  if (!indices.has(registros)) indices.set(registros, analizarCobranza(registros, 1));
+  return indices.get(registros);
+};
+const corteDe = meta => meta.last_import_summary?.codigo_lote || meta.updated_at;
+
+// Al arrancar se deja lista la comparación con el corte anterior (baja una copia de R2), para
+// que no la espere la primera persona que entra después de un despliegue.
+export async function prepararCobranza() {
+  const registros = getMasterRecords();
+  const corte = corteDe((await getClaveLookupMeta()).meta);
+  if (!registros.length || !corte) return;
+  const indice = indiceDe(registros);
+  await compararPrevio(indice);
+  await compararImpresos(env.useMemoryDb ? null : getPool(), corte, indice);
 }
 
 // Solo una comparación por versión. No retener el padrón anterior completo.
@@ -39,6 +76,11 @@ async function obtenerNotas(db, corte) {
   return new Map(rows.map(r => [r.abonado, r]));
 }
 
+async function marcasDe(db, corte) {
+  if (!db) return impresos.get(corte) || vacio;
+  return new Set((await db.query("SELECT abonado FROM cobranza_impresos WHERE corte=? ORDER BY abonado", [corte]))[0].map(r => r.abonado));
+}
+
 async function reportes(db) {
   if (!db) return memoria.reportes.map(({ filas, ...r }) => r);
   return (await db.query("SELECT id,corte,creado,cantidad FROM cobranza_reportes ORDER BY id DESC"))[0];
@@ -57,15 +99,15 @@ export async function cobranza(req, res, next) {
     const { meta } = await getClaveLookupMeta();
     const registros = getMasterRecords();
     if (!registros.length) return res.status(503).json({message:"El padrón no está disponible."});
-    const corte = meta.last_import_summary?.codigo_lote || meta.updated_at;
+    const corte = corteDe(meta);
     if (!corte) return res.status(409).json({message:"El padrón no tiene fecha de corte."});
-    if (!indices.has(registros)) indices.set(registros, analizarCobranza(registros, 1));
-    const indice = indices.get(registros);
+    const indice = indiceDe(registros);
     const { pendientes, porId } = indice;
     if (req.method === "GET" && req.query.cambios === "1") {
-      const [{ marcadas, ...cambios }] = await Promise.all([compararImpresos(db, corte, porId), compararPrevio(indice)]);
+      const [{ marcadas, clave, ...cambios }] = await Promise.all([compararImpresos(db, corte, indice), compararPrevio(indice)]);
       if (registros !== getMasterRecords()) return res.status(409).json({ message: "Cambió el padrón. Actualizá el listado." });
       const bajas = indice.bajas;
+      if (sinCambios(req, res, ["cambios", corte, meta.updated_at, clave, cambios.incompleto, Boolean(bajas)])) return;
       return res.json({ corte, ...cambios, otros: bajas ? bajas.filas.filter(f => !marcadas.has(f.id)) : null,
         previo: bajas ? { codigo:bajas.codigo, fecha:bajas.fecha } : null });
     }
@@ -145,18 +187,18 @@ export async function cobranza(req, res, next) {
     const comparacion = compararPrevio(indice);
     // La lista puede abrirse mientras R2 prepara la comparación anterior.
     const comparado = req.query.rapido==="1" ? !!indice.comparado : await comparacion;
-    const resumen = { corte, fecha:meta.updated_at, comparado, revisar:0, inconsistencias:0, nuevos:0 };
-    for (const f of pendientes) {
-      if (f.motivo) resumen.inconsistencias++;
-      else if (f.saldo >= MINIMO && !notas.get(f.id)?.excluido) {
-        resumen.revisar++;
-        if (f.nuevo) resumen.nuevos++;
-      }
-    }
-    if (req.query.resumen) return res.json(resumen);
     if (req.query.nuevos==="1") return res.json({corte,comparado,indices:pendientes.filter(f=>f.nuevo).map(f=>f.indice)});
-    const marcas = db ? new Set((await db.query("SELECT abonado FROM cobranza_impresos WHERE corte=?", [corte]))[0].map(r=>r.abonado)) : impresos.get(corte);
-    const filas = pendientes.map(f => ({...f, impreso:!!marcas?.has(f.id), unica:Boolean(porId.get(f.id)), nota:notas.get(f.id)?.nota || "", excluido:Boolean(notas.get(f.id)?.excluido)}));
-    res.json({...resumen, filas, reportes:await reportes(db)});
+    const [marcas, emitidos] = await Promise.all([marcasDe(db, corte), reportes(db)]);
+    const partes = [corte, meta.updated_at, [...notas], [...marcas.keys()], emitidos];
+    if (req.query.resumen) {
+      // Sin la comparación de impresas la portada sale igual; la pantalla la pide aparte.
+      const cambios = await compararImpresos(db, corte, indice).catch(() => null);
+      if (sinCambios(req, res, ["resumen", ...partes, comparado, cambios?.clave, !cambios || cambios.incompleto])) return;
+      return res.json({ corte, fecha:meta.updated_at, comparado, ...portadaCobranza(pendientes, { notas, marcas, cambios, bajas:indice.bajas, reportes:emitidos.length }) });
+    }
+    if (sinCambios(req, res, ["lista", ...partes])) return;
+    const resumen = { corte, fecha:meta.updated_at, comparado, ...contarCobranza(pendientes, notas) };
+    const filas = pendientes.map(f => ({...f, impreso:marcas.has(f.id), unica:Boolean(porId.get(f.id)), nota:notas.get(f.id)?.nota || "", excluido:Boolean(notas.get(f.id)?.excluido)}));
+    res.json({...resumen, filas, reportes:emitidos});
   } catch (error) { next(error); }
 }

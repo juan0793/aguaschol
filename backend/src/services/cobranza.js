@@ -103,3 +103,48 @@ export function bajasDelCorte(saldos, porId) {
       ({ id,clave,nombre,barrio,saldo,capital,intereses,antes,capitalAntes,interesesAntes,abono,estado }))
     .sort((a,b) => b.abono - a.abono);
 }
+
+export function contarCobranza(pendientes, notas) {
+  const n = { revisar:0, inconsistencias:0, nuevos:0 };
+  for (const f of pendientes) {
+    if (f.motivo) n.inconsistencias++;
+    else if (f.saldo >= MINIMO && !notas.get(f.id)?.excluido) {
+      n.revisar++;
+      if (f.nuevo) n.nuevos++;
+    }
+  }
+  return n;
+}
+
+// Lo que se ve en el Resumen, ya sumado: unos KB en vez de la lista completa. Tiene la misma
+// forma que `portadaDe` de frontend/src/modules/requests/cartera.js (una prueba las compara).
+const PRIMERAS = 50;
+export function portadaCobranza(pendientes, { notas, marcas, cambios, bajas, reportes }) {
+  const p = { ...contarCobranza(pendientes, notas), reportes, total:0, capital:0, intereses:0, completo:true, impresas:0, deudores:[] };
+  const barrios = new Map();
+  for (const f of pendientes) {
+    if (f.motivo || f.saldo < MINIMO || notas.get(f.id)?.excluido) continue;
+    p.total += f.saldo;
+    p.capital += f.capital;
+    p.intereses += f.intereses;
+    if (f.capital == null || f.intereses == null) p.completo = false;
+    if (marcas.has(f.id)) p.impresas++;
+    if (p.deudores.length < PRIMERAS) p.deudores.push(f);
+    if (!barrios.has(f.barrio)) barrios.set(f.barrio, { nombre:f.barrio, saldo:0, n:0 });
+    const b = barrios.get(f.barrio);
+    b.saldo += f.saldo;
+    b.n++;
+  }
+  p.barrios = [...barrios.values()].sort((a,b) => b.saldo - a.saldo);
+  p.abonos = null;
+  if (cambios) {
+    const suma = filas => ({ n:filas.length, suma:filas.reduce((n,f) => n + f.abono, 0) });
+    const impresas = cambios.filas.map(f => ({ ...f, marcada:true }));
+    const abono = impresas.filter(f => f.abono > 0);
+    const otros = (bajas?.filas || []).filter(f => !cambios.marcadas.has(f.id)).map(f => ({ ...f, origen:bajas.codigo || bajas.fecha, marcada:false }));
+    const todo = [...abono, ...otros].sort((a,b) => b.abono - a.abono);
+    p.abonos = { todo:suma(todo), abono:suma(abono), otros:bajas ? suma(otros) : null, igual:impresas.length - abono.length,
+      impresas:impresas.length, verificar:cambios.verificar, origenes:[...new Set(todo.map(f => f.origen))], primeros:todo.slice(0,PRIMERAS) };
+  }
+  return p;
+}

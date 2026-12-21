@@ -3,11 +3,13 @@ import ReactDOM from "react-dom/client";
 import "../styles.css";
 import PadronRequestsWorkspace from "../modules/requests/PadronRequestsWorkspace";
 import { crear, CORTE } from "./cobranzaQa";
+import { portadaDe } from "../modules/requests/cartera";
 
 // Banco de Cobranza con datos ficticios. ?sinPrevio=1: sin corte anterior; ?falla=1: falla la
-// comparación; ?lento=1: respuestas lentas; ?cuentas=N. window.__registro guarda lo enviado.
+// comparación; ?lento=1: respuestas lentas; ?portada=1: con el resumen ya leído al iniciar sesión; ?cuentas=N. window.__registro guarda lo enviado.
 const q=new URLSearchParams(location.search);
 const banco=crear({cuentas:Number(q.get("cuentas"))||1900,sinPrevio:q.has("sinPrevio")});
+const portada=q.has("portada")?structuredClone(portadaDe(banco.datos,banco.cambios)):null;
 const registro=window.__registro=[];
 let reportes=20;
 const responder=(datos,status=200)=>({ok:status<400,status,json:async()=>structuredClone(datos),blob:async()=>new Blob(["x"])});
@@ -36,7 +38,7 @@ function Preview() {
     serviceReport:null,serviceData:{services:[],barrios:[],totalRecords:0,deuda:{total:0,deudores:0},profiles:{},hasData:false},
     loadingServices:false,loadError:"",onRefresh:()=>{},selectedBarrios:[],onToggleBarrio:()=>{},onSetSelectedBarrios:()=>{},notify:m=>console.log(m),
     apiFetch:(...a)=>apiFetch(...a),templates:[],form:{},requestResult:null,formatClave:f=>f.clave_catastral,
-    cobranza:{resumen:null,destino,consumir:()=>dirigir(null),refrescar:()=>{},historial,lista,cambios}
+    cobranza:{resumen:portada,destino,consumir:()=>dirigir(null),refrescar:()=>{},historial,lista,cambios}
   }}/>;
 }
 ReactDOM.createRoot(document.getElementById("root")).render(<Preview/>);

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {abonosDe,analizar,balance,dia,fechaVigente,motivos,periodo,porMonto,tendencia} from "./cartera.js";
+import {abonosDe,analizar,balance,dia,fechaVigente,motivos,periodo,porMonto,portadaDe,tendencia} from "./cartera.js";
 
 test("compara las mismas cuentas sin convertir ausencias en pagos",()=>{
   const filas=[{id:"1",saldo:600,barrio:"N"},{id:"2",saldo:400,barrio:"S"}];
@@ -93,4 +93,22 @@ test("los abonos de distintos lotes del mismo día comparten fecha",()=>{
   const origen="FOXPRO-20261214-1-A";
   const datos={filas:[{id:"1",abono:5,origen}],otros:[{id:"2",abono:3}],previo:{codigo:"FOXPRO-20261214-2-B"}};
   assert.equal(abonosDe(datos).desde,origen);
+});
+test("la portada del servidor y la calculada con la lista dicen lo mismo",async()=>{
+  const {analizarCobranza,bajasDelCorte,cambiosImpresos,portadaCobranza}=await import("../../../../backend/src/services/cobranza.js");
+  const cuenta=(n,total,otros)=>({abonado:String(n),clave_catastral:"99-01-01-"+String(n).padStart(2,"0"),nombre:"Cuenta "+n,barrio_colonia:n%2?"Norte":"Sur",agua:"S",valor:total-1,intereses:1,total,...otros});
+  const {pendientes,porId}=analizarCobranza([cuenta(1,5000),cuenta(2,4000),cuenta(3,3000),cuenta(4,2000,{nombre:""}),cuenta(5,1500),cuenta(6,0,{valor:0,intereses:0}),cuenta(7,500)],1);
+  const notas=new Map([["5",{nota:"",excluido:1}]]), marcas=new Set(["2"]), origen="FOXPRO-20261214-083000-AB";
+  const antes=n=>({id:String(n),corte:origen,clave:"99-01-01-0"+n,nombre:"Cuenta "+n,saldo:600000,capital:1,intereses:1});
+  const impresas={...cambiosImpresos([antes(1),{...antes(3),saldo:300000}],porId,true),marcadas:new Set(["1","3"])};
+  const saldos=new Map([1,2,6].map(n=>[String(n),{total:600000,clave:"99-01-01-0"+n,titular:"Cuenta "+n,capital:1,intereses:1}]));
+  const bajas={filas:bajasDelCorte(saldos,porId),codigo:origen};
+  const servidor=portadaCobranza(pendientes,{notas,marcas,cambios:impresas,bajas,reportes:3});
+  const datos={corte:"c",fecha:"f",inconsistencias:pendientes.filter(f=>f.motivo).length,reportes:[1,2,3],
+    filas:pendientes.map(f=>({...f,impreso:marcas.has(f.id),excluido:Boolean(notas.get(f.id)?.excluido)}))};
+  const pantalla=portadaDe(datos,{filas:impresas.filas,verificar:impresas.verificar,otros:bajas.filas.filter(f=>!impresas.marcadas.has(f.id)),previo:bajas});
+  assert.deepEqual(servidor.abonos,pantalla.abonos);
+  assert.deepEqual(servidor.deudores.map(f=>f.id),pantalla.deudores.map(f=>f.id));
+  for(const k of ["revisar","inconsistencias","reportes","total","capital","intereses","completo","impresas","barrios"]) assert.deepEqual(servidor[k],pantalla[k],k);
+  assert.deepEqual([servidor.revisar,servidor.impresas,servidor.abonos.todo.n,servidor.abonos.igual],[3,1,3,1]);
 });

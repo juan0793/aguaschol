@@ -9,6 +9,10 @@ export function useCobranza({ apiFetch, habilitada, fecha, usuario, setWorkspace
   const lista = useRef(null);
   const cambios = useRef(null);
   pedir.current = apiFetch;
+  // La fecha del padrón llega después de entrar: solo un cambio posterior obliga a preguntar otra vez.
+  const inicial = useRef(fecha);
+  inicial.current ||= fecha;
+  const cambio = fecha === inicial.current ? "" : fecha;
   const clave = "cobranza-vista-" + usuario;
   useEffect(() => {
     guardar(null);
@@ -22,7 +26,7 @@ export function useCobranza({ apiFetch, habilitada, fecha, usuario, setWorkspace
     const control = new AbortController();
     const leer = async () => {
       try {
-        const r = await pedir.current("/claves/cobranza?resumen=1", {signal:control.signal});
+        const r = await pedir.current("/claves/cobranza?resumen=1", {signal:control.signal, revalidate:true});
         if (!r.ok) return;
         const datos = await r.json();
         let visto = false;
@@ -33,7 +37,7 @@ export function useCobranza({ apiFetch, habilitada, fecha, usuario, setWorkspace
     leer();
     const timer = setInterval(() => { if (!document.hidden) leer(); }, 300000);
     return () => { control.abort(); clearInterval(timer); };
-  }, [habilitada, fecha, clave, version]);
+  }, [habilitada, cambio, clave, version]);
   if (!habilitada) return null;
   function abrir(vista) {
     if (resumen) try { localStorage.setItem(clave, resumen.corte); } catch {}

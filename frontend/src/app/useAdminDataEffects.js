@@ -5,6 +5,7 @@ export function useAdminDataEffects({
   apiFetch,
   auditFilters,
   auditFiltersQuery,
+  enCobranza,
   isAdmin,
   isAuthenticated,
   loadAlcaldiaMeta,
@@ -42,18 +43,24 @@ export function useAdminDataEffects({
       loadBarrioCodes();
     }
 
-    if (["dashboard", "requests"].includes(workspaceView)) {
+    if (workspaceView === "dashboard") {
       loadPadronServiceReport({ silent: true, reutilizar: true });
     }
 
-    if (workspaceView === "requests") {
+  }, [isAuthenticated, isAdmin, workspaceView]);
+
+  useEffect(() => {
+    if (!isAuthenticated || !isAdmin || workspaceView !== "requests") return undefined;
+    // Cobranza no usa estos datos: se piden después, para no competir con su lista.
+    const espera = window.setTimeout(() => {
+      loadPadronServiceReport({ silent: true, reutilizar: true });
       loadPadronRequestMeta();
       loadPadronMeta();
       loadAlcaldiaMeta();
       loadBarrioCodes({ silent: true });
-    }
-
-  }, [isAuthenticated, isAdmin, workspaceView]);
+    }, enCobranza ? 2500 : 0);
+    return () => window.clearTimeout(espera);
+  }, [isAuthenticated, isAdmin, workspaceView, enCobranza]);
 
   useEffect(() => {
     if (isAuthenticated && isAdmin && workspaceView === "logs") loadAuditLogs();
