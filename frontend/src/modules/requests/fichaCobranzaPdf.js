@@ -49,6 +49,7 @@ export function dibujarFicha(pdf, opciones) {
   const barrio = identificacion.length === 1;
   const { texto, campo, linea, margen, fin, ancho, mitad, azul, verde, gris, marcaDeAgua } = formatoCarta(pdf, opciones);
   texto(barrio ? "Barrio" : "Titular registrado", margen, 49, 11, "semi", gris);
+  if (opciones.impresion) texto(opciones.impresion, fin, 49, 11, "semi", gris, 75, "right");
   if (opciones.reporte) texto("Reporte #"+opciones.reporte, fin, 49, 11, "semi", gris, 75, "right");
   letra("bold");
   let tam = 20, lineas;

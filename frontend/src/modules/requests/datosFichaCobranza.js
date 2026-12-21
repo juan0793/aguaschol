@@ -1,4 +1,4 @@
-import { analizar, dia, fechaVigente } from "./cartera.js";
+import { analizar, dia, fechaVigente, porciento } from "./cartera.js";
 import { L } from "./cobranzaHojas.js";
 
 export function datosFichaCobranza(datos, cuenta, grupo, nombreBarrio) {
@@ -14,9 +14,9 @@ export function datosFichaCobranza(datos, cuenta, grupo, nombreBarrio) {
     ["Intereses", L(cuenta ? cuenta.intereses : resumen.completo ? resumen.intereses : null)],
     ["Saldo actual", L(cuenta ? cuenta.saldo : resumen.total)]
   ];
-  const cambios = cuenta?.abono > 0 ? [
+  const cambios = cuenta?.abono != null && cuenta.antes != null ? [
     ["Saldo anterior · "+dia(cuenta.origen), L(cuenta.antes)],
-    ["Abono estimado", L(cuenta.abono)]
+    [cuenta.antes > 0 ? "Abono estimado · "+porciento(cuenta.abono, cuenta.antes) : "Abono estimado", L(cuenta.abono)]
   ] : [];
   return { titulo, nombre, fecha:fechaVigente(datos), identificacion, saldos, cambios };
 }
@@ -28,5 +28,14 @@ export function fichaDeReporte(reporte, datos) {
     ...datosFichaCobranza(datos, cuenta),
     reporte: reporte.id,
     nota: cuenta.nota
+  };
+}
+
+export function fichaDeAbonos(filas, datos) {
+  if (filas.length !== 1) return null;
+  const cuenta = filas[0];
+  return {
+    ...datosFichaCobranza(datos, cuenta),
+    impresion: cuenta.marcada ? "Impresa" : "Sin marcar"
   };
 }

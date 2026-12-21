@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Icon } from "../../../components/Icon";
 import { abonosDe, dia, sumar } from "../cartera";
+import { fichaDeAbonos } from "../datosFichaCobranza";
 import SalidaBotones from "./SalidaBotones";
 import { Casilla, ConBarra, Franja, L, Paginas, cantidad, cuentas, texto } from "./cobranzaPiezas";
 
@@ -41,8 +42,10 @@ export default function AbonosCobranza({ datos, cambios, actualizar, inicial={},
   async function sacar(modo,cual,individual=false) {
     avisar(""); esperar(true);
     try {
-      const { informeAbonos,informeIndividual }=await import("../informeCobranza");
-      if(individual) await informeIndividual(cual,datos,modo);
+      const { fichaCobranza,informeAbonos,informeIndividual }=await import("../informeCobranza");
+      const ficha = fichaDeAbonos(cual, datos);
+      if (ficha) await fichaCobranza(ficha, modo);
+      else if(individual) await informeIndividual(cual,datos,modo);
       else await informeAbonos(cual,{...datos,titulo:TITULOS[grupo],grupo,filtros:[barrio,resultado&&(resultado==="dia"?"quedaron al día":"con saldo pendiente"),q&&"búsqueda «"+q+"»",elegidas.length>0&&"solo las elegidas"].filter(Boolean)},modo);
     } catch(e) { avisar(e.message); }
     finally { esperar(false); }

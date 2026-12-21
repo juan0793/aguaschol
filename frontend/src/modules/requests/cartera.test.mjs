@@ -58,3 +58,16 @@ test("Por revisar usa la ficha del resumen para una sola cuenta y conserva el re
   assert.equal(ficha.saldos[2][1], "L 476,807.70");
   assert.equal(fichaDeReporte({id:13, filas:[cuenta, {...cuenta,id:"5109"}]}, datos), null);
 });
+
+test("Abonos emite ficha para una cuenta, conserva el movimiento y deja los lotes como listado", async () => {
+  const { fichaDeAbonos } = await import("./datosFichaCobranza.js");
+  const datos = {corte:"FOXPRO-20261221-demo"};
+  const cuenta = {id:"24720", origen:"2026-12-14", antes:12670988, saldo:5585212, abono:7085776, marcada:false};
+  const ficha = fichaDeAbonos([cuenta], datos);
+  assert.equal(ficha.impresion, "Sin marcar");
+  assert.equal(ficha.cambios[0][1], "L 126,709.88");
+  assert.deepEqual(ficha.cambios[1], ["Abono estimado · 55.9 %", "L 70,857.76"]);
+  assert.equal(ficha.saldos[2][1], "L 55,852.12");
+  assert.equal(fichaDeAbonos([{...cuenta,abono:0,saldo:cuenta.antes,marcada:true}],datos).cambios[1][1], "L 0.00");
+  assert.equal(fichaDeAbonos([cuenta,{...cuenta,id:"2"}], datos), null);
+});
