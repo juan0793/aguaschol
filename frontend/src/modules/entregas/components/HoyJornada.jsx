@@ -108,7 +108,7 @@ function Renglon({ evento, hoy, propioId, onAbrir }) {
   );
 }
 
-export default function HoyJornada({ model, fecha, oficina, propioId, puedeCerrar, onAbrirLote, onCerrar, plan = null }) {
+export default function HoyJornada({ model, fecha, oficina, propioId, puedeCerrar, onAbrirLote, onEditar, onCerrar, plan = null }) {
   const { lotesHoy, resumenHoy, totalHoy, loading, error, reload, actualizado } = model;
   const [quien, setQuien] = useState("");
   const avance = avanceDeResumen(resumenHoy, totalHoy);
@@ -205,11 +205,15 @@ export default function HoyJornada({ model, fecha, oficina, propioId, puedeCerra
                           <strong>{lote.barrio_nombre || "Sin barrio"}</strong>
                           <small>{propio ? "Tuyo" : lote.responsable_nombre || "Sin responsable"} · {formatNumber(asignadas)} {documentos(lote.tipo_documento, asignadas)}{hace ? ` · abierto ${hace}` : ""}</small>
                         </button>
-                        {puedeCerrar ? (
-                          <button type="button" className={oficina ? "cl-secondary" : "cl-primary"} onClick={() => onCerrar(lote)}>
+                        {(onEditar || puedeCerrar) && <div className="ent-ruta-acciones">
+                          {onEditar && <button type="button" className="cl-secondary ent-editar-directo"
+                            aria-label={`Editar lote #${lote.id}`} title="Editar lote" onClick={() => onEditar(lote)}>
+                            <Icon name="edit" />
+                          </button>}
+                          {puedeCerrar && <button type="button" className={oficina ? "cl-secondary" : "cl-primary"} onClick={() => onCerrar(lote)}>
                             Cerrar lote<Icon name="arrowRight" />
-                          </button>
-                        ) : null}
+                          </button>}
+                        </div>}
                       </li>
                     );
                   })}

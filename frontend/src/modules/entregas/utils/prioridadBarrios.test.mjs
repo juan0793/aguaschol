@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { agruparPorTecnico, criteriosPara, filtrarPrioridad, resumenPrioridad, textoCarga, textoFiltros, textoUltimaEntrega } from "./prioridadBarrios.js";
-import { equipoHoy, sinPlanParaManana, textoComparacion } from "./resumenEntregas.js";
+import { equipoHoy, sinPlanParaManana, rangoSemana, textoComparacion } from "./resumenEntregas.js";
 
 const barrios = [
   { codigo: "22", nombre: "Bo. Cabañas", responsable_id: 1, responsable_nombre: "Luis", estado: "en_curso", nivel: "alta", carga: { documentos: 1240, fuente: "historial" }, mora: { mora: 100 } },
@@ -61,8 +61,14 @@ test("el equipo hoy junta lotes del día y lo anotado", () => {
 });
 
 test("texto de la comparación con la semana pasada", () => {
-  assert.equal(textoComparacion({ fecha_inicio: "2026-11-09", fecha_fin: "2026-11-11", parcial: true }), "frente a lun–mié de la semana pasada");
-  assert.equal(textoComparacion({ fecha_inicio: "2026-11-09", fecha_fin: "2026-11-09", parcial: true }), "frente al lun de la semana pasada");
-  assert.equal(textoComparacion({ fecha_inicio: "2026-11-09", fecha_fin: "2026-11-13" }), "frente al periodo anterior");
+  assert.equal(textoComparacion({ fecha_inicio: "2026-11-09", fecha_fin: "2026-11-11", parcial: true }), "Comparación con el periodo del 9 al 11 de noviembre");
+  assert.equal(textoComparacion({ fecha_inicio: "2026-11-09", fecha_fin: "2026-11-09", parcial: true }), "Comparación con el lunes 9 de noviembre");
+  assert.equal(textoComparacion({ fecha_inicio: "2026-11-09", fecha_fin: "2026-11-13" }), "Comparación con el periodo del 9 al 13 de noviembre");
   assert.equal(textoComparacion(null), "");
+});
+
+test("el encabezado de la semana solo repite el mes o el año si cambia", () => {
+  assert.equal(rangoSemana({fecha_inicio:"2026-12-21", fecha_fin:"2026-12-25"}), "21 al 25 de diciembre de 2026");
+  assert.equal(rangoSemana({fecha_inicio:"2026-11-30", fecha_fin:"2026-12-04"}), "30 de noviembre al 4 de diciembre de 2026");
+  assert.equal(rangoSemana({fecha_inicio:"2026-12-28", fecha_fin:"2027-01-01"}), "28 de diciembre de 2026 al 1 de enero de 2027");
 });

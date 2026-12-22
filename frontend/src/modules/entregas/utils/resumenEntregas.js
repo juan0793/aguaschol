@@ -56,14 +56,27 @@ export const equipoHoy = ({ barrios = [], lotesHoy = [], proxima = "" } = {}) =>
     .sort((a, b) => orden[a.estado] - orden[b.estado] || a.nombre.localeCompare(b.nombre, "es"));
 };
 
-const DIAS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
-const diaCorto = (iso) => DIAS[new Date(`${iso}T12:00:00`).getDay()];
+const fechaLarga = new Intl.DateTimeFormat("es-HN", { day:"numeric", month:"long", year:"numeric" });
+const diaMes = new Intl.DateTimeFormat("es-HN", { day:"numeric", month:"long" });
+const diaSemana = new Intl.DateTimeFormat("es-HN", { weekday:"long" });
 
-// "lun–mié de la semana pasada" cuando la semana va a medias.
-export const textoComparacion = (periodoAnterior) => {
-  if (!periodoAnterior?.fecha_inicio || !periodoAnterior?.fecha_fin) return "";
-  const desde = diaCorto(periodoAnterior.fecha_inicio);
-  const hasta = diaCorto(periodoAnterior.fecha_fin);
-  if (periodoAnterior.parcial) return desde === hasta ? `frente al ${desde} de la semana pasada` : `frente a ${desde}–${hasta} de la semana pasada`;
-  return "frente al periodo anterior";
-};
+export function rangoSemana(periodo, conAnio = true) {
+  if (!periodo?.fecha_inicio || !periodo?.fecha_fin) return "";
+  const inicio = new Date(`${periodo.fecha_inicio}T12:00:00`);
+  const fin = new Date(`${periodo.fecha_fin}T12:00:00`);
+  if (!Number.isFinite(+inicio) || !Number.isFinite(+fin)) return "";
+  const cambiaAnio = inicio.getFullYear() !== fin.getFullYear();
+  const final = (conAnio || cambiaAnio ? fechaLarga : diaMes).format(fin);
+  if (+inicio === +fin) return `${diaSemana.format(inicio)} ${final}`;
+  const desde = cambiaAnio ? fechaLarga.format(inicio)
+    : inicio.getMonth() !== fin.getMonth() ? diaMes.format(inicio) : inicio.getDate();
+  return `${desde} al ${final}`;
+}
+
+export function textoComparacion(periodoAnterior, periodoActual) {
+  const cambiaAnio = periodoActual && periodoActual.fecha_inicio?.slice(0, 4) !== periodoAnterior?.fecha_inicio?.slice(0, 4);
+  const rango = rangoSemana(periodoAnterior, Boolean(cambiaAnio));
+  if (!rango) return "";
+  const unDia = periodoAnterior.fecha_inicio === periodoAnterior.fecha_fin;
+  return unDia ? `Comparación con el ${rango}` : `Comparación con el periodo del ${rango}`;
+}

@@ -28,17 +28,22 @@ import PrioridadBarrios, { PrioridadResumen } from "../components/PrioridadBarri
 import AvanceMes from "../components/AvanceMes";
 import { EquipoHoy, MenuImprimir } from "../components/ResumenOficina";
 import { PlanBarriosDialog, PlanMananaTarjeta } from "../components/PlanBarrios";
-import { equipoHoy, sinPlanParaManana, textoComparacion } from "../utils/resumenEntregas.js";
+import { equipoHoy, sinPlanParaManana, rangoSemana, textoComparacion } from "../utils/resumenEntregas.js";
 import { GraficoBarriosSobrantes, GraficoPorDia } from "../components/ReporteCharts";
-import { formatDate, formatNumber } from "../utils/entregasFormatters";
+import { formatNumber } from "../utils/entregasFormatters";
 import { addDaysIso, toLocalIsoDate } from "../utils/entregasDate";
 import LatticeLoader from "../../../components/micro/LatticeLoader";
 import "../styles/entregas.css";
+import "../styles/navegacion.css";
 
 // "Nuevo lote" no vive aqui: es una accion, no una vista a la que se vuelve, asi
 // que su unica entrada es el boton primario del header (ver mas abajo).
 // Las de operación van a la vista; las de gestión, en el menú "Gestión".
-const GESTION = ["reparto", "prioridad", "personal", "reportes", "exclusiones", "solares"];
+const GRUPOS = [
+  { nombre: "Organización del reparto", secciones: ["reparto", "prioridad", "personal", "reportes"] },
+  { nombre: "Control de documentos", secciones: ["cuadre", "descartes", "exclusiones", "solares"] }
+];
+const GESTION = GRUPOS.flatMap(grupo => grupo.secciones);
 const SUBVISTAS = [
   { key: "resumen", label: "Resumen", corto: "Resumen", hint: "Efectividad", icon: "dashboard" },
   { key: "lotes", label: "Lotes diarios", corto: "Hoy", hint: "Reparto y cierre", icon: "records" },
@@ -76,7 +81,8 @@ function MenuGestion({ opciones, vista, onElegir }) {
   const actual = opciones.find((item) => item.key === vista);
   useEffect(() => {
     if (!abierto) return undefined;
-    raiz.current?.querySelector('[role="menuitem"][aria-current="page"], [role="menuitem"]')?.focus();
+    const menu = raiz.current;
+    (menu.querySelector('[aria-current="page"]') || menu.querySelector('[role="menuitem"]'))?.focus();
     const cerrar = (event) => {
       if (event.type === "keydown") {
         if (event.key === "Escape") { setAbierto(false); raiz.current?.querySelector(".ent-gestion-boton")?.focus(); }
@@ -100,7 +106,9 @@ function MenuGestion({ opciones, vista, onElegir }) {
     items[siguiente]?.focus();
   };
   return (
-    <div className="ent-gestion" ref={raiz}>
+    <div className="ent-gestion" ref={raiz} onBlur={event => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setAbierto(false);
+    }}>
       <button
         type="button"
         className={`ent-menu-card ent-gestion-boton ${actual ? "is-active" : ""}`}
@@ -114,12 +122,24 @@ function MenuGestion({ opciones, vista, onElegir }) {
       </button>
       {abierto ? (
         <div className="ent-gestion-menu" role="menu" aria-label="Gestión" onKeyDown={mover}>
-          {opciones.map((item) => (
-            <button key={item.key} type="button" role="menuitem" aria-current={item.key === vista ? "page" : undefined} onClick={() => { setAbierto(false); onElegir(item.key); }}>
-              <Icon name={item.icon} />
-              <span><strong>{item.label}</strong><small>{item.hint}</small></span>
-            </button>
-          ))}
+          {GRUPOS.map(({ nombre, secciones }) => {
+            const items = secciones.map(key => opciones.find(item => item.key === key)).filter(Boolean);
+            if (!items.length) return null;
+            return <div key={nombre} role="group" aria-label={nombre}>
+              <h3>{nombre}</h3>
+              {items.map(item => (
+                <button key={item.key} type="button" role="menuitem" aria-current={item.key === vista ? "page" : undefined}
+                  onClick={() => {
+                    setAbierto(false);
+                    raiz.current?.querySelector(".ent-gestion-boton")?.focus();
+                    onElegir(item.key);
+                  }}>
+                  <Icon name={item.icon} />
+                  <span><strong>{item.label}</strong><small>{item.hint}</small></span>
+                </button>
+              ))}
+            </div>;
+          })}
         </div>
       ) : null}
     </div>
@@ -180,6 +200,8 @@ export default function EntregasPage({ apiFetch, session, showAlert, navigate })
   const [resumen, setResumen] = useState(null);
   const [lotesAbiertosPrevios, setLotesAbiertosPrevios] = useState({ items: [], total: 0 });
   const [loteEnCierre, setLoteEnCierre] = useState(null);
+  const [calendarioVisible, mostrarCalendario] = useState(false);
+  const origenEdicion = useRef("lotes");
   const [loteEnEdicion, setLoteEnEdicion] = useState(null);
   const [documentoAbierto, setDocumentoAbierto] = useState(null);
   const [cargandoResumen, setCargandoResumen] = useState(false);
@@ -344,14 +366,20 @@ export default function EntregasPage({ apiFetch, session, showAlert, navigate })
     notify(`Lote #${actualizado.id} actualizado.`);
     setLoteEnEdicion(null);
     refrescar();
-    ir("lotes");
+    ir(origenEdicion.current);
     return actualizado;
   };
 
   const abrirEdicion = async (lote) => {
     try {
       cerrarDetalle();
-      setLoteEnEdicion(await api.lote(lote.id));
+      const actual = await api.lote(lote.id);
+      if (actual.estado !== "ABIERTO" && !config.permissions.can_force_close) {
+        notify("El lote ya está cerrado. Actualizá la lista para ver su estado.");
+        return;
+      }
+      origenEdicion.current = vista;
+      setLoteEnEdicion(actual);
       ir("editar");
     } catch (error) {
       notify(error.message);
@@ -540,7 +568,7 @@ export default function EntregasPage({ apiFetch, session, showAlert, navigate })
         const filtrosSemana = { fecha_desde: resumen?.periodo.fecha_inicio || "", fecha_hasta: resumen?.periodo.fecha_fin || "" };
         const sinPlan = oficina ? sinPlanParaManana(avance.mes) : [];
         const equipo = oficina && avance.mes ? equipoHoy({ barrios: avance.mes.barrios, lotesHoy: avance.lotesHoy, proxima: avance.mes.proxima_jornada }) : [];
-        const comparacion = textoComparacion(resumen?.periodo_anterior);
+        const comparacion = textoComparacion(resumen?.periodo_anterior, resumen?.periodo);
         const actualizar = () => {
           cargarResumen();
           if (oficina) { avance.reload(); cargarPrioridadTop(); }
@@ -594,16 +622,16 @@ export default function EntregasPage({ apiFetch, session, showAlert, navigate })
         return (
           <section className="cl-inbox ent-resumen">
             <div className="cl-inbox-head ent-head-compacta">
-              <div>
-                <h3>Semana del {resumen ? `${formatDate(resumen.periodo.fecha_inicio)} al ${formatDate(resumen.periodo.fecha_fin)}` : "…"}</h3>
-                {resumen ? (
-                  <p>
-                    {comparacion ? `Las flechas comparan ${comparacion}.` : ""}
-                    {resumen.lotes_abiertos ? ` La efectividad es parcial: ${formatNumber(resumen.lotes_abiertos)} ${resumen.lotes_abiertos === 1 ? "lote sigue abierto" : "lotes siguen abiertos"}.` : ""}
-                  </p>
-                ) : null}
+              <div className="ent-periodo-semanal">
+                <h3>Semana del {rangoSemana(resumen?.periodo) || "…"}</h3>
+                {comparacion && <p><Icon name="history" />{comparacion}</p>}
+                {resumen?.lotes_abiertos > 0 && <p>La efectividad es parcial. {formatNumber(resumen.lotes_abiertos)} {resumen.lotes_abiertos === 1 ? "lote sigue abierto" : "lotes siguen abiertos"}.</p>}
               </div>
               <div className="ent-resumen-acciones">
+                <button type="button" className="cl-secondary ent-dias-trabajo" aria-expanded={calendarioVisible}
+                  aria-controls="ent-dias-trabajo" onClick={() => mostrarCalendario(valor => !valor)}>
+                  <Icon name="calendar" />Días de trabajo<Icon name="chevronDown" />
+                </button>
                 <button type="button" className="cl-quiet ent-icon-only" onClick={actualizar} disabled={cargandoResumen} aria-label={cargandoResumen ? "Actualizando…" : "Actualizar el resumen"} title="Actualizar">
                   <Icon name="refresh" className={cargandoResumen ? "ent-refresh-icon is-spinning" : "ent-refresh-icon"} />
                 </button>
@@ -617,6 +645,13 @@ export default function EntregasPage({ apiFetch, session, showAlert, navigate })
               </div>
             </div>
 
+            <div id="ent-dias-trabajo" hidden={!calendarioVisible}>
+              {calendarioVisible && <CalendarioEntregas
+                hoy={config.jornada?.fecha || toLocalIsoDate()}
+                onHoy={() => { mostrarCalendario(false); ir("lotes"); }}
+                onPeriodo={periodo => { mostrarCalendario(false); verLotes(periodo); }}
+              />}
+            </div>
             <EntregasStats
               resumen={resumen}
               onSelect={(clave) => {
@@ -685,7 +720,7 @@ export default function EntregasPage({ apiFetch, session, showAlert, navigate })
           onSaved={editarLote}
           onCancel={() => {
             setLoteEnEdicion(null);
-            ir("lotes");
+            ir(origenEdicion.current);
           }}
         />
       ) : null}
@@ -698,6 +733,7 @@ export default function EntregasPage({ apiFetch, session, showAlert, navigate })
           propioId={propioId}
           puedeCerrar={Boolean(config.permissions.can_close_own_lote)}
           onAbrirLote={abrirDetalle}
+          onEditar={config.permissions.can_edit_lote ? abrirEdicion : null}
           onCerrar={abrirCierre}
           plan={config.permissions.can_close_own_lote && propioId ? (
             <PlanMananaTarjeta key={`plan-${propioId}-${planVersion}`} api={api} responsableId={propioId} notify={notify} onGuardado={avance.reload} />
@@ -746,6 +782,7 @@ export default function EntregasPage({ apiFetch, session, showAlert, navigate })
           permissions={config.permissions}
           acciones={<ActaSobrantesConsolidada api={api} filtros={filtrosActa} motivos={config.motivos} notify={notify} />}
           onOpen={abrirDetalle}
+          onEditar={abrirEdicion}
           onCerrar={abrirCierre}
         />
       ) : null}

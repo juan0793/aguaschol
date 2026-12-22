@@ -55,7 +55,7 @@ const ESTADOS = [
   { clave: "REVISADO", etiqueta: "Revisados" }
 ];
 
-function Renglon({ lote, hoy, verSaldo, puedeCerrar, onOpen, onCerrar }) {
+function Renglon({ lote, hoy, verSaldo, puedeCerrar, onOpen, onEditar, onCerrar }) {
   const abierto = lote.estado === "ABIERTO";
   const atrasado = abierto && String(lote.fecha).slice(0, 10) < hoy;
   const asignadas = Number(lote.total_asignadas) || 0;
@@ -95,15 +95,19 @@ function Renglon({ lote, hoy, verSaldo, puedeCerrar, onOpen, onCerrar }) {
         <span className={`cl-status ${atrasado ? "is-overdue" : estadoClass(lote.estado)}`}>{atrasado ? "Cierre atrasado" : estadoLoteLabel(lote.estado)}</span>
       </div>
       <div className="ant-lote-accion">
+        {onEditar && <button type="button" className="cl-secondary ent-editar-directo" title="Editar lote"
+          aria-label={`Editar lote #${lote.id}`} onClick={event => { event.stopPropagation(); onEditar(lote); }}>
+          <Icon name="edit" />
+        </button>}
         {abierto && puedeCerrar
           ? <button className="cl-secondary" type="button" onClick={(event) => { event.stopPropagation(); onCerrar(lote); }}>Cerrar lote<Icon name="arrowRight" /></button>
-          : <Icon name="chevronRight" />}
+          : !onEditar && <Icon name="chevronRight" />}
       </div>
     </li>
   );
 }
 
-export default function LotesAnteriores({ model, config, personal, permissions, acciones = null, onOpen, onCerrar }) {
+export default function LotesAnteriores({ model, config, personal, permissions, acciones = null, onOpen, onEditar, onCerrar }) {
   const { items, loading, error, filters, setFilters, clearFilters, page, setPage, total, limit, total_pages: totalPages, resumen, por_dia: porDia } = model;
   const [masFiltros, setMasFiltros] = useState(Boolean(filters.responsable_id || filters.barrio_codigo || filters.tipo_documento));
   const hoy = config.jornada?.fecha || toLocalIsoDate();
@@ -235,7 +239,9 @@ export default function LotesAnteriores({ model, config, personal, permissions, 
               </h3>
               <ul>
                 {grupo.items.map((lote) => (
-                  <Renglon key={lote.id} lote={lote} hoy={hoy} verSaldo={verSaldo} puedeCerrar={permissions.can_close_own_lote} onOpen={onOpen} onCerrar={onCerrar} />
+                  <Renglon key={lote.id} lote={lote} hoy={hoy} verSaldo={verSaldo} puedeCerrar={permissions.can_close_own_lote} onOpen={onOpen}
+                    onEditar={permissions.can_edit_lote && (lote.estado === "ABIERTO" || permissions.can_force_close) ? onEditar : null}
+                    onCerrar={onCerrar} />
                 ))}
               </ul>
             </section>
