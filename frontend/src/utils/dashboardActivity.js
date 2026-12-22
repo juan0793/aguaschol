@@ -4,25 +4,25 @@ export const humanizeDashboardActivity = (log) => {
   const entityId = log?.entity_id ? String(log.entity_id) : "";
 
   if (log?.action === "map_point.created") {
-    return `${actor} agrego un punto de campo al mapa`;
+    return `${actor} agregó un punto de campo al mapa`;
   }
   if (log?.action === "inmueble.created") {
-    return `${actor} creo la ficha ${entityId || summary.replace(/^Ficha\s+/i, "") || "reciente"}`;
+    return `${actor} creó la ficha ${entityId || summary.replace(/^Ficha\s+/i, "") || "reciente"}`;
   }
   if (log?.action === "inmueble.updated") {
-    return `${actor} actualizo la ficha ${entityId || summary.replace(/^Ficha\s+/i, "") || "reciente"}`;
+    return `${actor} actualizó la ficha ${entityId || summary.replace(/^Ficha\s+/i, "") || "reciente"}`;
   }
   if (log?.action === "inmueble.photo_attached") {
-    return `${actor} adjunto fotografia a ${entityId || "una ficha"}`;
+    return `${actor} adjuntó fotografía a ${entityId || "una ficha"}`;
   }
   if (log?.action === "auth.login") {
-    return `${actor} inicio sesion en el sistema`;
+    return `${actor} inició sesión en el sistema`;
   }
   if (log?.action === "auth.logout") {
-    return `${actor} cerro sesion`;
+    return `${actor} cerró sesión`;
   }
   if (log?.action === "transport.route_alert") {
-    return summary || `Se genero una alerta operativa`;
+    return summary || `Se generó una alerta operativa`;
   }
 
   return summary || `${actor} registro actividad operativa`;

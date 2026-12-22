@@ -220,7 +220,7 @@ export function useDashboardData({
 
     safeAuditLogs.slice(0, 12).forEach((log) => {
       const actionTitle = {
-        "auth.login": "Usuario inicio sesion",
+        "auth.login": "Inicio de sesión",
         "map_point.created": "Nuevo punto GPS registrado",
         "inmueble.created": "Ficha creada",
         "inmueble.updated": "Ficha actualizada",

@@ -72,31 +72,5 @@ export const roleLabel = (role) =>
     }[role] ?? "Operador"
   );
 
-export const actionLabel = (action) =>
-  (
-    {
-      "auth.login": "Inicio de sesion",
-      "auth.logout": "Cierre de sesion",
-      "auth.password_changed": "Contrasena actualizada",
-      "user.created": "Usuario creado",
-      "user.role_updated": "Perfil actualizado",
-      "padron.updated": "Padron actualizado",
-      "report.generated": "Reporte generado",
-      "map_point.created": "Punto de campo creado",
-      "map_point.validated": "Punto de campo validado",
-      "map_point.deleted": "Punto de campo eliminado",
-      "transport.route_created": "Ruta de transporte creada",
-      "transport.route_updated": "Ruta de transporte actualizada",
-      "transport.route_started": "Recorrido iniciado",
-      "transport.route_completed": "Recorrido completado",
-      "transport.position_logged": "Posicion registrada",
-      "transport.route_alert": "Desvio detectado",
-      "inmueble.created": "Ficha creada",
-      "inmueble.updated": "Ficha actualizada",
-      "inmueble.printed": "Ficha impresa",
-      "inmueble.archived": "Ficha archivada",
-      "inmueble.deleted": "Ficha eliminada",
-      "inmueble.restored": "Ficha restaurada",
-      "inmueble.photo_attached": "Fotografia cargada"
-    }[action] ?? action
-  );
+// Los nombres de los movimientos viven en actionLabels.js (sin dependencias, con pruebas).
+export { actionLabel } from "./actionLabels.js";
