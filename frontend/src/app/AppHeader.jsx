@@ -74,13 +74,11 @@ export default function AppHeader({ model }) {
     primaryModuleNavigationItems,
     resetReportMapDraft,
     safeAuditLogs,
-    search,
     secondaryModuleNavigationItems,
     session,
     setClandestinosCommand,
     setMapReportPage,
     setNotificationUserId,
-    setSearch,
     setShowMobileModuleMenu,
     setShowPasswordModal,
     setShowUserMenu,
@@ -466,22 +464,9 @@ export default function AppHeader({ model }) {
             </div>
           </div>
         ) : workspaceView === "records" ? (
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              setClandestinosCommand({ type: "search", q: search.trim(), id: Date.now() });
-            }}
-          >
-            <div className="search-row search-row-inline">
-              <input
-                id="search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Buscar ficha por clave, ej. 10-22-23"
-                aria-label="Buscar ficha por clave catastral"
-              />
-              <button type="submit"><Icon name="search" />Buscar</button>
-            </div>
+          <div className="cl-activity-wrap">
+            {/* La búsqueda de fichas vive en "Buscar ficha", dentro del módulo, y la
+                de cualquier clave en el buscador de arriba (Ctrl K): aquí ya no se repite. */}
             {/* Cuenta y contraseña viven en el menú del usuario; aquí va lo que
                 sirve mientras se trabaja: si el módulo está cargando y qué tiene. */}
             <div className={`cl-activity ${clandestinosBusy || !clandestinosStatus ? "is-busy" : "is-idle"}`} role="status" aria-live="polite">
@@ -507,7 +492,7 @@ export default function AppHeader({ model }) {
                 Actualizar
               </button>
             </div>
-          </form>
+          </div>
         ) : workspaceView === "lookup" ? (
           <div className="workspace-summary">
             <p className="workspace-title">

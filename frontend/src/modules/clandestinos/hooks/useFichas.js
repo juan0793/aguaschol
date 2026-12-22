@@ -4,6 +4,9 @@ import { precargarEtapasFichas } from "./prefetchFichas.js";
 
 const STORAGE_KEY = "aguas.clandestinos.inbox.v1";
 const PAGE_SIZE = 15;
+// La alerta de plazos mira toda la bandeja con los filtros actuales, no solo la
+// página: así dice las mismas vencidas que el Tablero. 500 cubre la bandeja de hoy.
+export const PLAZOS_LIMIT = 500;
 // Respuestas recordadas por combinacion de filtros. Con pocas decenas alcanza
 // para todas las etapas y las paginas que se recorren en una sesion.
 const CACHE_LIMIT = 24;
@@ -117,6 +120,25 @@ export const useFichas = (api, active = true) => {
     return () => { vigente = false; clearTimeout(timer); };
   }, [active, api, ritmoKey]);
 
+  // Plazos de toda la bandeja con los mismos filtros (sin la página). Se pide con el
+  // ritmo: al cambiar un filtro y después de guardar una ficha.
+  const [plazos, setPlazos] = useState(null);
+  const plazosKey = JSON.stringify([query.trim(), state, barrio, ritmoVersion]);
+  useEffect(() => {
+    if (!active) return undefined;
+    let vigente = true;
+    const timer = setTimeout(() => {
+      api.fichas({ q: query.trim(), state, barrio, page: 1, limit: PLAZOS_LIMIT })
+        .then((next) => {
+          if (!vigente) return;
+          const items = next.items || [];
+          setPlazos({ items, parcial: Number(next.total || 0) > items.length, key: plazosKey });
+        })
+        .catch(() => { if (vigente) setPlazos(null); });
+    }, TYPING_DELAY);
+    return () => { vigente = false; clearTimeout(timer); };
+  }, [active, api, plazosKey]);
+
   // Adelanta una etapa al pasar el cursor o enfocar su pestaña.
   const prefetchState = (etapa) => {
     const params = { query, state: etapa, barrio, page: 1 };
@@ -127,5 +149,5 @@ export const useFichas = (api, active = true) => {
   // Tras guardar una ficha lo recordado ya no vale: se descarta y se recarga.
   const reload = () => { cache.current.clear(); setRitmoVersion((value) => value + 1); return load(); };
   // requestKey: la combinación pedida; cuando viewKey la alcanza, lo que se ve ya es lo pedido.
-  return { ...data, ritmo, granularidad, setGranularidad, viewKey: data.key, requestKey: key, loading, refreshing, error, filters, prefetchState, reload };
+  return { ...data, ritmo, plazos: plazos?.key === plazosKey ? plazos : null, granularidad, setGranularidad, viewKey: data.key, requestKey: key, loading, refreshing, error, filters, prefetchState, reload };
 };

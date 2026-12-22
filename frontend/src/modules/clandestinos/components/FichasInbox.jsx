@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../../../components/Icon";
 import ExpedienteClave from "../../../components/ExpedienteClave";
 import SpringCheck from "../../../components/micro/SpringCheck";
-import { getRecordDeadlineMeta } from "../../../utils/records";
+import { getOpenRecordDeadlineMeta, getRecordDeadlineMeta } from "../../../utils/records";
 import { TableSkeleton } from "../../../components/ds/Skeleton";
 import { ETAPA_TONOS } from "../etapas";
 import { congelarAltura, soltarAltura } from "../alturaSuave";
@@ -57,16 +57,22 @@ export default function FichasInbox({ model, selectedIds, onToggle, onToggleVisi
   const [alertsOnly, setAlertsOnly] = useState(() => sessionStorage.getItem(ALERT_FOCUS_KEY) === "alerts");
   const barrios = [...new Set(model.items.map((item) => item.barrio_colonia).filter(Boolean))].sort();
   const comparisons = new Map((comparison?.rows || []).map((item) => [String(item.id), item]));
-  const deadlineById = useMemo(() => new Map(model.items.map((item) => [String(item.id), getRecordDeadlineMeta(item)])), [model.items]);
-  const alertItems = useMemo(() => model.items.filter((item) => CRITICOS.includes(deadlineById.get(String(item.id))?.statusKey)), [deadlineById, model.items]);
-  const overdueCount = alertItems.filter((item) => deadlineById.get(String(item.id))?.statusKey === "overdue").length;
+  // Plazo de cada fila visible (también de las cerradas, que muestran su fecha).
+  const deadlineById = useMemo(() => new Map([...(model.plazos?.items || []), ...model.items].map((item) => [String(item.id), getRecordDeadlineMeta(item)])), [model.items, model.plazos]);
+  // La alerta cuenta toda la bandeja con los filtros actuales, no solo esta página,
+  // y deja fuera lo cerrado: así coincide con el Tablero. Mientras llega, no se muestra.
+  const alertMeta = useMemo(() => new Map((model.plazos?.items || []).map((item) => [String(item.id), getOpenRecordDeadlineMeta(item)])), [model.plazos]);
+  const alertItems = useMemo(() => (model.plazos ? model.plazos.items.filter((item) => CRITICOS.includes(alertMeta.get(String(item.id))?.statusKey)) : null), [alertMeta, model.plazos]);
+  const overdueCount = (alertItems || []).filter((item) => alertMeta.get(String(item.id))?.statusKey === "overdue").length;
+  const alertTotal = alertItems?.length || 0;
   const alertTitle = overdueCount
     ? `${overdueCount} ${overdueCount === 1 ? "ficha vencida" : "fichas vencidas"}`
-    : `${alertItems.length} ${alertItems.length === 1 ? "ficha próxima" : "fichas próximas"} a vencer`;
+    : `${alertTotal} ${alertTotal === 1 ? "ficha próxima" : "fichas próximas"} a vencer`;
   const alertDetail = overdueCount
-    ? `Revisa el plazo y registra la siguiente acción para poner${alertItems.length === 1 ? "la" : "las"} al día.`
-    : `Quedan dos días hábiles o menos para atender${alertItems.length === 1 ? "la" : "las"}.`;
-  const visibleItems = alertsOnly ? alertItems : model.items;
+    ? `Revisa el plazo y registra la siguiente acción para poner${alertTotal === 1 ? "la" : "las"} al día.`
+    : `Quedan dos días hábiles o menos para atender${alertTotal === 1 ? "la" : "las"}.`;
+  const esperandoPlazos = alertsOnly && !alertItems;
+  const visibleItems = alertsOnly ? alertItems || [] : model.items;
   const allVisibleSelected = Boolean(visibleItems.length && visibleItems.every((item) => selectedIds.has(String(item.id))));
   const serviceStats = model.service_stats || {};
   const serviceTotal = Number(serviceStats.total || model.total || 0);
@@ -151,7 +157,7 @@ export default function FichasInbox({ model, selectedIds, onToggle, onToggleVisi
       <div className="fb-title">
         <h2>{alertsOnly ? "Con plazo crítico" : etapaActiva ? etapaActiva[1] : "Expedientes"}</h2>
         <p className="fb-scope" aria-live="polite">
-          <span>{alertsOnly ? `${alertItems.length} en esta página` : etapaActiva ? `${model.total} de ${totalExpedientes} expedientes` : `${model.total} ${model.total === 1 ? "expediente" : "expedientes"}`}</span>
+          <span>{alertsOnly ? (alertItems ? `${fichas(alertTotal)}${model.plazos?.parcial ? " entre las más recientes" : ""}` : "Cargando…") : etapaActiva ? `${model.total} de ${totalExpedientes} expedientes` : `${model.total} ${model.total === 1 ? "expediente" : "expedientes"}`}</span>
           {model.filters.barrio ? <span className="fb-chip">{model.filters.barrio}<button type="button" onClick={() => cambiarVista(() => model.filters.setBarrio(""))} aria-label={`Quitar el barrio ${model.filters.barrio}`}><Icon name="close" /></button></span> : null}
           {model.filters.query.trim() ? <span className="fb-chip">“{model.filters.query.trim()}”<button type="button" onClick={() => model.filters.setQuery("")} aria-label="Quitar la búsqueda"><Icon name="close" /></button></span> : null}
           {hayFiltros ? <button type="button" className="fb-link" onClick={quitarTodo}>Ver todas</button> : null}
@@ -210,7 +216,7 @@ export default function FichasInbox({ model, selectedIds, onToggle, onToggleVisi
     <div ref={setBulkNode} className={`fb-lote cl-bulk-actions${seleccion ? " is-active" : ""}`}>
       <div className="fb-lote-pick">
         <button type="button" className="fb-btn" onClick={onSelectAll} disabled={bulkLoading || !model.total}><Icon name="clipboard" />Seleccionar todas ({model.total})</button>
-        {alertItems.length ? <button type="button" className={`fb-plazos${overdueCount ? " is-overdue" : ""}${alertsOnly ? " is-on" : ""}`} aria-pressed={alertsOnly} title={alertDetail} onClick={() => cambiarVista(() => setAlertsOnly((current) => !current))}>
+        {alertTotal ? <button type="button" className={`fb-plazos${overdueCount ? " is-overdue" : ""}${alertsOnly ? " is-on" : ""}`} aria-pressed={alertsOnly} title={alertDetail} onClick={() => cambiarVista(() => setAlertsOnly((current) => !current))}>
           <Icon name="warning" />
           <span><strong>{alertsOnly ? `Mostrando ${alertTitle.toLowerCase()}` : alertTitle}</strong><small>{alertDetail}</small></span>
           <em>{alertsOnly ? "Ver todas" : "Revisar ahora"}<Icon name={alertsOnly ? "close" : "arrowRight"} /></em>
@@ -251,7 +257,7 @@ export default function FichasInbox({ model, selectedIds, onToggle, onToggleVisi
           <th className="fb-c-go"><span className="fb-sr">Abrir</span></th>
         </tr></thead>
         <tbody key={model.viewKey || "inicial"} className="fb-rows">
-          {model.loading ? <TableSkeleton columns={9} label="Cargando fichas…" /> : visibleItems.length ? grupos.map(({ periodo, items: filas }) => [
+          {model.loading || esperandoPlazos ? <TableSkeleton columns={9} label="Cargando fichas…" /> : visibleItems.length ? grupos.map(({ periodo, items: filas }) => [
             <tr key={`grupo-${periodo}`} className="fb-group"><th colSpan="9" scope="colgroup"><span>{etiquetaPeriodo(periodo, granularidad, hoy)}</span><small>{totalGrupo(periodo, filas.length)}</small></th></tr>,
             ...filas.map((item) => {
               const id = String(item.id);
@@ -279,18 +285,18 @@ export default function FichasInbox({ model, selectedIds, onToggle, onToggleVisi
               </tr>;
             })
           ]) : <tr><td colSpan="9" className="fb-empty">
-            <strong>{alertsOnly ? "No hay fichas con plazo crítico en esta página." : "No hay fichas con estos filtros."}</strong>
+            <strong>{alertsOnly ? "No hay fichas con plazo crítico." : "No hay fichas con estos filtros."}</strong>
             {hayFiltros ? <button type="button" className="fb-link" onClick={quitarTodo}>Ver todas las fichas</button> : canCreate ? <button type="button" className="fb-link" onClick={onNew}>Registrar una ficha nueva</button> : null}
           </td></tr>}
         </tbody>
       </table>
     </div>
-    <footer className="fb-pages">
+    {alertsOnly ? null : <footer className="fb-pages">
       <span>Página <strong>{model.page}</strong> de {model.total_pages}<span className="fb-hide-sm"> · {fichas(Number(model.total || 0))}</span></span>
       <div>
         <button type="button" className="fb-btn" disabled={model.page <= 1} onClick={() => cambiarVista(() => model.filters.setPage(model.page - 1))}><Icon name="arrowLeft" />Anterior</button>
         <button type="button" className="fb-btn" disabled={model.page >= model.total_pages} onClick={() => cambiarVista(() => model.filters.setPage(model.page + 1))}>Siguiente<Icon name="arrowRight" /></button>
       </div>
-    </footer>
+    </footer>}
   </section>;
 }

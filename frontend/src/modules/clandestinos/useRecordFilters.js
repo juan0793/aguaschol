@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { RECORDS_PAGE_SIZE } from "../../constants/workspace";
 import { getMapDiaryDateKey } from "../../utils/datesAndBusiness";
-import { getRecordDeadlineMeta, getRecordGroupDate } from "../../utils/records";
+import { getRecordDeadlineMeta, getRecordGroupDate, isRecordClosed } from "../../utils/records";
 
 export function useRecordFilters({
   getRecordBarrioName,
@@ -22,6 +22,8 @@ export function useRecordFilters({
   const alertRecords = useMemo(
     () =>
       safeRecords.filter((record) => {
+        // Lo cerrado o descartado ya no tiene plazo: no cuenta como vencido.
+        if (isRecordClosed(record)) return false;
         const meta = recordDeadlineMetaById[record.id];
         return meta && ["warning", "due", "overdue"].includes(meta.statusKey);
       }),
