@@ -61,6 +61,9 @@ export const createEntregasApi = (apiFetch) => ({
   comentarLote: (id, texto) => apiFetch(`/entregas/lotes/${id}/comentarios`, { method: "POST", ...jsonBody({ texto }) }).then(json),
 
   cuadre: () => apiFetch("/entregas/cuadre").then(json),
+  corregirTotalBarrio: (codigo, payload) =>
+    apiFetch(`/entregas/cuadre/barrios/${encodeURIComponent(codigo)}`, { method: "PUT", ...jsonBody(payload) }).then(json),
+  quitarTotalBarrio: (codigo) => apiFetch(`/entregas/cuadre/barrios/${encodeURIComponent(codigo)}`, { method: "DELETE" }).then(json),
   agregarNoEntregadas: (id, payload) =>
     apiFetch(`/entregas/lotes/${id}/no-entregadas`, { method: "POST", ...jsonBody(payload) }).then(json),
 

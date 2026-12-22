@@ -1,61 +1,13 @@
 import { getPool } from "../config/db.js";
 import { claveCanonica } from "../utils/claveCanonica.js";
 import { indiceServicios } from "./regularizaciones.js";
-import { createHash } from "node:crypto";
 import { env } from "../config/env.js";
 import { getClaveLookupMeta, getMasterRecords } from "./claveLookupService.js";
-import { cargarLote, MORA_ALTA } from "./padronLotesService.js";
+import { identidad, MORA_ALTA, resumirCorte, SERVICIOS as servicios } from "./cortesPadron.js";
+import { calcularPadron } from "./hiloPadron.js";
 import { historicalCodeFromKey, r2PadronService } from "./r2PadronService.js";
 
-const servicios = ["agua", "alcantarillado", "barrido", "recoleccion", "desechos_peligrosos"];
-const vacio = () => ({ cuentas: 0, mora: 0, alta: 0, capital: 0, intereses: 0, total: 0 });
-const centavos = n => Math.round(Number(n || 0) * 100);
-// La caché de series solo necesita contrastar identidades, no conservar los nombres.
-const identidad = (clave,nombre) => createHash("sha256")
-  .update(claveCanonica(clave)+"|"+String(nombre).trim()).digest("base64").slice(0,22);
-
-export function resumirCorte(records) {
-  const global = vacio();
-  const barrios = new Map();
-  const saldos = new Map();
-  const sumar = (grupo, registro, saldo) => {
-    grupo.cuentas++;
-    if (saldo > 0) grupo.mora++;
-    if (saldo >= MORA_ALTA * 100) grupo.alta++;
-    grupo.capital += centavos(registro.valor);
-    grupo.intereses += centavos(registro.intereses);
-    grupo.total += saldo;
-  };
-  for (const r of records) {
-    const nombre = r.barrio_colonia || "Sin barrio";
-    if (!barrios.has(nombre)) barrios.set(nombre, { nombre, ...vacio(), servicios: {} });
-    const barrio = barrios.get(nombre);
-    const saldo = centavos(r.total);
-    sumar(global, r, saldo);
-    sumar(barrio, r, saldo);
-    for (const campo of servicios) {
-      if (r[campo] === "S") sumar(barrio.servicios[campo] ??= vacio(), r, saldo);
-    }
-    const id = String(r.abonado || "").trim();
-    if (!id) continue;
-    if (saldos.has(id)) saldos.get(id).ambiguo = true;
-    if (!saldos.has(id)) saldos.set(id, {
-      total: 0, barrio: nombre, servicios: 0, capital: 0, intereses: 0,
-      titular: r.nombre || r.inquilino || "", clave: r.clave_catastral || ""
-    });
-    const cuenta = saldos.get(id);
-    if (!String(r.total ?? "").trim() || !Number.isSafeInteger(saldo)) cuenta.ambiguo = true;
-    cuenta.total += saldo;
-    cuenta.capital += centavos(r.valor);
-    cuenta.intereses += centavos(r.intereses);
-    // Un abonado puede agrupar varios inmuebles. Evitar atribuir el total a uno solo.
-    if (cuenta.clave !== (r.clave_catastral || "")) cuenta.clave = null;
-    if (cuenta.titular !== (r.nombre || r.inquilino || "")) cuenta.titular = null;
-    if (cuenta.barrio !== nombre) cuenta.barrio = null;
-    servicios.forEach((campo, i) => { if (r[campo] === "S") cuenta.servicios |= 1 << i; });
-  }
-  return { resumen: { global, barrios: [...barrios.values()] }, saldos };
-}
+export { resumirCorte };
 
 // No se infiere un pago ni un saldo cero cuando falta el abonado en un corte.
 const saldoDe = (corte, id) => corte?.totales?.get(id) ?? corte?.saldos?.get(id)?.total ?? null;
@@ -144,55 +96,33 @@ const activos = new WeakMap();
 const cache = new Map();
 const detalles = new Map();
 const pendientes = new Map();
+const LIMITE_CORTES = 32;
 function guardar(mapa, clave, valor, limite) {
   mapa.delete(clave);
   mapa.set(clave, valor);
   if (mapa.size > limite) mapa.delete(mapa.keys().next().value);
 }
 
-async function recuperar(lote, pool, r2) {
-  const copias = [...new Set([lote.r2_historico_key, ...(lote.copias || [])].filter(Boolean))];
-  if (lote.id != null) {
-    // Si quedan filas en MySQL se prefieren incluso si R2 no responde.
-    const datos = await cargarLote(lote, { pool, r2:{ configured:false } });
-    if (datos) return datos;
-  }
-  if (!r2.configured) return null;
-  for (const key of copias) {
-    try { return await r2.loadHistorical(key); }
-    catch (error) { if (key === copias.at(-1)) throw error; }
-  }
-  return null;
-}
-
+const llaveDe = lote => [lote.codigo_lote, lote.id, lote.r2_historico_key, lote.copias?.[0]].join("|");
 async function leer(lote, pool, r2, completo) {
-  const key = [lote.codigo_lote, lote.id, lote.r2_historico_key, lote.copias?.[0]].join("|");
+  const key = llaveDe(lote);
   if (detalles.has(key)) return detalles.get(key);
   if (!completo && cache.has(key)) return cache.get(key);
-  if (!pendientes.has(key)) {
-    const carga = recuperar(lote, pool, r2).then(data => {
-      if (!data) return null;
-      const corte = resumirCorte(data.records);
-      const totales = new Map();
-      const identidades = new Map();
-      for (const [id, cuenta] of corte.saldos) {
-        totales.set(id, cuenta.total);
-        if (!cuenta.ambiguo && cuenta.clave && cuenta.titular)
-          identidades.set(id, identidad(cuenta.clave,cuenta.titular));
-      }
-      const porClave=indiceServicios(data.records);
-      guardar(cache, key, { resumen:corte.resumen, totales, identidades, porClave }, 32);
-      Object.assign(corte,{totales,identidades,porClave});
-      return corte;
-    }).finally(() => pendientes.delete(key));
-    pendientes.set(key, carga);
+  const turno = key+(completo ? "|completo" : "");
+  if (!pendientes.has(turno)) {
+    const { codigo_lote, id, r2_historico_key, copias } = lote;
+    pendientes.set(turno, calcularPadron({ tipo:"corte", completo, lote:{ codigo_lote, id, r2_historico_key, copias } }, { pool, r2 }).then(corte => {
+      if (!corte) return null;
+      const { saldos, ...ligero } = corte;
+      guardar(cache, key, ligero, LIMITE_CORTES);
+      if (completo) guardar(detalles, key, corte, 2);
+      return completo ? corte : ligero;
+    }).finally(() => pendientes.delete(turno)));
   }
-  const corte = await pendientes.get(key);
-  if (completo && corte) guardar(detalles, key, corte, 2);
-  return completo ? corte : cache.get(key);
+  return pendientes.get(turno);
 }
 
-export async function tableroCortes(query, { pool = env.useMemoryDb ? null : getPool(), r2 = r2PadronService, previoCobranza = false, impresiones, cartera, regularizaciones=false } = {}) {
+export async function tableroCortes(query, { pool = env.useMemoryDb ? null : getPool(), r2 = r2PadronService, previoCobranza = false, impresiones, cartera, regularizaciones=false, preparar=false } = {}) {
   const { meta } = await getClaveLookupMeta();
   const actuales = getMasterRecords();
   const [lotes] = pool ? await pool.query(`SELECT id, estado, codigo_lote, fecha_aplicacion, fecha_extraccion, fecha_recepcion, r2_historico_key
@@ -243,6 +173,10 @@ export async function tableroCortes(query, { pool = env.useMemoryDb ? null : get
       }
     }
     return { anteriores, sinCorte: revisar.size, incompleto };
+  }
+  if (preparar) {
+    for (let j = 0; j < Math.min(lista.length, LIMITE_CORTES); j++) await corte(j).catch(() => null);
+    return null;
   }
   if(regularizaciones){
     const cortes=[];
@@ -316,6 +250,9 @@ export async function tableroCortes(query, { pool = env.useMemoryDb ? null : get
   const data = await corte(i);
   return {
     resumen: data?.resumen || null,
-    ...(i === 0 && { incompleto, lotes: lista.map(l => ({ codigo:l.codigo_lote, fecha:l.fecha || null })) })
+    ...(i === 0 && { incompleto, lotes: lista.map(l => ({ codigo:l.codigo_lote, fecha:l.fecha || null })) }),
+    // Los cortes que ya están en memoria van de una vez; el resto se pide por grupos.
+    ...(i === 0 && query.resumenes === "1" && { resumenes: Object.fromEntries(lista.slice(1)
+      .map(l => [l.codigo_lote, cache.get(llaveDe(l))?.resumen]).filter(([,listo]) => listo)) })
   };
 }

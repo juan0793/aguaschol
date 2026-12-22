@@ -634,7 +634,8 @@ export default function EntregasPage({ apiFetch, session, showAlert, navigate })
                   {avance.mes?.total ? (
                     <div className="ent-card ent-resumen-avance">
                       <AvanceMes mes={avance.mes} api={api} onAbrirLote={abrirDetalle}
-                        onDocumento={setDocumentoAbierto} onPlan={config.permissions.can_manage_reparto ? setPlanDe : null} />
+                        onDocumento={setDocumentoAbierto} onPlan={config.permissions.can_manage_reparto ? setPlanDe : null}
+                        onTotal={config.permissions.can_edit_total_barrio ? refrescar : null} notify={notify} />
                     </div>
                   ) : null}
                   {config.permissions.can_view_prioridad ? (
@@ -717,7 +718,7 @@ export default function EntregasPage({ apiFetch, session, showAlert, navigate })
       ) : null}
 
       {vista === "cuadre" && config.permissions.can_view_cuadre ? (
-        <CuadreTecnicos api={api} onAbrirLote={(id) => abrirDetalle({ id })} />
+        <CuadreTecnicos api={api} notify={notify} puedeCorregir={Boolean(config.permissions.can_edit_total_barrio)} onAbrirLote={(id) => abrirDetalle({ id })} />
       ) : null}
 
       {vista === "exclusiones" && config.permissions.can_view_descartes ? (

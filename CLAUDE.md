@@ -742,3 +742,23 @@ Rules:
 - Entra en Reclamos de entrega. Su campana tiene "Ver reclamo #N" y "Activar avisos"; una notificación abre `/reclamos?reclamo=ID`. En la oficina, `focoId` abre el expediente (también desde la campana de administración).
 - Lista: "Más antiguos primero" / "Más recientes primero" (`orden=RECIENTES`); el reporte respeta el orden.
 - Banco: `qa-reclamos.html?rol=supervisor`.
+
+## Nota para Claude: total de facturas por barrio y Tablero con depósitos (2026-12-21)
+
+- Total de facturas corregible: tabla `entrega_barrio_facturas` (`schema.sql`, `migrations/20261221_entrega_barrio_facturas.sql` y arranque de `db.js`), `PUT`/`DELETE /api/entregas/cuadre/barrios/:codigo` (admin y Reclamos; auditoría `entrega_total_barrio`). Vale para el Cuadre y para decidir si un barrio quedó completo (umbral del 80 %), y sigue en los próximos ciclos hasta "Volver al automático". Al guardar se revisa `avisarSiCompleto`: si con el total nuevo el técnico termina, sale su aviso de siempre.
+- Dónde: el número de Facturas del Cuadre y, en el Avance del mes con un técnico elegido, el botón de cada barrio (`TotalBarrioDialog.jsx`). Gerencia y operador no lo ven.
+- Tablero de administración: `Depositos.jsx` (cinco áreas y otros menús), `PendientesTablero.jsx` y `areasDatos.js` (reglas, 6 pruebas); diseño en DESIGN.md. Se quitaron de esa pantalla "Barrios con mayor mora", "Mora por servicio", "Campo" y los medidores repetidos; siguen en Gerencia, que usa la otra rama de `DashboardWorkspace.jsx` (`hideSync`). Con eso el administrador ya no tiene la sumatoria impresa de barrios elegidos; "Cartera" y "Por barrio" se imprimen junto a la gráfica.
+- `useMapaOperaciones.js` tiene los datos que comparten el Mapa de operaciones y el Tablero; `useSondeo.js`, la consulta cada minuto con la pestaña a la vista (entregas y `/entregas/reclamos`).
+- Verificado: backend (448) e integración de entregas contra MySQL local; `test:dashboard`, `test:entregas`, eslint y `npm run build`; en bancos a 1560, 1366 y 390 px (clics de cada depósito y pendiente, fallas, sin atrasos, Gerencia, corregir y quitar un total). No se probó con sesión iniciada ni con datos reales.
+
+## Nota para Claude: Tablero más rápido (2026-12-21)
+
+- Medido en producción antes del cambio (registros HTTP, 18–21 dic): mediana de 15–180 ms por consulta, pero 1–2 s en el 5 % más lento, incluso en `/claves/alcaldia/meta` (320 bytes). Era el servidor detenido: tras cada despliegue abría hasta 20 padrones viejos en el hilo principal, y el Tablero los pedía en 4 grupos seguidos.
+- Los cortes viejos se bajan, abren y resumen en un hilo aparte (`hiloPadron.js`, `hiloPadron.worker.js`; el cálculo puro está en `cortesPadron.js`). El hilo abre su propia conexión, hace una tarea a la vez y se cierra a los 30 s sin trabajo. Con un `pool` o un `r2` de prueba se calcula en el mismo hilo.
+- `prepararTablero()` corre al arrancar, después de `prepararCobranza()`: deja en memoria el reporte de servicios, la comparación y hasta 32 cortes. En los registros sale "Tablero preparado en N s".
+- `GET /claves/padron/lotes/tablero?resumenes=1` manda en la primera respuesta los cortes que ya están en memoria; lo que falte se pide por grupos, como antes.
+- `getAguasServiceReport` se guarda mientras no cambien el padrón ni el catálogo de barrios. El catálogo (`barrioCodeService.js`) ya no se lee del disco por cada cuenta sin barrio.
+- `/clandestinos/fichas?resumen=1` y `/clandestinos/banco?resumen=1` mandan solo cifras y fechas de plazo; los usan el Tablero y el Mapa de operaciones cada minuto.
+- En el navegador, `cacheCortes` (de `App.jsx`, por sesión) guarda también avance, reclamos, procesos y comparación: al volver al Tablero se ve lo último al instante y se actualiza por detrás. La fecha del padrón, que llega después, ya no repite consultas.
+- El dibujo no era el problema: 6 ms por redibujo con 127 barrios (React en desarrollo). Por eso `DashboardWorkspace.jsx` no se partió.
+- Verificado con 19,000 cuentas ficticias: el bloqueo más largo del servidor baja de 174 a 23 ms; el reporte de servicios, de 50 a 0 ms al repetirlo. Contra MySQL local con dos lotes temporales (se borraron). Backend 451 pruebas, `test:dashboard` 39, `test:entregas` 104.

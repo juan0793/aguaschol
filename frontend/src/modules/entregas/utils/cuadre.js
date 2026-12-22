@@ -52,6 +52,10 @@ export const textoDiferencia = (barrio = {}) => {
 
 // "200 cuentas en el padrón − 5 en Exclusiones".
 export const origenFacturas = (barrio = {}) => {
+  if (barrio.corregido) {
+    const { por, nota } = barrio.corregido;
+    return `Total corregido${por ? ` por ${por}` : ""}${nota ? `: ${nota}` : ""}. Automático: ${barrio.automatico}`;
+  }
   const base = `${plural(Number(barrio.padron) || 0, "cuenta", "cuentas")} en el padrón`;
   return barrio.excluidas ? `${base} − ${barrio.excluidas} en Exclusiones (las entrega otro departamento)` : base;
 };

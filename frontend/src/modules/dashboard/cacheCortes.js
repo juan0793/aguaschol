@@ -3,6 +3,9 @@
 export function cargarCortes(cache, fecha, pedir, notificar, forzar = false) {
   cache.observador = notificar;
   const version = fecha || cache.fecha || "";
+  // La primera consulta sale antes de saber la fecha del padrón; al llegar, se le pone a lo
+  // ya pedido en vez de cancelarlo y repetirlo.
+  if (cache.fecha === "" && version) cache.fecha = version;
   const misma = cache.fecha === version;
   const vigente = misma && Date.now() < cache.vence;
   if (misma && cache.control && !cache.control.signal.aborted) {
@@ -26,7 +29,7 @@ export function cargarCortes(cache, fecha, pedir, notificar, forzar = false) {
   }
   publicar({ lista:previa, cargando:!previa, actualizando:Boolean(previa) });
   async function cargar() {
-    const { lotes, resumen, incompleto } = await pedir({},signal);
+    const { lotes, resumen, incompleto, resumenes:listos = {} } = await pedir(previa ? {} : {resumenes:"1"},signal);
     if (!lotes?.length || !resumen) throw new Error("Corte no disponible");
     const fechas = new Intl.DateTimeFormat("es-HN",{timeZone:"America/Tegucigalpa",day:"numeric",month:"short",year:"numeric"});
     const dias = lotes.map(l=>l.fecha ? fechas.format(new Date(l.fecha)) : l.codigo);
@@ -36,7 +39,7 @@ export function cargarCortes(cache, fecha, pedir, notificar, forzar = false) {
       const etiqueta = repetido && l.fecha ? dias[i]+" · "+new Date(l.fecha).toLocaleTimeString("es-HN",{
         hour:"2-digit", minute:"2-digit", second:"2-digit", hour12:false, timeZone:"America/Tegucigalpa"
       }) : undefined;
-      return {...l, etiqueta, datos:i ? guardados.get(l.codigo) || null : resumen};
+      return {...l, etiqueta, datos:i ? guardados.get(l.codigo) || listos[l.codigo] || null : resumen};
     });
     const faltan = lista.filter(l=>!l.datos);
     for (let i=0; i<faltan.length && !signal.aborted; i+=5) {

@@ -4,6 +4,8 @@ import { requireRoles } from "../middleware/authMiddleware.js";
 import {
   cicloCerrar,
   cuadreList,
+  totalBarrioUpdate,
+  totalBarrioRemove,
   loteComentar,
   config,
   descartes,
@@ -60,6 +62,8 @@ router.get("/prioridad", prioridadBarrios);
 router.get("/plan", planBarrios);
 // Cuadre de facturas del ciclo (supervisor, administración y Gerencia; lo valida el servicio).
 router.get("/cuadre", cuadreList);
+router.put("/cuadre/barrios/:codigo", requireRoles("admin", "reclamos"), totalBarrioUpdate);
+router.delete("/cuadre/barrios/:codigo", requireRoles("admin", "reclamos"), totalBarrioRemove);
 router.post("/plan", planBarriosGuardar);
 router.post("/ciclos/cerrar", requireRoles("admin"), cicloCerrar);
 router.get("/descartes", requireRoles("admin", "gerente"), descartes);

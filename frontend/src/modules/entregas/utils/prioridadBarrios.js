@@ -53,7 +53,7 @@ export const resumenPrioridad = (barrios = []) => ({
 export const textoCarga = (barrio, formatear = String) => {
   const documentos = Number(barrio?.carga?.documentos) || 0;
   if (!documentos) return "—";
-  return `${barrio.carga.fuente === "historial" ? "≈" : "~"}${formatear(documentos)}`;
+  return `${barrio.carga.fuente === "padron" ? "~" : "≈"}${formatear(documentos)}`;
 };
 
 export const textoMotivos = (barrio) => (barrio?.motivos || []).join(" · ");

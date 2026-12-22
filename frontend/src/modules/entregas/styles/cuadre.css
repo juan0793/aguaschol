@@ -1,5 +1,5 @@
 /* Cuadre por técnico (2026-12-18): facturas de cada barrio según el padrón contra lo
-   registrado en los lotes del ciclo. Solo lectura. Mismo mundo que Anteriores. */
+   registrado en los lotes del ciclo. El total de un barrio se puede corregir. Mismo mundo que Anteriores. */
 
 .cq {
   --cq-tinta: #16283b;
@@ -66,11 +66,16 @@
 .cq-b-nombre { display: grid; gap: 2px; min-width: 0; }
 .cq-b-nombre strong { font-size: 14.5px; font-weight: 650; overflow-wrap: anywhere; }
 .cq-b-nombre small { color: var(--cq-gris); font-size: 12px; }
-.cq-b-cifras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.cq-b-cifras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 10px; margin: 0; }
 .cq-b-cifras div { display: grid; gap: 1px; }
 .cq-b-cifras dt { color: var(--cq-gris); font-size: 11.5px; font-weight: 600; }
 .cq-b-cifras dd { margin: 0; font-size: 17px; font-weight: 700; }
 .cq-b-cifras sup { margin-left: 3px; color: var(--cq-gris); font-size: 11px; font-weight: 600; }
+.ent-module .cq .cq-total { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; margin: 0 0 0 -7px; padding: 0 7px; border: 1px dashed transparent; border-radius: 7px; background: none; box-shadow: none; color: inherit; font: inherit; cursor: pointer; }
+.ent-module .cq .cq-total svg { color: #7f93a9; }
+.ent-module .cq .cq-total:hover { border-color: var(--cq-azul); background: #f3f8ff; color: var(--cq-azul); transform: none; }
+.ent-module .cq .cq-total:hover svg { color: var(--cq-azul); }
+.cq-b-cifras .cq-corregido { display: block; color: var(--cq-verde); font-size: 12px; font-weight: 650; }
 .cq-b-dif.is-rojo dd { color: var(--cq-rojo); }
 .cq-b-dif.is-ocre dd { color: var(--cq-ocre); }
 .cq-b-dif.is-verde dd { color: var(--cq-verde); }

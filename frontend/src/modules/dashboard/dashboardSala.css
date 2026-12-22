@@ -626,8 +626,6 @@ body:has(.dashboard-workspace.dws),
 .dashboard-workspace.dws .dw-entregas-estado,
 .dashboard-workspace.dws .dw-entregas-leyenda,
 .dashboard-workspace.dws :is(.dw-drill-meta, .dw-service-drill-head, .dw-selection-share, .dw-selection-figures dt) { font-size: 13px; }
-.dashboard-workspace.dws .op h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
-.dashboard-workspace.dws .op h2 small { color: var(--s-ink-2); font-size: 13px; font-weight: 400; }
 @media (max-width: 760px) {
   .dashboard-workspace.dws .dws-mas-menu { right: auto; left: 0; }
   .dashboard-workspace.dws .dws-actualizar { min-height: 44px; }

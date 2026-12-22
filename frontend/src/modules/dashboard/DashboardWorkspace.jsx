@@ -11,6 +11,13 @@ import { buildDebtRankingPrintMarkup } from "./debtRankingPrint";
 import { buildCarteraMoraMarkup, carteraMoraEstilos } from "./carteraMoraPrint";
 import ServiceDotPlot from "./ServiceDotPlot";
 import EntregasAvance from "./EntregasAvance";
+import Depositos, { MenusTablero } from "./Depositos";
+import PendientesTablero from "./PendientesTablero";
+import { useSondeo } from "./useSondeo";
+import { armarAreas, juntarPendientes, saludo } from "./areasDatos.js";
+import { resumenEntregas } from "./avanceEntregasResumen.js";
+import { useMapaOperaciones } from "../operaciones/useMapaOperaciones";
+import { DIAS_INSPECCION } from "../operaciones/flujoOperaciones";
 import { CambiosDelLote, deltaCuentas, deltaMonto, fechaLote, imprimirComparacionLotes, nivelesPrevios, useLotesComparacion } from "./LotesCambios";
 import logoAguasCholuteca from "../../assets/logo-aguas-choluteca.png";
 import "@fontsource-variable/archivo/wdth.css";
@@ -20,10 +27,21 @@ import CarteraCortes from "./CarteraCortes";
 
 const QUICK_ACTIONS = [
   ["records", "plus", "Nueva ficha"],
-  ["lookup", "search", "Buscar clave"],
-  ["map", "map", "Registrar punto"],
-  ["mapReports", "records", "Ver reportes"],
   ["importacion", "download", "Importar padrón"]
+];
+
+// Menús que no son un área de trabajo diaria: a un toque bajo los depósitos, en este orden.
+const MENUS_TABLERO = [
+  ["lookup", "Saldo y factura"],
+  ["map", "Trabajo de campo"],
+  ["mapReports", "Informes en PDF", "Reportes GPS"],
+  ["sigTerritorial", "Lotes y claves"],
+  ["planos", "Un mapa por barrio"],
+  ["requests", "Listados del padrón"],
+  ["pozos", "Calidad del agua"],
+  ["teamActivity", "Lo que hizo cada quien", "Actividad"],
+  ["users", "Cuentas y permisos"],
+  ["fallas", "Lo que no se guardó"]
 ];
 
 // Cada indicador de campo abre el módulo donde se trabaja esa cifra.
@@ -279,7 +297,7 @@ export default function DashboardWorkspace({ model }) {
   const [selectedDetailsOpen, setSelectedDetailsOpen] = useState(false);
   const [barrioAbierto, setBarrioAbierto] = useState("");
   // Diferencias con el lote FoxPro anterior; se vuelven a pedir con cada corte nuevo.
-  const lotes = useLotesComparacion(model.fetchLotesComparacion, model.padronTotals?.updatedAt || "");
+  const lotes = useLotesComparacion(model.fetchLotesComparacion, model.padronTotals?.updatedAt || "", model.cacheCortes);
 
   // El padron entero ordenado por la metrica activa. El top 5 sale de aca, pero
   // la busqueda necesita la lista completa para encontrar barrios que no entran
@@ -472,6 +490,11 @@ export default function DashboardWorkspace({ model }) {
     acciones[event.key]();
   };
 
+  // Lo que hay hoy en cada área. Gerencia usa este mismo tablero embebido y no consulta esto.
+  const avanceEntregas = useSondeo(model.fetchAvanceEntregas, { memoria: model.cacheCortes, clave: "avance" });
+  const reclamos = useSondeo(model.fetchReclamos, { memoria: model.cacheCortes, clave: "reclamos" });
+  const operaciones = useMapaOperaciones({ apiFetch: model.apiFetch, onGo: model.navigate, activo: Boolean(model.apiFetch), memoria: model.cacheCortes });
+
   const navigate = (view, focus = "") => {
     if (focus) sessionStorage.setItem("aguas.clandestinos.focus", focus);
     model.navigate(view);
@@ -596,7 +619,7 @@ export default function DashboardWorkspace({ model }) {
   const horaCifras = model.lastUpdatedAt
     ? new Date(model.lastUpdatedAt).toLocaleTimeString("es-HN", { hour: "2-digit", minute: "2-digit", timeZone: "America/Tegucigalpa" })
     : "";
-  const acciones = (model.quickActions || QUICK_ACTIONS).filter(([view]) => view !== "lookup");
+  const acciones = (model.quickActions || QUICK_ACTIONS);
 
   // De qué corte son las cifras y contra cuál se comparan. `updatedAt` es el día en
   // que se cargó el padrón, no el del corte: el corte sale del lote.
@@ -659,44 +682,100 @@ export default function DashboardWorkspace({ model }) {
   );
   const basePlazos = Math.max(alertCount, fichasActivas, 1);
 
-  return (
-    <main className={`dashboard-workspace dws ${embebido ? "" : "ct-page"}`}>
-      {!embebido ? (
-        <header className="dws-pagehead">
-          <div className="dws-pagehead-copy">
-            <h1>{model.title || "Tablero"}</h1>
-            <p className="dws-source">
-              <span>Padrón maestro</span>
-              {padronDate ? (
-                <>
-                  {fechaCorteVigente ? <strong>Corte vigente: {fechaCorteVigente}</strong> : null}
-                  <span>{fechaCorteVigente ? "· cargado" : "Cargado"} el {padronDate}</span>
-                </>
-              ) : <strong className="is-missing">Sin padrón cargado</strong>}
-              {diasCorte != null && diasCorte > 7 ? (
-                <span className="dws-stale"><i className="dws-shape is-2" aria-hidden="true" />Hace {diasCorte} días</span>
-              ) : null}
-              {model.connectionStatus === "retrying" ? (
-                <span className="dws-stale" role="status"><i className="dws-shape is-2" aria-hidden="true" />No se pudo actualizar · reintentando</span>
-              ) : horaCifras ? <span>· cifras de las {horaCifras}</span> : null}
-              <button type="button" className="dws-actualizar" onClick={model.refresh} disabled={model.manualRefreshing} aria-label="Actualizar las cifras del tablero">
-                <Icon name="refresh" className={model.manualRefreshing ? "ds-icon-spin" : ""} />
-                <span>{model.manualRefreshing ? "Actualizando…" : "Actualizar"}</span>
-              </button>
-              {!padronDate && model.canImport !== false ? (
-                <button type="button" className="dws-link" onClick={() => model.navigate("importacion")}>Importar padrón</button>
-              ) : null}
-            </p>
-          </div>
-          <AccionesTablero acciones={acciones} navigate={model.navigate} prefetch={model.prefetchModule} />
-        </header>
-      ) : null}
+  // El Tablero de administración: arriba, las cinco áreas; después lo que pide una acción y
+  // el reparto de facturas, y al final la cartera por cortes. Gerencia conserva su versión.
+  if (!embebido) {
+    const consultando = !operaciones.fuentes;
+    const areas = armarAreas({
+      avance: resumenEntregas(avanceEntregas.datos),
+      reclamos: reclamos.datos,
+      fuentes: operaciones.fuentes,
+      cartera: { deudores: debt.deudores, criticos: debt.criticos, cuentas: model.padronTotals.records },
+      diasInspeccion: DIAS_INSPECCION
+    });
+    const pendientes = juntarPendientes({ cuellos: operaciones.mapa.cuellos, avisos: avisos.map((aviso) => ({ ...aviso, clave: claveAviso(aviso) })) });
+    const abrirMenu = model.abrirMenu || model.navigate;
+    const abrirArea = (destino) => (destino.menu ? abrirMenu(destino.menu) : operaciones.ir(destino));
+    const pistas = {
+      map: String(metricByKey.gps?.helper || "").match(/^[\d,.]+ hoy/) ? `${metricByKey.gps.helper.split(" · ")[0]} · ${whole(metricByKey.gps.value)}` : "",
+      users: metricByKey.online ? `${whole(metricByKey.online.value)} en línea` : ""
+    };
+    const menus = MENUS_TABLERO.map(([key, pista, nombre]) => {
+      const menu = (model.menus || []).find((item) => item.key === key);
+      return menu ? { ...menu, label: nombre || menu.label, pista: pistas[key] || pista } : null;
+    }).filter(Boolean);
+    const columnas = { "--dw-columns": `minmax(0, ${split}fr) ${HANDLE_PX}px minmax(0, ${100 - split}fr)` };
+    const conComparacion = Boolean(lotes.data?.disponible);
 
-      {!embebido && <CarteraCortes model={model} separador={separador} activas={fichasActivas} plazos={plazos}
-        columnas={{ "--dw-columns": `minmax(0, ${split}fr) ${HANDLE_PX}px minmax(0, ${100 - split}fr)` }}
-        oculto={moraOculta} alternar={alternarMora} />}
-      {model.operaciones}
-      <details className="ct-extra" open={embebido || undefined}>
+    return (
+      <main className="dashboard-workspace dws ct-page">
+        <Depositos
+          titulo={saludo(model.userName)}
+          areas={areas}
+          consultando={consultando}
+          onAbrir={abrirArea}
+          adelantar={model.prefetchModule}
+          acciones={<AccionesTablero acciones={acciones} navigate={model.navigate} prefetch={model.prefetchModule} />}
+        >
+          <p className="dws-source">
+            {padronDate ? <span>{fechaCorteVigente ? <>Corte vigente: <strong>{fechaCorteVigente}</strong></> : `Padrón cargado el ${padronDate}`}</span> : <strong className="is-missing">Sin padrón cargado</strong>}
+            {diasCorte != null && diasCorte > 7 ? <span className="dws-stale"><i className="dws-shape is-2" aria-hidden="true" />cargado hace {diasCorte} días</span> : null}
+            {model.connectionStatus === "retrying" ? (
+              <span className="dws-stale" role="status"><i className="dws-shape is-2" aria-hidden="true" />No se pudo actualizar · reintentando</span>
+            ) : horaCifras ? <span>· cifras de las {horaCifras}</span> : null}
+            <button type="button" className="dws-actualizar" onClick={() => { model.refresh(); operaciones.cargar({ silent: true }); }} disabled={model.manualRefreshing} aria-label="Actualizar las cifras del tablero">
+              <Icon name="refresh" className={model.manualRefreshing ? "ds-icon-spin" : ""} />
+              <span>{model.manualRefreshing ? "Actualizando…" : "Actualizar"}</span>
+            </button>
+          </p>
+        </Depositos>
+
+        <MenusTablero menus={menus} onAbrir={abrirMenu} adelantar={model.prefetchModule} />
+
+        <div ref={gridRef} className={`dw-grid ${arrastrando ? "is-resizing" : ""}`.trim()} style={columnas}>
+          <div className="dw-col dw-col-main" id="dw-col-main">
+            <PendientesTablero
+              items={pendientes}
+              vistos={vistos}
+              alternarVisto={alternarVisto}
+              consultando={consultando}
+              fallas={operaciones.fallas}
+              onAbrir={(item) => (item.destino ? operaciones.ir(item.destino) : navigate(item.aviso.actionView, item.aviso.filter || ""))}
+            />
+            <section className="dp-mov" aria-labelledby="dp-mov-titulo">
+              <h2 id="dp-mov-titulo">Últimos movimientos</h2>
+              {model.feed.length ? (
+                <ol>
+                  {model.feed.slice(0, 3).map((item) => (
+                    <li key={item.key}>
+                      <button type="button" onClick={() => model.navigate(item.targetView)}><strong>{item.title}</strong><small>{item.detail}</small></button>
+                    </li>
+                  ))}
+                </ol>
+              ) : <p className="dp-ref">Todavía no hay actividad hoy.</p>}
+            </section>
+          </div>
+          {separador}
+          <aside className="dw-col dw-col-side" aria-label="Entrega de facturas">
+            {model.fetchAvanceEntregas ? <EntregasAvance avance={avanceEntregas} onAbrir={() => model.navigate("entregas")} /> : null}
+          </aside>
+        </div>
+
+        <CarteraCortes model={model} separador={separador} activas={fichasActivas} plazos={plazos} columnas={columnas} oculto={moraOculta} alternar={alternarMora}
+          imprimir={model.canExport === false ? null : { cartera: printDebtSummary, barrios: printDebtRanking }} />
+        {conComparacion ? (
+          <details className="ct-extra">
+            <summary>De dónde sale el cambio de la mora desde el corte anterior</summary>
+            <CambiosDelLote lotes={lotes} ocultarPendiente navigate={model.navigate} onPrint={model.canExport === false ? null : (data) => imprimirComparacionLotes(data)} />
+          </details>
+        ) : null}
+      </main>
+    );
+  }
+
+  return (
+    <main className="dashboard-workspace dws">
+      <details className="ct-extra" open>
         <summary>Alertas y detalle del padrón actual · {sinVer} sin ver{lotePendiente && model.canImport !== false ? " · Lote pendiente" : ""}</summary>
       {/* Banda de alarmas: lo que pide atención hoy, por gravedad. «Visto» deja
           el símbolo en contorno; la fila sigue hasta que el problema se resuelve,
@@ -1293,7 +1372,7 @@ export default function DashboardWorkspace({ model }) {
         {separador}
         <aside className="dw-col dw-col-side" aria-label="Campo y bitácora">
           {model.fetchAvanceEntregas ? (
-            <EntregasAvance fetchAvance={model.fetchAvanceEntregas} onAbrir={() => model.navigate("entregas")} />
+            <EntregasAvance avance={avanceEntregas} onAbrir={() => model.navigate("entregas")} />
           ) : null}
 
           {fieldMetrics.length ? (

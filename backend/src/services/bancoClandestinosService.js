@@ -351,6 +351,27 @@ export const resumirAsignaciones = (rows = []) => {
     .sort((a, b) => b.pendientes - a.pendientes || a.nombre.localeCompare(b.nombre, "es"));
 };
 
+// Solo las cifras que muestran el Tablero y el Mapa de operaciones, sin la lista ni los filtros.
+export const resumenBancoClandestinos = async (user = null) => {
+  await agruparSiToca();
+  const propio = soloLoSuyo(user);
+  const suyo = Number(user?.id) || -1;
+  let filas;
+  if (env.useMemoryDb) {
+    filas = memoryBanco.filter((item) => item.estado === "pendiente" && (!propio || Number(item.asignado_a) === suyo))
+      .map((item) => ({ dictamen: item.dictamen, total: 1, sin_asignar: item.asignado_a == null ? 1 : 0 }));
+  } else {
+    [filas] = await getPool().query(
+      `SELECT dictamen, COUNT(*) AS total, SUM(asignado_a IS NULL) AS sin_asignar FROM banco_clandestinos
+       WHERE estado = 'pendiente'${propio ? " AND asignado_a = ?" : ""} GROUP BY dictamen`, propio ? [suyo] : []);
+  }
+  const suma = (campo, sirve) => filas.filter(sirve).reduce((total, fila) => total + Number(fila[campo] || 0), 0);
+  return {
+    counts: Object.fromEntries(BANCO_DICTAMENES.map((key) => [key, suma("total", (fila) => fila.dictamen === key)])),
+    sin_asignar: propio ? 0 : suma("sin_asignar", (fila) => fila.dictamen !== "registrado")
+  };
+};
+
 export const listBancoClandestinos = async (filters = {}, user = null) => {
   await agruparSiToca();
   const propio = soloLoSuyo(user);

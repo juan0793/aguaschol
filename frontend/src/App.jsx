@@ -598,6 +598,12 @@ function App() {
     safeUsers
   });
   const { sidebarNavigationSections } = appNavigation;
+  // Cobranza vive dentro de Consultas: su menú abre esa pestaña. En la vista previa de rol no existe.
+  const abrirMenu = (key) => {
+    if (key === "cobranza" && cobranza) return cobranza.abrir("resumen");
+    if (key === "requests" && cobranza) return cobranza.consultar();
+    setWorkspaceView(key === "cobranza" ? "requests" : key);
+  };
   const barrioCodeActions = createBarrioCodeActions({ ...apiSession, ...barrioCodesState, clearSession, isAuthenticated });
   const mapDataLoaders = createMapDataLoaders({
     ...apiSession,
@@ -841,11 +847,7 @@ function App() {
         userName={session?.user?.full_name || session?.user?.username || "Usuario"}
         userRole={roleLabel(session?.user?.role)}
         onToggleCollapsed={() => setSidebarCollapsed((current) => !current)}
-        onNavigate={key => {
-          if (key === "cobranza") return cobranza?.abrir("resumen");
-          if (key === "requests" && cobranza) return cobranza.consultar();
-          setWorkspaceView(key);
-        }}
+        onNavigate={abrirMenu}
         onPrefetch={prefetchModule}
         homeKey={session.user.preview && isTransport ? "transport" : getDefaultWorkspaceView(session?.user?.role)}
         profileKey={isManager ? "dashboard" : session.user.preview ? (isTransport ? "transport" : "inspecciones") : "profile"}
@@ -860,7 +862,9 @@ function App() {
       ) : workspaceView === "dashboard" ? (
         <Suspense fallback={<ModuleSkeleton title="el tablero" />}>
           <DashboardWorkspace model={{
-            operaciones: isAdmin && <MapaOperaciones compacto apiFetch={apiFetch} onGo={setWorkspaceView} />,
+            apiFetch: isAdmin ? apiFetch : null,
+            menus: sidebarNavigationSections.flatMap((section) => section.items),
+            abrirMenu,
             cacheCortes,
             userName: session?.user?.full_name || session?.user?.username || "admin",
             connectionStatus: dashboardConnectionStatus,
@@ -905,6 +909,11 @@ function App() {
               const data = await response.json();
               if (!response.ok) throw new Error(data.message || "No fue posible consultar el avance de entregas.");
               return data;
+            },
+            fetchReclamos: async () => {
+              const response = await apiFetch("/entregas/reclamos");
+              if (!response.ok) throw new Error("No se pudieron consultar los reclamos.");
+              return response.json();
             },
             debtSummary: padronServiceReport?.summary?.deuda || {},
             padronTotals: {

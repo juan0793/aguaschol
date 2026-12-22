@@ -1,53 +1,20 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { Icon } from "../../components/Icon";
 import LiveNumber from "../../components/micro/LiveNumber";
 import TarjetaTiempos from "../midia/TarjetaTiempos";
 import { filaDeTecnico } from "../midia/miDiaDatos.js";
 import { plural, resumenEntregas } from "./avanceEntregasResumen.js";
 
-const CADA_MS = 60_000;
 const fechaCorta = (iso) => (iso ? new Date(`${iso}T12:00:00`).toLocaleDateString("es-HN", { day: "numeric", month: "short" }).replace(".", "") : "");
 const entero = (valor) => Math.round(Number(valor) || 0).toLocaleString("es-HN");
 const unDecimal = (valor) => `${(Number(valor) || 0).toFixed(1)}%`;
 
-// Contador de facturas entregadas en el ciclo. Se consulta al entrar, cada
-// minuto con la pestaña a la vista y al volver a ella; con la pestaña oculta no
-// consulta. Si la primera consulta falla (por ejemplo, un rol sin acceso), el
+// Contador de facturas entregadas en el ciclo. `avance` viene de useSondeo sobre
+// /entregas/avance-mes. Si la primera consulta falla (por ejemplo, un rol sin acceso), el
 // panel no aparece.
-export default function EntregasAvance({ fetchAvance, onAbrir }) {
-  const [mes, setMes] = useState(null);
-  const [fallo, setFallo] = useState(false);
+export default function EntregasAvance({ avance, onAbrir }) {
+  const { datos: mes, fallo } = avance;
   const [elegido, setElegido] = useState(null);
-  // La función llega nueva en cada redibujo del tablero: va por ref para que el
-  // intervalo no se reinicie.
-  const fetchRef = useRef(fetchAvance);
-  fetchRef.current = fetchAvance;
-
-  useEffect(() => {
-    let vivo = true;
-    let enCurso = false;
-    const cargar = async () => {
-      if (enCurso || document.hidden) return;
-      enCurso = true;
-      try {
-        const datos = await fetchRef.current();
-        if (vivo) { setMes(datos); setFallo(false); }
-      } catch {
-        if (vivo) setFallo(true);
-      } finally {
-        enCurso = false;
-      }
-    };
-    cargar();
-    const reloj = window.setInterval(cargar, CADA_MS);
-    const alVolver = () => { if (!document.hidden) cargar(); };
-    document.addEventListener("visibilitychange", alVolver);
-    return () => {
-      vivo = false;
-      window.clearInterval(reloj);
-      document.removeEventListener("visibilitychange", alVolver);
-    };
-  }, []);
 
   const resumen = useMemo(() => resumenEntregas(mes), [mes]);
   if (!resumen) {

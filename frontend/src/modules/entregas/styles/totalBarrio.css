@@ -1,0 +1,51 @@
+/* Total de facturas de un barrio: el botón que lo muestra y el diálogo que lo corrige. */
+button.tb-boton { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; margin: 0; padding: 0 9px; border: 1px dashed #a9bdd4; border-radius: 7px; background: #fff; box-shadow: none; color: #35506b; font: inherit; font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; cursor: pointer; }
+button.tb-boton:hover { border-color: #1465d9; background: #f3f8ff; color: #1465d9; transform: none; }
+button.tb-boton.is-corregido { border-style: solid; border-color: #9cc9b6; background: #eefaf4; color: #0a6a4b; }
+button.tb-boton:focus-visible { outline: 2px solid #1465d9; outline-offset: 2px; }
+.tb-boton svg { flex: none; }
+.ent-mes .ent-mes-lotes button.tb-boton { border-style: dashed; border-color: #a9bdd4; background: #fff; color: #35506b; }
+.ent-mes .ent-mes-lotes button.tb-boton.is-corregido { border-style: solid; border-color: #9cc9b6; background: #eefaf4; color: #0a6a4b; }
+.tb-parciales { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; color: #35506b; }
+
+.tb-capa { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 16px; border: 0; overflow-y: auto; background: transparent; }
+.tb-capa[open] { display: grid; place-items: center; }
+.tb-capa::backdrop { background: rgba(11, 46, 79, .38); animation: tb-fondo .18s ease-out; }
+.tb-caja, .tb-caja * { box-sizing: border-box; }
+.tb-caja { width: min(100%, 440px); padding: 24px; border-radius: 14px; background: #fff; color: #16283b; box-shadow: 0 18px 48px rgba(11, 46, 79, .26); font-size: 14px; line-height: 1.45; animation: tb-entra .26s cubic-bezier(.23, 1, .32, 1); }
+.tb-caja h2 { margin: 0; color: #0b3f73; font-size: 20px; font-weight: 750; line-height: 1.2; }
+.tb-caja p { margin: 0; }
+.tb-caja .tb-barrio { margin-top: 3px; color: #46586b; font-weight: 600; }
+.tb-numero { display: flex; align-items: baseline; gap: 12px; margin: 18px 0 14px; color: #46586b; font-weight: 600; }
+.tb-caja .tb-numero input[type="text"] { flex: none; width: 150px; min-height: 60px; margin: 0; padding: 0 14px; border: 1px solid #a9bdd4; border-radius: 10px; background: #fff; box-shadow: none; color: #0b3f73; font: inherit; font-size: 34px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.tb-caja input:focus-visible { border-color: #1465d9; outline: 2px solid #1465d9; outline-offset: 0; }
+.tb-caja input[aria-invalid="true"] { border-color: #b42318; }
+.tb-opciones { display: flex; gap: 8px; }
+.tb-caja .tb-opciones button { display: grid; flex: 1; gap: 1px; min-height: 52px; margin: 0; padding: 7px 10px; border: 1px solid #d5dfea; border-radius: 9px; background: #fff; box-shadow: none; color: #16283b; font: inherit; text-align: left; cursor: pointer; }
+.tb-caja .tb-opciones button:hover { border-color: #1465d9; background: #f3f8ff; transform: none; }
+.tb-caja .tb-opciones button[aria-pressed="true"] { border-color: #1465d9; background: #eaf2fd; }
+.tb-opciones strong { font-size: 16px; font-variant-numeric: tabular-nums; }
+.tb-opciones small { color: #46586b; font-size: 12px; line-height: 1.25; }
+.tb-nota { display: grid; gap: 5px; margin: 16px 0 12px; font-size: 13px; font-weight: 650; }
+.tb-caja .tb-nota input[type="text"] { width: 100%; min-height: 44px; margin: 0; padding: 0 12px; border: 1px solid #c5d3e2; border-radius: 9px; background: #fff; box-shadow: none; color: #16283b; font: inherit; font-size: 14px; font-weight: 500; }
+.tb-caja .tb-ayuda { color: #46586b; font-size: 13px; }
+.tb-caja .tb-ayuda + .tb-ayuda { margin-top: 6px; }
+.tb-caja .tb-error { margin-top: 10px; color: #b42318; font-weight: 650; }
+.tb-acciones { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+.tb-caja .tb-acciones button { min-height: 44px; margin: 0; padding: 0 16px; border: 1px solid #c5d3e2; border-radius: 9px; background: #fff; box-shadow: none; color: #0b3f73; font: inherit; font-weight: 700; cursor: pointer; }
+.tb-caja .tb-acciones button:hover:not(:disabled) { border-color: #1465d9; transform: none; }
+.tb-caja .tb-acciones button:disabled { opacity: .5; cursor: default; }
+.tb-caja .tb-acciones .tb-quitar { margin-right: auto; padding: 0 4px; border-color: transparent; color: #1465d9; }
+.tb-caja .tb-acciones .tb-guardar { border-color: #1465d9; background: #1465d9; color: #fff; }
+.tb-caja .tb-acciones .tb-guardar:hover:not(:disabled) { background: #0f56bd; }
+.tb-caja button:focus-visible { outline: 2px solid #1465d9; outline-offset: 2px; }
+@keyframes tb-fondo { from { opacity: 0; } }
+@keyframes tb-entra { from { opacity: 0; transform: translateY(12px); } }
+@media (max-width: 600px) {
+  .tb-capa[open] { place-items: end stretch; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); }
+  .tb-caja { width: 100%; padding: 20px 18px; }
+  .tb-caja .tb-nota input[type="text"] { font-size: 16px; }
+  .tb-caja .tb-acciones .tb-guardar { flex: 1; }
+  .tb-caja .tb-acciones .tb-quitar { flex-basis: 100%; text-align: left; }
+}
+@media (prefers-reduced-motion: reduce) { .tb-capa::backdrop, .tb-caja { animation: none; } }

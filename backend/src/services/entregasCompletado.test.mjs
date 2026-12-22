@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { armarCompletados, armarPrimeros, armarTiempos, armarTiemposEquipo, marcarParciales, textoCompletado } from "./entregasCompletadoRules.js";
+import { corregirCargas, normalizarTotal } from "./entregasTotalesRules.js";
 
 const barrio = (codigo, responsable_id, estado = "entregado") => ({ codigo, responsable_id, responsable_nombre: `Técnico ${responsable_id}`, estado, entregadas: 90 });
 const cierre = (barrio_codigo, facturas, closed_at) => ({ barrio_codigo, facturas, closed_at });
@@ -80,4 +81,25 @@ test("tiempos por barrio: partes del tiempo y de los documentos, sin sumar dos v
   assert.equal(armarTiempos({ barrios, cierres }, 9), null);
   const equipo = armarTiemposEquipo({ barrios: [...barrios, barrio("7", 3, "pendiente")], cierres });
   assert.deepEqual(equipo.map((fila) => [fila.responsable_id, fila.barrios, fila.lugar, fila.tiempos.minutos]), [[1, 4, null, 180]]);
+});
+
+test("el total corregido de un barrio quita el faltante que inventaban las facturas repetidas", () => {
+  // El ciclo pasado se anotaron 300 con repetidas y 20 notas de cobro; el barrio lleva 150.
+  const { carga: conNotas, cargaFacturas } = corregirCargas({
+    carga: new Map([["1", { documentos: 320, ultimo: 320, ciclos: 2, jornadas: 2, fuente: "historial" }], ["2", carga(90)]]),
+    cargaFacturas: new Map([["1", carga(300)], ["2", carga(90)]]),
+    totales: new Map([["1", { facturas: 150 }], ["3", { facturas: 40 }]])
+  });
+  assert.equal(conNotas.get("1").documentos, 170);
+  assert.equal(conNotas.get("1").fuente, "corregido");
+  assert.equal(conNotas.get("3").documentos, 40);
+  assert.equal(conNotas.get("2").documentos, 90);
+  const cierres = [cierre("1", 150, "2026-12-10T20:00:00Z")];
+  assert.equal(marcarParciales([barrio("1", 1)], { cierres, cargaFacturas })[0].parcial, null);
+  assert.equal(armar({ barrios: [barrio("1", 1)], cierres, cargaFacturas }).length, 1);
+});
+
+test("el total se escribe en número entero, con o sin separador de miles", () => {
+  assert.deepEqual(normalizarTotal({ facturas: "1,250", nota: "  venían   repetidas " }), { facturas: 1250, nota: "venían repetidas" });
+  for (const facturas of ["", "0", "-4", "12.5", "abc", null, "99999"]) assert.throws(() => normalizarTotal({ facturas }));
 });

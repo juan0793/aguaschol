@@ -4,6 +4,8 @@ import { createPortal } from "react-dom";
 import TarjetaTiempos from "../../midia/TarjetaTiempos";
 import { filaDeTecnico } from "../../midia/miDiaDatos.js";
 import FichaTecnico from "./FichaTecnico";
+import TotalBarrioDialog, { BotonTotal } from "./TotalBarrioDialog";
+import { totalDesdeAvance } from "../utils/totalBarrio.js";
 import BarriosEntregaPrint from "../print/BarriosEntregaPrint";
 import { formatCount, formatNumber, formatPercent } from "../utils/entregasFormatters";
 import { textoFechaPlan } from "../utils/planBarrios.js";
@@ -16,9 +18,11 @@ const ESTADOS = { entregado: "Entregado", en_curso: "Lote abierto", pendiente: "
 function CargaBarrio({ barrio, maxima, ritmo }) {
   const documentos = cargaDe(barrio);
   if (!documentos) return null;
-  const estimada = barrio.carga?.fuente !== "historial";
+  const estimada = barrio.carga?.fuente === "padron";
   const jornadas = textoJornadas(jornadasNecesarias(documentos, ritmo));
-  const detalle = estimada
+  const detalle = barrio.carga?.fuente === "corregido"
+    ? `${barrio.nombre}: unos ${formatNumber(documentos)} documentos por ciclo, con el total de facturas corregido a mano.`
+    : estimada
     ? `${barrio.nombre}: sin entregas en los ciclos anteriores; se estima con ${formatNumber(documentos)} claves del padrón.`
     : `${barrio.nombre}: ${formatNumber(documentos)} documentos por ciclo en promedio (${barrio.carga.ciclos} ${barrio.carga.ciclos === 1 ? "ciclo" : "ciclos"}; el último, ${formatNumber(barrio.carga.ultimo)}).`
       + (barrio.carga.jornadas ? ` Se repartió en ${String(barrio.carga.jornadas).replace(".", ",")} jornadas por ciclo.` : "");
@@ -38,12 +42,13 @@ const fechaCorta = (iso) => (iso ? new Date(`${iso}T12:00:00`).toLocaleDateStrin
 // llena cuando el barrio queda entregado en el ciclo; rayado si tiene un lote abierto.
 // Tocar la barra abre la lista de lo entregado y lo que falta; tocar el tramo de un
 // técnico la abre filtrada a él.
-export default function AvanceMes({ mes, api, onAbrirLote, onDocumento, onPlan }) {
+export default function AvanceMes({ mes, api, onAbrirLote, onDocumento, onPlan, onTotal, notify }) {
   const [abierto, setAbierto] = useState(true);
   const [busqueda, setBusqueda] = useState("");
   const [tecnico, setTecnico] = useState(null);
   const [activo, setActivo] = useState(null);
   const [verTiempos, setVerTiempos] = useState(false);
+  const [corrigiendo, setCorrigiendo] = useState(null);
   // Hoja de barrios por técnico: espera en un portal fuera de la vista, se imprime
   // cuando el logo ya cargó y se quita al cerrar el diálogo (como Descartes).
   const [hoja, setHoja] = useState(null);
@@ -120,6 +125,9 @@ export default function AvanceMes({ mes, api, onAbrirLote, onDocumento, onPlan }
     ? `${activo.nombre} · ${activo.responsable_nombre} · ${ESTADOS[activo.estado]}${activo.estado !== "pendiente" ? ` · ${formatNumber(activo.entregadas)} entregadas` : ""}${activo.plan ? ` · ${planDe(activo)}` : ""}`
     : `${formatCount(mes.en_curso, "barrio")} con lote abierto · ${formatCount(mes.pendientes, "pendiente")} · ${formatCount(mes.documentos_entregados, "documento entregado", "documentos entregados")}${anotadosTodos.length ? ` · ${formatNumber(anotadosTodos.length)} anotados para ${cuandoProxima}` : ""}`;
 
+  // Corregir el total de facturas: solo si la pantalla lo permite y el servidor lo manda.
+  const totalDe = (barrio) => (onTotal ? totalDesdeAvance(barrio) : null);
+
   const listaBarrios = (fechas = new Map()) => (
     <>
       <div className="ent-mes-busqueda">
@@ -153,7 +161,14 @@ export default function AvanceMes({ mes, api, onAbrirLote, onDocumento, onPlan }
                 </div>
               </div>
             ) : !filas.length && clase === "pendientes" && parciales.length && !busqueda.trim() ? (
-              <p className="ent-mes-vacio">Todos sus barrios tienen cierre, pero {parciales.length === 1 ? "a uno le puede" : `a ${parciales.length} les puede`} faltar otra jornada: {parciales.map((barrio) => `${barrio.nombre} (${formatNumber(barrio.parcial.facturas)} de unas ${formatNumber(barrio.parcial.esperadas)} facturas)`).join(", ")}.</p>
+              <div className="ent-mes-vacio">Todos sus barrios tienen cierre, pero {parciales.length === 1 ? "a uno le puede" : `a ${parciales.length} les puede`} faltar otra jornada: {parciales.map((barrio) => `${barrio.nombre} (${formatNumber(barrio.parcial.facturas)} de unas ${formatNumber(barrio.parcial.esperadas)} facturas)`).join(", ")}.
+                {parciales.some(totalDe) ? (
+                  <div className="tb-parciales">
+                    Si el total está mal, corrígelo:
+                    {parciales.map((barrio) => <BotonTotal key={barrio.codigo} barrio={totalDe(barrio)} prefijo={parciales.length > 1 ? `${barrio.nombre} · ` : ""} onAbrir={setCorrigiendo} />)}
+                  </div>
+                ) : null}
+              </div>
             ) : !filas.length ? <p className="ent-mes-vacio">{busqueda.trim() ? "Sin coincidencias." : vacio}</p> : (
               <ul>
                 {filas.map((barrio) => {
@@ -178,6 +193,7 @@ export default function AvanceMes({ mes, api, onAbrirLote, onDocumento, onPlan }
                             #{id} · {fechas.has(id) && fechaCorta(fechas.get(id)) + " · "}{barrio.lotes_abiertos.includes(id) ? "Abierto" : "Cerrado"}
                           </button>
                         ))}
+                        {totalDe(barrio) ? <BotonTotal barrio={totalDe(barrio)} onAbrir={setCorrigiendo} /> : null}
                       </div>
                     </li>
                   );
@@ -251,6 +267,7 @@ export default function AvanceMes({ mes, api, onAbrirLote, onDocumento, onPlan }
           ) : listaBarrios()}
         </section>
       ) : null}
+      {corrigiendo ? <TotalBarrioDialog api={api} barrio={corrigiendo} notify={notify} onCerrar={() => setCorrigiendo(null)} onGuardado={onTotal} /> : null}
       {hoja ? createPortal(<div className="ent-acta-portal"><BarriosEntregaPrint hoja={hoja} /></div>, document.body) : null}
     </div>
   );

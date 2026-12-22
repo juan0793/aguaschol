@@ -1,7 +1,8 @@
 import { getPool } from "../config/db.js";
 import { env } from "../config/env.js";
-import { getClaveLookupMeta, getMasterRecords, normalizeMasterRecords } from "./claveLookupService.js";
-import { foxProRowsToMaster } from "./foxProImportService.js";
+import { getClaveLookupMeta, getMasterRecords } from "./claveLookupService.js";
+import { cargarLote, prepararComparacion, resumirPadron } from "./cortesPadron.js";
+import { calcularPadron } from "./hiloPadron.js";
 import { r2PadronService } from "./r2PadronService.js";
 
 // Diferencias entre dos cortes del padrón (el lote FoxPro activo contra el anterior).
@@ -9,47 +10,24 @@ import { r2PadronService } from "./r2PadronService.js";
 // explica como un puente exacto:
 //   mora anterior + cuentas nuevas + aumentos − cuentas que salieron − bajas − saldadas = mora actual.
 
-export const MORA_ALTA = 1000;
-const SERVICIOS = ["agua", "alcantarillado", "barrido", "recoleccion", "desechos_peligrosos"];
+export { cargarLote, resumirPadron };
 const redondear = (valor) => Math.round((Number(valor) || 0) * 100) / 100;
-const llave = (record) => String(record.abonado || "").trim() || `clave:${String(record.clave_catastral || "").trim()}`;
-const deudaDe = (record) => Number(record.total || 0);
-const vacio = () => ({ cuentas: 0, con_mora: 0, mora_alta: 0, capital: 0, intereses: 0, total: 0 });
-
-export const resumirPadron = (records = []) => {
-  const resumen = vacio();
-  const barrios = new Set();
-  for (const record of records) {
-    const total = deudaDe(record);
-    resumen.cuentas += 1;
-    resumen.capital += Number(record.valor || 0);
-    resumen.intereses += Number(record.intereses || 0);
-    resumen.total += total;
-    if (total > 0) resumen.con_mora += 1;
-    if (total >= MORA_ALTA) resumen.mora_alta += 1;
-    if (record.barrio_colonia) barrios.add(record.barrio_colonia);
-  }
-  return { ...resumen, capital: redondear(resumen.capital), intereses: redondear(resumen.intereses), total: redondear(resumen.total), barrios: barrios.size };
-};
-
-// Una cuenta repetida en el mismo padrón suma su deuda, para que el puente cuadre siempre.
-const indexar = (records) => {
-  const mapa = new Map();
-  for (const record of records) {
-    const key = llave(record);
-    const actual = mapa.get(key);
-    if (actual) actual.total += deudaDe(record);
-    else mapa.set(key, { total: deudaDe(record), barrio: record.barrio_colonia || "Sin barrio", servicios: SERVICIOS.map((campo) => record[campo]).join("") });
-  }
-  return mapa;
-};
 
 const movimiento = () => ({ cuentas: 0, monto: 0 });
 const sumar = (destino, monto) => { destino.cuentas += 1; destino.monto += monto; };
 
-export const compararPadrones = (anteriores = [], actuales = [], { barriosLimite = 8 } = {}) => {
-  const antes = indexar(anteriores);
-  const ahora = indexar(actuales);
+export const compararPadrones = (anteriores = [], actuales = [], opciones) =>
+  compararPreparados(prepararComparacion(anteriores), prepararComparacion(actuales), opciones);
+
+const preparados = new WeakMap();
+const preparadoDe = (records) => {
+  if (!preparados.has(records)) preparados.set(records, prepararComparacion(records));
+  return preparados.get(records);
+};
+
+const compararPreparados = (anteriores, actuales, { barriosLimite = 8 } = {}) => {
+  const antes = anteriores.cuentas;
+  const ahora = actuales.cuentas;
   const m = {
     nuevas: movimiento(), salieron: movimiento(), aumentaron: movimiento(), bajaron: movimiento(), saldaron: movimiento(),
     cayeron_en_mora: movimiento(), sin_cambio: 0, cambio_servicio: 0, cambio_barrio: 0
@@ -88,8 +66,8 @@ export const compararPadrones = (anteriores = [], actuales = [], { barriosLimite
     .filter((fila) => fila.diferencia !== 0 || fila.cuentas !== 0);
   const orden = (a, b) => Math.abs(b.diferencia) - Math.abs(a.diferencia) || a.barrio.localeCompare(b.barrio, "es");
   return {
-    anterior: resumirPadron(anteriores),
-    actual: resumirPadron(actuales),
+    anterior: anteriores.resumen,
+    actual: actuales.resumen,
     movimientos: m,
     barrios: {
       subieron: filas.filter((fila) => fila.diferencia > 0).sort(orden).slice(0, barriosLimite),
@@ -110,25 +88,6 @@ const describirLote = (lote) => lote && ({
   modificados: Number(lote.registros_modificados || 0),
   estado: lote.estado
 });
-
-// Los registros de un lote ya aplicado: del detalle en MySQL si todavía lo conserva (los
-// últimos lotes) y si no, de su copia histórica en R2.
-export const cargarLote = async (lote, { pool, r2 }) => {
-  const [rows] = await pool.query(
-    "SELECT * FROM importacion_padron_registros WHERE lote_id=? AND estado NOT IN ('ERROR','DESCARTADO') ORDER BY numero_fila",
-    [lote.id]
-  );
-  if (rows.length) return { origen: "mysql", records: normalizeMasterRecords(foxProRowsToMaster(rows)) };
-  if (!r2.configured) return null;
-  let key = lote.r2_historico_key;
-  if (!key) {
-    const versiones = await r2.listHistorical(100);
-    key = versiones.find((item) => String(item.key).endsWith(`-${lote.codigo_lote}.json.gz`))?.key || "";
-  }
-  if (!key) return null;
-  const historico = await r2.loadHistorical(key);
-  return { origen: "r2", records: historico.records };
-};
 
 const cache = new Map();
 
@@ -166,10 +125,11 @@ export const compararLotesPadron = async ({ anterior: codigoAnterior = "", pool 
   const actuales = getMasterRecords();
   const cacheKey = `${activo?.codigo_lote || codigoActivo}|${meta.updated_at}|${actuales.length}|${anterior.codigo_lote}`;
   if (!cache.has(cacheKey)) {
-    const cargado = await cargarLote(anterior, { pool, r2 });
+    const cargado = await calcularPadron({ tipo: "comparacion", lote: { id: anterior.id, codigo_lote: anterior.codigo_lote, r2_historico_key: anterior.r2_historico_key } }, { pool, r2 });
     if (!cargado) return { ...base, anterior: describirLote(anterior), disponible: false, motivo: `El lote ${anterior.codigo_lote} ya no conserva sus registros para comparar.` };
-    cache.clear();
-    cache.set(cacheKey, { origen: cargado.origen, ...compararPadrones(cargado.records, actuales) });
+    // La comparación del Tablero es siempre la misma; se guardan pocas más por si se elige otro lote.
+    if (cache.size >= 4) cache.delete(cache.keys().next().value);
+    cache.set(cacheKey, { origen: cargado.origen, ...compararPreparados(cargado, preparadoDe(actuales)) });
   }
   const resultado = cache.get(cacheKey);
   return { ...base, anterior: { ...describirLote(anterior), origen: resultado.origen }, disponible: true, comparacion: resultado, calculado_at: new Date().toISOString() };

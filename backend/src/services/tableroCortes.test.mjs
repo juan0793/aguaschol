@@ -147,3 +147,17 @@ test("el historial por grupos aísla fallos y solo acepta códigos del catálogo
   assert.equal(result.resumenes[codigos[1]],null);
   assert.ok(!("ajeno" in result.resumenes));
 });
+
+test("la primera respuesta incluye los cortes que ya están en memoria",async()=>{
+  const { tableroCortes } = await import("./tableroCortes.js");
+  const { buildHistoricalPadronKey } = await import("./r2PadronService.js");
+  const codigos=["FOXPRO-20260601-100000-abc","FOXPRO-20260602-100000-abc"];
+  const r2={configured:true,listHistorical:async()=>codigos.map(c=>({key:buildHistoricalPadronKey(c)})),
+    loadHistorical:async()=>({records:[fila("1",12)]})};
+  assert.deepEqual((await tableroCortes({resumenes:"1"},{pool:null,r2})).resumenes,{});
+  await tableroCortes({grupo:codigos[0]},{pool:null,r2});
+  assert.deepEqual(Object.keys((await tableroCortes({resumenes:"1"},{pool:null,r2})).resumenes),[codigos[0]]);
+  await tableroCortes({},{pool:null,r2,preparar:true});
+  assert.equal(Object.keys((await tableroCortes({resumenes:"1"},{pool:null,r2})).resumenes).length,2);
+  assert.equal("resumenes" in await tableroCortes({},{pool:null,r2}),false);
+});

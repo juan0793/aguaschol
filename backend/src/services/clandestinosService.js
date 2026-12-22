@@ -102,6 +102,28 @@ const serviceStatsFromRows = (rows = []) => rows.reduce((stats, item) => {
   return stats;
 }, { total: 0, agua_potable: 0, aguas_residuales: 0, ambos: 0, solo_agua: 0, solo_aguas_residuales: 0, ninguno: 0 });
 
+// Lo que el Tablero y el Mapa de operaciones consultan cada minuto: cuántas fichas hay por
+// etapa y las fechas de las abiertas (con ellas la pantalla calcula las vencidas).
+const CAMPOS_PLAZO = ["id", "estado_operativo", "estado_padron", "aviso_plazo_tipo", "fecha_limite_aviso", "fecha_aviso", "created_at"];
+export const resumenClandestinosFichas = async () => {
+  let counts;
+  let abiertas;
+  const cerrada = (item) => ["regularized", "discarded"].includes(item.estado_operativo);
+  if (env.useMemoryDb) {
+    const todas = await listInmuebles({ query: "", archived: false });
+    counts = Object.fromEntries(FICHA_STATES.map((key) => [key, todas.filter((item) => (item.estado_operativo || "pending") === key).length]));
+    abiertas = todas.filter((item) => !cerrada(item));
+  } else {
+    const [[conteo], [filas]] = await Promise.all([
+      getPool().query("SELECT COALESCE(estado_operativo, 'pending') AS estado, COUNT(*) AS total FROM inmuebles_clandestinos WHERE archived_at IS NULL GROUP BY COALESCE(estado_operativo, 'pending')"),
+      getPool().query(`SELECT ${CAMPOS_PLAZO.join(", ")} FROM inmuebles_clandestinos WHERE archived_at IS NULL AND COALESCE(estado_operativo, 'pending') NOT IN ('regularized','discarded') ORDER BY id DESC LIMIT 2000`)
+    ]);
+    counts = Object.fromEntries(FICHA_STATES.map((key) => [key, Number(conteo.find((fila) => fila.estado === key)?.total || 0)]));
+    abiertas = filas;
+  }
+  return { counts, items: abiertas.map((item) => Object.fromEntries(CAMPOS_PLAZO.map((campo) => [campo, item[campo] ?? null]))) };
+};
+
 export const listClandestinosFichas = async ({ query = "", state = "", barrio = "", page = 1, limit = 15 } = {}) => {
   query = clean(query); state = clean(state); barrio = clean(barrio);
   const safeLimit = Math.min(Math.max(Number(limit) || 15, 5), 500);

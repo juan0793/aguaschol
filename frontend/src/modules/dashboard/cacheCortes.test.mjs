@@ -52,3 +52,26 @@ test("al fallar un grupo se reintentan solo los cortes ausentes",async()=>{
   assert.equal(llamadas.length,2);
   assert.equal(cache.estado.error,false);
 });
+
+test("la fecha del padrón que llega después no repite lo ya pedido",async()=>{
+  const cache = {};
+  const {llamadas,pedir} = servidor();
+  const p = cargarCortes(cache,null,pedir,()=>{});
+  assert.equal(cargarCortes(cache,"v1",pedir,()=>{}),p);
+  await p;
+  await cargarCortes(cache,"v1",pedir,()=>{});
+  assert.equal(llamadas.length,5);
+  assert.equal(cache.estado.lista.length,20);
+});
+
+test("los cortes que el servidor ya tiene listos llegan en la primera respuesta",async()=>{
+  const cache = {};
+  const llamadas = [];
+  await cargarCortes(cache,"v1",async params=>{
+    llamadas.push(params);
+    return params.grupo ? {resumenes:{C19:{total:1}}} :
+      {lotes,resumen:{total:100},resumenes:Object.fromEntries(lotes.slice(1,19).map(l=>[l.codigo,{total:42}]))};
+  },()=>{});
+  assert.deepEqual(llamadas,[{resumenes:"1"},{grupo:"C19"}]);
+  assert.ok(cache.estado.lista.every(l=>l.datos));
+});

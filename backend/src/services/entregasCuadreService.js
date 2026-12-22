@@ -1,7 +1,7 @@
 // Cuadre de facturas por técnico (perfil supervisor, administración y Gerencia): sin
 // anotar nada a mano. Cada barrio del reparto aporta sus facturas (una por cuenta del
 // padrón, menos las que entrega otro departamento) y se comparan con lo que los técnicos
-// registraron en sus lotes de facturas del ciclo vigente. Reglas en
+// registraron en sus lotes de facturas del ciclo vigente; el total de un barrio se puede corregir a mano. Reglas en
 // entregasSupervisionRules.js (armarCuadreCiclo).
 import { getPool } from "../config/db.js";
 import { env } from "../config/env.js";
@@ -12,8 +12,11 @@ import { jornadaEntregas } from "./entregasReminderService.js";
 import { codigoBarrioDeClave } from "./entregasRepartoRules.js";
 import { leerRepartoBarrios } from "./entregasRepartoService.js";
 import { fail } from "./entregasRules.js";
-import { getCicloVigente } from "./entregasService.js";
+import { avisarSiCompleto, getCicloVigente } from "./entregasService.js";
 import { armarCuadreCiclo } from "./entregasSupervisionRules.js";
+import { normalizarTotal } from "./entregasTotalesRules.js";
+import { leerTotalesBarrio } from "./entregasTotalesService.js";
+import { createAuditLog } from "./auditService.js";
 
 const puedeVer = (user) => ["admin", "gerente", "reclamos"].includes(user?.role);
 
@@ -46,11 +49,12 @@ export const listCuadre = async (user) => {
   if (env.useMemoryDb) return { desde: `${hoy.slice(0, 7)}-01`, hasta: hoy, ...armarCuadreCiclo() };
 
   const pool = getPool();
-  const [{ barrios }, ciclo, exclusiones, [personal]] = await Promise.all([
+  const [{ barrios }, ciclo, exclusiones, [personal], totales] = await Promise.all([
     leerRepartoBarrios(),
     getCicloVigente(),
     listExclusiones(),
-    pool.query("SELECT id, nombre_completo FROM personal_campo")
+    pool.query("SELECT id, nombre_completo FROM personal_campo"),
+    leerTotalesBarrio()
   ]);
   // Sin cortes declarados, el ciclo es el mes en curso, como en el avance del mes.
   const desde = ciclo.fecha_inicio || `${hoy.slice(0, 7)}-01`;
@@ -65,6 +69,60 @@ export const listCuadre = async (user) => {
   return {
     desde,
     hasta: hoy,
-    ...armarCuadreCiclo({ barrios, excluidas: excluidasPorBarrio(exclusiones), lotes, nombres })
+    ...armarCuadreCiclo({ barrios, excluidas: excluidasPorBarrio(exclusiones), totales, lotes, nombres })
   };
+};
+
+// Total de facturas de un barrio corregido a mano: administración y el supervisor.
+const assertCorrige = (user) => {
+  if (user?.preview || !["admin", "reclamos"].includes(user?.role)) throw fail("Solo administración y el supervisor corrigen el total de facturas de un barrio.", 403);
+};
+
+const buscarBarrio = async (codigo) => {
+  const clave = String(codigo || "").trim();
+  const barrio = (await leerRepartoBarrios()).barrios.find((fila) => String(fila.codigo) === clave);
+  if (!barrio) throw fail("Ese barrio no está en el reparto ni en el padrón.", 404);
+  return { codigo: clave, nombre: barrio.nombre || `Barrio ${clave}` };
+};
+
+const anotar = async (user, barrio, summary, details) => {
+  try {
+    await createAuditLog({
+      actorUserId: user?.id ?? null, actorName: user?.full_name || user?.username || "",
+      action: "entrega_total_barrio", entityType: "entrega", entityId: barrio.codigo, summary, details
+    });
+  } catch (error) {
+    console.error("Auditoria del total de facturas fallida:", error.message);
+  }
+  // Con el total nuevo, el técnico puede haber completado sus barrios: se revisa igual que al
+  // cerrar un lote (una sola vez por ciclo) y se descarta lo que Mi día tenía guardado.
+  const [[lote]] = await getPool().query(
+    "SELECT id, barrio_codigo FROM entrega_lotes WHERE barrio_codigo = ? AND estado <> 'ABIERTO' ORDER BY closed_at DESC, id DESC LIMIT 1",
+    [barrio.codigo]
+  );
+  await avisarSiCompleto(lote || { id: null, barrio_codigo: barrio.codigo });
+};
+
+export const corregirTotalBarrio = async (codigo, payload, user) => {
+  assertCorrige(user);
+  const { facturas, nota } = normalizarTotal(payload);
+  const barrio = await buscarBarrio(codigo);
+  const antes = (await leerTotalesBarrio()).get(barrio.codigo)?.facturas ?? null;
+  await getPool().query(
+    `INSERT INTO entrega_barrio_facturas (barrio_codigo, facturas, nota, actualizado_por, actualizado_por_nombre)
+     VALUES (?, ?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE facturas = VALUES(facturas), nota = VALUES(nota), actualizado_por = VALUES(actualizado_por),
+       actualizado_por_nombre = VALUES(actualizado_por_nombre), updated_at = CURRENT_TIMESTAMP`,
+    [barrio.codigo, facturas, nota, user.id ?? null, String(user.full_name || user.username || "").slice(0, 160)]
+  );
+  await anotar(user, barrio, `Total de facturas de ${barrio.nombre} corregido a ${facturas}.`, { antes, facturas, nota });
+  return { codigo: barrio.codigo, corregido: (await leerTotalesBarrio()).get(barrio.codigo) };
+};
+
+export const quitarTotalBarrio = async (codigo, user) => {
+  assertCorrige(user);
+  const barrio = await buscarBarrio(codigo);
+  const [borrado] = await getPool().query("DELETE FROM entrega_barrio_facturas WHERE barrio_codigo = ?", [barrio.codigo]);
+  if (borrado.affectedRows) await anotar(user, barrio, `El total de facturas de ${barrio.nombre} vuelve al automático.`, {});
+  return { codigo: barrio.codigo, corregido: null };
 };

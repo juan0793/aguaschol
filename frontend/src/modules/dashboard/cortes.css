@@ -142,6 +142,8 @@ html:has(.dashboard-workspace.ct-page), body:has(.dashboard-workspace.ct-page),
   .ct-ficha footer button {flex:auto;font-size:13px;padding:7px 8px}
 }
 
+.dashboard-workspace.dws .ct .ct-imprimir {display:inline-flex;align-items:center;gap:6px;color:var(--blue);font-weight:500;& .app-icon {margin:0}}
+
 /* Claridad (2026-12-20): la referencia de cada bloque (corte y comparación) va
    debajo de su título, y las secciones se separan con espacio y un filete. */
 .dashboard-workspace.dws.ct-page {gap:28px}

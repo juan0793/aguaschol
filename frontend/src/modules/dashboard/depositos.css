@@ -1,0 +1,128 @@
+/* Cabecera del Tablero: el saludo y una fila de depósitos en corte, uno por área. El agua es
+   lo ya terminado y se mueve solo con transform. Mismos azules que Mi día y el ingreso. */
+.dashboard-workspace.dws .dp {
+  --dp-cielo: #072a50; --dp-aire: #0a3157; --dp-agua: #1a68ad; --dp-fondo: #114b85; --dp-claro: #e3eefa; --dp-alerta: #ffe49b;
+  --dp-curva: cubic-bezier(0.22, 1, 0.36, 1);
+  container: depositos / inline-size;
+  overflow: hidden; border-radius: 10px; color: #fff; background: linear-gradient(180deg, var(--dp-cielo), var(--dp-aire) 60%);
+}
+.dp ::selection { background: #fff; color: var(--dp-aire); }
+.dws .dp-cabeza { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap; padding: 22px 24px 18px; }
+.dashboard-workspace.dws.ct-page .dp h1 { margin: 0; color: #fff; font: 600 28px/1.2 "IBM Plex Sans", sans-serif; }
+.dashboard-workspace.dws.ct-page .dp .dws-source { margin-top: 6px; color: var(--dp-claro); font-size: 14px; }
+.dashboard-workspace.dws .dp .dws-source :is(span, strong) { color: inherit; }
+.dashboard-workspace.dws .dp .dws-source .dws-stale { color: var(--dp-alerta); }
+.dashboard-workspace.dws .dp :is(.dws-actualizar, .dws-link) { color: #fff; text-decoration-color: rgba(255, 255, 255, .5); }
+.dashboard-workspace.dws .dp :is(.dws-actualizar, .dws-link):hover { color: #fff; text-decoration: underline; }
+.dashboard-workspace.dws .dp .dws-pageactions .dws-btn { border-color: rgba(255, 255, 255, .42); background: transparent; color: #fff; }
+.dashboard-workspace.dws .dp .dws-pageactions .dws-btn:hover { background: rgba(255, 255, 255, .12); }
+.dashboard-workspace.dws .dp .dws-pageactions .dws-btn.is-primary { border-color: #fff; background: #fff; color: var(--dp-aire); }
+.dashboard-workspace.dws .dp .dws-pageactions .dws-btn.is-primary:hover { background: var(--dp-claro); }
+.dashboard-workspace.dws .dp :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.dws .dp-fila { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0; padding: 0; border-top: 1px solid rgba(255, 255, 255, .2); list-style: none; }
+.dws .dp-fila li { min-width: 0; }
+.dws .dp-fila li + li { border-left: 1px solid rgba(255, 255, 255, .2); }
+
+.dashboard-workspace.dws .dp-tanque {
+  position: relative; isolation: isolate; overflow: hidden;
+  display: flex; flex-direction: column; align-items: flex-start; width: 100%; height: 100%; min-height: 226px;
+  margin: 0; padding: 16px 30px 14px 20px; border: 0; border-radius: 0; background: none; box-shadow: none; color: #fff;
+  font: 400 14px/1.35 "IBM Plex Sans", sans-serif; text-align: left; cursor: pointer; transform: none;
+}
+.dashboard-workspace.dws .dp .dp-tanque:focus-visible { outline-offset: -5px; }
+
+/* El agua va de 4 % a 92 % del alto; las rayas usan la misma escala. */
+.dp-agua { position: absolute; z-index: -1; inset: 0; }
+.dp-cuerpo { position: absolute; inset: 0; color: var(--dp-agua); background: currentColor; transform: translateY(calc(96% - var(--nivel) * 88%)); transition: transform 1.3s var(--dp-curva), color .25s; }
+.dp-cuerpo.is-fondo { color: var(--dp-fondo); transform: translateY(calc(96% - var(--nivel) * 88% - 6px)); transition-duration: 1.6s, .25s; }
+.dp-cuerpo svg { position: absolute; bottom: calc(100% - 1px); left: 0; width: 400%; height: 11px; fill: currentColor; transition: transform 1.6s var(--dp-curva); }
+.dp-cuerpo.is-fondo svg { transform: translateX(-34%); }
+.dp-regla i { position: absolute; right: 0; bottom: calc(4% + var(--en) * 88%); width: 7px; height: 1px; background: rgba(255, 255, 255, .55); }
+.dp-regla i:is(:first-child, :last-child) { width: 13px; }
+
+.dp-nombre { display: flex; align-items: center; gap: 8px; width: 100%; font-size: 15px; font-weight: 600; }
+.dashboard-workspace.dws .dp-nombre .app-icon { flex: none; width: 17px; height: 17px; margin: 0; color: #fff; }
+.dashboard-workspace.dws .dp-nombre .dp-flecha { margin-left: auto; opacity: 0; transform: translateX(-6px); transition: opacity .2s, transform .3s var(--dp-curva); }
+.dashboard-workspace.dws .dp-cifra { margin-top: 14px; color: #fff; font: 500 42px/1 "IBM Plex Sans", sans-serif; font-variant-numeric: tabular-nums; }
+.dp-que { margin-top: 5px; font-weight: 500; }
+.dp-nota, .dp-alerta { margin-top: 3px; color: var(--dp-claro); }
+.dp-alerta { color: var(--dp-alerta); font-weight: 500; }
+.dp-avance { margin-top: auto; padding-top: 12px; color: #fff; font-weight: 500; }
+
+@media (hover: hover) {
+  .dp-tanque:hover .dp-cuerpo { color: #1d6eb5; }
+  .dp-tanque:hover .dp-cuerpo.is-fondo { color: #165596; }
+  .dp-tanque:hover .dp-cuerpo svg { transform: translateX(-50%); }
+  .dp-tanque:hover .dp-cuerpo.is-fondo svg { transform: translateX(0); }
+  .dashboard-workspace.dws .dp-tanque:hover .dp-flecha { opacity: 1; transform: none; }
+}
+.dashboard-workspace.dws .dp-tanque:focus-visible .dp-flecha { opacity: 1; transform: none; }
+
+/* Angosto: dos por renglón, con Entregas a todo el ancho. */
+@container depositos (max-width: 860px) {
+  .dws .dp-fila { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dws .dp-fila li:first-child { grid-column: 1 / -1; }
+  .dws .dp-fila li + li { border-top: 1px solid rgba(255, 255, 255, .2); }
+  .dws .dp-fila li:nth-child(even) { border-left: 0; }
+  .dashboard-workspace.dws .dp-tanque { min-height: 188px; }
+  .dws .dp-fila li:first-child .dp-tanque { min-height: 164px; }
+}
+@container depositos (max-width: 520px) {
+  .dws .dp-cabeza { padding: 18px 16px 16px; }
+  .dashboard-workspace.dws .dp-tanque { min-height: 176px; padding: 14px 20px 12px 16px; }
+  .dashboard-workspace.dws .dp-cifra { margin-top: 10px; font-size: 36px; }
+}
+
+/* Otros menús: una fila de accesos sin caja. */
+.dws .dp-menus { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px 0; margin-top: -14px; }
+.dashboard-workspace.dws .dp-menus button {
+  display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 56px; margin: 0; padding: 8px 12px 8px 20px;
+  border: 0; border-radius: 8px; background: none; box-shadow: none; color: var(--s-ink); font: 400 14px/1.3 "IBM Plex Sans", sans-serif; text-align: left; cursor: pointer; transform: none; transition: background-color .15s;
+}
+.dashboard-workspace.dws .dp-menus button:hover { background: #eaf2fb; }
+.dashboard-workspace.dws .dp-menus .app-icon { flex: none; width: 20px; height: 20px; margin: 0; color: #1a68ad; }
+.dp-menus span:last-child { display: grid; min-width: 0; }
+.dp-menus :is(strong, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dp-menus strong { font-size: 15px; font-weight: 600; }
+.dp-menus small { color: var(--s-ink-2); font-size: 13px; }
+@media (max-width: 1180px) { .dws .dp-menus { grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); } }
+@media (max-width: 520px) {
+  .dws .dp-menus { grid-template-columns: 1fr 1fr; gap: 0; }
+  .dashboard-workspace.dws .dp-menus button { gap: 9px; padding: 8px 6px; }
+}
+
+/* Lo pendiente: una fila por asunto, sin caja; el botón lleva a resolverlo. */
+.dws .dp-pend { min-width: 0; }
+.dashboard-workspace.dws :is(.dp-pend, .dp-mov) h2 { margin: 0; color: var(--s-ink); font: 600 18px/1.35 "IBM Plex Sans", sans-serif; }
+.dws .dp-ref { margin: 2px 0 0; color: var(--s-ink-2); font-size: 14px; }
+.dws .dp-pend ol, .dws .dp-mov ol { margin: 10px 0 0; padding: 0; list-style: none; }
+.dws .dp-pend li { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto auto; align-items: center; gap: 4px 12px; min-height: 54px; padding: 8px 0; border-top: 1px solid var(--s-rule-soft); }
+.dws .dp-pend li p { margin: 0; color: var(--s-ink); font-size: 15px; font-weight: 500; line-height: 1.35; text-wrap: pretty; }
+.dws .dp-pend li small { display: block; color: var(--s-ink-2); font-size: 14px; font-weight: 400; }
+.dws .dp-pend li.is-visto .dws-shape { opacity: .35; }
+.dws .dp-pend li.is-visto p { color: var(--s-ink-2); font-weight: 400; }
+.dashboard-workspace.dws .dp-pend .dws-btn { border-color: transparent; background: #eaf2fb; color: #0b4a86; white-space: nowrap; }
+.dashboard-workspace.dws .dp-pend .dws-btn:hover { background: #d7e7f8; }
+.dashboard-workspace.dws .dp-visto { display: grid; place-items: center; width: 36px; height: 36px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 6px; background: none; box-shadow: none; color: #7b8a99; cursor: pointer; transform: none; }
+.dashboard-workspace.dws .dp-visto:hover { background: var(--s-well); color: var(--s-ink); }
+.dashboard-workspace.dws .dp-visto[aria-pressed="true"] { color: #0f7a64; }
+.dashboard-workspace.dws .dp-visto .app-icon { width: 18px; height: 18px; margin: 0; }
+.dws .dp-calma { display: flex; align-items: center; gap: 10px; margin: 12px 0 0; padding: 14px 0; border-top: 1px solid var(--s-rule-soft); color: #0f6b58; font-size: 15px; font-weight: 500; }
+.dws .dp-falla { margin: 10px 0 0; color: #8a4b00; font-size: 14px; }
+.dws .dp-mov { margin-top: 28px; }
+.dws .dp-mov li { border-top: 1px solid var(--s-rule-soft); }
+.dashboard-workspace.dws .dp-mov li button { display: grid; gap: 1px; width: 100%; min-height: 48px; margin: 0; padding: 8px 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--s-ink); font: 400 14px/1.35 "IBM Plex Sans", sans-serif; text-align: left; cursor: pointer; transform: none; }
+.dashboard-workspace.dws .dp-mov li button:hover strong { color: #075eae; }
+.dws .dp-mov li strong { font-weight: 500; }
+.dws .dp-mov li small { color: var(--s-ink-2); font-size: 14px; }
+@media (max-width: 520px) {
+  .dws .dp-pend li { grid-template-columns: 14px minmax(0, 1fr) auto; }
+  .dws .dp-pend li p { grid-column: 2 / -1; }
+  .dws .dp-pend li > .dws-shape { align-self: start; margin-top: 4px; }
+  .dashboard-workspace.dws .dp-pend .dws-btn { grid-column: 2; justify-self: start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dp-cuerpo, .dp-cuerpo.is-fondo, .dp-cuerpo svg, .dashboard-workspace.dws .dp-flecha { transition: none; }
+  .dp-tanque:hover .dp-cuerpo svg { transform: none; }
+}

@@ -1157,6 +1157,17 @@ CREATE TABLE IF NOT EXISTS entrega_completados (
   CONSTRAINT fk_entrega_completados_responsable FOREIGN KEY (responsable_id) REFERENCES personal_campo(id) ON DELETE CASCADE
 );
 
+-- Total de facturas de un barrio corregido a mano; sin fila, lo calcula el sistema.
+CREATE TABLE IF NOT EXISTS entrega_barrio_facturas (
+  barrio_codigo VARCHAR(10) NOT NULL PRIMARY KEY,
+  facturas INT UNSIGNED NOT NULL,
+  nota VARCHAR(200) NOT NULL DEFAULT '',
+  actualizado_por INT UNSIGNED NULL,
+  actualizado_por_nombre VARCHAR(160) NOT NULL DEFAULT '',
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_entrega_barrio_facturas_usuario FOREIGN KEY (actualizado_por) REFERENCES app_users(id) ON DELETE SET NULL
+);
+
 -- Comentarios por lote: el supervisor (o la oficina) y el técnico conversan sobre un lote.
 CREATE TABLE IF NOT EXISTS entrega_lote_comentarios (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,

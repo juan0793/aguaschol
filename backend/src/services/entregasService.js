@@ -11,6 +11,8 @@ import { avisarATecnicos, guardarDifusion } from "./difusionService.js";
 import { emitProfileMessage } from "./profileRealtimeService.js";
 import { listBarrioCodes } from "./barrioCodeService.js";
 import { leerRepartoBarrios } from "./entregasRepartoService.js";
+import { corregirCargas } from "./entregasTotalesRules.js";
+import { leerTotalesBarrio } from "./entregasTotalesService.js";
 import { exclusionesParaConfig } from "./entregasExclusionesService.js";
 import { barrioPorNombre, barriosParaLotes } from "./entregasRepartoRules.js";
 import { getMasterRecords, getMasterVersion, normalizeLookupKey } from "./claveLookupService.js";
@@ -50,7 +52,7 @@ import {
   proximaJornada
 } from "./entregasRules.js";
 import { armarPrioridad, criterioValido, moraPorBarrio } from "./entregasPrioridadRules.js";
-import { armarCompletados, marcarParciales, textoCompletado, armarTiemposEquipo } from "./entregasCompletadoRules.js";
+import { armarCompletados, facturasEsperadas, marcarParciales, textoCompletado, armarTiemposEquipo } from "./entregasCompletadoRules.js";
 import { accesoDe } from "./userAccesosService.js";
 import { destinatariosComentario, normalizarComentario, textoComentario } from "./entregasSupervisionRules.js";
 
@@ -134,7 +136,7 @@ const notificarCambioDeLote = async ({ lote, user, tipo }) => {
 // Al cerrar el último lote de sus barrios, el técnico queda "Completado" y se avisa una sola
 // vez por ciclo a toda la administración (también a quien cerró el lote; el aviso abre el
 // lote) y, por difusión, a todos los técnicos. Quien completó recibe su felicitación.
-const avisarSiCompleto = async (lote) => {
+export const avisarSiCompleto = async (lote) => {
   if (env.useMemoryDb) return;
   completadosCache = null;
   try {
@@ -287,6 +289,7 @@ export const getEntregasConfig = async (user) => {
       can_view_saldo: veSaldo(user),
       // Cuadre de facturas del ciclo: solo lectura, lo calcula el sistema.
       can_view_cuadre: isAdmin(user) || user?.role === "gerente" || esSupervisor(user),
+      can_edit_total_barrio: !user?.preview && (isAdmin(user) || esSupervisor(user)),
       can_send_aviso: puedeAvisar(user),
       can_view_prioridad: canReadAll(user) || Boolean(accesoPrioridad),
       // "propios": solo los barrios del reparto de quien mira (acceso adicional).
@@ -1112,10 +1115,11 @@ export const getCompletados = () => {
 // El avance sin control de permisos: lo usan el avance del mes y el plan del técnico.
 const calcularAvanceMes = async () => {
   const hoy = jornadaEntregas().fecha;
-  const [{ barrios }, ciclo, [personal]] = await Promise.all([
+  const [{ barrios }, ciclo, [personal], totales] = await Promise.all([
     leerRepartoBarrios(),
     getCicloVigente(),
-    getPool().query("SELECT id, nombre_completo FROM personal_campo")
+    getPool().query("SELECT id, nombre_completo FROM personal_campo"),
+    leerTotalesBarrio()
   ]);
   const desde = ciclo.fecha_inicio || `${hoy.slice(0, 7)}-01`;
   const [lotes] = await getPool().query(
@@ -1169,18 +1173,31 @@ const calcularAvanceMes = async () => {
     getPool().query("SELECT responsable_id, completado_en FROM entrega_completados WHERE ciclo_desde = ?", [desde])
   ]);
   const fechasCorte = cortes.map((fila) => fila.fecha_corte);
-  const cargaFacturas = armarCargaHistorica({ historial: historial.map((fila) => ({ ...fila, documentos: fila.facturas })), cortes: fechasCorte });
+  // El total corregido a mano de un barrio manda sobre lo que dicen los ciclos anteriores.
+  const historicas = {
+    carga: armarCargaHistorica({ historial, cortes: fechasCorte }),
+    cargaFacturas: armarCargaHistorica({ historial: historial.map((fila) => ({ ...fila, documentos: fila.facturas })), cortes: fechasCorte })
+  };
+  const { carga, cargaFacturas } = corregirCargas({ ...historicas, totales });
   const avance = armarAvanceMes({
     barrios,
     lotes,
     personal,
     desde,
     hasta: hoy,
-    carga: armarCargaHistorica({ historial, cortes: fechasCorte }),
+    carga,
     ritmo: armarRitmoTecnicos(jornadasTecnicos),
     planes: planesPorBarrio(planes, hoy)
   });
-  avance.barrios = marcarParciales(avance.barrios, { cierres, cargaFacturas });
+  avance.barrios = marcarParciales(avance.barrios, { cierres, cargaFacturas }).map((barrio) => ({
+    ...barrio,
+    // Lo que se necesita para corregir el total desde la pantalla.
+    total: {
+      registradas: barrio.facturas,
+      anteriores: facturasEsperadas(historicas.cargaFacturas.get(barrio.codigo)) || null,
+      corregido: totales.get(barrio.codigo) || null
+    }
+  }));
   return {
     ...avance,
     cierres,

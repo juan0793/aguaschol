@@ -223,6 +223,21 @@ test("MySQL real: permisos, cierre concurrente, correcciones, recordatorios y re
     assert.equal(avanceMes.entregados + avanceMes.en_curso + avanceMes.pendientes, avanceMes.total);
     assert.ok(avanceMes.barrios.every((fila) => ["entregado", "en_curso", "pendiente"].includes(fila.estado) && fila.responsable_nombre));
     await assert.rejects(service.getAvanceMes(otro), { status: 403 });
+    // Total de facturas de un barrio corregido a mano: cambia el cuadre y el avance hasta quitarlo.
+    const { corregirTotalBarrio, listCuadre, quitarTotalBarrio } = await import("./entregasCuadreService.js");
+    const conCuadre = (await listCuadre(admin)).tecnicos.flatMap((grupo) => grupo.barrios).find((fila) => avanceMes.barrios.some((barrio) => barrio.codigo === fila.codigo));
+    const enCuadre = async () => (await listCuadre(admin)).tecnicos.flatMap((grupo) => grupo.barrios).find((fila) => fila.codigo === conCuadre.codigo);
+    const enAvance = async () => (await service.getAvanceMes(admin)).barrios.find((fila) => fila.codigo === conCuadre.codigo);
+    await assert.rejects(corregirTotalBarrio(conCuadre.codigo, { facturas: 5 }, gestor), { status: 403 });
+    await assert.rejects(corregirTotalBarrio(conCuadre.codigo, { facturas: 0 }, admin), { status: 400 });
+    await assert.rejects(corregirTotalBarrio("99999", { facturas: 5 }, admin), { status: 404 });
+    await corregirTotalBarrio(conCuadre.codigo, { facturas: 7777, nota: "Venían repetidas" }, admin);
+    const corregido = await enCuadre();
+    assert.deepEqual([corregido.facturas, corregido.automatico, corregido.corregido.nota, corregido.corregido.por], [7777, conCuadre.facturas, "Venían repetidas", "Administrador QA"]);
+    assert.equal((await enAvance()).total.corregido.facturas, 7777);
+    await quitarTotalBarrio(conCuadre.codigo, { ...gestor, role: "reclamos" });
+    assert.equal((await enCuadre()).facturas, conCuadre.facturas);
+    assert.equal((await enAvance()).total.corregido, null);
     // Completado: con sus barrios cerrados hay un solo aviso por ciclo, aunque se corrija un lote.
     const enSusBarrios = (await pool.query("SELECT id FROM entrega_lotes WHERE barrio_codigo = ? AND estado = 'ABIERTO'", [barrioB.codigo]))[0];
     for (const { id } of enSusBarrios) await service.cerrarLote(id, { total_sobrantes: 0 }, admin);

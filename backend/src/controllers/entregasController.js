@@ -1,7 +1,7 @@
 // Controlador HTTP del modulo Control de Entregas: solo traduce req/res a
 // llamadas del servicio. Ninguna regla de negocio vive aqui.
 
-import { listCuadre } from "../services/entregasCuadreService.js";
+import { corregirTotalBarrio, listCuadre, quitarTotalBarrio } from "../services/entregasCuadreService.js";
 import {
   cerrarCicloEntregas,
   comentarLote,
@@ -111,6 +111,8 @@ export const loteComentar = handle(async (req, res) =>
   res.status(201).json(await comentarLote(req.params.id, req.body || {}, req.authUser))
 );
 export const cuadreList = handle(async (req, res) => res.json(await listCuadre(req.authUser)));
+export const totalBarrioUpdate = handle(async (req, res) => res.json(await corregirTotalBarrio(req.params.codigo, req.body || {}, req.authUser)));
+export const totalBarrioRemove = handle(async (req, res) => res.json(await quitarTotalBarrio(req.params.codigo, req.authUser)));
 export const loteReabrir = handle(async (req, res) =>
   res.json(await reabrirLote(req.params.id, req.body || {}, req.authUser))
 );

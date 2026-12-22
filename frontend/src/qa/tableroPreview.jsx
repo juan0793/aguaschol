@@ -34,7 +34,41 @@ const serie = (totales) =>
 const relleno = ["COL. VENECIA", "BO. SAN JUAN", "COL. LAS COLINAS", "BO. EL TAMARINDO", "COL. UNIVERSIDAD", "BO. LOS MANGOS"]
   .map((nombre, index) => barrio(nombre, 9800000 - index * 900000, 600 - index * 40, 400 - index * 30, 650));
 
+// Respuestas de los módulos que alimentan los depósitos y los pendientes.
+// ?calma = nada atrasado · ?falla = inspecciones y reclamos no responden.
+const opciones = new URLSearchParams(window.location.search);
+const calma = opciones.has("calma");
+const falla = opciones.has("falla");
+const diasAtras = (dias) => new Date(Date.now() - dias * 86400000).toISOString();
+const ficha = (id, estado, dias) => ({ id, estado_operativo: estado, estado_padron: "clandestino", created_at: diasAtras(dias) });
+const respuestas = {
+  "/clandestinos/fichas": {
+    items: calma ? [] : [...Array.from({ length: 7 }, (_, i) => ficha(i + 1, "pending", 15 + i)), ...Array.from({ length: 5 }, (_, i) => ficha(30 + i, "confirmed", 20))],
+    counts: { draft: 2, pending: 21, visit: 9, confirmed: 14, regularization: 9, regularized: 31, discarded: 12 }
+  },
+  "/clandestinos/banco": { counts: { clandestino: 300, sin_determinar: 72, registrado: 4 }, sin_asignar: calma ? 0 : 120, items: [] },
+  "/inspecciones/resumen": { asignadas: 5, en_proceso: 3, seguimiento: 2, finalizadas_mes: 14, finalizadas_mes_anterior: 11, bandeja: calma ? [] : [{ estado: "ASIGNADA", antiguedad_dias: 18 }, { estado: "ASIGNADA", antiguedad_dias: 9 }] },
+  "/entregas/resumen": { asignadas: 1840, entregadas: 1702, pendientes: 98, reentregadas: 40, no_localizadas: 7, pendientes_mas_7_dias: calma ? 0 : 31, lotes_abiertos: 4, efectividad: 92.5 }
+};
+const apiFetch = async (ruta) => {
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  const { pathname } = new URL(ruta, window.location.origin);
+  const cuerpo = falla && pathname === "/inspecciones/resumen" ? null : respuestas[pathname];
+  return new Response(JSON.stringify(cuerpo || { message: "Error de prueba" }), { status: cuerpo ? 200 : 500, headers: { "Content-Type": "application/json" } });
+};
+const MENUS_QA = ["lookup:search:Buscar clave", "map:map:Puntos GPS", "sigTerritorial:map:SIG Territorial", "mapReports:records:Reportes de levantamiento", "planos:map:Planos y croquis", "pozos:water:Pozos", "requests:dashboard:Consultas", "teamActivity:users:Actividad del equipo", "users:users:Usuarios", "fallas:warning:Fallas"]
+  .map((linea) => { const [key, icon, label] = linea.split(":"); return { key, icon, label }; });
+
 const model = {
+  userName: "ana díaz",
+  apiFetch,
+  menus: MENUS_QA,
+  abrirMenu: (key) => { window.__abierto = key; },
+  fetchReclamos: async () => {
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    if (falla) throw new Error("Error de prueba");
+    return { resumen: { sin_respuesta: calma ? 0 : 3, respondido: 5, cerrado_ciclo: 9, mas_antiguo_sin_respuesta: calma ? null : diasAtras(5) } };
+  },
   cacheCortes: {},
   fetchCorte: async ({codigo, detalle, barrio, filtro, anterior, grupo, pagina, buscar}) => {
     if (grupo) {
@@ -62,12 +96,14 @@ const model = {
     }
     const cambio = ([0,120,63,181,250,201,390,340][i] ?? 340+i*10)*1000000;
     resumen.global.total += cambio;
+    // Como en producción: el corte más viejo se importó sin saldos.
+    if (i === lotes.length - 1 && i) resumen.global.total = 0;
     resumen.global.capital += cambio;
     resumen.global.mora += i*9;
     resumen.barrios.forEach((b,j)=>{ b.total += i*(j===1 ? -32000000 : j*1250000); });
     return {lotes,resumen};
   },
-  navigate: () => {},
+  navigate: (view) => { window.__abierto = `${view} ${window.location.hash}`; },
   refresh: () => {},
   refreshing: false,
   connectionStatus: "live",
@@ -196,7 +232,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
             <button type="button" className="app-menu-button" aria-label="Abrir menú">
               <Icon name="menu" />
             </button>
-            <BuscadorGlobal onBuscar={(texto) => window.alert(`Buscar: ${texto}`)} />
+            <BuscadorGlobal model={{ apiFetch }} />
             <div className="app-topbar-kpis" hidden />
             <div className="app-topbar-session">
               <div className="notification-center-container">

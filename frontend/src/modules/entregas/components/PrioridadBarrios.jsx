@@ -31,7 +31,7 @@ function FilaPrioridad({ barrio, conMora, conTecnico, maxima, propioId }) {
       </span>
       {conTecnico ? <span className="ent-prio-celda-tecnico">{mio ? "Tú" : barrio.responsable_nombre}</span> : null}
       <span className="ent-prio-celda-motivo">{textoMotivos(barrio)}</span>
-      <span className="ent-prio-celda-carga" title={barrio.carga?.fuente === "historial" ? "Documentos por ciclo, promedio de los últimos ciclos" : "Sin historial: claves del padrón"}>
+      <span className="ent-prio-celda-carga" title={barrio.carga?.fuente === "padron" ? "Sin historial: claves del padrón" : barrio.carga?.fuente === "corregido" ? "Total de facturas corregido a mano" : "Documentos por ciclo, promedio de los últimos ciclos"}>
         <i aria-hidden="true"><b style={{ width: `${maxima ? Math.max((documentos / maxima) * 100, 3) : 0}%` }} /></i>
         {textoCarga(barrio, formatNumber)} <span className="ent-prio-unidad">doc.</span>
       </span>

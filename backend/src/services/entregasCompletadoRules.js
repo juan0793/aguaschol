@@ -27,7 +27,7 @@ export const marcarParciales = (barrios = [], { cierres = [], cargaFacturas = ne
     const esperadas = facturasEsperadas(cargaFacturas.get(barrio.codigo));
     const facturas = llevan.get(barrio.codigo) || 0;
     const parcial = barrio.estado === "entregado" && facturas < esperadas * PARTE_MINIMA ? { facturas, esperadas } : null;
-    return { ...barrio, parcial };
+    return { ...barrio, facturas, parcial };
   });
 };
 

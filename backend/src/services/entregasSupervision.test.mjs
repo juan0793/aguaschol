@@ -72,4 +72,10 @@ test("el cuadre suma los lotes de varios días, resta las exclusiones y agrupa p
   assert.equal(resumen.barrios, 4);
   assert.equal(resumen.excluidas, 5);
   assert.equal(resumen.estados.CUADRA, 1);
+  // Con el total de Las Lomas corregido a mano deja de salir "De más".
+  const conTotal = armarCuadreCiclo({ barrios, lotes, nombres, totales: new Map([["07", { facturas: luis.barrios[1].registradas }]]) });
+  const lomas = conTotal.tecnicos.find((grupo) => grupo.tecnico === "Luis").barrios.find((barrio) => barrio.codigo === "07");
+  assert.equal(lomas.estado, "CUADRA");
+  assert.equal(lomas.automatico, luis.barrios[1].facturas);
+  assert.equal(conTotal.resumen.corregidos, 1);
 });

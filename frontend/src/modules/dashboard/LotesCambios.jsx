@@ -15,21 +15,40 @@ export const fechaCorta = (iso) => (iso ? new Date(iso).toLocaleDateString("es-H
 export const fechaLote = (lote) => fechaCorta(lote?.fecha_extraccion || lote?.fecha_aplicacion || lote?.fecha_recepcion || lote?.fecha_corte);
 
 // Pide la comparación al abrir el tablero y cada vez que cambia el corte del padrón.
-export function useLotesComparacion(fetcher, corte) {
+export function useLotesComparacion(fetcher, corte, memoria = null) {
   const fetcherRef = useRef(fetcher);
   fetcherRef.current = fetcher;
   const [anterior, setAnterior] = useState("");
-  const [estado, setEstado] = useState({ cargando: false, data: null, error: "" });
+  // Con `memoria`, al volver al Tablero se ve la última comparación mientras se consulta otra vez.
+  const [estado, setEstado] = useState(() => ({ cargando: false, data: memoria?.comparacion || null, error: "" }));
+  const memoriaRef = useRef(memoria);
+  memoriaRef.current = memoria;
+  // La fecha del corte llega un momento después de abrir: la primera no obliga a repetir.
+  const pedido = useRef(null);
   const hay = Boolean(fetcher);
   useEffect(() => {
     if (!hay) return undefined;
-    let vivo = true;
-    setEstado((actual) => ({ ...actual, cargando: true, error: "" }));
+    const previo = pedido.current;
+    if (previo && !previo.fallo && previo.anterior === anterior && (previo.corte === corte || !previo.corte)) {
+      previo.corte = corte;
+      return undefined;
+    }
+    const actual = { anterior, corte, fallo: false };
+    pedido.current = actual;
+    setEstado((antes) => ({ ...antes, cargando: true, error: "" }));
+    // Solo cuenta la última consulta, y ninguna si la pantalla ya se cerró.
     fetcherRef.current(anterior)
-      .then((data) => { if (vivo) setEstado({ cargando: false, data, error: "" }); })
-      .catch((error) => { if (vivo) setEstado((actual) => ({ ...actual, cargando: false, error: error.message || "No se pudo comparar los lotes." })); });
-    return () => { vivo = false; };
+      .then((data) => {
+        if (!anterior && memoriaRef.current) memoriaRef.current.comparacion = data;
+        if (pedido.current === actual) setEstado({ cargando: false, data, error: "" });
+      })
+      .catch((error) => {
+        actual.fallo = true;
+        if (pedido.current === actual) setEstado((antes) => ({ ...antes, cargando: false, error: error.message || "No se pudo comparar los lotes." }));
+      });
+    return undefined;
   }, [hay, corte, anterior]);
+  useEffect(() => () => { pedido.current = null; }, []);
   return { ...estado, disponible: Boolean(estado.data?.disponible), anterior, setAnterior };
 }
 

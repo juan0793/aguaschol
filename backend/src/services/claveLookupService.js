@@ -3,7 +3,7 @@ import path from "node:path";
 import XLSX from "xlsx";
 import { env } from "../config/env.js";
 import { createAuditLog } from "./auditService.js";
-import { resolveBarrioFromRecord, resolveBarrioNameFromClave } from "./barrioCodeService.js";
+import { resolveBarrioFromRecord, resolveBarrioNameFromClave, versionCatalogoBarrios } from "./barrioCodeService.js";
 import { persistActivePadron } from "./padronSnapshotService.js";
 import { r2PadronService } from "./r2PadronService.js";
 
@@ -1057,7 +1057,17 @@ export const getPadronRequestTemplates = async () => ({
   templates: PADRON_REQUEST_TEMPLATES
 });
 
+// El reporte solo cambia con el padrón o con el catálogo de barrios.
+let reporteServicios = { registros: null, catalogo: null, datos: null };
 export const getAguasServiceReport = async () => {
+  const catalogo = versionCatalogoBarrios();
+  if (reporteServicios.registros !== masterRecords || reporteServicios.catalogo !== catalogo || reporteServicios.fecha !== masterMeta.updated_at) {
+    reporteServicios = { registros: masterRecords, catalogo, fecha: masterMeta.updated_at, datos: calcularReporteServicios() };
+  }
+  return { ...reporteServicios.datos, generated_at: new Date().toISOString() };
+};
+
+const calcularReporteServicios = () => {
   const emptyDebt = () => ({ capital: 0, intereses: 0, total: 0, deudores: 0, criticos: 0 });
   const emptyServiceTotals = () =>
     Object.fromEntries(

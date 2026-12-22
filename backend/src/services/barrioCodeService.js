@@ -127,7 +127,15 @@ const readStoredCodes = () => {
   }
 };
 
+// El catálogo se consulta una vez por cuenta del padrón: leer y ordenar el archivo cada vez
+// detenía al servidor. Solo cambia por `writeStoredCodes`; el archivo se revisa cada 5 s por
+// si alguien lo reemplaza a mano.
+const REVISAR_MS = 5000;
+let catalogo = null;
+const fechaArchivo = () => { try { return fs.statSync(barrioCodesPath).mtimeMs; } catch { return 0; } };
+
 const writeStoredCodes = (items) => {
+  catalogo = null;
   ensureDataDir();
   fs.writeFileSync(
     barrioCodesPath,
@@ -143,7 +151,25 @@ const writeStoredCodes = (items) => {
   );
 };
 
-const getMergedCodes = () => {
+const leerCatalogo = () => {
+  const ahora = Date.now();
+  if (catalogo && ahora < catalogo.revisar) return catalogo;
+  if (catalogo && catalogo.fecha === fechaArchivo()) {
+    catalogo.revisar = ahora + REVISAR_MS;
+    return catalogo;
+  }
+  const items = mezclarCodigos();
+  const activos = new Map();
+  for (const item of items) if (item.activo && !activos.has(item.codigo)) activos.set(item.codigo, item);
+  catalogo = { items, activos, fecha: fechaArchivo(), revisar: ahora + REVISAR_MS };
+  return catalogo;
+};
+// Cambia de identidad cuando cambia el catálogo: sirve para saber si un cálculo guardado vale.
+export const versionCatalogoBarrios = () => leerCatalogo().items;
+// Copias: quien recibe la lista puede cambiarla sin tocar la guardada.
+const getMergedCodes = () => leerCatalogo().items.map((item) => ({ ...item }));
+
+const mezclarCodigos = () => {
   const stored = readStoredCodes();
   const merged = normalizeItems([...defaultBarrioCodes, ...stored]);
   if (!fs.existsSync(barrioCodesPath)) {
@@ -158,7 +184,7 @@ export const resolveBarrioNameFromClave = (clave = "", fallback = "") => {
   const firstPart = String(clave ?? "").trim().split("-").filter(Boolean)[0] || "";
   const codigo = normalizeCode(firstPart);
   if (!codigo) return normalizeBarrio(fallback);
-  const match = getMergedCodes().find((item) => item.activo && item.codigo === codigo);
+  const match = leerCatalogo().activos.get(codigo);
   return match?.barrio || normalizeBarrio(fallback);
 };
 

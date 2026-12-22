@@ -72,10 +72,11 @@ const sumar = (filas, campo) => filas.reduce((suma, fila) => suma + (fila[campo]
 
 // barrios: los del reparto ({ codigo, nombre, claves, responsable_id, orden_ruta }).
 // excluidas: Map codigo → cuentas del padrón de ese barrio que están en Exclusiones.
+// totales: Map codigo → { facturas, nota, por, en } corregido a mano; manda sobre el padrón.
 // lotes: lotes de facturas del ciclo ({ id, fecha, barrio_codigo, barrio_nombre,
 //   responsable_id, tecnico, estado, total_asignadas, total_sobrantes }).
 // nombres: Map id de personal → nombre.
-export const armarCuadreCiclo = ({ barrios = [], excluidas = new Map(), lotes = [], nombres = new Map() } = {}) => {
+export const armarCuadreCiclo = ({ barrios = [], excluidas = new Map(), totales = new Map(), lotes = [], nombres = new Map() } = {}) => {
   const filas = new Map();
   const fila = (codigo, datos = {}) => {
     if (!filas.has(codigo)) {
@@ -122,7 +123,9 @@ export const armarCuadreCiclo = ({ barrios = [], excluidas = new Map(), lotes = 
   const resultado = [...filas.values()].map((barrio) => {
     barrio.lotes.sort((a, b) => a.fecha.localeCompare(b.fecha) || a.id - b.id);
     const cerrados = barrio.lotes.filter((lote) => lote.estado !== "ABIERTO");
-    const facturas = Math.max(barrio.padron - barrio.excluidas, 0);
+    const automatico = Math.max(barrio.padron - barrio.excluidas, 0);
+    const corregido = totales.get(barrio.codigo) || null;
+    const facturas = corregido ? corregido.facturas : automatico;
     const registradas = barrio.lotes.reduce((suma, lote) => suma + lote.asignadas, 0);
     const sobrantes = cerrados.reduce((suma, lote) => suma + lote.sobrantes, 0);
     const abiertos = barrio.lotes.length - cerrados.length;
@@ -135,6 +138,8 @@ export const armarCuadreCiclo = ({ barrios = [], excluidas = new Map(), lotes = 
       nombre: barrio.nombre || `Barrio ${barrio.codigo}`,
       responsable_id: responsableId,
       facturas,
+      automatico,
+      corregido,
       registradas,
       entregadas: cerrados.reduce((suma, lote) => suma + lote.asignadas, 0) - sobrantes,
       sobrantes,
@@ -172,6 +177,7 @@ export const armarCuadreCiclo = ({ barrios = [], excluidas = new Map(), lotes = 
       facturas: sumar(resultado, "facturas"),
       registradas: sumar(resultado, "registradas"),
       excluidas: sumar(resultado, "excluidas"),
+      corregidos: resultado.filter((barrio) => barrio.corregido).length,
       estados: contarEstados(resultado)
     }
   };

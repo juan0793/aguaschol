@@ -76,7 +76,7 @@ export function PlanManana({ plan, elegidos, onCambiar }) {
               <strong>{barrio.nombre}</strong>
               <small>
                 {barrio.estado === "en_curso" ? "Lote abierto" : barrio.estado === "entregado" ? "Ya entregado" : "Pendiente"}
-                {documentos ? ` · ${barrio.carga?.fuente === "historial" ? "≈" : "~"}${formatNumber(documentos)} doc.` : ""}
+                {documentos ? ` · ${barrio.carga?.fuente === "padron" ? "~" : "≈"}${formatNumber(documentos)} doc.` : ""}
               </small>
             </button>
           );

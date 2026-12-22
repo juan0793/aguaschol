@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AccionesFicha from "./AccionesFicha";
 import { Icon } from "../../components/Icon";
 import { compararGrupos, corteInicial, grupo, limiteAtipico, servicios, tiposGrafica, escalaGrafica, serieGrafica } from "./cortes";
+import { serieConSaldo } from "./areasDatos.js";
 import "@fontsource/ibm-plex-sans/latin-400.css";
 import "@fontsource/ibm-plex-sans/latin-500.css";
 import "@fontsource/ibm-plex-sans/latin-600.css";
@@ -210,7 +211,7 @@ const Desglose = memo(function Desglose({ cortes, lista, cargando, error, actual
 });
 
 const inicio = { tab:"barrio", buscar:"", pagina:0, servicio:"", filtro:"" };
-export default function CarteraCortes({model, separador, columnas, oculto, alternar, activas, plazos}) {
+export default function CarteraCortes({model, separador, columnas, oculto, alternar, activas, plazos, imprimir}) {
   const { lista, cargando, actualizando, progreso, total, error, recargar, fetcher } = useCortes(model);
   const filtrosPrevios = model.cacheCortes?.filtros;
   const [codigo, setCodigo] = useState(filtrosPrevios?.codigo || "");
@@ -245,7 +246,7 @@ export default function CarteraCortes({model, separador, columnas, oculto, alter
   const resumen = c=>grupo(c?.datos,barrio);
   const hoy = resumen(actual), antes = resumen(anterior);
   const delta = antes && hoy ? hoy.total-antes.total : null;
-  const serie = useMemo(()=>cortes.slice(0,cantidad || cortes.length).reverse().map(corte=>({corte,valor:grupo(corte.datos,barrio)?.total})),[cortes,cantidad,barrio]);
+  const serie = useMemo(()=>serieConSaldo(cortes.slice(0,cantidad || cortes.length).reverse().map(corte=>({corte,valor:grupo(corte.datos,barrio)?.total}))),[cortes,cantidad,barrio]);
   const fotos = model.alertas?.noPhoto ?? model.attention?.find(a=>a.title==="Fichas sin foto")?.count;
   const comparado = anterior ? "comparado con el "+dia(anterior) : cargando ? "cargando el corte anterior…" : "sin corte anterior para comparar";
   const referencia = nombreCorte(actual)+" · "+comparado+" · "+(barrio || "todos los barrios");
@@ -279,6 +280,10 @@ export default function CarteraCortes({model, separador, columnas, oculto, alter
             {[4,8,12].map(n=><option key={n} value={n}>Últimos {n} cortes</option>)}
             <option value={0}>Todos los cortes ({cortes.length})</option>
           </select>
+          {imprimir && <>
+            <button type="button" className="ct-imprimir" onClick={imprimir.cartera} title="Una hoja con la mora, los servicios y los 15 barrios con más mora"><Icon name="print"/>Cartera</button>
+            <button type="button" className="ct-imprimir" onClick={imprimir.barrios} title="Todos los barrios, de mayor a menor mora"><Icon name="print"/>Por barrio</button>
+          </>}
           </div>
         </div>
         {oculto ? <p>Montos ocultos</p> : <>

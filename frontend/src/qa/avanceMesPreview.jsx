@@ -43,6 +43,11 @@ if (new URLSearchParams(location.search).get("completo")) {
 mes.tiempos = [{ responsable_id: 6, nombre: "Melissa", barrios: 7, terminados: 5, lugar: mes.completados?.length ? 1 : null, completado_en: mes.completados?.[0]?.completado_en || null, tiempos: { minutos: 830, documentos: 1204, efectividad: 96, barrios: [
   ["Colonia Ficticia", 300, 380], ["Barrio de Prueba Norte", 240, 410], ["Barrio Ejemplo Sur", 170, 234], ["Colonia Muestra", 120, 180]
 ].map(([nombre, minutos, documentos]) => ({ nombre, jornadas: 1, minutos, documentos, parte_tiempo: Math.round(minutos / 8.3), parte_documentos: Math.round(documentos / 12.04) })) } }];
+for (const b of barrios) b.total = { registradas: b.parcial?.facturas ?? b.asignadas, anteriores: b.parcial?.esperadas ?? 190, corregido: Number(b.codigo) === 13 ? { facturas: 175, nota: "venían repetidas", por: "Admin de prueba", en: "2026-10-10T15:00:00Z" } : null };
+api.corregirTotalBarrio = async (codigo, datos) => { window.__total = { codigo, ...datos }; const b = barrios.find((x) => x.codigo === codigo); b.total.corregido = { ...datos, por: "Admin de prueba", en: new Date().toISOString() }; b.parcial = null; };
+api.quitarTotalBarrio = async (codigo) => { window.__total = { codigo, quitado: true }; barrios.find((x) => x.codigo === codigo).total.corregido = null; };
 const qaLista = new URLSearchParams(location.search).get("lista");
 if (qaLista && qaLista !== "todos") setTimeout(() => document.querySelectorAll(".ent-mes-grupo")[Number(qaLista)]?.click(), 800);
-ReactDOM.createRoot(document.getElementById("root")).render(<main className="cl-module ent-module" style={{ maxWidth: 1280, margin: "24px auto", padding: "0 20px" }}><div className="ent-card ent-resumen-avance"><AvanceMes mes={mes} api={api} onDocumento={() => {}} onPlan={() => {}} onAbrirLote={() => {}} /></div></main>);
+const raiz = ReactDOM.createRoot(document.getElementById("root"));
+const dibujar = () => raiz.render(<main className="cl-module ent-module" style={{ maxWidth: 1280, margin: "24px auto", padding: "0 20px" }}><div className="ent-card ent-resumen-avance"><AvanceMes mes={mes} api={api} onDocumento={() => {}} onPlan={() => {}} onAbrirLote={() => {}} onTotal={() => dibujar()} notify={(texto) => { window.__aviso = texto; }} /></div></main>);
+dibujar();

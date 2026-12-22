@@ -32,6 +32,9 @@ const connectionConfig = (includeDatabase = true, multipleStatements = false) =>
   multipleStatements
 });
 
+// Para el hilo que lee cortes viejos del padrón, que abre su propia conexión.
+export const configConexion = () => connectionConfig();
+
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const createConfigError = (message) => {
@@ -591,6 +594,20 @@ const ensureSchema = async () => {
           completado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
           PRIMARY KEY (ciclo_desde, responsable_id),
           CONSTRAINT fk_entrega_completados_responsable FOREIGN KEY (responsable_id) REFERENCES personal_campo(id) ON DELETE CASCADE
+        )
+      `
+    );
+    // Total de facturas de un barrio corregido a mano; sin fila, lo calcula el sistema.
+    await admin.query(
+      `
+        CREATE TABLE IF NOT EXISTS entrega_barrio_facturas (
+          barrio_codigo VARCHAR(10) NOT NULL PRIMARY KEY,
+          facturas INT UNSIGNED NOT NULL,
+          nota VARCHAR(200) NOT NULL DEFAULT '',
+          actualizado_por INT UNSIGNED NULL,
+          actualizado_por_nombre VARCHAR(160) NOT NULL DEFAULT '',
+          updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+          CONSTRAINT fk_entrega_barrio_facturas_usuario FOREIGN KEY (actualizado_por) REFERENCES app_users(id) ON DELETE SET NULL
         )
       `
     );
