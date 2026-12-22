@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "../../../components/Icon";
-import { getRecordDeadlineMeta } from "../../../utils/records";
+import { getOpenRecordDeadlineMeta } from "../../../utils/records";
 import LiveNumber from "../../../components/micro/LiveNumber";
 import { StackedBars } from "./ClCharts";
 import { ETAPA_TONOS } from "../etapas";
@@ -55,7 +55,7 @@ export default function ResumenClandestinos({ api, onOpenFichas, onOpenBanco, on
       const items = fichas.items || [];
       // Plazo de cada ficha: lo crítico va a "Atender hoy" y se cuenta por etapa.
       const criticas = items
-        .map((item) => ({ item, meta: getRecordDeadlineMeta(item) }))
+        .map((item) => ({ item, meta: getOpenRecordDeadlineMeta(item) }))
         .filter(({ meta }) => meta && meta.statusKey in PLAZO_ORDEN)
         .sort((a, b) => PLAZO_ORDEN[a.meta.statusKey] - PLAZO_ORDEN[b.meta.statusKey] || (a.meta.statusKey === "overdue" ? diasDe(b.meta) - diasDe(a.meta) : diasDe(a.meta) - diasDe(b.meta)))
         .map(({ item, meta }) => ({ item, plazo: { key: meta.statusKey, label: meta.label, dias: diasDe(meta) } }));

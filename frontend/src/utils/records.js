@@ -94,6 +94,13 @@ export const getRecordDeadlineMeta = (record = {}, referenceDate = new Date()) =
   return deadlineStatus(deadlineDate, today, "levantamiento");
 };
 
+// Una ficha cerrada o descartada ya no tiene plazo que cumplir: no cuenta como
+// vencida ni por vencer. Toda cuenta de vencidas (Tablero, Fichas, Resumen) pasa
+// por aquí para que den la misma cifra.
+export const isRecordClosed = (record = {}) => ["regularized", "discarded"].includes(record?.estado_operativo);
+export const getOpenRecordDeadlineMeta = (record = {}, referenceDate = new Date()) =>
+  isRecordClosed(record) ? null : getRecordDeadlineMeta(record, referenceDate);
+
 export const getRecordGroupDate = (record, recordView) =>
   recordView === "archived"
     ? record?.archived_at || record?.updated_at || record?.created_at
