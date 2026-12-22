@@ -202,10 +202,13 @@ const model = {
     tiempos: [1, 2, 3].map((id) => ({ responsable_id: id, nombre: ["Diego Andino", "Luis Herrera", "Melisa Maradiaga"][id - 1], barrios: 19, terminados: 5, lugar: null, completado_en: null, tiempos: { minutos: 830, documentos: 1204, efectividad: 96, barrios: [
       ["Colonia Ficticia", 300, 380], ["Barrio de Prueba Norte", 240, 410], ["Barrio Ejemplo Sur", 170, 234], ["Colonia Muestra", 120, 180]
     ].map(([nombre, minutos, documentos]) => ({ nombre, jornadas: 1, minutos, documentos, parte_tiempo: Math.round(minutos / 8.3), parte_documentos: Math.round(documentos / 12.04) })) } })),
-    barrios: Array.from({ length: 76 }, (_, i) => ({
+    completados: [{ responsable_id: 5, nombre: "Rosa Medina", lugar: 1 }],
+    barrios: [
+      ...[["90", 5, "Rosa Medina"], ["91", 5, "Rosa Medina"], ["92", 6, "Tomás Aguilar"]].map(([codigo, id, nombre]) => ({ codigo, responsable_id: id, responsable_nombre: nombre, estado: "entregado", entregadas: 120, parcial: id === 6 ? { facturas: 120, esperadas: 400 } : null })),
+      ...Array.from({ length: 76 }, (_, i) => ({
       codigo: String(i + 1).padStart(2, "0"), responsable_id: (i % 4) + 1, responsable_nombre: ["Diego Andino", "Luis Herrera", "Melisa Maradiaga", "Carlos Rivera"][i % 4],
       estado: i < 41 ? "entregado" : i < 47 ? "en_curso" : "pendiente", entregadas: i < 41 ? 380 : 0
-    }))
+    }))]
   })
 };
 

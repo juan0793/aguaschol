@@ -27,6 +27,15 @@ test("sin datos de hoy (servidor anterior) no marca reparto en vivo", () => {
   assert.equal(resumenEntregas(null), null);
 });
 
+test("solo lleva check quien terminó todos sus barrios con sus facturas", () => {
+  const barrios = [barrio("01", 7, "entregado", 300), barrio("02", 9, "entregado", 90), barrio("03", 11, "pendiente")];
+  barrios[1].parcial = { facturas: 90, esperadas: 400 };
+  const deEquipo = (mes) => resumenEntregas(mes).tecnicos.map((fila) => [fila.id, fila.completo, fila.porCompletar]);
+  const esperado = [[7, true, 0], [9, false, 1], [11, false, 0]];
+  assert.deepEqual(deEquipo({ barrios, completados: [{ responsable_id: 7 }] }), esperado);
+  assert.deepEqual(deEquipo({ barrios }), esperado);
+});
+
 test("plural", () => {
   assert.equal(plural(1, "barrio", "barrios"), "1 barrio");
   assert.equal(plural(1200, "factura", "facturas"), "1,200 facturas");

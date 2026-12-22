@@ -82,6 +82,8 @@ export default function EntregasAvance({ avance, onAbrir }) {
                 <i className="is-en-curso" style={{ width: `${tecnico.parteEnCurso}%` }} />
               </span>
               <b className="dw-figure" aria-label={`${tecnico.entregados} de ${tecnico.total} barrios`}>{tecnico.entregados}/{tecnico.total}</b>
+              {tecnico.completo ? <span className="dw-entregas-listo" title="Completó todos sus barrios"><Icon name="checkCircle" /><span className="sr-only">Completado</span></span> : null}
+              {tecnico.entregados === tecnico.total && tecnico.porCompletar ? <small className="dw-entregas-falta">Faltan facturas en {plural(tecnico.porCompletar, "barrio", "barrios")}</small> : null}
             </li>
           ))}
         </ul>

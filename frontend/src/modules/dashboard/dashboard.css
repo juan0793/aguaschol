@@ -2996,7 +2996,7 @@ body.dw-resizing * {
 }
 .dashboard-workspace .dw-entregas-tecnicos li {
   display: grid;
-  grid-template-columns: minmax(0, 9.5rem) minmax(48px, 1fr) 3.2em;
+  grid-template-columns: minmax(0, 9.5rem) minmax(48px, 1fr) 3.2em 18px;
   align-items: center;
   gap: 0.7rem;
   font-size: 12.5px;
@@ -3028,6 +3028,10 @@ body.dw-resizing * {
 }
 .dashboard-workspace .dw-entregas-tecnicos .dw-entregas-nombre:hover { transform: none; box-shadow: none; color: var(--dw-blue); text-decoration-color: currentColor; }
 .dashboard-workspace .dw-entregas-tecnicos b { color: var(--dw-ink); font-weight: 700; text-align: right; }
+.dashboard-workspace .dw-entregas-listo { display: inline-flex; color: #087356; }
+.dashboard-workspace .dw-entregas-listo .app-icon,
+.dashboard-workspace .dw-entregas-listo svg { width: 18px; height: 18px; }
+.dashboard-workspace .dw-entregas-tecnicos .dw-entregas-falta { grid-column: 2 / -1; margin-top: -0.4rem; color: #8a5a00; font-size: 12px; }
 .dashboard-workspace .dw-entregas-abrir {
   display: inline-flex;
   align-items: center;
