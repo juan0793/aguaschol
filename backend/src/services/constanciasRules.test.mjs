@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cuentasEnContra, leerClave, normalizarConstancia } from "./constanciasRules.js";
+import { cuentasEnContra, leerClave, nombresDeClave, normalizarConstancia } from "./constanciasRules.js";
 import { buscarCuentas } from "./consultaCuentas.js";
 
 const base = { clave: "99-101-19", tipo: "PERMISO", nombre: "  josé   ñuñez ", barrio: "Residencial Ficticia", fecha: "2026-11-30" };
@@ -20,6 +20,8 @@ test("rechaza lo que falta y las fechas imposibles o futuras", () => {
 test("un número de abonado nunca se toma por clave", () => {
   assert.equal(leerClave("22351"), "");
   assert.equal(leerClave("051305"), "05-13-05");
+  assert.equal(leerClave("id 99-26"), "ID-99-26"); // aldea: sin las letras sería otro predio
+  assert.equal(leerClave("ID-99-26-0Z"), "ID-99-26-0Z");
   assert.equal(leerClave("99-101-19-01"), "99-101-19-01");
 });
 
@@ -30,4 +32,18 @@ test("avisa si la clave o una unidad del lote tiene servicios o saldo", () => {
   assert.equal(revisar({ total: -5 }), 0);
   assert.equal(revisar({ total: 10 }), 1);
   assert.equal(revisar({ agua: "S" }), 1);
+});
+
+test("el nombre sale de la última constancia, luego de la Alcaldía y luego de Aguas", () => {
+  const filas = buscarCuentas("99-10-19", [{ abonado: "1", clave_catastral: "99-10-19", nombre: "INQUILINO FICTICIO", valor: 0, intereses: 0, total: 0 }],
+    [{ clave_catastral: "99-10-19", nombre: "Dueña Ficticia" }]);
+  assert.deepEqual(nombresDeClave(filas), [{ nombre: "DUEÑA FICTICIA", origen: "alcaldia" }, { nombre: "INQUILINO FICTICIO", origen: "aguas" }]);
+  assert.deepEqual(nombresDeClave(filas, { nombre: "DUEÑA FICTICIA" }).map(({ origen }) => origen), ["constancia", "aguas"]);
+  assert.deepEqual(nombresDeClave([], null), []);
+});
+
+test("una clave de aldea se busca como clave y no como nombre", () => {
+  const municipal = [{ clave_catastral: "ID-99-26", nombre: "ALDEANO FICTICIO" }];
+  assert.equal(buscarCuentas("id-99-26", [], municipal)[0].alcaldia[0].nombre, "ALDEANO FICTICIO");
+  assert.equal(buscarCuentas("aldeano", [], municipal).length, 1);
 });

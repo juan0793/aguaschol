@@ -57,8 +57,11 @@ const apiConstancias = (url, opciones, q) => {
   const clave = q.trim().split(/\D+/).map((parte) => parte.padStart(2, "0")).join("-");
   const filas = CUENTAS.filter((f) => f.aguas.clave.startsWith(clave));
   const solo = clave === "99-07-01";
-  return responder({ clave, nombre: solo ? "PREDIO PRUEBA SIN AGUAS" : filas[0]?.aguas.nombre || "", barrio: solo || filas.length ? "RESIDENCIAL FICTICIA" : "", en_padron: solo || filas.length > 0, padron_disponible: true,
-    cuentas: filas.map((f) => f.aguas).filter((c) => c.servicios.length || c.total > 0), anterior: constancias.find((item) => item.clave === clave) || null });
+  const anterior = constancias.find((item) => item.clave === clave) || null;
+  const nombres = [anterior && { nombre: anterior.nombre, origen: "constancia" }, solo && { nombre: "PREDIO PRUEBA SIN AGUAS", origen: "alcaldia" }, filas[0] && { nombre: filas[0].aguas.nombre.toUpperCase(), origen: "aguas" }]
+    .filter(Boolean).filter((item, i, todos) => todos.findIndex((otro) => otro.nombre === item.nombre) === i);
+  return responder({ clave, nombre: nombres[0]?.nombre || "", nombres, lote: "", barrio: anterior?.barrio ? anterior.barrio : solo || filas.length ? "RESIDENCIAL FICTICIA" : "", en_padron: solo || filas.length > 0, padron_disponible: true,
+    cuentas: filas.map((f) => f.aguas).filter((c) => c.servicios.length || c.total > 0), anterior });
 };
 const apiFetch = (ruta, opciones = {}) => {
   const cabecera = opciones.headers?.["X-Consulta"];
@@ -72,7 +75,7 @@ const apiFetch = (ruta, opciones = {}) => {
   const digitos = q.replace(/\D/g, "");
   const porNombre = /\p{L}{3}/u.test(q);
   let resultados;
-  if (porNombre) resultados = CUENTAS.filter((f) => (f.aguas?.nombre || "").toLowerCase().includes(q.toLowerCase())).map((f) => ({ ...f, alcaldia: f.alcaldia.length ? f.alcaldia : [muni(f.aguas.clave.slice(0, 8), f.aguas.nombre, f.aguas.direccion, "2025", null)] }));
+  if (porNombre) resultados = [...CUENTAS, SOLO_ALCALDIA].filter((f) => (f.aguas?.nombre || f.alcaldia[0].nombre).toLowerCase().includes(q.toLowerCase())).map((f) => ({ ...f, alcaldia: f.alcaldia.length ? f.alcaldia : [muni(f.aguas.clave.slice(0, 8), f.aguas.nombre, f.aguas.direccion, "2025", null)] }));
   else if (digitos.startsWith("9907")) resultados = [SOLO_ALCALDIA];
   else resultados = CUENTAS.filter((f) => f.aguas.abonado === digitos || f.aguas.clave.replace(/\D/g, "").startsWith(digitos) && digitos.length >= 6);
   return responder({ porNombre, hayMas: false, resultados, ciclo, aguas: { disponible: true, fecha: "2026-12-16T12:00:00Z" }, alcaldia: { disponible: true, fecha: "2026-11-04T12:00:00Z" } });

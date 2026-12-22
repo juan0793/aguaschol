@@ -853,3 +853,13 @@ Rules:
 - El barrio sale de la última constancia de ese código de barrio, luego del catálogo y luego del padrón: corregirlo una vez basta.
 - jsPDF mide las palabras con ajuste entre pares de letras pero las dibuja sin él: para justificar se mide letra por letra.
 - Banco: `qa-buscar.html` (99-07-01, 99-01-01, 99-90-01; `?previa=1`; `window.__fallar`). Verificado: `npm test` del backend (467), `test:role-preview` del backend contra MySQL local en base temporal, `test:lookup` (11), `npm run build`, 1440 y 375 px. No se probó con el padrón real, con sesión iniciada ni con el diálogo de impresión.
+
+## Nota para Claude: Constancias enlaza clave y nombre (2026-12-22)
+
+- Síntoma: la primera clave real salió sin nombre ni barrio, porque no estaba tal cual en ningún padrón.
+- `GET /api/constancias/revisar` manda `nombres` (hasta 4, con su origen: última constancia, Alcaldía, Aguas o lote; `nombresDeClave` en `constanciasRules.js`). Se llena el primero y los demás se ofrecen como botones. Lo que la encargada escribe a mano queda ligado a esa clave en su siguiente constancia, y lo escrito antes de la clave no se pisa.
+- Una unidad que no está en los padrones ("113-101-19-01") toma los datos de su lote (`lote`), y también se revisa si el lote tiene cuenta en Aguas.
+- El barrio cae al final en el caserío de la Alcaldía: 14,901 de 47,533 predios no tenían barrio.
+- Claves de aldea ("ID-14-26", "JC-41-01-0Z", 1,459): `claveRural` en `utils/claveCanonica.js`. Buscar clave las tomaba por nombre y no las encontraba; ahora sí.
+- Sin clave escrita, el campo Nombre busca en la Alcaldía (`/claves/consulta`) y al elegir el predio se llena la clave.
+- Verificado con copias locales de los padrones reales (muestra de 2,067 claves: 1 sin leer, 0 sin nombre, 0 sin barrio), backend 469 pruebas, `test:role-preview` contra MySQL local en base temporal, `test:lookup` (11), `npm run build` y el banco a 1366 y 375 px. No se probó con sesión iniciada.

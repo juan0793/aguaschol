@@ -1,4 +1,4 @@
-import { claveCanonica, loteDeClave } from "../utils/claveCanonica.js";
+import { claveCanonica, claveRural, loteDeClave } from "../utils/claveCanonica.js";
 import { fotoFacturas } from "./facturaDelCicloService.js";
 import { facturaDeCuenta } from "./facturaDelCicloRules.js";
 import { getMasterRecords, getAlcaldiaRecords, getAlcaldiaVersion, getAlcaldiaMetaInMemory, getClaveLookupMeta, normalizeLookupKey } from "./claveLookupService.js";
@@ -12,7 +12,7 @@ function clave(value) {
   // El padrón ya trae la mayoría de las claves en bloques canónicos.
   if (/^(?:\d{2}|[1-9]\d{2})(?:-(?:\d{2}|[1-9]\d{2})){2,3}$/.test(raw) && /[1-9]/.test(raw)) return raw;
   if (/^\d{6,9}$/.test(raw)) return claveCanonica(normalizeLookupKey(raw));
-  return /^[\d\s.-]+$/.test(raw) ? claveCanonica(raw) : raw;
+  return /^[\d\s.-]+$/.test(raw) ? claveCanonica(raw) : claveRural(raw) || raw;
 }
 function agregar(mapa, key, row) {
   if (!key) return;
@@ -48,7 +48,7 @@ function municipal(r) {
 
 const nombres = new WeakMap();
 const normalizarNombre = value => limpiar(value).normalize("NFD").replace(/\p{M}/gu,"").replace(/[^A-Z0-9]+/g," ").trim();
-const porNombre = q => typeof q === "string" && /\p{L}/u.test(q) && (!/\d/.test(q) || /\p{L}{2,}/u.test(q));
+const porNombre = q => typeof q === "string" && !claveRural(q) && /\p{L}/u.test(q) && (!/\d/.test(q) || /\p{L}{2,}/u.test(q));
 const limite = 50;
 
 function nombresDe(alcaldia) {

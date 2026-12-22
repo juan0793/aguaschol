@@ -13,6 +13,15 @@
 .cst .cst-campo input:focus { border-color: var(--cst-azul); outline: 2px solid #115db333; outline-offset: 0; }
 .cst .cst-gira { position: absolute; right: 16px; top: 17px; width: 22px; height: 22px; color: var(--cst-azul); }
 
+.cst .cst-campo input::placeholder { text-transform: none; }
+.cst .cst-grupo { display: grid; gap: 8px; min-width: 0; }
+.cst .cst-nombres { display: grid; gap: 6px; }
+.cst .cst-nombres p { margin: 0; color: var(--cst-suave); font-size: 14px; line-height: 1.4; }
+.cst .cst-nombres button { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 1px; width: 100%; min-height: 48px; margin: 0; padding: 6px 14px; background: #f3f8fd; border: 1px solid var(--cst-borde); border-radius: 10px; box-shadow: none; color: var(--cst-tinta); font-size: 15px; font-weight: 500; text-align: left; overflow-wrap: anywhere; }
+.cst .cst-nombres button:hover { background: #e6f0fd; border-color: var(--cst-azul); color: var(--cst-tinta); }
+.cst .cst-nombres b { font-weight: 620; font-variant-numeric: tabular-nums; }
+.cst .cst-nombres small { color: var(--cst-suave); font-size: 14px; }
+
 .cst fieldset { display: grid; gap: 0; margin: 0; padding: 0; border: 0; min-width: 0; }
 .cst legend { margin: 0 0 6px; padding: 0; font-size: 15px; font-weight: 600; }
 .cst fieldset label { display: flex; align-items: center; gap: 12px; min-height: 46px; margin: 0; padding: 0 14px; background: #fff; border: 1px solid var(--cst-borde); border-top-width: 0; font-size: 16px; font-weight: 500; color: var(--cst-tinta); cursor: pointer; }

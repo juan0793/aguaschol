@@ -18,3 +18,10 @@ export const claveCanonica = (value = "") => {
 
 // Los tres primeros bloques: el lote. Sirve de pista ("mismo lote"), nunca de identidad.
 export const loteDeClave = (clave = "") => String(clave ?? "").split("-").slice(0, 3).join("-");
+
+// Las claves de aldeas de la Alcaldía empiezan con dos letras: "ID-14-26", "JC-41-01-0Z".
+// La clave canónica no las admite: quitarles las letras daría la clave de otro predio.
+export const claveRural = (value = "") => {
+  const texto = String(value ?? "").trim().toUpperCase().replace(/[\s.-]+/g, "-");
+  return /^[A-Z]{2}-\d{2,3}-\d{2,3}(-[A-Z0-9]{1,3})?$/.test(texto) ? texto : "";
+};

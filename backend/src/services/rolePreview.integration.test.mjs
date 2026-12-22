@@ -120,6 +120,8 @@ test("MySQL real: perfiles de prueba, permisos, vencimiento, concurrencia, audit
     const revisada = await api("GET", "/api/constancias/revisar?q=999%20101%2020", real.comercializacion);
     assert.deepEqual([revisada.data.clave, revisada.data.barrio, revisada.data.en_padron, revisada.data.anterior], ["999-101-20", "RESIDENCIAL FICTICIA", false, null]);
     assert.equal((await api("GET", "/api/constancias/revisar?q=999-101-19", real.comercializacion)).data.anterior.id, guardada.data.id);
+    // El nombre escrito a mano queda ligado a la clave.
+    assert.deepEqual((await api("GET", "/api/constancias/revisar?q=999-101-19", real.comercializacion)).data.nombres, [{ nombre: "JOSÉ FICTICIO ÑUÑEZ", origen: "constancia" }]);
     assert.equal((await api("GET", "/api/constancias/revisar?q=22351", real.comercializacion)).status, 400);
     assert.equal((await api("GET", "/api/constancias?q=ficticia%20999", real.comercializacion)).data.total, 1);
     assert.equal((await api("GET", "/api/constancias?q=100%25", real.comercializacion)).data.total, 0);

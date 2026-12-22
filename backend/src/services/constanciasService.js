@@ -4,9 +4,10 @@ import { getPool } from "../config/db.js";
 import { assertOperationalWrite } from "../utils/permissions.js";
 import { createAuditLog } from "./auditService.js";
 import { resolveBarrioNameFromClave } from "./barrioCodeService.js";
-import { getMasterRecords } from "./claveLookupService.js";
+import { loteDeClave } from "../utils/claveCanonica.js";
+import { getAlcaldiaRecords, getMasterRecords } from "./claveLookupService.js";
 import { buscarEnPadrones } from "./consultaCuentas.js";
-import { cuentasEnContra, leerClave, normalizarConstancia } from "./constanciasRules.js";
+import { cuentasEnContra, leerClave, nombresDeClave, normalizarConstancia } from "./constanciasRules.js";
 import { codigoBarrioDeClave } from "./entregasRepartoRules.js";
 
 const POR_PAGINA = 15;
@@ -20,13 +21,43 @@ const mapConstancia = (fila) => ({
   fecha: fila.fecha, creada_por: fila.created_by_nombre, creada_en: new Date(fila.created_at).toISOString()
 });
 
+// Una unidad ("113-101-19-01") que no está en los padrones se busca por su lote.
+const buscar = (clave) => {
+  const exacta = buscarEnPadrones(clave);
+  if (exacta.resultados.length || !/^\d+(-\d+){3}$/.test(clave)) return { ...exacta, lote: "" };
+  const lote = loteDeClave(clave);
+  const { resultados } = buscarEnPadrones(lote);
+  return { ...exacta, resultados, lote: resultados.length ? lote : "" };
+};
+
+// El caserío que la Alcaldía más repite en cada código. Se calcula una vez por padrón.
+const caserios = new WeakMap();
+const caserioDeCodigo = (codigo) => {
+  const filas = getAlcaldiaRecords({ reload: false });
+  if (!caserios.has(filas)) {
+    const cuenta = new Map();
+    for (const { clave_catastral: clave, caserio } of filas) {
+      if (!caserio) continue;
+      const zona = codigoBarrioDeClave(clave);
+      if (!cuenta.has(zona)) cuenta.set(zona, new Map());
+      cuenta.get(zona).set(caserio, (cuenta.get(zona).get(caserio) || 0) + 1);
+    }
+    caserios.set(filas, new Map([...cuenta].map(([zona, nombres]) => [zona, [...nombres].sort((a, b) => b[1] - a[1])[0][0]])));
+  }
+  return caserios.get(filas).get(codigo) || "";
+};
+
 // El barrio como se escribió la última vez en esa zona (así una corrección se hace una sola
-// vez); si no hay, el del catálogo, y si tampoco, el del padrón.
+// vez); si no hay, el del catálogo, el del padrón de Aguas y al final el caserío de la Alcaldía.
 const barrioDe = async (clave) => {
   const codigo = codigoBarrioDeClave(clave);
+  const lote = loteDeClave(clave);
+  const municipal = () => getAlcaldiaRecords({ reload: false }).find((fila) => fila.caserio && [clave, lote].includes(fila.clave_catastral))?.caserio;
+  if (!codigo) return municipal() || ""; // aldeas: las dos letras no son un barrio
   const [[previa]] = await getPool().query("SELECT barrio FROM constancias WHERE clave_catastral LIKE ? ORDER BY id DESC LIMIT 1", [`${clave.split("-")[0]}-%`]);
   return previa?.barrio || resolveBarrioNameFromClave(clave)
-    || getMasterRecords().find((fila) => fila.barrio_colonia && codigoBarrioDeClave(fila.clave_catastral) === codigo)?.barrio_colonia || "";
+    || getMasterRecords().find((fila) => fila.barrio_colonia && codigoBarrioDeClave(fila.clave_catastral) === codigo)?.barrio_colonia
+    || municipal() || caserioDeCodigo(codigo);
 };
 
 // Lo que hace falta para llenar la hoja con solo escribir la clave.
@@ -34,20 +65,23 @@ export const revisarClave = async (texto, user) => {
   assertPerfil(user);
   const clave = leerClave(texto);
   if (!clave) throw fail("Escribe la clave catastral completa, por ejemplo 113-101-19.");
-  const { resultados, disponible } = buscarEnPadrones(clave);
+  const { resultados, disponible, lote } = buscar(clave);
   const [barrio, [previas]] = await Promise.all([
     barrioDe(clave),
     getPool().query(`SELECT ${COLUMNAS} FROM constancias WHERE clave_catastral = ? ORDER BY id DESC LIMIT 1`, [clave])
   ]);
-  const municipal = resultados.flatMap((fila) => (fila.soloLote ? [] : fila.alcaldia)).find((fila) => fila.nombre);
+  const anterior = previas[0] ? mapConstancia(previas[0]) : null;
+  const nombres = nombresDeClave(resultados, anterior, Boolean(lote));
   return {
     clave,
-    nombre: municipal?.nombre || resultados.find((fila) => fila.aguas?.nombre)?.aguas.nombre || "",
-    barrio,
+    nombre: nombres[0]?.nombre || "",
+    nombres,
+    barrio: anterior?.barrio || barrio,
+    lote,
     en_padron: resultados.length > 0,
     padron_disponible: disponible,
     cuentas: cuentasEnContra(resultados),
-    anterior: previas[0] ? mapConstancia(previas[0]) : null
+    anterior
   };
 };
 
@@ -55,7 +89,7 @@ export const crearConstancia = async (payload, user) => {
   assertPerfil(user);
   assertOperationalWrite(user);
   const datos = normalizarConstancia(payload);
-  const { resultados, disponible } = buscarEnPadrones(datos.clave);
+  const { resultados, disponible } = buscar(datos.clave);
   const enContra = cuentasEnContra(resultados);
   if ((enContra.length || !disponible) && payload.confirmada !== true) {
     throw fail(disponible

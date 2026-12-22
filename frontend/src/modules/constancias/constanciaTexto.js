@@ -40,6 +40,6 @@ export function parrafosDe({ clave, nombre, barrio, tipo, fecha }) {
 }
 
 // ¿Ya se escribió la clave entera? Un número de abonado no cuenta como clave.
-export const claveCompleta = (texto) => /^\s*(\d{1,3}(\D+\d{1,3}){2,3}|(\d{2}){3,4})\s*$/.test(texto);
+export const claveCompleta = (texto) => /^\s*(\d{1,3}(\D+\d{1,3}){2,3}|(\d{2}){3,4}|[a-z]{2}[\s.-]+\d{2,3}[\s.-]+\d{2,3}([\s.-]+[a-z\d]{1,3})?)\s*$/i.test(texto);
 export const hoyHonduras = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Tegucigalpa", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 export const fechaCorta = (fecha) => String(fecha).split("-").reverse().join("/");

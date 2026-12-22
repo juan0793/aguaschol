@@ -23,8 +23,8 @@ test("cambian el trámite, el barrio y el primer día del mes", () => {
 });
 
 test("reconoce una clave entera y no un abonado", () => {
-  for (const si of ["113-101-19", "113 101 19", "14-08-02-07", "051305"]) assert.ok(claveCompleta(si), si);
-  for (const no of ["", "113-101", "22351", "113-101-"]) assert.ok(!claveCompleta(no), no);
+  for (const si of ["113-101-19", "113 101 19", "14-08-02-07", "051305", "ID-99-26", "jc 41-01-0Z"]) assert.ok(claveCompleta(si), si);
+  for (const no of ["", "113-101", "22351", "113-101-", "juan 99", "ID-99"]) assert.ok(!claveCompleta(no), no);
 });
 
 test("cada tipo cabe en una sola hoja aunque el nombre sea largo", () => {

@@ -5,12 +5,13 @@ import { urlToDataUrl } from "../../utils/imageUtils";
 import { imprimirPdf } from "../../utils/imprimirPdf";
 import { SERVICE_COLUMNS } from "../requests/utils/serviceTable";
 import { montoTexto } from "../lookup/cuentaTextos";
-import { crearConsulta } from "../lookup/consultaRapida";
+import { consultar as consultarPadron, crearConsulta, prepararConsulta } from "../lookup/consultaRapida";
 import { leerJson } from "../reclamos/reclamosFormato";
 import { FIRMA, MEMBRETE, TIPOS, claveCompleta, fechaCorta, hoyHonduras, parrafosDe, tipoDe } from "./constanciaTexto";
 import "./constancias.css";
 
-// Constancias de Comercialización: con la clave se llenan el nombre y el barrio, se revisa
+// Constancias de Comercialización: con la clave se llenan el nombre y el barrio (o con el
+// nombre se encuentra la clave), se revisa
 // que no tenga cuenta en Aguas y la hoja sale lista para firmar.
 const { preparar, consultar } = crearConsulta("/constancias/revisar");
 
@@ -36,6 +37,49 @@ function Hoja({ datos }) {
   );
 }
 
+const igualar = (texto) => texto.replace(/\s+/g, " ").trim().toLocaleUpperCase("es");
+const ORIGENES = { constancia: "el de su última constancia", alcaldia: "el de la Alcaldía", aguas: "el del padrón de Aguas", lote: "el del lote" };
+
+// De dónde salió el nombre y los otros que se conocen de la clave. Siempre se puede cambiar.
+function NombresDeClave({ nombres, nombre, usar }) {
+  const actual = nombres.find((item) => item.nombre === igualar(nombre));
+  const otros = nombres.filter((item) => item !== actual);
+  return (
+    <div className="cst-nombres">
+      <p>{actual ? `Es ${ORIGENES[actual.origen]}. Puedes cambiarlo.` : nombres.length ? "Lo escribiste tú. También puedes usar:" : "Esta clave no trae nombre. Escríbelo y quedará guardado para la próxima vez."}</p>
+      {otros.map((item) => <button key={item.nombre} type="button" onClick={() => usar(item.nombre)}><b>{item.nombre}</b><small>Usar {ORIGENES[item.origen]}</small></button>)}
+    </div>
+  );
+}
+
+// Sin clave escrita, el nombre busca los predios de esa persona en la Alcaldía.
+function PrediosDe({ api, nombre, elegir }) {
+  const [hallado, mostrar] = useState(null);
+  const texto = nombre.trim();
+  useEffect(() => {
+    if (texto.replace(/[^\p{L}]/gu, "").length < 3) { mostrar(null); return undefined; }
+    const control = new AbortController();
+    const espera = setTimeout(async () => {
+      try {
+        const data = await leerJson(await consultarPadron(api, texto, control.signal), "No se pudo buscar el nombre.");
+        const predios = new Map();
+        for (const fila of data.resultados) for (const predio of fila.alcaldia) if (claveCompleta(predio.clave)) predios.set(predio.clave, predio);
+        if (!control.signal.aborted) mostrar({ predios: [...predios.values()], hayMas: data.hayMas });
+      } catch (fallo) { if (!control.signal.aborted) mostrar({ predios: [], error: fallo.message }); }
+    }, 220);
+    return () => { clearTimeout(espera); control.abort(); };
+  }, [api, texto]);
+  if (!hallado) return null;
+  const { predios, hayMas, error } = hallado;
+  return (
+    <div className="cst-nombres" role="status">
+      <p>{error || (predios.length ? "Elige el predio para llenar la clave:" : "Nadie con ese nombre en la Alcaldía. Escribe la clave.")}</p>
+      {predios.slice(0, 6).map((predio) => <button key={predio.clave} type="button" onClick={() => elegir(predio.clave)}><b>{predio.clave}</b><small>{predio.nombre}{predio.direccion ? `, ${predio.direccion}` : ""}</small></button>)}
+      {hayMas || predios.length > 6 ? <p>Hay más. Escribe el nombre más completo.</p> : null}
+    </div>
+  );
+}
+
 function Revision({ revision, confirmada, confirmar }) {
   const { cuentas, anterior } = revision;
   const enContra = cuentas.length > 0 || !revision.padron_disponible;
@@ -45,7 +89,7 @@ function Revision({ revision, confirmada, confirmar }) {
         <div className="cst-aviso is-rojo">
           <CircleAlert aria-hidden="true" />
           <div>
-            <strong>{cuentas.length ? "Esta clave sí tiene cuenta en Aguas" : "El padrón de Aguas no está disponible"}</strong>
+            <strong>{cuentas.length ? revision.lote ? `El lote ${revision.lote} sí tiene cuenta en Aguas` : "Esta clave sí tiene cuenta en Aguas" : "El padrón de Aguas no está disponible"}</strong>
             {cuentas.length ? <ul>{cuentas.slice(0, 4).map((cuenta) => {
               const servicios = SERVICE_COLUMNS.filter(([codigo]) => cuenta.servicios.includes(codigo)).map(([, etiqueta]) => etiqueta);
               return <li key={`${cuenta.abonado}-${cuenta.clave}`}>Abonado {cuenta.abonado}, {cuenta.nombre || "sin titular"}. Saldo {montoTexto(cuenta.total)}. {servicios.length ? `Servicios: ${servicios.join(", ")}.` : "Sin servicios activos."}</li>;
@@ -54,10 +98,12 @@ function Revision({ revision, confirmada, confirmar }) {
             <label><input type="checkbox" checked={confirmada} onChange={(event) => confirmar(event.target.checked)} />Ya lo revisé, extender de todos modos</label>
           </div>
         </div>
+      ) : revision.lote ? (
+        <p className="cst-aviso is-ocre"><Info aria-hidden="true" />Esta clave no está en los padrones, pero sí su lote {revision.lote}, sin servicios ni saldo en Aguas.</p>
       ) : revision.en_padron ? (
         <p className="cst-aviso is-verde"><CircleCheck aria-hidden="true" />Sin servicios ni saldo en Aguas de Choluteca.</p>
       ) : (
-        <p className="cst-aviso is-ocre"><Info aria-hidden="true" />Esta clave no está en ningún padrón. Revisa que esté bien escrita y completa el nombre.</p>
+        <p className="cst-aviso is-ocre"><Info aria-hidden="true" />Esta clave no está en ningún padrón. Revisa que esté bien escrita.</p>
       )}
       {anterior ? <p className="cst-anterior">Ya se extendió una el {fechaCorta(anterior.fecha)} para {tipoDe(anterior.tipo).etiqueta.toLowerCase()}, a nombre de {anterior.nombre}.</p> : null}
     </div>
@@ -130,6 +176,8 @@ export default function Constancias({ apiFetch, claveInicial = "", preview = fal
   const [version, renovar] = useState(0);
   const entrada = useRef(null);
   const llenada = useRef(false); // el nombre y el barrio de la pantalla son de otra clave
+  const escrito = useRef({}); // lo que ya estaba escrito a mano antes de la clave no se pisa
+  escrito.current = { nombre: nombre.trim(), barrio: barrio.trim() };
   const pedir = useRef(apiFetch);
   pedir.current = apiFetch;
   const api = useCallback((...datos) => pedir.current(...datos), []);
@@ -145,8 +193,8 @@ export default function Constancias({ apiFetch, claveInicial = "", preview = fal
       try {
         const data = await leerJson(await consultar(api, clave.trim(), control.signal), "No se pudo revisar la clave.");
         if (control.signal.aborted) return;
-        if (data.nombre || llenada.current) escribirNombre(data.nombre);
-        if (data.barrio || llenada.current) escribirBarrio(data.barrio);
+        if (llenada.current || !escrito.current.nombre) escribirNombre(data.nombre);
+        if (llenada.current || !escrito.current.barrio) escribirBarrio(data.barrio);
         llenada.current = true;
         guardarRevision({ texto: clave, ...data });
         confirmar(false);
@@ -160,6 +208,12 @@ export default function Constancias({ apiFetch, claveInicial = "", preview = fal
   const enContra = Boolean(vigente) && (vigente.cuentas.length > 0 || !vigente.padron_disponible);
   const puede = !preview && !ocupado && vigente && nombre.trim().length > 2 && barrio.trim().length > 2 && fecha && (!enContra || confirmada);
   const cambiar = (poner) => (event) => { poner(event.target.value); marcarLista(""); };
+
+  function elegirPredio(predio) {
+    llenada.current = true; // lo escrito era la búsqueda: lo reemplaza el nombre completo
+    escribirClave(predio);
+    entrada.current?.focus();
+  }
 
   async function extender(modo) {
     if (!puede) return;
@@ -190,7 +244,11 @@ export default function Constancias({ apiFetch, claveInicial = "", preview = fal
               {completa && !vigente && !error ? <LoaderCircle className="cst-gira" aria-label="Revisando la clave" /> : null}</span>
           </label>
           {vigente ? <Revision revision={vigente} confirmada={confirmada} confirmar={confirmar} /> : null}
-          <label className="cst-campo">Nombre<input autoComplete="off" spellCheck={false} maxLength={180} value={nombre} onChange={cambiar(escribirNombre)} /></label>
+          <div className="cst-grupo">
+            <label className="cst-campo">Nombre<input autoComplete="off" spellCheck={false} maxLength={180} placeholder={clave ? "" : "También puedes buscar por nombre"} value={nombre} onFocus={() => { if (!clave.trim()) prepararConsulta(api); }} onChange={cambiar(escribirNombre)} /></label>
+            {vigente?.nombres ? <NombresDeClave nombres={vigente.nombres} nombre={nombre} usar={(valor) => { escribirNombre(valor); marcarLista(""); }} /> : null}
+            {clave.trim() ? null : <PrediosDe api={api} nombre={nombre} elegir={elegirPredio} />}
+          </div>
           <label className="cst-campo">Barrio<input autoComplete="off" spellCheck={false} maxLength={180} value={barrio} onChange={cambiar(escribirBarrio)} /></label>
           <fieldset>
             <legend>¿Para qué es?</legend>
