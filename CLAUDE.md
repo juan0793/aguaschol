@@ -765,7 +765,8 @@ Rules:
 
 ## Nota para Claude: primera vista de Buscar clave (2026-12-22)
 
-- El usuario eligió entre tres maquetas la "barra redonda": `SelloLineal.jsx` (versión en línea del sello, sin letras) arriba en lugar del título, barra redonda de 680 px debajo, sin botón "Buscar" (Enter sigue buscando). Descartó el sello grande de fondo, las tarjetas de recientes y el buscador con título y botón azul.
+- El usuario eligió entre tres maquetas la "barra redonda": `SelloLineal.jsx` (versión en línea del sello, sin letras) arriba en lugar del título, barra redonda de 680 px debajo, sin botón "Buscar" (Enter sigue buscando). Descartó las tarjetas de recientes y el buscador con título y botón azul.
+- Sello con efecto y sello grande de fondo (`.bc-fondo`, fijo bajo el buscador), pedidos después. El naranja marca la velocidad: `vueltas` gira el tramo del aro una vuelta por búsqueda y `demora` es el tiempo real de respuesta medido en el navegador; se muestra solo si bajó de 1 s ("al instante" si estaba en memoria).
 - Recientes en lista con "Limpiar" (vacía `recientes`, que solo vive en memoria de la pestaña). El logo oficial sigue en la barra y en los documentos.
 - Minitutorial `GuiaDobleHoja.jsx` para quien puede imprimir: explica "Dos por hoja" → "Añadir segunda" → "Imprimir ambas" / "PDF doble". Con "Entendido" queda como enlace (`localStorage`, `controlaguas.buscar.guiaDoble`). El máximo sigue siendo dos cuentas por hoja; si cambian esos botones, hay que cambiar la guía.
 - Verificado en `qa-buscar.html` a 1440 y 375 px (elegir dos cuentas, limpiar, cerrar y reabrir la guía), `npm run test:lookup` y `npm run build`. No se probó con sesión iniciada ni se abrió la impresión.

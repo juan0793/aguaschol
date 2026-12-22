@@ -647,8 +647,11 @@ Comercialización y el supervisor de entregas. Una sola hoja de cuenta que se le
 - Varias coincidencias: lista a la izquierda (arriba en el teléfono), la elegida en `#e6f0fd`; pista con teclas `kbd`.
 - Teléfono: saldo y factura antes que los botones.
 - Movimiento: la barra crece y el monto aparece (≈0.3–0.5 s, salida exponencial), solo sin `prefers-reduced-motion`. Mientras llega otra búsqueda lo anterior queda al 50 % y una línea de 2 px corre bajo el buscador si tarda más de 160 ms.
-- Buscador centrado, columna de 680 px, igual con o sin resultado (no salta al escribir): el sello en una sola línea (`SelloLineal.jsx`: puente, gota y río, sin letras; 68 px, 56 en el teléfono, azul `#115db3`) hace de título y debajo va una barra redonda de 60 px, blanca, con filete `#cddbe8` que pasa a azul al enfocar. Sin botón "Buscar": el resultado sale al escribir y Enter también busca. El `h1` queda solo para lectores de pantalla.
+- Buscador centrado, columna de 680 px, igual con o sin resultado (no salta al escribir): el sello en una sola línea (`SelloLineal.jsx`: puente, gota y río, sin letras; 84 px, 68 en el teléfono, azul `#115db3`) hace de título y debajo va una barra redonda de 60 px, blanca, con filete `#cddbe8` que pasa a azul al enfocar. Sin botón "Buscar": el resultado sale al escribir y Enter también busca. El `h1` queda solo para lectores de pantalla.
 - Primera vista: "Búsquedas recientes" es una lista de filetes (clave, nombre, flecha al pasar), sin tarjetas, con "Limpiar" a la derecha. Debajo, el minitutorial "Imprime dos abonados en una hoja": tres pasos con una hoja carta que se va llenando.
+- Naranja `#f0701a` = velocidad, y solo eso: un tramo del aro que da una vuelta por búsqueda (y sigue girando si la respuesta tarda), la línea de espera de la barra y el tiempo de respuesta ("0.04 s", "al instante") dentro de la barra, con texto `#a8480a`. No confundir con el ocre `#c07c13` de los intereses.
+- Al entrar, el sello se dibuja (1 s); después el río y la gota se mecen despacio. Sin movimiento con `prefers-reduced-motion`.
+- De fondo, el mismo sello grande y quieto, azul al 10 %, fijo debajo del buscador y siempre completo.
 - El sello de líneas es solo de esta pantalla: la barra y los documentos llevan el logo oficial.
 - Textos en tuteo, como el resto de la app.
 

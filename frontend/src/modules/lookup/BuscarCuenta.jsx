@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowRight, ArrowUp, Building2, CalendarClock, CalendarDays, Check, CircleAlert, CircleCheck, CircleHelp, DropletOff, ClipboardPlus, Copy, FileDown, Files, Info, Landmark, MessageCircle, Printer, Search, Truck, X } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp, Building2, CalendarClock, CalendarDays, Check, CircleAlert, CircleCheck, CircleHelp, DropletOff, ClipboardPlus, Copy, FileDown, Files, Info, Landmark, MessageCircle, Printer, Search, Truck, X, Zap } from "lucide-react";
 import { SERVICE_COLUMNS } from "../requests/utils/serviceTable";
 import { createReportId } from "../../utils/printDocument";
 import { informeCuenta } from "./informeCuenta";
@@ -199,6 +199,8 @@ export default function BuscarCuenta({ apiFetch, puedeImprimir, onNuevaInspeccio
   const [generando, preparar] = useState(false);
   const [adjuntar, manual] = useState(false);
   const [, redibujar] = useState(0);
+  const [vueltas, girar] = useState(0); // el tramo naranja del sello: una vuelta por búsqueda
+  const [demora, medir] = useState(null); // milisegundos de la última respuesta; 0 = ya estaba en memoria
   const input = useRef(null);
   const solicitud = useRef(null);
   const reloj = useRef(null);
@@ -212,6 +214,12 @@ export default function BuscarCuenta({ apiFetch, puedeImprimir, onNuevaInspeccio
     const espera = setTimeout(() => marcarLento(true), 160);
     return () => clearTimeout(espera);
   }, [buscando]);
+  // Si la respuesta tarda, el sello sigue dando vueltas hasta que llega.
+  useEffect(() => {
+    if (!lento) return undefined;
+    const giro = setInterval(() => girar((n) => n + 1), 600);
+    return () => clearInterval(giro);
+  }, [lento]);
 
   const aplicar = (data, valor) => {
     elegir(0);
@@ -234,11 +242,13 @@ export default function BuscarCuenta({ apiFetch, puedeImprimir, onNuevaInspeccio
     solicitud.current?.abort();
     const q = valor.trim();
     if (!q) { input.current?.focus(); return; }
+    girar((n) => n + 1);
     const enMemoria = guardado(q);
-    if (enMemoria) { marcarBuscando(false); aplicar(enMemoria, q); return; }
+    if (enMemoria) { marcarBuscando(false); medir(0); aplicar(enMemoria, q); return; }
     const control = new AbortController();
     solicitud.current = control;
     marcarBuscando(true);
+    const inicio = performance.now();
     try {
       const respuesta = await apiFetch(`/claves/consulta?q=${encodeURIComponent(q)}`, { signal: control.signal, cache: "no-store" });
       const data = await respuesta.json();
@@ -246,6 +256,7 @@ export default function BuscarCuenta({ apiFetch, puedeImprimir, onNuevaInspeccio
       if (!respuesta.ok) throw new Error(data.message || "No se pudo consultar la cuenta.");
       cache.set(llaveBusqueda(q), { hora: Date.now(), datos: data });
       if (cache.size > 80) cache.delete(cache.keys().next().value);
+      medir(Math.max(performance.now() - inicio, 10));
       aplicar(data, q);
     } catch (error) {
       if (control.signal.aborted) return;
@@ -334,9 +345,10 @@ export default function BuscarCuenta({ apiFetch, puedeImprimir, onNuevaInspeccio
 
   return (
     <div className="bc">
+      <div className="bc-fondo"><SelloLineal className="bc-fondo-sello" /></div>
       {hoja ? <Suspense fallback={null}><ImpresionEstado hoja={hoja} setHoja={setHoja} /></Suspense> : null}
       <div className="bc-buscador">
-        <SelloLineal />
+        <SelloLineal vueltas={vueltas} />
         <h1>Buscar clave</h1>
         <form role="search" className={lento ? "is-buscando" : ""} onSubmit={(event) => { event.preventDefault(); buscar(texto); }}>
           <Search className="bc-lupa" aria-hidden="true" />
@@ -359,6 +371,9 @@ export default function BuscarCuenta({ apiFetch, puedeImprimir, onNuevaInspeccio
             }}
             onFocus={(event) => event.target.select()}
           />
+          {fila && !buscando && demora != null && demora < 1000 ? (
+            <span className="bc-rapidez" title="Tiempo de respuesta de la búsqueda"><Zap aria-hidden="true" />{demora ? `${(demora / 1000).toFixed(2)} s` : "al instante"}</span>
+          ) : null}
           {texto ? <button type="button" className="bc-limpiar" onClick={limpiar} title="Limpiar (Esc)" aria-label="Limpiar"><X aria-hidden="true" /></button> : null}
           <span className="bc-progreso" aria-hidden="true" />
         </form>
