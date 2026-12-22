@@ -6,6 +6,7 @@ import { formatRelativeTime } from "../../utils/timeFormat";
 import { getMapPointContextKey, getMapPointTypeLabel } from "../../utils/mapField";
 import { getMapReportBarrioZone } from "../../utils/mapReport";
 import { getRecordPhotoPath } from "../../utils/recordLabels";
+import { isRecordClosed } from "../../utils/records";
 import { humanizeDashboardActivity } from "../../utils/dashboardActivity";
 import { lastDaysSeries } from "./dashboardSelectors.js";
 
@@ -118,7 +119,8 @@ export function useDashboardData({
       {
         key: "records",
         label: "Fichas activas",
-        value: safeRecords.length,
+        // Activas = abiertas: las cerradas y descartadas no se cuentan (igual que el Tablero).
+        value: safeRecords.filter((record) => !isRecordClosed(record)).length,
         helper: `${recordsUpdatedToday} movimientos hoy · ${dashboardDailySeries.records.at(-2)?.total || 0} ayer`,
         series: dashboardDailySeries.records,
         icon: "records",

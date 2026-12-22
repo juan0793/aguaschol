@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getRecordDeadlineMeta, getRecordListRows } from "./records.js";
+import { getOpenRecordDeadlineMeta, getRecordDeadlineMeta, getRecordListRows, isRecordClosed } from "./records.js";
 
 test("prepara solamente nombre, clave y barrio para la lista imprimible", () => {
   assert.deepEqual(
@@ -39,4 +39,17 @@ test("sin aviso, o con la ficha cerrada, sigue el plazo de levantamiento", () =>
   assert.equal(getRecordDeadlineMeta({ created_at: "2026-10-01T10:00:00" }, viernes).source, "levantamiento");
   assert.equal(getRecordDeadlineMeta({ created_at: "2026-10-01T10:00:00", estado_operativo: "regularized", aviso_plazo_tipo: "dias", fecha_limite_aviso: "2026-10-05" }, viernes).source, "levantamiento");
   assert.equal(getRecordDeadlineMeta({ created_at: "2026-10-01T10:00:00", estado_padron: "reportada" }, viernes), null);
+});
+
+test("una ficha cerrada o descartada no cuenta como vencida", () => {
+  const viernes = new Date(2026, 9, 2, 10);
+  const vieja = { created_at: "2026-09-01T10:00:00" };
+  assert.equal(getOpenRecordDeadlineMeta(vieja, viernes).statusKey, "overdue");
+  assert.equal(getOpenRecordDeadlineMeta({ ...vieja, estado_operativo: "pending" }, viernes).statusKey, "overdue");
+  assert.equal(getOpenRecordDeadlineMeta({ ...vieja, estado_operativo: "regularized" }, viernes), null);
+  assert.equal(getOpenRecordDeadlineMeta({ ...vieja, estado_operativo: "discarded" }, viernes), null);
+  // La fila de una ficha cerrada sigue mostrando su fecha de levantamiento.
+  assert.equal(getRecordDeadlineMeta({ ...vieja, estado_operativo: "regularized" }, viernes).statusKey, "overdue");
+  assert.equal(isRecordClosed({ estado_operativo: "visit" }), false);
+  assert.equal(isRecordClosed(null), false);
 });
