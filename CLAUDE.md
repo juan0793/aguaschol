@@ -779,3 +779,24 @@ Rules:
 - `prepararConsulta()` (`consultaCuentas.js`) también corre al arrancar el servidor, después de bajar el padrón de Alcaldía: la primera búsqueda tras un despliegue tardaba 578 ms.
 - El resto de la app sigue pidiendo el permiso en cada consulta, porque `apiFetch` usa `no-store` por defecto: el `maxAge` de 2 horas no surte efecto. No se cambió.
 - Verificado: `npm test` del backend (452), `npm run test:lookup` (7), `npm run build` y la app completa con sesión de prueba, base temporal, cuentas ficticias y 120 ms de red simulada: de 0.28 s a 0.13 s por búsqueda y de 6 permisos a 1. No se probó en producción.
+
+## Nota para Claude: Reclamos con fecha, técnico y quién registró (2026-12-22)
+
+- Síntoma: al probar el perfil Reclamos con "Probar como otro rol" salía la pantalla del técnico, sin filtros ni Imprimir o PDF. Ahora la vista previa abre la misma bandeja de la oficina en solo lectura: `veOficina` decide qué se ve y `esOficina` qué se puede escribir (`entregasReclamosService.js`). `/entregas/reclamos/sobrantes` entró a la lista de lectura de `managerAccess.js` (también la usa Gerencia); la ficha impresa la necesita.
+- Cada renglón, el expediente, el listado y la ficha en PDF dicen quién registró el reclamo (`created_by_nombre`).
+- Filtros nuevos de `GET /entregas/reclamos`, solo para admin y Reclamos: `fecha` (`2026-10-15`, `2026-10` o `2026`; cuenta el día en que entró, de medianoche a medianoche de Honduras, `rangoDeFecha`) y `registro` (nombre exacto). Se combinan con técnico, búsqueda y estado, y el reporte los respeta. El técnico no los usa.
+- La respuesta trae `conteos` (cifras de las pestañas, dentro de la fecha elegida), `por_registro` y `primero` (de ahí arranca la lista de meses y años). "Archivo" cuenta ahora todo lo archivado, no solo el ciclo. Pestaña nueva "Todos": abiertos y archivados juntos, por fecha de entrada.
+- Pantalla: `FiltroFecha.jsx` (Todas las fechas / Un día / Un mes / Un año, con flechas).
+- Banco: `qa-reclamos.html?rol=supervisor` (`&previa=1` solo lectura).
+- Verificado: `npm test` del backend (453), integración de entregas contra MySQL local en base temporal, `test:reclamos` (8), `npm run build`, y el banco a 1440, 1180 y 390 px con PDF e impresión simulada. No se probó con sesión iniciada ni con datos reales.
+
+## Nota para Claude: Reclamos de servicio (2026-12-22)
+
+- Pedido del usuario: llevar control de los reclamos de otro departamento (sin agua, alcantarillado, basura, fugas, agua sucia o poca presión, barrido y calles). Van aparte de los de entrega: tabla, pantalla e informe propios, y los técnicos no los ven ni reciben avisos. Los anota el perfil Reclamos; la encargada usa poco la computadora, por eso letra grande y pocos botones.
+- `/api/reclamos-servicio` (`serviciosReclamosService.js`; reglas en `serviciosReclamosRules.js`, 4 pruebas). Solo admin y Reclamos; la vista previa no escribe. Tabla `servicio_reclamos` (`schema.sql`, `migrations/20261222_servicio_reclamos.sql` y arranque de `db.js`).
+- Un abonado cuenta una vez por problema: si vuelve a llamar con el reclamo abierto, sube `llamadas` (índice único `llave_abierta`, nula al resolver). También se puede anotar solo con el barrio.
+- Resolver o atender por barrio manda `hasta_id`: lo que otra persona anotó después de cargar la pantalla no se cierra sin verlo.
+- Pantalla `modules/servicios/` (`/reclamos-servicio`, vista `servicios`; en el perfil Reclamos, dentro de `ConsultaCuentas`). `AnotarServicio.jsx` anota, `InformeServicios.jsx` imprime o guarda el PDF (`serviciosPdf.js` es puro). Usa la hoja `reclamos.css` (`.rc`) y `servicios.css` (`.sv`).
+- Las acciones `SERVICIO_*` quedan en Auditoría, no en la campana ni en Actividad del equipo (`ACCIONES_EXCLUIDAS`).
+- Banco: `frontend/qa-servicios.html` (`?rol=supervisor`, `&previa=1`, `?vacio=1`, `window.__fallar`).
+- Verificado: `npm test` del backend (457), integración de entregas contra MySQL local en base temporal, `test:reclamos` (12), `npm run build` y el banco a 1366 y 390 px con el PDF revisado como imagen. No se probó con sesión iniciada, con el padrón real ni con el diálogo de impresión.

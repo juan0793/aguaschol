@@ -1,6 +1,6 @@
 // Reglas puras de la mesa de Reclamos (oficina): espera, línea de espera y totales del reporte.
 import { diasCalendario } from "../midia/miDiaDatos.js";
-import { DIAS_ATRASO, nombrePropio, plural } from "./reclamosFormato.js";
+import { DIAS_ATRASO, modoFecha, nombrePropio, plural, tituloPeriodo } from "./reclamosFormato.js";
 
 export const TOPE_ESPERA = 30;
 
@@ -50,6 +50,6 @@ export const totalesReclamos = (lista = [], ahora = new Date()) => {
   };
 };
 
-export const TITULOS_ESTADO = { ABIERTOS: "Abiertos", SIN_RESPUESTA: "Sin respuesta", RESPONDIDO: "Respondidos", CERRADO: "Archivados" };
-export const filtrosEnPalabras = ({ estado, q }, tecnico) =>
-  [TITULOS_ESTADO[estado], tecnico, q ? `búsqueda “${q}”` : ""].filter(Boolean).join(" · ");
+export const TITULOS_ESTADO = { TODOS: "Todos", ABIERTOS: "Abiertos", SIN_RESPUESTA: "Sin respuesta", RESPONDIDO: "Respondidos", CERRADO: "Archivados" };
+export const filtrosEnPalabras = ({ estado, q, registro, fecha }, tecnico) =>
+  [TITULOS_ESTADO[estado], fecha ? `entraron: ${tituloPeriodo(fecha, modoFecha(fecha)).replace(" · ", ", ").toLowerCase()}` : "", tecnico, registro ? `registrados por ${registro}` : "", q ? `búsqueda “${q}”` : ""].filter(Boolean).join(" · ");

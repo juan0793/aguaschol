@@ -99,6 +99,15 @@ test("la respuesta avisa a quien registró y a los supervisores, no a quien resp
   assert.equal(avisos[0].body, "Técnico Prueba respondió el reclamo #8 de Abonado de Prueba (99-01-01): La recibió la hija.");
 });
 
+test("el filtro por día, mes o año va de medianoche a medianoche de Honduras", async () => {
+  const { rangoDeFecha } = await import("./entregasReclamosRules.js");
+  const rango = (periodo) => { const r = rangoDeFecha(periodo); return r && [r.desde.toISOString(), r.hasta.toISOString()]; };
+  assert.deepEqual(rango("2026-12-31"), ["2026-12-31T06:00:00.000Z", "2027-01-01T06:00:00.000Z"]);
+  assert.deepEqual(rango("2026-12"), ["2026-12-01T06:00:00.000Z", "2027-01-01T06:00:00.000Z"]);
+  assert.deepEqual(rango("2026"), ["2026-01-01T06:00:00.000Z", "2027-01-01T06:00:00.000Z"]);
+  for (const malo of ["", undefined, "2026-02-31", "2026-13", "octubre", "2026-1"]) assert.equal(rango(malo), null);
+});
+
 test("el archivo cuenta por día, mes y año en hora de Honduras", async () => {
   const { contarPorPeriodo, periodoDe } = await import("./entregasReclamosRules.js");
   // 02:00 UTC del 16 es todavía el 15 en Honduras (UTC-6).

@@ -2,10 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
 import BuscarEntrega from "./BuscarEntrega";
 import ExpedienteReclamo from "./ExpedienteReclamo";
+import FiltroFecha from "./FiltroFecha";
 import LineaEspera from "./LineaEspera";
 import ReporteReclamos from "./ReporteReclamos";
 import { diasDe, filtrosEnPalabras, nombreDe, tecnicoDe, tonoDe } from "./reclamosMesa";
-import { documentos, fechaCorta, haceCuanto, periodoHn, plural, textoError, textoLegible, tituloPeriodo } from "./reclamosFormato";
+import { documentos, fechaBreve, fechaHora, haceCuanto, periodoHn, plural, textoError, textoLegible, tituloPeriodo } from "./reclamosFormato";
 
 const ANCHO_LADO = "(min-width: 1180px)";
 
@@ -28,8 +29,14 @@ export default function ReclamosOficina({ apiFetch, user, showAlert, data, error
   const abiertos = data?.abiertos || items.filter((item) => item.estado !== "CERRADO");
   const total = data?.total || 0;
   const enArchivo = filtros.estado === "CERRADO";
-  const tecnico = data?.por_tecnico?.find((fila) => String(fila.id ?? "sin") === filtros.responsable)?.nombre;
-  const conFiltro = Boolean(filtros.q || filtros.responsable);
+  const tecnicos = data?.por_tecnico || [];
+  const registran = data?.por_registro || [];
+  // Al cambiar de fecha, el técnico elegido puede no tener reclamos: su nombre se conserva.
+  const hallado = tecnicos.find((fila) => String(fila.id ?? "sin") === filtros.responsable)?.nombre;
+  const nombreElegido = useRef("");
+  if (hallado) nombreElegido.current = hallado;
+  const tecnico = filtros.responsable ? hallado || nombreElegido.current : undefined;
+  const conFiltro = Boolean(filtros.q || filtros.responsable || filtros.registro || filtros.fecha);
   const expediente = abiertoId ? items.find((item) => item.id === abiertoId) || abiertos.find((item) => item.id === abiertoId) || null : null;
   const enPagina = items.some((item) => item.id === abiertoId);
   const elegidos = [...seleccion.values()].map((item) => items.find((otro) => otro.id === item.id) || abiertos.find((otro) => otro.id === item.id) || item);
@@ -128,11 +135,14 @@ export default function ReclamosOficina({ apiFetch, user, showAlert, data, error
     onElegir={() => alternar(reclamo)} onSacar={(modo) => generar({ lista: [reclamo], formato: "fichas", modo })}
     onAccion={onAccion} onSiguiente={siguiente} onCerrarPanel={cerrarExpediente} />;
 
+  // Con una fecha elegida, las pestañas cuentan solo lo que entró en ella.
+  const cuenta = (...estados) => estados.reduce((suma, estado) => suma + (data?.conteos?.[estado] || 0), 0);
   const pestanas = [
-    ["ABIERTOS", "Abiertos", (resumen.sin_respuesta || 0) + (resumen.respondido || 0)],
-    ["SIN_RESPUESTA", "Sin respuesta", resumen.sin_respuesta || 0],
-    ["RESPONDIDO", "Respondidos", resumen.respondido || 0],
-    ["CERRADO", "Archivo", resumen.cerrado_ciclo || 0]
+    ["ABIERTOS", "Abiertos", cuenta("SIN_RESPUESTA", "RESPONDIDO")],
+    ["SIN_RESPUESTA", "Sin respuesta", cuenta("SIN_RESPUESTA")],
+    ["RESPONDIDO", "Respondidos", cuenta("RESPONDIDO")],
+    ["CERRADO", "Archivo", cuenta("CERRADO")],
+    ["TODOS", "Todos", cuenta("SIN_RESPUESTA", "RESPONDIDO", "CERRADO")]
   ];
 
   const filas = (lista) => lista.map((reclamo) => {
@@ -144,7 +154,7 @@ export default function ReclamosOficina({ apiFetch, user, showAlert, data, error
       <button type="button" className="rc-fila-abrir" data-reclamo={reclamo.id} aria-expanded={activo} onClick={() => abrir(reclamo)}>
         <span className="rc-fila-dias">{reclamo.estado === "CERRADO" ? <Icon name="archive" /> : <><strong>{dias || "Hoy"}</strong>{dias ? <small>{dias === 1 ? "día" : "días"}</small> : null}</>}</span>
         <span className="rc-fila-quien"><strong>{nombreDe(reclamo)}</strong><small><b>{reclamo.clave_catastral || `Abonado ${reclamo.numero_abonado}`}</b>{reclamo.barrio_nombre ? ` ${reclamo.barrio_nombre}` : ""}</small></span>
-        <span className="rc-fila-queja"><strong>{reclamo.motivo_etiqueta}{reclamo.cantidad > 1 ? ` · ${documentos(reclamo.cantidad, reclamo.tipo_documento)}` : ""}</strong><small>{textoLegible(reclamo.detalle) || documentos(reclamo.cantidad, reclamo.tipo_documento)}</small></span>
+        <span className="rc-fila-queja"><strong>{reclamo.motivo_etiqueta}{reclamo.cantidad > 1 ? ` · ${documentos(reclamo.cantidad, reclamo.tipo_documento)}` : ""}</strong><small>{textoLegible(reclamo.detalle) || documentos(reclamo.cantidad, reclamo.tipo_documento)}</small><small className="rc-fila-registro"><span title={reclamo.created_by_nombre}>Registró {reclamo.created_by_nombre || "la oficina"}</span><time dateTime={reclamo.created_at} title={fechaHora(reclamo.created_at)}>{fechaBreve(reclamo.created_at)}</time></small></span>
         <span className="rc-fila-tecnico"><strong>{tecnicoDe(reclamo)}</strong><small className={`rc-estado is-${tonoDe(reclamo)}`}>{reclamo.estado === "CERRADO" ? "Archivado" : reclamo.estado === "RESPONDIDO" ? `Respondió ${haceCuanto(reclamo.respondido_en)}` : "Sin respuesta"}</small></span>
       </button>
       {activo && !alLado ? <div className="rc-fila-exp">{panel(reclamo)}</div> : null}
@@ -176,20 +186,29 @@ export default function ReclamosOficina({ apiFetch, user, showAlert, data, error
     <div className="rc-mesa">
       <section className="rc-bandeja" aria-label="Lista de reclamos">
         <div className="rc-pestanas" role="group" aria-label="Estado">
-          {pestanas.map(([valor, rotulo, cuenta]) => <button type="button" key={valor} className={filtros.estado === valor ? "is-activo" : ""} aria-pressed={filtros.estado === valor} onClick={() => onCambiar({ estado: valor })}>
-            {rotulo}<span title={valor === "CERRADO" && data?.ciclo_desde ? `Archivados desde el ${fechaCorta(data.ciclo_desde)}` : undefined}>{data ? cuenta : "–"}</span>
+          {pestanas.map(([valor, rotulo, cantidad]) => <button type="button" key={valor} className={filtros.estado === valor ? "is-activo" : ""} aria-pressed={filtros.estado === valor} onClick={() => onCambiar({ estado: valor })}>
+            {rotulo}<span>{data ? cantidad : "–"}</span>
           </button>)}
         </div>
         <div className="rc-filtros">
           <label className="rc-fila-casilla" title="Elegir toda la página"><input type="checkbox" checked={todosEnPagina} disabled={!items.length} ref={(nodo) => { if (nodo) nodo.indeterminate = !todosEnPagina && items.some((item) => seleccion.has(item.id)); }} onChange={alternarPagina} aria-label="Elegir todos los de esta página" /></label>
+          <div className="rc-filtros-campos">
           <label className="rc-filtro-texto"><span className="rc-sr">Buscar en la lista</span><Icon name="search" /><input value={busqueda} onChange={(event) => onBuscar(event.target.value)} placeholder="Nombre, clave o barrio" /></label>
+          <FiltroFecha valor={filtros.fecha} primero={data?.primero} onCambiar={(fecha) => onCambiar({ fecha })} />
           <select value={filtros.responsable} onChange={(event) => onCambiar({ responsable: event.target.value })} aria-label="Técnico">
-            <option value="">Todos los técnicos</option>
-            {(data?.por_tecnico || []).map((fila) => <option key={fila.id ?? "sin"} value={String(fila.id ?? "sin")}>{fila.nombre}</option>)}
+            <option value="">Técnico: todos</option>
+            {filtros.responsable && !hallado ? <option value={filtros.responsable}>{tecnico || "Técnico elegido"}</option> : null}
+            {tecnicos.map((fila) => <option key={fila.id ?? "sin"} value={String(fila.id ?? "sin")}>{fila.nombre}</option>)}
+          </select>
+          <select value={filtros.registro} onChange={(event) => onCambiar({ registro: event.target.value })} aria-label="Quién lo registró">
+            <option value="">Registró: todos</option>
+            {filtros.registro && !registran.some((fila) => fila.nombre === filtros.registro) ? <option value={filtros.registro}>{filtros.registro}</option> : null}
+            {registran.map((fila) => <option key={fila.nombre} value={fila.nombre}>{fila.nombre} ({fila.total})</option>)}
           </select>
           {enArchivo ? <select value={filtros.agrupar} onChange={(event) => onCambiar({ agrupar: event.target.value })} aria-label="Agrupar el archivo"><option value="dia">Por día</option><option value="mes">Por mes</option><option value="anio">Por año</option></select>
             : <select value={filtros.orden} onChange={(event) => onCambiar({ orden: event.target.value })} aria-label="Orden"><option value="ANTIGUOS">Más antiguos primero</option><option value="RECIENTES">Más recientes primero</option></select>}
           {conFiltro ? <button type="button" className="rc-enlace" onClick={() => onLimpiar("", filtros.estado)}>Quitar filtros</button> : null}
+          </div>
         </div>
 
         {error ? <p className="rc-aviso is-error" role="alert">{error} <button type="button" className="rc-enlace" onClick={() => onRecargar()}>Reintentar</button></p> : null}
@@ -197,7 +216,7 @@ export default function ReclamosOficina({ apiFetch, user, showAlert, data, error
           {!data && !error ? <ol className="rc-lista is-cargando" aria-hidden="true">{[0, 1, 2, 3, 4].map((n) => <li key={n}><span /><span /><span /></li>)}</ol> : null}
           {data && !items.length && !error ? <div className="rc-vacio">
             <strong>{conFiltro ? "Nada con estos filtros" : enArchivo ? "Todavía no hay reclamos archivados" : filtros.estado === "RESPONDIDO" ? "Nada por archivar" : "Nadie está esperando"}</strong>
-            <span>{conFiltro ? "Prueba con otra clave o quita los filtros." : enArchivo ? "Cuando archives un reclamo, se guarda aquí por día, mes y año." : filtros.estado === "RESPONDIDO" ? "Cuando un técnico responda, su reclamo llega aquí." : "Cuando un abonado reclame, busca su clave arriba y registra el reclamo."}</span>
+            <span>{conFiltro ? "Prueba con otra fecha, otro técnico u otra clave, o quita los filtros." : enArchivo ? "Cuando archives un reclamo, se guarda aquí por día, mes y año." : filtros.estado === "RESPONDIDO" ? "Cuando un técnico responda, su reclamo llega aquí." : "Cuando un abonado reclame, busca su clave arriba y registra el reclamo."}</span>
           </div> : null}
           {grupos ? grupos.map((grupo) => <section key={grupo.periodo} aria-label={grupo.titulo}>
             <h3 className="rc-grupo-head"><span>{grupo.titulo}</span><small>{plural(grupo.total, "reclamo", "reclamos")}{grupo.items.length < grupo.total ? ` · ${grupo.items.length} en esta página` : ""}</small></h3>
@@ -277,7 +296,7 @@ function PorTecnico({ filas, activo, onElegir }) {
   const maximo = Math.max(1, ...lista.map((fila) => fila.sin_respuesta + fila.respondido));
   return <section className="rc-equipo">
     <h2>Por técnico</h2>
-    <p className="rc-nota">{!filas ? "Cargando…" : lista.length ? "Toca uno para ver solo los suyos, o un reclamo para abrirlo." : "Nadie tiene reclamos en este ciclo."}</p>
+    <p className="rc-nota">{!filas ? "Cargando…" : lista.length ? "Toca uno para ver solo los suyos, o un reclamo para abrirlo." : "Nadie tiene reclamos en estas fechas."}</p>
     <ul>{lista.map((fila) => {
       const id = String(fila.id ?? "sin");
       const abiertos = fila.sin_respuesta + fila.respondido;

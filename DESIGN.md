@@ -360,6 +360,7 @@ Resúmenes de proceso sin tarjetas (desde 2026-09-30, primero: "Resumen de cland
 
 - Aviso de versión nueva (desde 2026-10-12): toda cuenta con sesión revisa cada 5 minutos, y al volver a la pestaña, si `index.html` publica otro script de entrada. Si cambió, muestra "Hay una nueva actualización disponible", con "Más tarde" (lo pospone una hora) y "Actualizar" (recarga). Nunca recarga solo. En escritorio va abajo a la derecha con la sombra de capa; en el teléfono va arriba, para no tapar la barra de Entregas ni los controles de captura GPS.
 - "Reclamos de entrega" (rediseñada el 2026-12-21; `ReclamosOficina.jsx`, tokens `--rc-*`). Mesa de trabajo de la oficina en `/reclamos`; la vista del técnico está en "Mi día y Reclamos en campo".
+  - Filtros (2026-12-22): búsqueda, fecha (día, mes o año con flechas), técnico, quién registró y orden, junto a la casilla de elegir la página. Cada renglón cierra con "Registró … · 4 dic"; si el nombre no cabe se recorta él, nunca la fecha. En el teléfono, la fecha va en su propio renglón.
   - Color: rojo = más de 3 días sin respuesta, ocre = sin respuesta, azul = respondido y por archivar, verde = archivado. Los días se cuentan por calendario de Honduras, como en Mi día.
   - Encabezado sin tarjetas: título, una frase con lo que espera y desde cuándo, "Actualizar" e "Imprimir o PDF".
   - "¿Quién entregó esta factura?": una franja de un campo que crece al encontrar. El técnico es el protagonista, en un panel azul claro: "La entregó" o "Le toca entregarla". Desde ahí se registra el reclamo.
@@ -658,3 +659,11 @@ Comercialización y el supervisor de entregas. Una sola hoja de cuenta que se le
 ## Ingreso líquido (2026-12-21)
 
 El puente es el protagonista: colgante, dibujado plano en blanco sobre cielo azul, con sol, cerros y río; sus torres quedan siempre por debajo de la marca. La marca, con degradado `#fff` a `#86dafb` en las siglas, va en el cielo (arriba a la izquierda; centrada en el teléfono). El formulario no lleva caja: es un panel blanco `#fbfdfe` con el filo líquido, campos de una sola línea que el agua recorre al enfocar y un botón liso `#053e66` que se llena mientras se consulta. El agua queda baja y sube con cada dato escrito. Tinta `#062c44`, agua `#0a7cbd`.
+
+### Reclamos de servicio (2026-12-22)
+
+- Cada problema tiene su color y su icono (`--t` por `data-tipo` en `servicios.css`), iguales en la franja, en las barras y al anotar. El rojo queda solo para más de 7 días esperando.
+- Franja de siete problemas: cifra, nombre y nivel; al tocar uno se ve solo ese (no hay lista desplegable de problemas). En Resueltos dice cuánto tarda cada uno.
+- Cada barrio lleva una barra de tramos con icono, número y palabra; el largo es cuántos reclaman. Tocar un tramo abre los abonados con "Ya se resolvió para los N". En el teléfono la barra va debajo del nombre y la franja de cuatro en cuatro.
+- Sin "Por barrio / Uno por uno" ni pestaña Todos (al usuario le resultó confuso): lo pendiente sale por barrio; al buscar y en Resueltos, la lista de personas.
+- Anotar: buscar a la persona, tocar el problema, guardar. La ventana queda abierta para el siguiente y dice cuántos van en ese barrio.

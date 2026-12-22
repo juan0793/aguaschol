@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { jsPDF } from "jspdf";
 import { TOPE_ESPERA, columnasEspera, filtrosEnPalabras, gruposPorTecnico, tonoDe, totalesReclamos } from "./reclamosMesa.js";
+import { modoFecha, moverFecha, periodosHasta } from "./reclamosFormato.js";
 import { crearReporteReclamos } from "./reclamosPdf.js";
 
 const ahora = new Date("2026-12-21T18:00:00Z");
@@ -19,6 +20,14 @@ test("la línea de espera pone cada reclamo en su día y junta lo que pasa del t
   assert.equal(columnasEspera([reclamo(1, 1)], ahora).length, 8);
 });
 
+test("el filtro por fecha avanza entre días, meses y años", () => {
+  assert.deepEqual(["2026-10-15", "2026-10", "2026", ""].map(modoFecha), ["dia", "mes", "anio", ""]);
+  assert.equal(moverFecha("2026-12-31", 1), "2027-01-01");
+  assert.equal(moverFecha("2027-01", -1), "2026-12");
+  assert.equal(moverFecha("2026", -1), "2025");
+  assert.deepEqual(periodosHasta("2026-11", "2027-01"), ["2027-01", "2026-12", "2026-11"]);
+});
+
 test("tono, totales y grupos", () => {
   assert.equal(tonoDe(reclamo(1, 3), ahora), "ocre");
   assert.equal(tonoDe(reclamo(1, 4), ahora), "rojo");
@@ -26,6 +35,8 @@ test("tono, totales y grupos", () => {
   assert.deepEqual(totalesReclamos(lista, ahora), { total: 4, sin_respuesta: 2, respondidos: 1, archivados: 1, mas_antiguo: 2 });
   assert.equal(gruposPorTecnico(lista).at(-1).nombre, "Sin técnico");
   assert.equal(filtrosEnPalabras({ estado: "ABIERTOS", q: "99" }, "Técnico 1"), "Abiertos · Técnico 1 · búsqueda “99”");
+  assert.equal(filtrosEnPalabras({ estado: "SIN_RESPUESTA", registro: "Ana Prueba" }), "Sin respuesta · registrados por Ana Prueba");
+  assert.equal(filtrosEnPalabras({ estado: "TODOS", fecha: "2026-10" }, "Técnico 1"), "Todos · entraron: octubre de 2026 · Técnico 1");
 });
 
 const hojas = (lista, opciones) => {

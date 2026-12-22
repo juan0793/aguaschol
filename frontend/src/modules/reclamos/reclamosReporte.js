@@ -25,6 +25,8 @@ export const leerTodos = async (apiFetch, filtros) => {
     const params = new URLSearchParams({ estado: filtros.estado, pagina: String(numero) });
     if (filtros.responsable) params.set("responsable", filtros.responsable);
     if (filtros.q) params.set("q", filtros.q);
+    if (filtros.registro) params.set("registro", filtros.registro);
+    if (filtros.fecha) params.set("fecha", filtros.fecha);
     if (filtros.orden === "RECIENTES" && filtros.estado !== "CERRADO") params.set("orden", filtros.orden);
     return leerJson(await apiFetch(`/entregas/reclamos?${params}`), "No se pudieron cargar los reclamos del reporte.");
   };

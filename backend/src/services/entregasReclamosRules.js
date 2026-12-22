@@ -120,6 +120,18 @@ export const periodoDe = (fecha, agrupar = "dia") => {
   return agrupar === "anio" ? dia.slice(0, 4) : agrupar === "mes" ? dia.slice(0, 7) : dia;
 };
 
+// Un día, mes o año ("2026-10-15", "2026-10", "2026") como instantes [desde, hasta), de
+// medianoche a medianoche de Honduras (UTC-6, sin horario de verano). Nulo si no es válido.
+export const rangoDeFecha = (periodo) => {
+  const [, anio, mes, dia] = /^(20\d{2})(?:-(\d{2})(?:-(\d{2}))?)?$/.exec(String(periodo ?? "").trim()) || [];
+  if (!anio) return null;
+  const instante = (a, m, d) => new Date(Date.UTC(a, m, d, 6));
+  const [a, m, d] = [Number(anio), Number(mes || 1) - 1, Number(dia || 1)];
+  const desde = instante(a, m, d);
+  if (desde.getUTCMonth() !== m || desde.getUTCDate() !== d) return null; // 31 de febrero, mes 13
+  return { desde, hasta: dia ? instante(a, m, d + 1) : mes ? instante(a, m + 1, 1) : instante(a + 1, 0, 1) };
+};
+
 // [{ periodo, total }] del más reciente al más antiguo.
 export const contarPorPeriodo = (fechas = [], agrupar = "dia") => {
   const conteo = new Map();

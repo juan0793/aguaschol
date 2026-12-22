@@ -161,7 +161,7 @@ function Reclamo({ apiFetch, reclamo, userId, vistaPrevia, puedeResponder, abier
       <span className="rk-quien">
         {reclamo.mio ? null : <span className="rk-lleva">{reclamo.responsable ? `Lo lleva ${reclamo.responsable.nombre}` : "Sin técnico asignado"}</span>}
         <b>{nombreDe(reclamo)}</b>
-        <span>{reclamo.barrio_nombre}{reclamo.clave_catastral ? <>{reclamo.barrio_nombre ? " · " : ""}<strong>{reclamo.clave_catastral}</strong></> : null}{reclamo.numero_abonado ? ` · Abonado\u00a0${reclamo.numero_abonado}` : ""}</span>
+        <span>{reclamo.barrio_nombre}{reclamo.clave_catastral ? <>{reclamo.barrio_nombre ? " · " : ""}<strong>{reclamo.clave_catastral}</strong></> : null}{reclamo.numero_abonado ? `${reclamo.barrio_nombre || reclamo.clave_catastral ? " · " : ""}Abonado\u00a0${reclamo.numero_abonado}` : ""}</span>
         <span className="rk-que">{reclamo.motivo_etiqueta}, {documentos(reclamo.cantidad, reclamo.tipo_documento)}</span>
       </span>
       <span className="rk-accion">{elegido ? <em>Juntado</em> : null}{abierto ? "Cerrar" : respondido || !reclamo.mio ? "Ver" : puedeResponder ? (borrador ? "Seguir respuesta" : "Responder") : "Abrir"}<Icon name="chevronDown" /></span>

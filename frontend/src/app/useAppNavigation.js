@@ -256,6 +256,7 @@ export function useAppNavigation({
             { key: "railwayUsage", label: "Uso en Railway", icon: "barChart", group: "principal", helper: "Consumo y horas pico" },
             { key: "inspecciones", label: "Inspecciones", icon: "activity", group: "operacion", helper: "Asignación y seguimiento" },
             { key: "reclamos", label: "Reclamos de entrega", icon: "reclamos", group: "operacion", helper: "Facturas que no llegaron" },
+            { key: "servicios", label: "Reclamos de servicio", icon: "water", group: "operacion", helper: "Agua, alcantarillado y basura" },
             { key: "entregas", label: "Control de entregas", icon: "archive", group: "operacion", helper: "Facturas y notas de cobro" },
             { key: "records", label: "Clandestinos", icon: "records", group: "operacion", helper: `${safeRecords.length} visibles` },
             { key: "lookup", label: "Buscar clave", icon: "search", group: "operacion", helper: "Consulta rápida" },

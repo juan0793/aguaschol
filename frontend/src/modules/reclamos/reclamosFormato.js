@@ -18,6 +18,13 @@ export const fechaCorta = (valor) => {
   return fecha.toLocaleDateString("es-HN", { timeZone: ZONA, day: "numeric", month: "long" });
 };
 
+// "4 dic": para los renglones de la lista.
+export const fechaBreve = (iso) => {
+  if (!iso) return "";
+  const [, mes, dia] = periodoHn(iso).split("-").map(Number);
+  return `${dia} ${MESES[mes - 1].slice(0, 3)}`;
+};
+
 // "martes 14 de octubre de 2026": el día de la semana va primero para ubicar la jornada.
 export const fechaConDia = (valor) => {
   if (!valor) return "";
@@ -56,6 +63,21 @@ export const tituloPeriodo = (periodo, agrupar = "dia") => {
   const ayer = periodoHn(new Date(Date.now() - 86400000).toISOString());
   const fecha = `${Number(dia)} de ${MESES[Number(mes) - 1]} de ${anio}`;
   return periodo === hoy ? `Hoy · ${fecha}` : periodo === ayer ? `Ayer · ${fecha}` : fecha;
+};
+
+// Filtro por fecha: "2026-10-15" es un día, "2026-10" un mes y "2026" un año.
+export const modoFecha = (fecha = "") => ({ 4: "anio", 7: "mes", 10: "dia" }[fecha.length] || "");
+export const moverFecha = (fecha, paso) => {
+  const [anio, mes, dia] = fecha.split("-").map(Number);
+  if (dia) return new Date(Date.UTC(anio, mes - 1, dia + paso)).toISOString().slice(0, 10);
+  if (mes) return new Date(Date.UTC(anio, mes - 1 + paso, 1)).toISOString().slice(0, 7);
+  return String(anio + paso);
+};
+// Los meses o años entre dos periodos, del más reciente al más antiguo.
+export const periodosHasta = (primero, ultimo) => {
+  const lista = [];
+  for (let periodo = ultimo; periodo >= primero && lista.length < 240; periodo = moverFecha(periodo, -1)) lista.push(periodo);
+  return lista;
 };
 
 export const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;

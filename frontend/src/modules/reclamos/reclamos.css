@@ -189,13 +189,16 @@ section.rc { display: grid; gap: 16px; max-width: 1560px; margin: 0 auto; paddin
 .rc .rc-pestanas button.is-activo::after { content: ""; position: absolute; right: 10px; bottom: -1px; left: 10px; height: 2.5px; border-radius: 2px 2px 0 0; background: var(--rc-blue); }
 .rc-pestanas span { font-weight: 600; font-variant-numeric: tabular-nums; opacity: .75; }
 
-.rc-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px 10px 6px; border-bottom: 1px solid var(--rc-line); }
+.rc-filtros-campos { display: flex; flex: 1 1 0; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.rc-filtros { display: flex; align-items: center; gap: 8px; padding: 10px 16px 10px 6px; border-bottom: 1px solid var(--rc-line); }
 .rc-filtro-texto { position: relative; display: block; flex: 1 1 200px; max-width: 340px; }
 .rc-filtro-texto .app-icon { position: absolute; top: 50%; left: 11px; width: 15px; height: 15px; color: var(--rc-muted); transform: translateY(-50%); pointer-events: none; }
 .rc .rc-filtro-texto input, .rc .rc-filtros select { height: 38px; min-height: 38px; color: var(--rc-ink); background: #fff; border: 1px solid #c8d8e4; border-radius: 8px; font: inherit; font-size: 13px; }
 .rc .rc-filtro-texto input { width: 100%; padding: 0 10px 0 33px; }
 .rc .rc-filtro-texto input::placeholder { color: #6b7c8d; }
-.rc .rc-filtros select { flex: 0 1 auto; width: auto; max-width: 210px; padding: 0 30px 0 10px; }
+.rc .rc-filtros select { flex: 0 1 auto; width: auto; max-width: 236px; padding: 0 30px 0 10px; }
+.rc-fecha, .rc-fecha-paso { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.rc .rc-fecha input { height: 38px; min-height: 38px; width: 142px; padding: 0 8px 0 10px; color: var(--rc-ink); background: #fff; border: 1px solid #c8d8e4; border-radius: 8px; font: inherit; font-size: 13px; }
 .rc-fila-casilla { display: grid; flex: none; width: 44px; align-self: stretch; min-height: 38px; place-items: center; cursor: pointer; }
 .rc .rc-fila-casilla input, .rc .rc-rep-separar input { width: 17px; height: 17px; min-height: 0; margin: 0; accent-color: var(--rc-blue); cursor: pointer; }
 
@@ -226,6 +229,10 @@ section.rc { display: grid; gap: 16px; max-width: 1560px; margin: 0 auto; paddin
 .rc-fila.is-rojo .rc-fila-dias strong { color: var(--rc-red-ink); }
 .rc-fila.is-ocre .rc-fila-dias strong { color: var(--rc-ocre-ink); }
 .rc-fila-queja strong { font-weight: 600; }
+.rc-fila-abrir .rc-fila-registro { display: flex; gap: 8px; font-size: 12px; }
+.rc-fila-registro span { overflow: hidden; min-width: 0; text-overflow: ellipsis; }
+.rc-fila-registro time { flex: none; font-variant-numeric: tabular-nums; }
+.rc-fila-registro time::before { content: "· "; }
 .rc-estado { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; }
 .rc .rc-estado.is-ocre { color: var(--rc-ocre-ink); }
 .rc .rc-estado.is-rojo { color: var(--rc-red-ink); }
@@ -343,7 +350,7 @@ dialog.rc-rep[open] { animation: rc-aparecer 220ms cubic-bezier(0.16, 1, 0.3, 1)
 .rc-rep-mini u { height: 0; margin: 4px 0; border-top: 1px dashed #8fa3b6; }
 .rc-rep-separar { display: flex; align-items: center; gap: 10px; width: fit-content; min-height: 24px; font-size: 14px; cursor: pointer; }
 .rc-rep footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.rc-rep footer span { flex: 1; color: var(--rc-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.rc-rep footer > span { flex: 1; color: var(--rc-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .rc-rep footer .rc-boton { min-height: 42px; padding: 0 18px; }
 
 @media (min-width: 1180px) {
@@ -361,8 +368,9 @@ dialog.rc-rep[open] { animation: rc-aparecer 220ms cubic-bezier(0.16, 1, 0.3, 1)
   .rc-fila-dias { grid-area: dias; align-self: start; padding-top: 2px; }
   .rc-fila-quien { grid-area: quien; }
   .rc-fila-queja { grid-area: queja; }
-  .rc-fila-abrir > .rc-fila-queja { display: flex; gap: 6px; }
-  .rc-fila-queja strong { flex: none; max-width: 60%; font-size: 13px; }
+  .rc-fila-abrir > .rc-fila-queja { display: grid; grid-template-columns: fit-content(60%) minmax(0, 1fr); gap: 2px 6px; }
+  .rc-fila-queja strong { font-size: 13px; }
+  .rc-fila-queja .rc-fila-registro { grid-column: 1 / -1; }
   .rc-fila-queja small { line-height: 1.45; }
   .rc-fila-tecnico { grid-area: tecnico; }
   .rc-fila-abrir > .rc-fila-tecnico { display: flex; justify-content: space-between; gap: 10px; }
@@ -388,11 +396,17 @@ dialog.rc-rep[open] { animation: rc-aparecer 220ms cubic-bezier(0.16, 1, 0.3, 1)
   .rc-linea-head p { gap: 2px 12px; font-size: 11.5px; }
   .rc-pestanas { padding: 0 4px; }
   .rc .rc-pestanas button { padding: 0 9px; font-size: 13.5px; }
-  .rc-filtros { padding-right: 12px; }
+  .rc-filtros { flex-wrap: wrap; padding: 10px 12px; }
+  .rc-filtros > .rc-fila-casilla { margin-left: -12px; }
+  .rc-filtros-campos { display: contents; }
   .rc-filtro-texto { flex: 1 1 calc(100% - 60px); max-width: none; }
   .rc .rc-filtro-texto input, .rc .rc-filtros select { height: 44px; min-height: 44px; font-size: 16px; }
-  .rc .rc-filtros select { flex: 1 1 0; min-width: 0; max-width: none; margin-left: 10px; padding-right: 22px; text-overflow: ellipsis; }
-  .rc .rc-filtros select + select { margin-left: 0; }
+  .rc .rc-filtros select { flex: 1 1 0; min-width: 0; max-width: none; padding: 0 22px 0 10px; text-overflow: ellipsis; }
+  .rc .rc-filtros-campos > select { flex: 1 1 calc(50% - 14px); }
+  .rc-fecha { flex: 1 1 100%; flex-wrap: wrap; }
+  .rc .rc-fecha select, .rc .rc-fecha input { flex: 1 1 0; width: auto; height: 44px; min-height: 44px; font-size: 16px; }
+  .rc .rc-fecha > select { flex: 1 1 100%; }
+  .rc-fecha-paso { flex: 1 1 100%; }
   .rc-fila { margin-left: 0; }
   .rc-exp-head, .rc-exp-cuerpo, .rc-exp-pie { padding-left: 16px; padding-right: 16px; }
   .rc-exp-head { padding-right: 6px; }
@@ -402,7 +416,7 @@ dialog.rc-rep[open] { animation: rc-aparecer 220ms cubic-bezier(0.16, 1, 0.3, 1)
   .rc-seleccion .rc-boton { flex: 1 1 auto; min-height: 44px; }
   .rc-rep-hoja { padding: 12px 16px 16px; }
   .rc-rep fieldset { grid-template-columns: 1fr; }
-  .rc-rep footer span { flex-basis: 100%; }
+  .rc-rep footer > span { flex-basis: 100%; }
   .rc-rep footer .rc-boton { flex: 1; }
 }
 

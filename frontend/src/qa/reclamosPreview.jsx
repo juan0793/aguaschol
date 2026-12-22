@@ -8,6 +8,7 @@ import ReclamosWorkspace from "../modules/reclamos/ReclamosWorkspace";
 // Banco de pruebas de Reclamos de entrega. Datos de mentira con la forma real de
 // /api/entregas/reclamos; ningún nombre ni clave es del padrón. Abre `qa-reclamos.html`:
 //   (sin parámetro) oficina · ?rol=tecnico técnico de campo · ?rol=vista "Ver como técnico" (solo lectura)
+//   · ?rol=supervisor perfil Reclamos en su marco (&previa=1 "Probar como otro rol", solo lectura)
 //   · ?vacio=1 sin reclamos · ?reclamos=N cuántos abiertos.
 const parametros = new URLSearchParams(window.location.search);
 // ?rol=supervisor: el perfil Reclamos dentro de su marco (campana y menú).
@@ -20,6 +21,8 @@ const tecnicos = ["Técnica Prueba Uno", "Técnico Prueba Dos", "Técnico Prueba
 // ?reclamos=N cambia cuántos hay (15 por defecto, uno de cada tres archivado aparte).
 const cuantos = parametros.get("vacio") ? 0 : Number(parametros.get("reclamos")) || 15;
 const ESPERAS = [18, 13, 6, 6, 4, 2, 9, 9, 8, 6, 5, 3, 2, 1, 0];
+const REGISTRAN = ["Oficina de prueba", "Ana Prueba de Atención al Público", "Supervisor de prueba"];
+const previa = parametros.get("previa") === "1";
 const DETALLES = ["quiere que le llegue la factura (texto de prueba).", "LE ESTAN DEJANDO LA FACTURA DE OTRA CLAVE. DICE QUE LA SUYA TIENE PORTON VERDE Y QUE NADIE PASA DESDE HACE DOS MESES POR ESA CALLE.", "", "Dice que la factura llegó a otra casa de la misma calle (texto de prueba)."];
 const crear = (i) => {
   const respondido = i % 15 >= 6;
@@ -46,7 +49,7 @@ const crear = (i) => {
     cerrado_por_nombre: cerrado ? "Oficina de prueba" : "",
     cerrado_en: cerrado ? hace((i - cuantos) % 4) : null,
     created_at: hace(dias),
-    created_by_nombre: "Oficina de prueba"
+    created_by_nombre: REGISTRAN[i % 3]
   };
 };
 let reclamos = Array.from({ length: cuantos ? cuantos + 7 : 0 }, (_, i) => crear(i));
@@ -57,10 +60,13 @@ const listar = (params) => {
   const pagina = Number(params.get("pagina")) || 1;
   const q = (params.get("q") || "").toLowerCase();
   const de = params.get("responsable") || "";
+  const registro = params.get("registro") || "";
+  const fecha = params.get("fecha") || "";
+  const entro = (r) => new Date(r.created_at).toLocaleDateString("en-CA", { timeZone: "America/Tegucigalpa" }).startsWith(fecha);
   const abiertos = reclamos.filter((r) => r.estado !== "CERRADO").sort((a, b) => a.created_at.localeCompare(b.created_at));
-  const lista = (estado === "CERRADO" ? reclamos.filter((r) => r.estado === "CERRADO").sort((a, b) => b.cerrado_en.localeCompare(a.cerrado_en)) : abiertos)
-    .filter((r) => (estado === "ABIERTOS" || r.estado === estado) && (!de || String(r.responsable?.id ?? "sin") === de) && (!q || `${r.abonado_nombre} ${r.clave_catastral} ${r.numero_abonado} ${r.barrio_nombre}`.toLowerCase().includes(q)))
-    .sort((a, b) => params.get("orden") === "RECIENTES" && estado !== "CERRADO" ? b.created_at.localeCompare(a.created_at) : (b.estado === "SIN_RESPUESTA") - (a.estado === "SIN_RESPUESTA"));
+  const lista = (estado === "CERRADO" ? reclamos.filter((r) => r.estado === "CERRADO").sort((a, b) => b.cerrado_en.localeCompare(a.cerrado_en)) : estado === "TODOS" ? [...reclamos].sort((a, b) => a.created_at.localeCompare(b.created_at)) : abiertos)
+    .filter((r) => entro(r) && (estado === "ABIERTOS" || estado === "TODOS" || r.estado === estado) && (!de || String(r.responsable?.id ?? "sin") === de) && (!registro || r.created_by_nombre === registro) && (!q || `${r.abonado_nombre} ${r.clave_catastral} ${r.numero_abonado} ${r.barrio_nombre}`.toLowerCase().includes(q)))
+    .sort((a, b) => params.get("orden") === "RECIENTES" && estado !== "CERRADO" ? b.created_at.localeCompare(a.created_at) : estado === "TODOS" ? 0 : (b.estado === "SIN_RESPUESTA") - (a.estado === "SIN_RESPUESTA"));
   const contar = (filas, valor) => filas.filter((r) => r.estado === valor).length;
   const dias = {};
   lista.filter((r) => r.cerrado_en).forEach((r) => { const dia = new Date(r.cerrado_en).toLocaleDateString("en-CA", { timeZone: "America/Tegucigalpa" }); dias[dia] = (dias[dia] || 0) + 1; });
@@ -73,8 +79,10 @@ const listar = (params) => {
       const suyos = reclamos.filter((r) => (r.responsable?.id ?? null) === id);
       return { id, nombre, sin_respuesta: contar(suyos, "SIN_RESPUESTA"), respondido: contar(suyos, "RESPONDIDO"), cerrado: contar(suyos, "CERRADO") };
     }).sort((a, b) => (a.id == null) - (b.id == null) || b.sin_respuesta - a.sin_respuesta),
+    conteos: Object.fromEntries(["SIN_RESPUESTA", "RESPONDIDO", "CERRADO"].map((valor) => [valor, contar(reclamos.filter(entro), valor)])), primero: hace(75),
+    por_registro: REGISTRAN.map((nombre) => ({ nombre, total: reclamos.filter((r) => r.created_by_nombre === nombre).length })).filter((fila) => fila.total),
     motivos: [{ codigo: "NO_LLEGO", etiqueta: "No le llegó" }, { codigo: "OTRO", etiqueta: "Otro" }],
-    permisos: { registrar: true, responder: true, cerrar: true, archivo: true }
+    permisos: { registrar: !previa, responder: !previa, cerrar: !previa, archivo: true }
   };
 };
 
@@ -114,5 +122,5 @@ const apiFetch = async (ruta = "", opciones = {}) => {
 };
 const session = { user: rol
   ? { id: 2, role: "operator", full_name: "Técnico Prueba Dos", preview: rol === "vista" }
-  : supervisor ? { id: 3, role: "reclamos", full_name: "Supervisor de prueba" } : { id: 1, role: "admin", full_name: "Administración de prueba" } };
+  : supervisor ? { id: 3, role: "reclamos", full_name: "Supervisor de prueba", preview: previa ? { read_only: true } : undefined } : { id: 1, role: "admin", full_name: "Administración de prueba" } };
 ReactDOM.createRoot(document.getElementById("root")).render(supervisor ? <ConsultaCuentas user={session.user} session={session} apiFetch={apiFetch} showAlert={(texto) => window.__registro.push(texto)} onPassword={() => {}} onLogout={() => {}} /> : <main className="reclamos-layout" style={{ padding: "0 16px" }}><ReclamosWorkspace apiFetch={apiFetch} session={session} showAlert={() => {}} /></main>);

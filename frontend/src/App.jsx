@@ -57,6 +57,7 @@ import {
   EntregasPage,
   MiDiaWorkspace,
   ReclamosWorkspace,
+  ServiciosWorkspace,
   NotesPage,
   FieldMapWorkspace, PadronWorkspace, LookupWorkspace, AdminWorkspace,
   prefetchModule
@@ -1025,6 +1026,12 @@ function App() {
             focusRequest={crossModuleFocus?.view === "reclamos" ? crossModuleFocus : null}
             onFocusConsumed={() => setCrossModuleFocus(null)}
           />
+        </Suspense>
+      </main>
+      ) : workspaceView === "servicios" && isAdmin ? (
+      <main className="reclamos-layout">
+        <Suspense fallback={<ModuleSkeleton title="los reclamos de servicio" toolbar={false} rows={6} />}>
+          <ServiciosWorkspace apiFetch={apiFetch} session={session} showAlert={showAlert} />
         </Suspense>
       </main>
       ) : workspaceView === "notes" && isAdmin ? (

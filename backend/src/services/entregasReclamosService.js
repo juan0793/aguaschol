@@ -24,6 +24,7 @@ import {
   armarAvisosReclamo,
   armarAvisosRespuesta,
   contarPorPeriodo,
+  rangoDeFecha,
   buscarEnPadron,
   elegirResponsable,
   etiquetaMotivo,
@@ -40,9 +41,11 @@ const MAX_ABIERTOS = 300;
 
 const puedeVer = (user) => ["admin", "operator", "validadora_campo", "gerente", "reclamos"].includes(user?.role);
 // El supervisor de entregas (perfil "Reclamos") atiende los reclamos como la oficina.
-const esOficina = (user) => ["admin", "reclamos"].includes(user?.role) && !user?.preview;
+// "Probar como otro rol" ve la misma bandeja, pero solo para leer.
+const veOficina = (user) => ["admin", "reclamos"].includes(user?.role);
+const esOficina = (user) => veOficina(user) && !user?.preview;
 // El archivo (reclamos cerrados) es de la oficina y de Gerencia; el equipo de campo solo ve lo activo.
-const veArchivo = (user) => ["admin", "gerente", "reclamos"].includes(user?.role) && !user?.preview;
+const veArchivo = (user) => veOficina(user) || (user?.role === "gerente" && !user?.preview);
 const puedeResponder = (user) => ["admin", "operator", "validadora_campo", "reclamos"].includes(user?.role) && !user?.preview;
 
 const assertVer = (user) => {
@@ -258,6 +261,12 @@ export const listReclamos = async (query = {}, user) => {
   const responsable = clean(query.responsable);
   if (responsable === "sin") filtros.push("reclamo.responsable_id IS NULL");
   else if (toEntero(responsable) > 0) { filtros.push("reclamo.responsable_id = ?"); params.push(toEntero(responsable)); }
+  // Quién lo registró: por nombre, que se conserva aunque su usuario se elimine.
+  const registro = veOficina(user) ? clean(query.registro).slice(0, 180) : "";
+  if (registro) { filtros.push("reclamo.created_by_nombre = ?"); params.push(registro); }
+  // Día, mes o año en que entró el reclamo, en cualquier estado.
+  const rango = veOficina(user) ? rangoDeFecha(query.fecha) : null;
+  if (rango) { filtros.push("reclamo.created_at >= ? AND reclamo.created_at < ?"); params.push(rango.desde, rango.hasta); }
   const q = clean(query.q).slice(0, 80);
   if (q) {
     filtros.push("(reclamo.clave_catastral LIKE ? OR reclamo.numero_abonado LIKE ? OR reclamo.abonado_nombre LIKE ? OR reclamo.barrio_nombre LIKE ?)");
@@ -269,13 +278,18 @@ export const listReclamos = async (query = {}, user) => {
   // Al equipo de campo se le marca lo suyo y le sale primero; la oficina y Gerencia ven el
   // orden de siempre. En la vista previa, "lo suyo" es lo del técnico que se está mirando.
   const enCampo = TECNICO_ROLES.includes(user?.role);
+  // Técnicos y quiénes registraron: los de la fecha elegida o, sin fecha, lo abierto y lo
+  // archivado en el ciclo.
+  const [vigentes, deVigentes] = rango
+    ? ["reclamo.created_at >= ? AND reclamo.created_at < ?", [rango.desde, rango.hasta]]
+    : ["(reclamo.estado <> 'CERRADO' OR DATE(reclamo.cerrado_en) >= ?)", [desde]];
   const observado = enCampo ? await tecnicoObservado(query, user) : null;
   const propio = observado ? (await personalDe(observado.tecnico.id))?.id || 0 : 0;
   // Lo sin respuesta primero y, dentro, lo mas viejo arriba: es lo que mas espera.
-  const [[filas], [[{ total }]], [estados], [porTecnico]] = await Promise.all([
+  const [[filas], [[{ total }]], [estados], [porTecnico], [porRegistro], [conteos]] = await Promise.all([
     pool.query(
       `${SELECT_RECLAMO} ${donde}
-       ORDER BY ${recientes ? "reclamo.estado = 'CERRADO'" : "FIELD(reclamo.estado, 'SIN_RESPUESTA', 'RESPONDIDO', 'CERRADO')"},
+       ORDER BY ${estado === "TODOS" ? `reclamo.created_at ${recientes ? "DESC" : "ASC"},` : ""} ${recientes ? "reclamo.estado = 'CERRADO'" : "FIELD(reclamo.estado, 'SIN_RESPUESTA', 'RESPONDIDO', 'CERRADO')"},
          COALESCE(reclamo.responsable_id, 0) = ? DESC,
          CASE WHEN reclamo.estado = 'CERRADO' THEN 0 ELSE UNIX_TIMESTAMP(reclamo.created_at) END ${recientes ? "DESC" : "ASC"},
          reclamo.cerrado_en DESC, reclamo.id DESC
@@ -291,13 +305,29 @@ export const listReclamos = async (query = {}, user) => {
     pool.query(
       `SELECT reclamo.responsable_id AS id, MAX(personal_campo.nombre_completo) AS nombre,
          SUM(reclamo.estado = 'SIN_RESPUESTA') AS sin_respuesta, SUM(reclamo.estado = 'RESPONDIDO') AS respondido,
-         SUM(reclamo.estado = 'CERRADO' AND DATE(reclamo.cerrado_en) >= ?) AS cerrado
+         SUM(reclamo.estado = 'CERRADO') AS cerrado
        FROM entrega_reclamos AS reclamo
        LEFT JOIN personal_campo ON personal_campo.id = reclamo.responsable_id
-       WHERE reclamo.estado <> 'CERRADO' OR DATE(reclamo.cerrado_en) >= ?
+       WHERE ${vigentes}
        GROUP BY reclamo.responsable_id`,
-      [desde, desde]
-    )
+      deVigentes
+    ),
+    veOficina(user)
+      ? pool.query(
+        `SELECT reclamo.created_by_nombre AS nombre, COUNT(*) AS total FROM entrega_reclamos AS reclamo
+         WHERE reclamo.created_by_nombre <> '' AND ${vigentes}
+         GROUP BY reclamo.created_by_nombre ORDER BY reclamo.created_by_nombre`,
+        deVigentes
+      )
+      : [[]],
+    // Las cifras de las pestañas y el primer reclamo que hay (de ahí arranca la lista de meses).
+    veOficina(user)
+      ? pool.query(
+        `SELECT estado, ${rango ? "SUM(created_at >= ? AND created_at < ?)" : "COUNT(*)"} AS total, MIN(created_at) AS primero
+         FROM entrega_reclamos GROUP BY estado`,
+        rango ? [rango.desde, rango.hasta] : []
+      )
+      : [[]]
   ]);
   // El archivo se ordena por día, mes o año del cierre (hora de Honduras), con el total
   // de cada periodo aunque la página solo muestre una parte.
@@ -307,7 +337,7 @@ export const listReclamos = async (query = {}, user) => {
     periodos = contarPorPeriodo(cierres.map((fila) => fila.cerrado_en), agrupar);
   }
   // La línea de espera de la oficina: todos los abiertos, sin importar filtro ni página.
-  const abiertos = esOficina(user)
+  const abiertos = veOficina(user)
     ? (await pool.query(`${SELECT_RECLAMO} WHERE reclamo.estado <> 'CERRADO' ORDER BY reclamo.created_at ASC, reclamo.id ASC LIMIT ${MAX_ABIERTOS}`))[0]
     : null;
   const porEstado = Object.fromEntries(estados.map((fila) => [fila.estado, fila]));
@@ -335,6 +365,11 @@ export const listReclamos = async (query = {}, user) => {
         cerrado: toEntero(fila.cerrado)
       }))
       .sort((a, b) => (a.id == null) - (b.id == null) || b.sin_respuesta - a.sin_respuesta || b.respondido - a.respondido || a.nombre.localeCompare(b.nombre, "es")),
+    ...(veOficina(user) ? {
+      por_registro: porRegistro.map((fila) => ({ nombre: fila.nombre, total: toEntero(fila.total) })),
+      conteos: Object.fromEntries(conteos.map((fila) => [fila.estado, toEntero(fila.total)])),
+      primero: iso(conteos.map((fila) => fila.primero).sort((a, b) => a - b)[0])
+    } : {}),
     estado,
     agrupar,
     periodos,

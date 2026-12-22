@@ -170,6 +170,10 @@ window.fetch = (input, init) => {
     if (marcar) { const ficha = deLasQa([marcar[1]])[0]; if (ficha) Object.assign(ficha, { printed_at: new Date().toISOString(), estado_padron: "reportada" }); return Promise.resolve(respuesta(ficha || {})); }
   }
   if (!url.startsWith(API_URL)) return fetchOriginal(input, init);
+  if (url.includes("/reclamos-servicio")) {
+    const tipos = [["AGUA", "No llega el agua", "Sin agua"], ["BASURA", "No pasa la recolección de basura", "Basura"]].map(([codigo, etiqueta, corto]) => ({ codigo, etiqueta, corto }));
+    return Promise.resolve(respuesta({ items: [], total: 0, por_pagina: 30, estado: "ABIERTOS", personas: 3, conteos: { PENDIENTE: 3 }, tiempos: [], primero: null, tipos, permisos: { anotar: true }, por_barrio: [{ barrio_codigo: "901", barrio_nombre: "Col. Ficticia", tipo: "AGUA", total: 3, abiertos: 3, en_atencion: 0, mas_antiguo: new Date().toISOString(), hasta_id: 3 }] }));
+  }
   if (url.includes("/auth/me")) return Promise.resolve(respuesta({ user: usuario }));
   // ?difusion=1: con rol=admin, el mensaje a todos los técnicos; con rol=operator, la campana que lo recibe.
   if (params.get("difusion")) {

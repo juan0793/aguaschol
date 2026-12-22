@@ -35,7 +35,7 @@ export function crearReporteReclamos(pdf, { letra, logo = null, lista = [], form
     const x = X + (logo ? 14 : 0);
     texto("Aguas de Choluteca · Control de entregas", x, y + 2.8, { tam: 7.2, color: GRIS });
     texto(titular, x, y + 8.4, { peso: "bold", tam: 14, color: AZUL });
-    if (detalle) texto(partir(detalle, util - 70, { tam: 7.8 })[0], x, y + 12.4, { tam: 7.8, color: GRIS });
+    if (detalle) texto(partir(detalle, util - (logo ? 14 : 0), { tam: 7.8 })[0], x, y + 12.4, { tam: 7.8, color: GRIS });
     derecha.forEach(([linea, opciones], indice) => texto(linea, X + util, y + 3.4 + indice * 4.4, { tam: 7.8, color: GRIS, alinear: "right", ...opciones }));
     raya(y + 15, AZUL, 0.5);
     return y + 15;
@@ -64,7 +64,7 @@ export function crearReporteReclamos(pdf, { letra, logo = null, lista = [], form
     return [
       [[reclamo.estado === "CERRADO" ? "—" : textoDias(dias), { peso: "bold", tam: 9.2, color: abierto ? ROJO : GRIS }], [`#${reclamo.id}`, { tam: 7, color: GRIS }]],
       [[nombreDe(reclamo), { peso: "semi" }], [[reclamo.clave_catastral, reclamo.numero_abonado && `ab. ${reclamo.numero_abonado}`].filter(Boolean).join(" · "), { tam: 7.4 }], [reclamo.barrio_nombre, { tam: 7.4, color: GRIS }]],
-      [[`${reclamo.motivo_etiqueta} · ${documentos(reclamo.cantidad, reclamo.tipo_documento)}`, { peso: "semi" }], [textoLegible(reclamo.detalle), { tam: 7.6 }], [`Registrado el ${fechaCorta(reclamo.created_at)}`, { tam: 7, color: GRIS }]],
+      [[`${reclamo.motivo_etiqueta} · ${documentos(reclamo.cantidad, reclamo.tipo_documento)}`, { peso: "semi" }], [textoLegible(reclamo.detalle), { tam: 7.6 }], [`Registrado el ${fechaCorta(reclamo.created_at)}${reclamo.created_by_nombre ? ` por ${reclamo.created_by_nombre}` : ""}`, { tam: 7, color: GRIS }]],
       [[tecnicoDe(reclamo), { peso: "semi" }], [estadoTexto(reclamo, ahora), { tam: 7.4, color: colorEstado(reclamo) }], [textoLegible(reclamo.respuesta), { tam: 7.6 }]]
     ];
   };

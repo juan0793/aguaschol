@@ -1324,3 +1324,32 @@ CREATE TABLE IF NOT EXISTS difusion_avisos (
   CONSTRAINT fk_difusion_avisos_mensaje FOREIGN KEY (message_id) REFERENCES user_profile_messages(id) ON DELETE CASCADE,
   CONSTRAINT fk_difusion_avisos_difusion FOREIGN KEY (difusion_id) REFERENCES difusiones(id) ON DELETE CASCADE
 );
+
+-- Reclamos de servicio (agua, alcantarillado, basura…): uno por abonado y problema mientras siga abierto.
+CREATE TABLE IF NOT EXISTS servicio_reclamos (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  tipo VARCHAR(20) NOT NULL,
+  barrio_codigo VARCHAR(10) NOT NULL,
+  barrio_nombre VARCHAR(180) NOT NULL DEFAULT '',
+  numero_abonado VARCHAR(80) NOT NULL DEFAULT '',
+  clave_catastral VARCHAR(30) NOT NULL DEFAULT '',
+  abonado_nombre VARCHAR(180) NOT NULL DEFAULT '',
+  telefono VARCHAR(40) NOT NULL DEFAULT '',
+  detalle TEXT NULL,
+  estado ENUM('PENDIENTE', 'EN_ATENCION', 'RESUELTO') NOT NULL DEFAULT 'PENDIENTE',
+  llamadas SMALLINT UNSIGNED NOT NULL DEFAULT 1,
+  ultima_llamada TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  llave_abierta VARCHAR(110) NULL,
+  nota VARCHAR(500) NOT NULL DEFAULT '',
+  atendido_en TIMESTAMP NULL DEFAULT NULL,
+  resuelto_en TIMESTAMP NULL DEFAULT NULL,
+  resuelto_por_nombre VARCHAR(180) NOT NULL DEFAULT '',
+  created_by INT UNSIGNED NULL,
+  created_by_nombre VARCHAR(180) NOT NULL DEFAULT '',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_servicio_reclamos_abierto (llave_abierta),
+  KEY idx_servicio_reclamos_estado (estado, created_at),
+  KEY idx_servicio_reclamos_barrio (barrio_codigo, tipo, estado),
+  KEY idx_servicio_reclamos_fecha (created_at),
+  CONSTRAINT fk_servicio_reclamos_creador FOREIGN KEY (created_by) REFERENCES app_users(id) ON DELETE SET NULL
+);

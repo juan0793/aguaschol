@@ -295,6 +295,69 @@ test("MySQL real: permisos, cierre concurrente, correcciones, recordatorios y re
     assert.equal(campo.banco.length,1);
     assert.equal((await expedienteClave(clave,gestor)).banco.length,0);
     await assert.rejects(expedienteClave(clave,otro),{status:403});
+    // Reclamos: fecha, técnico y quién registró, y la bandeja del perfil Reclamos en vista previa.
+    const { listReclamos, crearReclamo } = await import("./entregasReclamosService.js");
+    await pool.query("DELETE FROM entrega_reclamos");
+    const alta2 = (estado, nombre, responsable, cuando) => pool.query(`INSERT INTO entrega_reclamos(clave_catastral, motivo, estado, responsable_id, created_by_nombre, created_at, cerrado_en)
+      VALUES ('99-01-01', 'OTRO', ?, ?, ?, ?, ?)`, [estado, responsable, nombre, new Date(cuando), estado === "CERRADO" ? new Date(cuando) : null]);
+    await alta2("SIN_RESPUESTA", "Ana", persona.id, "2026-10-01T05:59:00Z"); // 30 de septiembre, 11:59 p. m. en Honduras
+    await alta2("SIN_RESPUESTA", "Ana", persona.id, "2026-10-01T06:00:00Z"); // 1 de octubre
+    await alta2("RESPONDIDO", "Beto", jose.id, "2026-10-20T15:00:00Z");
+    await alta2("CERRADO", "Ana", jose.id, "2026-10-21T15:00:00Z");
+    await alta2("CERRADO", "Ana", null, "2025-12-31T15:00:00Z");
+    const ver = async (consulta, quien = { id: admin.id, role: "reclamos" }) => (await listReclamos(consulta, quien)).total;
+    assert.equal(await ver({ estado: "TODOS" }), 5);
+    assert.equal(await ver({ estado: "TODOS", fecha: "2026-10" }), 3);
+    assert.equal(await ver({ estado: "TODOS", fecha: "2026-09-30" }), 1);
+    assert.equal(await ver({ estado: "TODOS", fecha: "2026" }), 4);
+    assert.equal(await ver({ estado: "TODOS", fecha: "2026-10", registro: "Ana", responsable: String(jose.id) }), 1);
+    const vista = await listReclamos({ estado: "ABIERTOS", fecha: "2026-10" }, { id: admin.id, role: "reclamos", preview: { read_only: true } });
+    assert.deepEqual(vista.conteos, { SIN_RESPUESTA: 1, RESPONDIDO: 1, CERRADO: 1 });
+    assert.deepEqual(vista.por_registro, [{ nombre: "Ana", total: 2 }, { nombre: "Beto", total: 1 }]);
+    assert.equal(vista.primero, "2025-12-31T15:00:00.000Z");
+    assert.equal(vista.abiertos.length, 3);
+    assert.deepEqual(vista.permisos, { registrar: false, responder: false, cerrar: false, archivo: true });
+    await assert.rejects(crearReclamo({}, { id: admin.id, role: "reclamos", preview: { read_only: true } }), { status: 403 });
+    const delTecnico = await listReclamos({ estado: "TODOS", fecha: "2025" }, tecnico);
+    assert.equal(delTecnico.total, 3); // el técnico no usa estos filtros ni ve el archivo
+    assert.equal(delTecnico.por_registro, undefined);
+    // Reclamos de servicio: se suman por barrio, el mismo abonado no se cuenta dos veces y se resuelven juntos.
+    const servicios = await import("./serviciosReclamosService.js");
+    const supervisor = { id: admin.id, role: "reclamos", full_name: "Supervisor QA" };
+    const [barrioQa] = await servicios.barriosServicios(supervisor);
+    if (barrioQa) {
+      const conBarrio = { barrio_codigo: barrioQa.codigo, abonado_nombre: "Vecino QA" };
+      const uno = await servicios.crearServicio({ ...conBarrio, tipo: "AGUA" }, supervisor);
+      const dos = await servicios.crearServicio({ ...conBarrio, tipo: "AGUA" }, supervisor);
+      assert.deepEqual([uno.van, dos.van, dos.repetido], [1, 2, false]);
+      const { getMasterRecords } = await import("./claveLookupService.js");
+      const cuenta = getMasterRecords().find((item) => String(item.abonado || "").trim() && /^0*[1-9]\d{0,2}-/.test(item.clave_catastral));
+      const abonado = { numero_abonado: String(cuenta.abonado).trim(), clave_catastral: cuenta.clave_catastral };
+      const primera = await servicios.crearServicio({ ...abonado, tipo: "BASURA" }, supervisor);
+      const segunda = await servicios.crearServicio({ ...abonado, tipo: "BASURA", detalle: "Volvió a llamar" }, supervisor);
+      assert.deepEqual([segunda.id, segunda.repetido, segunda.llamadas, segunda.van], [primera.id, true, 2, primera.van]);
+      const hallado = await servicios.buscarAbonado({ q: abonado.numero_abonado }, supervisor);
+      assert.ok(hallado.coincidencias.some((item) => item.abiertos.some((abierto) => abierto.tipo === "BASURA")));
+      const lista = await servicios.listServicios({}, supervisor);
+      assert.deepEqual([lista.total, lista.personas], [3, 3]);
+      const grupo = lista.por_barrio.find((fila) => fila.tipo === "AGUA");
+      assert.equal(grupo.total, 2);
+      const tres = await servicios.crearServicio({ ...conBarrio, tipo: "AGUA" }, supervisor); // entra después de ver la pantalla
+      assert.equal((await servicios.cambiarServicio({ grupo, estado: "RESUELTO", nota: "Se reparó la bomba" }, supervisor)).cambiados, 2);
+      const quedan = await servicios.listServicios({ tipo: "AGUA" }, supervisor);
+      assert.deepEqual(quedan.items.map((item) => item.id), [tres.id]);
+      assert.deepEqual(quedan.conteos, { PENDIENTE: 2, RESUELTO: 2 });
+      await servicios.cambiarServicio({ id: primera.id, estado: "RESUELTO" }, supervisor);
+      const nueva = await servicios.crearServicio({ ...abonado, tipo: "BASURA" }, supervisor); // ya resuelto: cuenta como otro
+      assert.equal(nueva.repetido, false);
+      await assert.rejects(servicios.cambiarServicio({ id: primera.id, estado: "PENDIENTE" }, supervisor), { status: 409 });
+      await servicios.eliminarServicio(nueva.id, supervisor);
+      assert.equal((await servicios.cambiarServicio({ id: primera.id, estado: "PENDIENTE" }, supervisor)).cambiados, 1);
+      assert.equal((await servicios.listServicios({ estado: "TODOS", fecha: "2020" }, supervisor)).total, 0);
+      await assert.rejects(servicios.crearServicio({ ...conBarrio, tipo: "AGUA" }, { ...supervisor, preview: { read_only: true } }), { status: 403 });
+    } else console.warn("Sin padrón: no se probaron los reclamos de servicio.");
+    // Los técnicos no ven estos reclamos: son de otro departamento.
+    for (const role of ["operator", "validadora_campo", "transport", "gerente", "comercializacion"]) await assert.rejects(servicios.listServicios({}, { id: 1, role }), { status: 403 });
     console.log(`QA MySQL verificado: ${database}`);
   } finally {
     if (pool) await pool.end();

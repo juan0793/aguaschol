@@ -9,7 +9,7 @@ import { fechaHora, leerJson, textoError } from "./reclamosFormato";
 import "./reclamos.css";
 
 const REFRESCO_MS = 60000;
-const FILTRO_INICIAL = { estado: "ABIERTOS", responsable: "", q: "", pagina: 1, agrupar: "dia", orden: "ANTIGUOS" };
+const FILTRO_INICIAL = { estado: "ABIERTOS", responsable: "", q: "", pagina: 1, agrupar: "dia", orden: "ANTIGUOS", registro: "", fecha: "" };
 // El técnico entra directo a lo que falta responder.
 const FILTRO_CAMPO = { ...FILTRO_INICIAL, estado: "SIN_RESPUESTA" };
 
@@ -19,7 +19,8 @@ export default function ReclamosWorkspace({ apiFetch, session, showAlert, focusR
   const user = session?.user;
   // La oficina se sabe por la sesión, para que el técnico nunca vea el tablero mientras carga.
   // El supervisor de entregas (perfil Reclamos) también lleva la bandeja de la oficina.
-  const oficina = ["admin", "reclamos"].includes(user?.role) && !user?.preview;
+  // "Probar como otro rol" muestra esa misma bandeja; los permisos del servidor la dejan solo para leer.
+  const oficina = ["admin", "reclamos"].includes(user?.role);
   const [filtros, setFiltros] = useState(oficina ? FILTRO_INICIAL : FILTRO_CAMPO);
   const [busqueda, setBusqueda] = useState("");
   const [data, setData] = useState(null);
@@ -38,10 +39,12 @@ export default function ReclamosWorkspace({ apiFetch, session, showAlert, focusR
       const params = new URLSearchParams({ estado: filtros.estado, pagina: String(filtros.pagina) });
       if (filtros.responsable) params.set("responsable", filtros.responsable);
       if (filtros.q) params.set("q", filtros.q);
+      if (filtros.registro) params.set("registro", filtros.registro);
+      if (filtros.fecha) params.set("fecha", filtros.fecha);
       if (filtros.estado === "CERRADO") params.set("agrupar", filtros.agrupar);
       else if (filtros.orden === "RECIENTES") params.set("orden", filtros.orden);
       // En la vista previa, lo "suyo" es lo del técnico elegido en Mi día.
-      if (user?.preview && leerTecnicoVisto()) params.set("tecnico", leerTecnicoVisto());
+      if (user?.preview && !oficina && leerTecnicoVisto()) params.set("tecnico", leerTecnicoVisto());
       const cuerpo = await leerJson(await apiFetch(`/entregas/reclamos?${params}`), "No se pudieron cargar los reclamos.");
       if (numero !== pedido.current) return;
       setData(cuerpo);
@@ -51,7 +54,7 @@ export default function ReclamosWorkspace({ apiFetch, session, showAlert, focusR
     } finally {
       if (numero === pedido.current) setCargando(false);
     }
-  }, [apiFetch, filtros, user?.preview]);
+  }, [apiFetch, filtros, oficina, user?.preview]);
 
   useEffect(() => { cargar(); }, [cargar]);
   // Una acción que termina después de cambiar de pestaña recarga la lista de ahora, no la de antes.

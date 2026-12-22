@@ -65,6 +65,8 @@ export const MiDiaWorkspace = lazyWithRetry(() => import("../modules/midia/MiDia
 
 export const ReclamosWorkspace = lazyWithRetry(() => import("../modules/reclamos/ReclamosWorkspace"));
 
+export const ServiciosWorkspace = lazyWithRetry(() => import("../modules/servicios/ServiciosWorkspace"));
+
 export const NotesPage = lazyWithRetry(() => import("../modules/notes/pages/NotesPage"));
 
 // Los módulos viajan en su propio archivo, así que la primera visita cuesta una
@@ -77,6 +79,7 @@ export const MODULE_LOADERS = {
   entregas: () => import("../modules/entregas/pages/EntregasPage"),
   midia: () => import("../modules/midia/MiDiaWorkspace"),
   reclamos: () => import("../modules/reclamos/ReclamosWorkspace"),
+  servicios: () => import("../modules/servicios/ServiciosWorkspace"),
   records: () => import("../modules/clandestinos/pages/ClandestinosPage"),
   importacion: () => import("../components/ImportacionWorkspace"),
   sigTerritorial: () => import("../modules/sig/SigTerritorialWorkspace"),

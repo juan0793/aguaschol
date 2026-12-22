@@ -3,6 +3,7 @@ const itemLabels = {
   inspecciones: "Inspecciones",
   entregas: "Control de entregas",
   reclamos: "Reclamos de entrega",
+  servicios: "Reclamos de servicio",
   sigTerritorial: "SIG Territorial",
   records: "Fichas clandestinas",
   fieldValidation: "Control territorial GPS",
@@ -29,6 +30,7 @@ const routeViews = {
   "/inspecciones": "inspecciones",
   "/entregas": "entregas",
   "/reclamos": "reclamos",
+  "/reclamos-servicio": "servicios",
   "/clandestinos": "records",
   "/buscar": "lookup",
   "/sig-territorial": "sigTerritorial",
@@ -62,7 +64,7 @@ export const buildSidebarSections = (items = [], dashboardItem = null) => {
 
   return [
     { key: "dashboard", title: "Inicio", helper: "Vista general", icon: "home", collapsible: true, items: [dashboardItem, ...take(["notes"])].filter(Boolean) },
-    { key: "operacion", title: "Operación", helper: "Procesos diarios", icon: "activity", collapsible: true, items: take(["midia", "records", "inspecciones", "entregas", "reclamos", "lookup"]) },
+    { key: "operacion", title: "Operación", helper: "Procesos diarios", icon: "activity", collapsible: true, items: take(["midia", "records", "inspecciones", "entregas", "reclamos", "servicios", "lookup"]) },
     { key: "gestion", title: "Gestión", helper: "Datos y administración", icon: "records", collapsible: true, items: take(["cobranza", "requests", "padron", "barrioCodes", "barriosSinAguas"]) },
     { key: "territorio", title: "Territorio", helper: "Mapas y zonas", icon: "map", collapsible: true, items: take(["sigTerritorial", "map", "fieldValidation", "mapReports", "planos", "pozos"]) },
     { key: "sistema", title: "Sistema", helper: "Cuenta y configuración", icon: "settings", collapsible: true, items: take(["users", "teamActivity", "logs", "fallas", "profile", "railwayUsage"]) }
