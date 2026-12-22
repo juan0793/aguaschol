@@ -25,7 +25,7 @@
     "test:reclamos": "node --test src/modules/reclamos/reclamosFormato.test.mjs src/modules/reclamos/reclamosMesa.test.mjs",
     "test:midia": "node --test src/modules/midia/miDiaDatos.test.mjs",
     "test:requests": "node --test src/modules/requests/utils/serviceTable.test.mjs src/modules/requests/utils/alcaldiaClaves.test.mjs src/modules/requests/utils/rangoSaldo.test.mjs src/modules/requests/estadoCuenta/estadoCuentaDatos.test.mjs src/modules/requests/cartera.test.mjs",
-    "test:lookup": "node --test src/modules/lookup/informeCuenta.test.mjs src/modules/lookup/cuentaTextos.test.mjs",
+    "test:lookup": "node --test src/modules/lookup/informeCuenta.test.mjs src/modules/lookup/cuentaTextos.test.mjs src/modules/lookup/consultaRapida.test.mjs",
     "test:sidebar": "node --test src/components/sidebar/sidebarConfig.test.mjs src/components/sidebar/olaBorde.test.mjs",
     "test:usuarios": "node --test src/components/users/usuariosDatos.test.mjs"
   },

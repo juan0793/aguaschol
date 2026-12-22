@@ -770,3 +770,12 @@ Rules:
 - Recientes en lista con "Limpiar" (vacía `recientes`, que solo vive en memoria de la pestaña). El logo oficial sigue en la barra y en los documentos.
 - Minitutorial `GuiaDobleHoja.jsx` para quien puede imprimir: explica "Dos por hoja" → "Añadir segunda" → "Imprimir ambas" / "PDF doble". Con "Entendido" queda como enlace (`localStorage`, `controlaguas.buscar.guiaDoble`). El máximo sigue siendo dos cuentas por hoja; si cambian esos botones, hay que cambiar la guía.
 - Verificado en `qa-buscar.html` a 1440 y 375 px (elegir dos cuentas, limpiar, cerrar y reabrir la guía), `npm run test:lookup` y `npm run build`. No se probó con sesión iniciada ni se abrió la impresión.
+
+## Nota para Claude: Buscar clave en un solo viaje (2026-12-22)
+
+- Síntoma: cada búsqueda mostraba ~0.40 s. El servidor contesta en 6–10 ms (registros HTTP de Railway); el resto era red: un `OPTIONS` y un `GET` por búsqueda, ~130 ms cada uno (Honduras ↔ us-west2).
+- Causa: el navegador recuerda el permiso (`maxAge` de CORS) por dirección, y `?q=` la cambia en cada búsqueda. Además, con `cache: "no-store"` Chrome ignora el permiso recordado. Quitar solo una de las dos cosas no sirve.
+- `modules/lookup/consultaRapida.js` (1 prueba): la dirección es fija (`/claves/consulta`), lo buscado va en el encabezado `X-Consulta: q=…` y se pide con `cache: "default"`; la respuesta sigue siendo `no-store` por el servidor. Al abrir la pantalla y al volver a la ventana manda `X-Consulta: preparar` (204), que deja listos permiso, conexión e índices. Si el servidor no responde 204, pregunta con `?q=`, que sigue funcionando.
+- `prepararConsulta()` (`consultaCuentas.js`) también corre al arrancar el servidor, después de bajar el padrón de Alcaldía: la primera búsqueda tras un despliegue tardaba 578 ms.
+- El resto de la app sigue pidiendo el permiso en cada consulta, porque `apiFetch` usa `no-store` por defecto: el `maxAge` de 2 horas no surte efecto. No se cambió.
+- Verificado: `npm test` del backend (452), `npm run test:lookup` (7), `npm run build` y la app completa con sesión de prueba, base temporal, cuentas ficticias y 120 ms de red simulada: de 0.28 s a 0.13 s por búsqueda y de 6 permisos a 1. No se probó en producción.

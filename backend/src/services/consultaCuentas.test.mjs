@@ -2,7 +2,7 @@ import XLSX from "xlsx";
 import { parseAlcaldiaWorkbookRows } from "./claveLookupService.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buscarCuentas } from "./consultaCuentas.js";
+import { buscarCuentas, leerConsulta } from "./consultaCuentas.js";
 import { requireManagerAccess } from "../middleware/managerAccess.js";
 
 const cuenta = {abonado:"00123",clave_catastral:"12-03-04-01",nombre:"Prueba",valor:120,intereses:15,total:135,agua:"S"};
@@ -28,6 +28,14 @@ test("conserva duplicados y toma el nuevo padrón sin mezclar saldos",()=>{
   assert.equal(buscarCuentas("123",[cuenta,{...cuenta,abonado:"123"}],[]).length,2);
   assert.equal(buscarCuentas("123",[{...cuenta,total:0}],[])[0].aguas.total,0);
   assert.throws(()=>buscarCuentas("",[],[]),{status:400});
+});
+test("lee lo buscado del encabezado, con acentos, y sigue aceptando ?q=",()=>{
+  const leer = (valor,q)=>leerConsulta({headers:valor===undefined?{}:{"x-consulta":valor},query:{q}});
+  assert.equal(leer(undefined,"123"),"123");
+  assert.equal(leer(`q=${encodeURIComponent("Muñoz Álvarez")}`),"Muñoz Álvarez");
+  assert.equal(leer("q=12-03-04-01","otra"),"12-03-04-01");
+  assert.equal(leer("q=%E0%A4%A"),"");
+  assert.equal(leer("algo"),"");
 });
 // Reclamos es el supervisor de entregas: además de consultar, recibe avisos en su campana.
 test("ambos perfiles solo consultan cuentas y gestionan su propia sesión",()=>{

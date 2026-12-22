@@ -39,12 +39,14 @@ const CUENTAS = [
 const SOLO_ALCALDIA = fila(null, [muni("99-07-01", "Predio Prueba sin Aguas", "Aldea Ficticia", "2022", 880)]);
 
 const responder = (cuerpo, estado = 200) => new Promise((ok) => setTimeout(() => ok({ ok: estado < 400, status: estado, json: async () => cuerpo }), lento ? 600 : 40));
-const apiFetch = (ruta) => {
-  window.__registro.push(ruta);
+const apiFetch = (ruta, opciones = {}) => {
+  const cabecera = opciones.headers?.["X-Consulta"];
+  window.__registro.push(cabecera ? `${ruta} [${cabecera}]` : ruta);
   const url = new URL(ruta, "http://qa");
   if (url.pathname === "/profile/avisos") return responder([]);
   if (url.pathname !== "/claves/consulta") return responder({ items: [], total_pages: 1 });
-  const q = (url.searchParams.get("q") || "").trim();
+  if (cabecera === "preparar") return responder(null, 204);
+  const q = (cabecera ? decodeURIComponent(cabecera.slice(2)) : url.searchParams.get("q") || "").trim();
   const digitos = q.replace(/\D/g, "");
   const porNombre = /\p{L}{3}/u.test(q);
   let resultados;

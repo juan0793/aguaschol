@@ -51,14 +51,18 @@ const normalizarNombre = value => limpiar(value).normalize("NFD").replace(/\p{M}
 const porNombre = q => typeof q === "string" && /\p{L}/u.test(q) && (!/\d/.test(q) || /\p{L}{2,}/u.test(q));
 const limite = 50;
 
+function nombresDe(alcaldia) {
+  if (!nombres.has(alcaldia)) nombres.set(alcaldia, alcaldia.map(r=>
+    /^[A-Z0-9 ]+$/.test(r.nombre) ? r.nombre : normalizarNombre(r.nombre)));
+  return nombres.get(alcaldia);
+}
+
 function buscarTitulares(query, aguas, alcaldia) {
   const nombre = normalizarNombre(query);
   if (nombre.replace(/ /g,"").length < 3 || query.length > 100)
     throw Object.assign(new Error("Ingresá al menos tres letras del titular municipal."),{status:400});
-  if (!nombres.has(alcaldia)) nombres.set(alcaldia, alcaldia.map(r=>
-    /^[A-Z0-9 ]+$/.test(r.nombre) ? r.nombre : normalizarNombre(r.nombre)));
   const [primero,...otros] = nombre.split(" ").sort((a,b)=>b.length-a.length);
-  const lista = nombres.get(alcaldia);
+  const lista = nombresDe(alcaldia);
   const a = indice(aguas);
   const resultados = [];
   for (let i=0; i<lista.length; i++) {
@@ -100,15 +104,43 @@ export function buscarCuentas(query, aguas, alcaldia) {
 }
 
 let versionMunicipal = getAlcaldiaVersion();
+function padrones() {
+  const version = getAlcaldiaVersion();
+  const aguas = getMasterRecords(), alcaldia = getAlcaldiaRecords({reload:version !== versionMunicipal});
+  versionMunicipal = version;
+  return { aguas, alcaldia };
+}
+
+// Deja armados los índices y la foto de facturas: la primera búsqueda tras un despliegue
+// los armaba ella misma y tardaba más de medio segundo.
+export async function prepararConsulta() {
+  const { aguas, alcaldia } = padrones();
+  indice(aguas); indice(alcaldia, true); nombresDe(alcaldia);
+  await fotoFacturas();
+}
+
+// Lo buscado llega en el encabezado X-Consulta ("q=…"), así la dirección es siempre la misma y
+// el navegador recuerda el permiso (OPTIONS): con ?q= lo pedía en cada búsqueda, un viaje de más.
+// "preparar" solo deja listos el permiso, la conexión y los índices. ?q= sigue sirviendo.
+const PREPARAR = "preparar";
+export function leerConsulta(req) {
+  const cabecera = req.headers?.["x-consulta"];
+  if (cabecera === undefined) return req.query?.q;
+  try { return cabecera.startsWith("q=") ? decodeURIComponent(cabecera.slice(2)) : ""; } catch { return ""; }
+}
+
 export async function consultaCuentas(req,res,next) {
   try {
+    if (req.headers["x-consulta"] === PREPARAR) {
+      await prepararConsulta();
+      return res.status(204).end();
+    }
+    const q = leerConsulta(req);
     const {meta} = await getClaveLookupMeta();
-    const version = getAlcaldiaVersion();
-    const aguas = getMasterRecords(), alcaldia = getAlcaldiaRecords({reload:version !== versionMunicipal});
-    versionMunicipal = version;
+    const { aguas, alcaldia } = padrones();
     const inicio = performance.now();
-    const resultados = buscarCuentas(req.query.q, aguas, alcaldia);
-    const nombre = porNombre(req.query.q);
+    const resultados = buscarCuentas(q, aguas, alcaldia);
+    const nombre = porNombre(q);
     const hayMas = nombre && resultados.length>limite;
     const lista = hayMas?resultados.slice(0,limite):resultados;
     const busqueda = performance.now();

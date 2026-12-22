@@ -4,6 +4,7 @@ import { SERVICE_COLUMNS } from "../requests/utils/serviceTable";
 import { createReportId } from "../../utils/printDocument";
 import { informeCuenta } from "./informeCuenta";
 import { estadoSaldo, llaveBusqueda, montoTexto, partesMonto, reparto, sePuedeBuscar, textoFactura } from "./cuentaTextos";
+import { consultar, prepararConsulta } from "./consultaRapida";
 import SelloLineal from "./SelloLineal";
 import GuiaDobleHoja from "./GuiaDobleHoja";
 import "./buscarCuenta.css";
@@ -208,6 +209,15 @@ export default function BuscarCuenta({ apiFetch, puedeImprimir, onNuevaInspeccio
 
   useEffect(() => { ultima = { texto, datos, indice }; }, [texto, datos, indice]);
   useEffect(() => () => { clearTimeout(reloj.current); solicitud.current?.abort(); }, []);
+  // Permiso y conexión listos antes de escribir, y otra vez al volver a la ventana.
+  const pedir = useRef(apiFetch);
+  pedir.current = apiFetch;
+  useEffect(() => {
+    const preparar = () => prepararConsulta(pedir.current);
+    preparar();
+    window.addEventListener("focus", preparar);
+    return () => window.removeEventListener("focus", preparar);
+  }, []);
   // La línea de "buscando" solo aparece si la respuesta tarda: así no parpadea.
   useEffect(() => {
     if (!buscando) { marcarLento(false); return undefined; }
@@ -250,7 +260,7 @@ export default function BuscarCuenta({ apiFetch, puedeImprimir, onNuevaInspeccio
     marcarBuscando(true);
     const inicio = performance.now();
     try {
-      const respuesta = await apiFetch(`/claves/consulta?q=${encodeURIComponent(q)}`, { signal: control.signal, cache: "no-store" });
+      const respuesta = await consultar(apiFetch, q, control.signal);
       const data = await respuesta.json();
       if (control.signal.aborted) return;
       if (!respuesta.ok) throw new Error(data.message || "No se pudo consultar la cuenta.");
