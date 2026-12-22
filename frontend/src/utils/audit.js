@@ -53,10 +53,10 @@ export const EMPTY_AUDIT_FILTERS = {
 export const AUDIT_FILTER_KEYS = Object.keys(EMPTY_AUDIT_FILTERS);
 
 export const AUDIT_ACTION_OPTIONS = [
-  { value: "auth.login", label: "Inicio de sesion" },
-  { value: "auth.logout", label: "Cierre de sesion" },
+  { value: "auth.login", label: "Inicio de sesión" },
+  { value: "auth.logout", label: "Cierre de sesión" },
   { value: "user.created", label: "Usuario creado" },
-  { value: "padron.updated", label: "Padron actualizado" },
+  { value: "padron.updated", label: "Padrón actualizado" },
   { value: "inmueble.created", label: "Ficha creada" },
   { value: "inmueble.updated", label: "Ficha actualizada" },
   { value: "inmueble.archived", label: "Ficha archivada" },
