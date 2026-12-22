@@ -2,9 +2,9 @@ import AvisosComerciales from "./AvisosComerciales";
 import { Asignar, Inspecciones, Facturas } from "./ActividadComercial";
 import BuscarCuenta from "./BuscarCuenta";
 import { Fragment, Suspense, useEffect, useRef, useState } from "react";
-import { EntregasPage, ReclamosWorkspace, ServiciosWorkspace } from "../../app/lazyModules";
+import { Constancias, EntregasPage, ReclamosWorkspace, ServiciosWorkspace } from "../../app/lazyModules";
 import { ModuleSkeleton } from "../../components/ds/Skeleton";
-import { Archive, Droplets, MessageSquareWarning, Scale, ClipboardList, ClipboardCheck, Receipt, Search, LogOut, KeyRound } from "lucide-react";
+import { Archive, Droplets, FileCheck2, MessageSquareWarning, Scale, ClipboardList, ClipboardCheck, Receipt, Search, LogOut, KeyRound } from "lucide-react";
 import { roleLabel } from "../../utils/formatting";
 import logo from "../../assets/logo-aguas-choluteca.png";
 import "./consultaCuentas.css";
@@ -13,7 +13,7 @@ import "./consultaCuentas.css";
 // Control de entregas completo (con su Cuadre por técnico) y Reclamos de entrega. Aparte, los
 // Reclamos de servicio (agua, alcantarillado, basura…), que no son de los técnicos.
 const NAV_SUPERVISOR = [["buscar","Buscar clave",Search],["entregas","Control de entregas",Archive],["cuadre","Cuadre por técnico",Scale],["reclamos","Reclamos de entrega",MessageSquareWarning],["servicios","Reclamos de servicio",Droplets]];
-const NAV_COMERCIAL = [["buscar","Buscar clave",Search],["pendientes","Por realizar",ClipboardList],["hechas","Realizadas",ClipboardCheck],["facturas","Facturas por día",Receipt]];
+const NAV_COMERCIAL = [["buscar","Buscar clave",Search],["constancias","Constancias",FileCheck2],["pendientes","Por realizar",ClipboardList],["hechas","Realizadas",ClipboardCheck],["facturas","Facturas por día",Receipt]];
 // Entra directo a los reclamos, que es su trabajo; un aviso puede abrir uno en particular.
 const vistaInicial = supervisor => !supervisor ? "buscar" : /^#entregas\//.test(window.location.hash) ? "entregas" : window.location.hash==="#atrasados" ? "servicios" : "reclamos";
 const reclamoDe = url => /^\/reclamos\/?$/.test(url.pathname) ? Number(url.searchParams.get("reclamo")) || null : null;
@@ -69,6 +69,7 @@ export default function ConsultaCuentas({user, session, apiFetch, showAlert, onP
   },[supervisor]);
   const [aviso,notificar]=useState("");
   const [cuenta,asignarCuenta]=useState(null);
+  const [claveConstancia,llenarConstancia]=useState("");
   return <div className="cc">
     <header className="cc-barra"><div>
       <img src={logo} alt="Aguas de Choluteca"/>
@@ -83,7 +84,7 @@ export default function ConsultaCuentas({user, session, apiFetch, showAlert, onP
       {NAV_COMERCIAL.map(([id,label,Icono])=><Fragment key={id}>
         {id==="pendientes" && <small>Inspecciones</small>}
         {id==="facturas" && <small>Entregas</small>}
-        <button aria-pressed={vista===id} onClick={()=>{ver(id);notificar("");}}><Icono/>{label}</button></Fragment>)}
+        <button aria-pressed={vista===id} onClick={()=>{ver(id);notificar("");llenarConstancia("");}}><Icono/>{label}</button></Fragment>)}
     </nav>}
     {supervisor && <nav aria-label="Supervisión de entregas">
       {NAV_SUPERVISOR.map(([id,label,Icono])=><Fragment key={id}>
@@ -105,11 +106,14 @@ export default function ConsultaCuentas({user, session, apiFetch, showAlert, onP
       </Suspense>
     </main> :
     <main key={vista}>
-    {vista==="facturas"?<Facturas api={apiFetch}/>:vista==="asignar"?<Asignar api={apiFetch} cuenta={cuenta} preview={user.preview} cancelar={()=>ver("buscar")} creada={n=>{notificar(n);ver("pendientes");}}/>:
+    {vista==="constancias"?<Suspense fallback={<ModuleSkeleton title="las constancias" toolbar={false} rows={5}/>}>
+      <Constancias apiFetch={apiFetch} claveInicial={claveConstancia} preview={Boolean(user.preview)}/>
+    </Suspense>:vista==="facturas"?<Facturas api={apiFetch}/>:vista==="asignar"?<Asignar api={apiFetch} cuenta={cuenta} preview={user.preview} cancelar={()=>ver("buscar")} creada={n=>{notificar(n);ver("pendientes");}}/>:
     vista!=="buscar"?<Inspecciones api={apiFetch} finalizadas={vista==="hechas"} aviso={aviso} nueva={()=>{ver("buscar");notificar("Elegí una cuenta y pulsá Nueva inspección.");}}/>:<>
       {aviso && <p className="cc-aviso" role="status">{aviso}</p>}
       <BuscarCuenta apiFetch={apiFetch} puedeImprimir={comercial || supervisor}
-        onNuevaInspeccion={comercial ? c=>{asignarCuenta(c);ver("asignar");} : null}/>
+        onNuevaInspeccion={comercial ? c=>{asignarCuenta(c);ver("asignar");} : null}
+        onConstancia={comercial ? clave=>{llenarConstancia(clave);ver("constancias");} : null}/>
     </>}</main>}</div>
   </div>;
 }

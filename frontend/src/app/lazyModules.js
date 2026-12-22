@@ -65,6 +65,7 @@ export const MiDiaWorkspace = lazyWithRetry(() => import("../modules/midia/MiDia
 
 export const ReclamosWorkspace = lazyWithRetry(() => import("../modules/reclamos/ReclamosWorkspace"));
 
+export const Constancias = lazyWithRetry(() => import("../modules/constancias/Constancias"));
 export const ServiciosWorkspace = lazyWithRetry(() => import("../modules/servicios/ServiciosWorkspace"));
 
 export const NotesPage = lazyWithRetry(() => import("../modules/notes/pages/NotesPage"));

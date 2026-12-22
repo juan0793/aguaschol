@@ -111,6 +111,11 @@ test("el supervisor (perfil Reclamos) entra a Entregas, Reclamos y su campana, y
   ]) {
     assert.equal(invoke(base, method, path, "reclamos").status, 403, `${method} ${base}${path}`);
   }
+  // Las constancias son de Comercialización.
+  assert.equal(invoke("/api/constancias", "GET", "/revisar", "comercializacion").continued, true);
+  assert.equal(invoke("/api/constancias", "POST", "/", "comercializacion").continued, true);
+  assert.equal(invoke("/api/constancias", "DELETE", "/4", "comercializacion").status, 403);
+  assert.equal(invoke("/api/constancias", "GET", "/", "reclamos").status, 403);
   // Comercialización sigue sin entrar a Entregas más allá de sus facturas por día.
   assert.equal(invoke("/api/entregas", "GET", "/lotes", "comercializacion").status, 403);
 });

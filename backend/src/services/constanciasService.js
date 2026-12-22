@@ -1,0 +1,93 @@
+// Constancias que extiende Comercialización. Cada una queda guardada para volver a imprimirla.
+// El texto de la hoja vive en frontend/src/modules/constancias/constanciaTexto.js.
+import { getPool } from "../config/db.js";
+import { assertOperationalWrite } from "../utils/permissions.js";
+import { createAuditLog } from "./auditService.js";
+import { resolveBarrioNameFromClave } from "./barrioCodeService.js";
+import { getMasterRecords } from "./claveLookupService.js";
+import { buscarEnPadrones } from "./consultaCuentas.js";
+import { cuentasEnContra, leerClave, normalizarConstancia } from "./constanciasRules.js";
+import { codigoBarrioDeClave } from "./entregasRepartoRules.js";
+
+const POR_PAGINA = 15;
+const fail = (message, status = 400) => Object.assign(new Error(message), { status });
+const assertPerfil = (user) => {
+  if (!["admin", "comercializacion"].includes(user?.role)) throw fail("Tu perfil no extiende constancias.", 403);
+};
+const COLUMNAS = "id, tipo, clave_catastral, nombre, barrio, DATE_FORMAT(fecha, '%Y-%m-%d') AS fecha, created_by_nombre, created_at";
+const mapConstancia = (fila) => ({
+  id: Number(fila.id), tipo: fila.tipo, clave: fila.clave_catastral, nombre: fila.nombre, barrio: fila.barrio,
+  fecha: fila.fecha, creada_por: fila.created_by_nombre, creada_en: new Date(fila.created_at).toISOString()
+});
+
+// El barrio como se escribió la última vez en esa zona (así una corrección se hace una sola
+// vez); si no hay, el del catálogo, y si tampoco, el del padrón.
+const barrioDe = async (clave) => {
+  const codigo = codigoBarrioDeClave(clave);
+  const [[previa]] = await getPool().query("SELECT barrio FROM constancias WHERE clave_catastral LIKE ? ORDER BY id DESC LIMIT 1", [`${clave.split("-")[0]}-%`]);
+  return previa?.barrio || resolveBarrioNameFromClave(clave)
+    || getMasterRecords().find((fila) => fila.barrio_colonia && codigoBarrioDeClave(fila.clave_catastral) === codigo)?.barrio_colonia || "";
+};
+
+// Lo que hace falta para llenar la hoja con solo escribir la clave.
+export const revisarClave = async (texto, user) => {
+  assertPerfil(user);
+  const clave = leerClave(texto);
+  if (!clave) throw fail("Escribe la clave catastral completa, por ejemplo 113-101-19.");
+  const { resultados, disponible } = buscarEnPadrones(clave);
+  const [barrio, [previas]] = await Promise.all([
+    barrioDe(clave),
+    getPool().query(`SELECT ${COLUMNAS} FROM constancias WHERE clave_catastral = ? ORDER BY id DESC LIMIT 1`, [clave])
+  ]);
+  const municipal = resultados.flatMap((fila) => (fila.soloLote ? [] : fila.alcaldia)).find((fila) => fila.nombre);
+  return {
+    clave,
+    nombre: municipal?.nombre || resultados.find((fila) => fila.aguas?.nombre)?.aguas.nombre || "",
+    barrio,
+    en_padron: resultados.length > 0,
+    padron_disponible: disponible,
+    cuentas: cuentasEnContra(resultados),
+    anterior: previas[0] ? mapConstancia(previas[0]) : null
+  };
+};
+
+export const crearConstancia = async (payload, user) => {
+  assertPerfil(user);
+  assertOperationalWrite(user);
+  const datos = normalizarConstancia(payload);
+  const { resultados, disponible } = buscarEnPadrones(datos.clave);
+  const enContra = cuentasEnContra(resultados);
+  if ((enContra.length || !disponible) && payload.confirmada !== true) {
+    throw fail(disponible
+      ? "Esta clave tiene una cuenta con servicios o saldo en Aguas. Revísala y confirma antes de extender la constancia."
+      : "El padrón de Aguas no está disponible y no se pudo revisar la clave. Confirma que la revisaste.", 409);
+  }
+  const valores = [datos.tipo, datos.clave, datos.nombre, datos.barrio, datos.fecha];
+  // Volver a imprimir lo mismo (o reintentar tras un corte de red) no crea otra.
+  const [[igual]] = await getPool().query(
+    `SELECT ${COLUMNAS} FROM constancias WHERE tipo = ? AND clave_catastral = ? AND nombre = ? AND barrio = ? AND fecha = ? LIMIT 1`, valores);
+  if (igual) return mapConstancia(igual);
+  const autor = String(user.full_name || user.username || "").slice(0, 180);
+  const [{ insertId }] = await getPool().query(
+    "INSERT INTO constancias (tipo, clave_catastral, nombre, barrio, fecha, con_cuenta, created_by, created_by_nombre) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    [...valores, enContra.length ? 1 : 0, user.id, autor]);
+  try {
+    await createAuditLog({ actorUserId: user.id, actorName: autor, action: "constancia.emitida", entityType: "constancia", entityId: insertId,
+      summary: `Constancia de la clave ${datos.clave}`, details: { tipo: datos.tipo, con_cuenta: enContra.length > 0 } });
+  } catch (error) { console.error("Auditoría de constancia fallida:", error.message); }
+  const [[fila]] = await getPool().query(`SELECT ${COLUMNAS} FROM constancias WHERE id = ?`, [insertId]);
+  return mapConstancia(fila);
+};
+
+export const listConstancias = async (query = {}, user) => {
+  assertPerfil(user);
+  const pagina = Math.max(Math.trunc(Number(query.pagina)) || 1, 1);
+  const palabras = String(query.q ?? "").trim().slice(0, 80).split(/\s+/).filter(Boolean);
+  const donde = palabras.length ? `WHERE ${palabras.map(() => "CONCAT_WS(' ', clave_catastral, nombre, barrio) LIKE ?").join(" AND ")}` : "";
+  const params = palabras.map((palabra) => `%${palabra.replace(/[\\%_]/g, "\\$&")}%`);
+  const [[filas], [[{ total }]]] = await Promise.all([
+    getPool().query(`SELECT ${COLUMNAS} FROM constancias ${donde} ORDER BY id DESC LIMIT ? OFFSET ?`, [...params, POR_PAGINA, (pagina - 1) * POR_PAGINA]),
+    getPool().query(`SELECT COUNT(*) AS total FROM constancias ${donde}`, params)
+  ]);
+  return { items: filas.map(mapConstancia), total: Number(total), pagina, paginas: Math.max(Math.ceil(total / POR_PAGINA), 1) };
+};

@@ -110,6 +110,24 @@ test("MySQL real: perfiles de prueba, permisos, vencimiento, concurrencia, audit
     assert.equal((await api("GET", "/api/admin/team-activity?resumen=0&hitos=1&limit=10", real.gerente)).data.unread, 0);
     assert.equal((await api("POST", "/api/admin/team-activity/seen", real.operator)).status, 403);
 
+    // Constancias: Comercialización las guarda; repetir la misma no crea otra; los demás no entran.
+    const constancia = { clave: "999-101-19", tipo: "PERMISO", nombre: "José Ficticio Ñuñez", barrio: "Residencial Ficticia", fecha: "2026-11-30" };
+    assert.equal((await api("POST", "/api/constancias", real.comercializacion, { ...constancia, nombre: "" })).status, 400);
+    const guardada = await api("POST", "/api/constancias", real.comercializacion, { ...constancia, confirmada: true });
+    assert.equal(guardada.status, 201);
+    assert.deepEqual([guardada.data.nombre, guardada.data.fecha, guardada.data.creada_por], ["JOSÉ FICTICIO ÑUÑEZ", "2026-11-30", "QA comercial_qa"]);
+    assert.equal((await api("POST", "/api/constancias", real.comercializacion, { ...constancia, confirmada: true })).data.id, guardada.data.id);
+    const revisada = await api("GET", "/api/constancias/revisar?q=999%20101%2020", real.comercializacion);
+    assert.deepEqual([revisada.data.clave, revisada.data.barrio, revisada.data.en_padron, revisada.data.anterior], ["999-101-20", "RESIDENCIAL FICTICIA", false, null]);
+    assert.equal((await api("GET", "/api/constancias/revisar?q=999-101-19", real.comercializacion)).data.anterior.id, guardada.data.id);
+    assert.equal((await api("GET", "/api/constancias/revisar?q=22351", real.comercializacion)).status, 400);
+    assert.equal((await api("GET", "/api/constancias?q=ficticia%20999", real.comercializacion)).data.total, 1);
+    assert.equal((await api("GET", "/api/constancias?q=100%25", real.comercializacion)).data.total, 0);
+    for (const role of ["reclamos", "gerente", "operator", "validadora_campo", "transport"]) {
+      assert.equal((await api("GET", "/api/constancias", real[role])).status, 403, `${role} no ve constancias`);
+      assert.equal((await api("POST", "/api/constancias", real[role], { ...constancia, confirmada: true })).status, 403, `${role} no extiende constancias`);
+    }
+
     // Fallas del equipo: lo que el servidor rechaza y lo que el teléfono anotó sin señal.
     const adminFallas = await login("admin", "preview-local-qa");
     const antes = (await api("GET", "/api/fallas", adminFallas)).data.sin_revisar;

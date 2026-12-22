@@ -843,3 +843,13 @@ Rules:
 - Al cerrar con hallazgos escritos y sin finalizar, el técnico ve "¿Ya terminaste la visita?" (Todavía no / Sí, finalizar).
 - El guardado automático mandaba una petición por letra mientras la anterior viajaba, y cada una recargaba la lista de atrás (tres consultas). Ahora `autosave.guardar()` manda una por pausa, `flush()` (cerrar o finalizar) guarda todo, y la lista se recarga una vez al cerrar.
 - Banco: `qa-cajon-preview.html?rol=tecnico` carga también `fichaMovil.css`, para repetir el caso real. Verificado a 390 × 560, 390 × 740 y 1280 px. No se probó en un iPhone real ni con sesión iniciada.
+
+## Nota para Claude: Constancias de Comercialización (2026-12-22)
+
+- Pedido del usuario: la encargada hacía en Word la constancia de "no tiene saldo pendiente ya que no cuenta con los servicios"; solo cambian nombre, clave, barrio, para qué es y fecha.
+- Pantalla `modules/constancias/` (menú "Constancias" del perfil Comercialización y botón en Buscar clave si la clave no tiene servicios ni saldo). Al escribir la clave se llenan nombre y barrio y se ve la hoja tal como sale.
+- El texto, el membrete y la firma están en `constanciaTexto.js`; `constanciaPdf.js` es jsPDF puro. El usuario dio el texto de Permiso de construcción y aprobó los redactados para Dominio pleno y No posee agua. Reimprimir usa el texto vigente, no el del día en que se extendió.
+- `/api/constancias` (`constanciasService.js`, reglas en `constanciasRules.js`): solo admin y Comercialización; la vista previa no guarda. Si la clave o una unidad del lote tiene servicios o saldo, o el padrón no está disponible, responde 409 hasta confirmar (`confirmada`), y queda en `con_cuenta`. Guardar lo mismo dos veces devuelve la misma. Tabla `constancias` (`schema.sql`, `migrations/20261222_constancias.sql` y arranque de `db.js`).
+- El barrio sale de la última constancia de ese código de barrio, luego del catálogo y luego del padrón: corregirlo una vez basta.
+- jsPDF mide las palabras con ajuste entre pares de letras pero las dibuja sin él: para justificar se mide letra por letra.
+- Banco: `qa-buscar.html` (99-07-01, 99-01-01, 99-90-01; `?previa=1`; `window.__fallar`). Verificado: `npm test` del backend (467), `test:role-preview` del backend contra MySQL local en base temporal, `test:lookup` (11), `npm run build`, 1440 y 375 px. No se probó con el padrón real, con sesión iniciada ni con el diálogo de impresión.

@@ -657,6 +657,10 @@ Comercialización y el supervisor de entregas. Una sola hoja de cuenta que se le
 - El sello de líneas es solo de esta pantalla: la barra y los documentos llevan el logo oficial.
 - Textos en tuteo, como el resto de la app.
 
+### Constancias (2026-12-22)
+
+En el marco de consulta, junto a Buscar clave y con sus mismos colores. Datos a la izquierda (clave de 22 px primero) y a la derecha la hoja carta tal como se imprime, con medidas en `cqw`; debajo de 1100 px la hoja va después de los datos. La hoja impresa imita la de Word: Times, texto justificado a doble espacio, sello recortado en círculo. Verde: sin servicios ni saldo; ocre: la clave no está en ningún padrón; rojo: tiene cuenta, y hay que marcar "Ya lo revisé" para extenderla.
+
 ## Ingreso líquido (2026-12-21)
 
 El puente es el protagonista: colgante, dibujado plano en blanco sobre cielo azul, con sol, cerros y río; sus torres quedan siempre por debajo de la marca. La marca, con degradado `#fff` a `#86dafb` en las siglas, va en el cielo (arriba a la izquierda; centrada en el teléfono). El formulario no lleva caja: es un panel blanco `#fbfdfe` con el filo líquido, campos de una sola línea que el agua recorre al enfocar y un botón liso `#053e66` que se llena mientras se consulta. El agua queda baja y sube con cada dato escrito. Tinta `#062c44`, agua `#0a7cbd`.

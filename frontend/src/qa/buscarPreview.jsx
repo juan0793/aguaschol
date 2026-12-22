@@ -7,6 +7,7 @@ import ConsultaCuentas from "../modules/lookup/ConsultaCuentas";
 // Abre `qa-buscar.html`. ?rol=reclamos para el supervisor. ?lento=1 tarda 600 ms en responder.
 // Claves: 99-01-01-01 entregada · 99-01-02 sobrante · 99-01-03 reentregada · 99-02-01 en reparto
 // · 99-03-01 sin lote · 99-04-01 otro departamento · 99-05-01 al día · 99-06 solo lote municipal
+// Constancias: 99-07-01 sin cuenta · 99-01-01 con cuenta · 99-90-01 en ningún padrón. ?previa=1 solo lectura. window.__fallar = true
 // · "Prueba" (nombre) varias coincidencias · 99-07 solo Alcaldía · 99-08 sin datos de factura.
 const parametros = new URLSearchParams(location.search);
 const rol = parametros.get("rol") || "comercializacion";
@@ -39,11 +40,32 @@ const CUENTAS = [
 const SOLO_ALCALDIA = fila(null, [muni("99-07-01", "Predio Prueba sin Aguas", "Aldea Ficticia", "2022", 880)]);
 
 const responder = (cuerpo, estado = 200) => new Promise((ok) => setTimeout(() => ok({ ok: estado < 400, status: estado, json: async () => cuerpo }), lento ? 600 : 40));
+const constancias = [{ id: 1, tipo: "PERMISO", clave: "99-07-02", nombre: "PROPIETARIO DE PRUEBA", barrio: "RESIDENCIAL FICTICIA", fecha: "2026-11-30", creada_por: "Encargada de prueba" }];
+const apiConstancias = (url, opciones, q) => {
+  if (window.__fallar) return Promise.reject(new Error("Sin conexión (prueba)."));
+  if (opciones.method === "POST") {
+    const datos = JSON.parse(opciones.body);
+    window.__constancia = datos;
+    const nueva = { id: constancias.length + 1, ...datos, nombre: datos.nombre.toUpperCase(), barrio: datos.barrio.toUpperCase(), creada_por: "Usuario de prueba" };
+    constancias.unshift(nueva);
+    return responder(nueva, 201);
+  }
+  if (url.pathname === "/constancias") {
+    const items = constancias.filter((item) => `${item.clave} ${item.nombre} ${item.barrio}`.toLowerCase().includes((url.searchParams.get("q") || "").toLowerCase()));
+    return responder({ items, total: items.length, pagina: 1, paginas: 1 });
+  }
+  const clave = q.trim().split(/\D+/).map((parte) => parte.padStart(2, "0")).join("-");
+  const filas = CUENTAS.filter((f) => f.aguas.clave.startsWith(clave));
+  const solo = clave === "99-07-01";
+  return responder({ clave, nombre: solo ? "PREDIO PRUEBA SIN AGUAS" : filas[0]?.aguas.nombre || "", barrio: solo || filas.length ? "RESIDENCIAL FICTICIA" : "", en_padron: solo || filas.length > 0, padron_disponible: true,
+    cuentas: filas.map((f) => f.aguas).filter((c) => c.servicios.length || c.total > 0), anterior: constancias.find((item) => item.clave === clave) || null });
+};
 const apiFetch = (ruta, opciones = {}) => {
   const cabecera = opciones.headers?.["X-Consulta"];
   window.__registro.push(cabecera ? `${ruta} [${cabecera}]` : ruta);
   const url = new URL(ruta, "http://qa");
   if (url.pathname === "/profile/avisos") return responder([]);
+  if (url.pathname.startsWith("/constancias")) return cabecera === "preparar" ? responder(null, 204) : apiConstancias(url, opciones, cabecera ? decodeURIComponent(cabecera.slice(2)) : url.searchParams.get("q") || "");
   if (url.pathname !== "/claves/consulta") return responder({ items: [], total_pages: 1 });
   if (cabecera === "preparar") return responder(null, 204);
   const q = (cabecera ? decodeURIComponent(cabecera.slice(2)) : url.searchParams.get("q") || "").trim();
@@ -56,7 +78,7 @@ const apiFetch = (ruta, opciones = {}) => {
   return responder({ porNombre, hayMas: false, resultados, ciclo, aguas: { disponible: true, fecha: "2026-12-16T12:00:00Z" }, alcaldia: { disponible: true, fecha: "2026-11-04T12:00:00Z" } });
 };
 
-const user = { id: 9, role: rol, username: "qa", full_name: "Usuario de prueba" };
+const user = { id: 9, role: rol, username: "qa", full_name: "Usuario de prueba", preview: parametros.get("previa") ? { role: rol } : undefined };
 ReactDOM.createRoot(document.getElementById("root")).render(
   <ConsultaCuentas user={user} session={{ user }} apiFetch={apiFetch} showAlert={() => {}} onPassword={() => {}} onLogout={() => {}} />
 );

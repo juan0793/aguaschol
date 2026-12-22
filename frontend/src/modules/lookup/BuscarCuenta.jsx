@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowRight, ArrowUp, Building2, CalendarClock, CalendarDays, Check, CircleAlert, CircleCheck, CircleHelp, DropletOff, ClipboardPlus, Copy, FileDown, Files, Info, Landmark, MessageCircle, Printer, Search, Truck, X, Zap } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp, Building2, CalendarClock, CalendarDays, Check, CircleAlert, CircleCheck, CircleHelp, DropletOff, ClipboardPlus, FileCheck2, Copy, FileDown, Files, Info, Landmark, MessageCircle, Printer, Search, Truck, X, Zap } from "lucide-react";
 import { SERVICE_COLUMNS } from "../requests/utils/serviceTable";
 import { createReportId } from "../../utils/printDocument";
 import { informeCuenta } from "./informeCuenta";
@@ -188,7 +188,7 @@ function HojaSoloAlcaldia({ fila, datos, acciones }) {
   );
 }
 
-export default function BuscarCuenta({ apiFetch, puedeImprimir, onNuevaInspeccion }) {
+export default function BuscarCuenta({ apiFetch, puedeImprimir, onNuevaInspeccion, onConstancia }) {
   const [texto, escribir] = useState(ultima.texto);
   const [datos, mostrar] = useState(ultima.datos);
   const [indice, elegir] = useState(ultima.indice);
@@ -339,9 +339,13 @@ export default function BuscarCuenta({ apiFetch, puedeImprimir, onNuevaInspeccio
     } catch (error) { avisar(error.message); } finally { preparar(false); }
   }
 
+  // La constancia dice que la clave no tiene servicios ni saldo: solo se ofrece si es cierto.
+  const sinServicios = fila && !(fila.aguas && (fila.aguas.servicios.length || fila.aguas.total > 0));
+
   const acciones = fila && puedeImprimir ? (
     <div className="bc-acciones">
       {fila.aguas && onNuevaInspeccion ? <button type="button" className="is-principal" onClick={() => onNuevaInspeccion(fila.aguas)}><ClipboardPlus aria-hidden="true" />Nueva inspección</button> : null}
+      {sinServicios && onConstancia ? <button type="button" className={fila.aguas ? undefined : "is-principal"} onClick={() => onConstancia(baseActual.clave)}><FileCheck2 aria-hidden="true" />Constancia</button> : null}
       {seleccion.length < 2 && <button type="button" className="bc-agregar" disabled={buscando || incluida} onClick={agregar}>
         <Files aria-hidden="true" />{incluida ? "En la hoja" : seleccion.length ? "Añadir segunda" : "Dos por hoja"}
       </button>}

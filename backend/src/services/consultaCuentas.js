@@ -111,6 +111,12 @@ function padrones() {
   return { aguas, alcaldia };
 }
 
+// La misma búsqueda, para otros servicios (Constancias).
+export function buscarEnPadrones(q) {
+  const { aguas, alcaldia } = padrones();
+  return { resultados:buscarCuentas(q, aguas, alcaldia), disponible:aguas.length > 0 };
+}
+
 // Deja armados los índices y la foto de facturas: la primera búsqueda tras un despliegue
 // los armaba ella misma y tardaba más de medio segundo.
 export async function prepararConsulta() {

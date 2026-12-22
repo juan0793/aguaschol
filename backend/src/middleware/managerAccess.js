@@ -9,6 +9,8 @@ export const READ_ROUTES = {
   "/api/entregas/reclamos": /^\/(?:buscar|ubicaciones|sobrantes)?\/?$/,
   // Solo por la vista previa del perfil Reclamos; a Gerencia la rechaza el servicio.
   "/api/reclamos-servicio": /^\/(?:barrios|buscar|version)?\/?$/,
+  // Solo por la vista previa de Comercialización; a Gerencia la rechaza el servicio.
+  "/api/constancias": /^\/(?:revisar)?\/?$/,
   // Portada del técnico: entra aquí por la vista previa de perfil; a Gerencia la rechaza el servicio.
   "/api/mi-dia": /^\/?$/,
   "/api/claves": /^\/(?:meta|alcaldia\/(?:meta|compare|search(?:\/[^/]+)?)|requests\/meta|services\/(?:report|accounts)|search(?:\/[^/]+)?)\/?$/,
@@ -55,12 +57,14 @@ export const requireManagerAccess = (req, res, next) => {
       // Avisos con la app cerrada en su propio dispositivo.
       (leer && req.path === "/push") || (["POST", "DELETE"].includes(req.method) && req.path === "/push/subscription"));
     const facturas = leer && req.baseUrl === "/api/entregas" && req.path === "/facturas-diarias";
+    const constancias = req.baseUrl === "/api/constancias" && (
+      (leer && ["/", "/revisar"].includes(req.path)) || (!req.authUser.preview && req.method === "POST" && req.path === "/"));
     // Perfil "Reclamos" = supervisor de entregas: todo Control de entregas, Reclamos
     // de entrega y Reclamos de servicio
     // (cada ruta y servicio vuelve a validar el perfil) y los avisos de su campana.
     const supervisor = req.authUser.role === "reclamos" &&
       (["/api/entregas", "/api/entregas/reclamos", "/api/reclamos-servicio"].includes(req.baseUrl) || avisos);
-    if (!req.authUser.force_password_change && (consulta || supervisor || (comercial && (inspecciones || facturas || avisos)))) return next();
+    if (!req.authUser.force_password_change && (consulta || supervisor || (comercial && (inspecciones || facturas || avisos || constancias)))) return next();
     return res.status(403).json({message:"Operación no disponible para este perfil."});
   }
   if (req.authUser?.role !== "gerente") return next();

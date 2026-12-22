@@ -1,0 +1,45 @@
+// El texto de la constancia, igual para la vista previa, la impresión y el PDF.
+// Para cambiar lo que dice la hoja, el teléfono o quién firma, se cambia solo aquí.
+export const MEMBRETE = {
+  empresa: "AGUAS DE CHOLUTECA S.A DE C.V",
+  lineas: ["Ave. La Rosa, Bº El Centro, Edif. Antigua Cooperativa La Guadalupe,", "Choluteca, Honduras, Tel. 2782-50-75; 2780-50-79, Fax 2780-39-85"]
+};
+export const FIRMA = { nombre: "Ing. Alejandra Aguilar", cargo: "ENCARGADO DE FACTURACION" };
+
+const SIN_SALDO = "NO TIENE SALDO PENDIENTE YA QUE NO CUENTA CON LOS SERVICIOS QUE PRESTA LA EMPRESA AGUAS DE CHOLUTECA.";
+const paraTramite = (tramite) => `ESTA CONSTANCIA ES SOLAMENTE PARA TRÁMITES DE ${tramite}, EN ALCALDÍA MUNICIPAL, TIENE VIGENCIA DE 6 MESES.`;
+export const TIPOS = [
+  { codigo: "PERMISO", etiqueta: "Permiso de construcción", consta: SIN_SALDO, nota: paraTramite("PERMISO DE CONSTRUCCIÓN") },
+  { codigo: "DOMINIO_PLENO", etiqueta: "Dominio pleno", consta: SIN_SALDO, nota: paraTramite("DOMINIO PLENO") },
+  { codigo: "SIN_AGUA", etiqueta: "No posee agua", consta: "NO POSEE EL SERVICIO DE AGUA POTABLE QUE PRESTA LA EMPRESA AGUAS DE CHOLUTECA.", nota: "ESTA CONSTANCIA TIENE VIGENCIA DE 6 MESES." }
+];
+export const tipoDe = (codigo) => TIPOS.find((tipo) => tipo.codigo === codigo) || TIPOS[0];
+
+const MESES = ["ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO", "JULIO", "AGOSTO", "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"];
+export const fechaEnLetras = (fecha) => {
+  const [anio, mes, dia] = String(fecha).split("-").map(Number);
+  return `${dia === 1 ? "AL PRIMER DÍA" : `A LOS ${dia} DÍAS`} DEL MES DE ${MESES[mes - 1] || "…"} ${anio || ""}`.trim();
+};
+
+const mayusculas = (valor) => String(valor ?? "").replace(/\s+/g, " ").trim().toLocaleUpperCase("es");
+
+// Párrafos de trozos { t, b }: b va en negrita. Entre trozos siempre hay un espacio.
+export function parrafosDe({ clave, nombre, barrio, tipo, fecha }) {
+  const { consta, nota } = tipoDe(tipo);
+  const zona = mayusculas(barrio) || "…";
+  return [
+    [
+      { t: `POR ESTE MEDIO SE HACE CONSTAR QUE LA CLAVE CATASTRAL ${mayusculas(clave) || "…"} A NOMBRE DE` },
+      { t: mayusculas(nombre) || "…", b: true },
+      { t: `${/^(BARRIO|BO\.)\s/.test(zona) ? "DEL" : "DE"} ${zona} ACTUALMENTE` },
+      { t: consta, b: true }
+    ],
+    [{ t: `NOTA: ${nota}` }],
+    [{ t: `PARA LOS FINES QUE AL INTERESADO LE CONVENGA SE LE EXTIENDE LA PRESENTE ${fechaEnLetras(fecha)}.` }]
+  ];
+}
+
+// ¿Ya se escribió la clave entera? Un número de abonado no cuenta como clave.
+export const claveCompleta = (texto) => /^\s*(\d{1,3}(\D+\d{1,3}){2,3}|(\d{2}){3,4})\s*$/.test(texto);
+export const hoyHonduras = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Tegucigalpa", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+export const fechaCorta = (fecha) => String(fecha).split("-").reverse().join("/");
