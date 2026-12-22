@@ -11,9 +11,47 @@ const diaNumero = (iso) => Date.parse(`${periodoHn(iso)}T00:00:00Z`) / 86400000;
 export const diasEntre = (desde, hasta = new Date().toISOString()) => (desde ? Math.max(0, Math.round(diaNumero(hasta) - diaNumero(desde))) : 0);
 export const textoDias = (dias) => (dias ? plural(dias, "día", "días") : "hoy");
 export const tardo = (item) => { const dias = diasEntre(item.created_at, item.resuelto_en); return dias ? `Tardó ${plural(dias, "día", "días")}` : "El mismo día"; };
-export const promedio = (dias) => (dias < 1 ? "menos de 1 día" : `${String(Math.round(dias * 10) / 10)} ${dias === 1 ? "día" : "días"}`);
+export const promedio = (dias) => { const n = Math.round(dias * 10) / 10; return n < 1 ? "menos de 1 día" : `${n} ${n === 1 ? "día" : "días"}`; };
 
 export const personaDe = (item) => item.abonado_nombre || (item.numero_abonado ? `Abonado ${item.numero_abonado}` : item.clave_catastral ? item.clave_catastral : "Sin nombre");
+
+// Los mismos colores de servicios.css, para la hoja impresa.
+export const COLOR = { AGUA: "#1465d9", ALCANTARILLADO: "#7b4fa3", BASURA: "#3b7d2e", FUGA: "#0a7f8c", CALIDAD: "#9a6500", BARRIDO: "#8c5a3c", OTRO: "#5b6d80" };
+
+// Los números de la ficha de una persona: "N.º 70, 71" o "N.º 70 y 4 más".
+export const numerosDe = (items) => `N.º ${items.length > 3 ? `${items[0].id} y ${items.length - 1} más` : items.map((item) => item.id).join(", ")}`;
+
+// El recorrido de un reclamo. "En atención" solo sale si alguien lo marcó.
+export const pasosDe = (item) => [
+  { rotulo: "Anotado", cuando: item.created_at },
+  ...(item.atendido_en ? [{ rotulo: "En atención", cuando: item.atendido_en }] : []),
+  { rotulo: item.estado === "RESUELTO" ? "Resuelto" : "Sin resolver", cuando: item.estado === "RESUELTO" ? item.resuelto_en : null }
+];
+
+// Una ficha por persona, con todos sus problemas. En lo resuelto se respeta el orden de fecha.
+const cuentaDe = (item) => item.numero_abonado || item.clave_catastral || `${item.barrio_codigo} ${item.abonado_nombre} ${item.created_at}`;
+export const llaveDe = (item) => (item.estado === "RESUELTO" ? String(item.id) : cuentaDe(item));
+export const juntarPersonas = (items = []) => {
+  const grupos = new Map();
+  items.forEach((item) => { const llave = llaveDe(item); grupos.set(llave, [...(grupos.get(llave) || []), item]); });
+  return [...grupos.values()];
+};
+
+// Las fichas elegidas para imprimir: un Map de persona a sus reclamos. `cambio` devuelve cada
+// reclamo como quedó, o null si ya no va; si nada cambia se devuelve el mismo Map.
+export const actualizarElegidas = (elegidas, cambio) => {
+  let distinto = false;
+  const nuevas = new Map();
+  elegidas.forEach((items, llave) => {
+    const quedan = items.map(cambio).filter(Boolean);
+    if (quedan.length !== items.length || quedan.some((item, n) => item !== items[n])) distinto = true;
+    if (quedan.length) nuevas.set(llave, quedan);
+  });
+  return distinto ? nuevas : elegidas;
+};
+// En el papel van por barrio y, dentro de él, de la más antigua a la más nueva.
+export const ordenarElegidas = (elegidas) => [...elegidas.values()].sort(([a], [b]) =>
+  a.barrio_nombre.localeCompare(b.barrio_nombre, "es") || a.created_at.localeCompare(b.created_at) || a.id - b.id);
 
 // Los barrios con más reclamos primero. Con un problema elegido, solo los que lo tienen y
 // ordenados por él.
@@ -40,7 +78,7 @@ export const armarTabla = (porBarrio = [], tipo = "") => {
   };
 };
 
-export const ESTADOS_LISTA = { ABIERTOS: "Sin resolver", RESUELTO: "Resueltos", TODOS: "Todos, resueltos y sin resolver" };
+export const ESTADOS_LISTA = { ABIERTOS: "Sin resolver", ATRASADOS: `Más de ${DIAS_LARGO} días sin resolver`, RESUELTO: "Resueltos", TODOS: "Todos, resueltos y sin resolver" };
 export const filtrosEnPalabras = ({ estado = "ABIERTOS", fecha = "", q = "", tipo = "" }, tipos = []) => [
   ESTADOS_LISTA[estado],
   fecha ? tituloPeriodo(fecha, modoFecha(fecha)).replace(/^(Hoy|Ayer) · /, "") : "Todas las fechas",

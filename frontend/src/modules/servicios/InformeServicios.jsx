@@ -3,7 +3,7 @@ import { Icon } from "../../components/Icon";
 import FiltroFecha from "../reclamos/FiltroFecha";
 import { textoError } from "../reclamos/reclamosFormato";
 
-const ESTADOS = [["ABIERTOS", "Sin resolver"], ["RESUELTO", "Resueltos"], ["TODOS", "Todos"]];
+const ESTADOS = [["ABIERTOS", "Sin resolver"], ["ATRASADOS", "Atrasados"], ["RESUELTO", "Resueltos"], ["TODOS", "Todos"]];
 
 // El informe por barrio y problema, del día, mes o año que se elija aquí mismo.
 export default function InformeServicios({ apiFetch, filtros, primero, impresoPor, onCerrar }) {

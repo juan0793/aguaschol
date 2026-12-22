@@ -20,6 +20,7 @@ export const enlaceDeAviso = (mensaje = {}) => {
   if (entero(mensaje.entrega_documento_id)) return `/entregas#entregas/pendientes?documento=${entero(mensaje.entrega_documento_id)}`;
   if (entero(mensaje.entrega_lote_id)) return `/entregas#entregas/lotes?lote=${entero(mensaje.entrega_lote_id)}`;
   if (entero(mensaje.entrega_reclamo_id)) return `/reclamos?reclamo=${entero(mensaje.entrega_reclamo_id)}`;
+  if (mensaje.servicio_alerta) return "/reclamos-servicio#atrasados";
   if (mensaje.banco_asignacion) return "/clandestinos#clandestinos/banco";
   return "/perfil";
 };
@@ -28,6 +29,7 @@ const tituloDeAviso = (mensaje = {}) => {
   if (entero(mensaje.entrega_documento_id)) return "Aviso de Control de entregas";
   if (entero(mensaje.entrega_lote_id)) return "Control de entregas";
   if (entero(mensaje.entrega_reclamo_id)) return "Reclamo de entrega";
+  if (mensaje.servicio_alerta) return "Reclamos sin resolver";
   if (mensaje.banco_asignacion) return "Banco de clandestinos";
   const remitente = recortar(mensaje.sender_name, 60);
   if (mensaje.difusion && remitente) return entero(mensaje.sender_user_id) ? `${remitente} a todos los técnicos` : remitente;

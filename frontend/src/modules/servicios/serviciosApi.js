@@ -16,7 +16,8 @@ let epoca = 0; // sube con cada cambio: una respuesta pedida antes ya no se guar
 let listas = new Map();
 let enCurso = new Map();
 let personas = new Map();
-const olvidar = () => { epoca += 1; listas = new Map(); enCurso = new Map(); personas = new Map(); };
+let vista = ""; // versión del servidor de lo que hay en memoria
+export const olvidar = () => { epoca += 1; listas = new Map(); enCurso = new Map(); personas = new Map(); };
 export const usarMemoriaDe = (user) => {
   const llave = `${user?.id} ${user?.role} ${user?.preview ? "previa" : ""}`;
   if (llave !== dueno) { dueno = llave; olvidar(); }
@@ -27,10 +28,24 @@ const parametros = (filtros) => {
   Object.entries(filtros).forEach(([campo, valor]) => { if (String(valor ?? "").trim()) params.set(campo, String(valor).trim()); });
   return params.toString();
 };
-// La consulta de las cifras ya trae la primera página de personas: Resueltos no la pide aparte.
-export const listaGuardada = (filtros) => listas.get(parametros(filtros))
-  || (filtros.solo && !filtros.barrio && !filtros.tipo && filtros.pagina === 1 ? listas.get(parametros({ estado: filtros.estado, fecha: filtros.fecha, q: filtros.q })) : null)
-  || null;
+// La consulta de las cifras ya trae las primeras personas: Resueltos no pide aparte esas páginas.
+export const listaGuardada = (filtros) => {
+  const exacta = listas.get(parametros(filtros));
+  if (exacta || !filtros.solo || filtros.barrio || filtros.tipo) return exacta || null;
+  const { estado, fecha, q, pagina, filas } = filtros;
+  const general = listas.get(parametros({ estado, fecha, q }));
+  const desde = (pagina - 1) * filas;
+  if (!general || (desde + filas > general.items.length && general.items.length < general.total)) return null;
+  return { ...general, pagina, por_pagina: filas, items: general.items.slice(desde, desde + filas) };
+};
+
+// Una pregunta mínima: ¿cambió algo desde `version`? Sin señal o con un servidor anterior, no.
+export async function huboCambios(apiFetch, version) {
+  try {
+    const respuesta = await apiFetch(`${RUTA}/version`, { cache: "default", sinAnotarFalla: true });
+    return respuesta.ok && (await respuesta.json()).version !== version;
+  } catch { return false; }
+}
 
 // Dos pedidos iguales a la vez comparten la respuesta. Content-Type va también al leer: así el
 // permiso que recuerda el navegador ya sirve para guardar en esta misma dirección.
@@ -44,6 +59,7 @@ export function traerLista(apiFetch, filtros) {
     ? apiFetch(RUTA, { headers: { ...JSON_, "X-Consulta": llave }, cache: "default" })
     : apiFetch(`${RUTA}?${llave}`)
   ).then((respuesta) => leerJson(respuesta, "No se pudieron cargar los reclamos.")).then((cuerpo) => {
+    if (mia === epoca && cuerpo.version !== vista) { vista = cuerpo.version; listas = new Map(); } // otra persona cambió algo
     if (mia === epoca) { listas.delete(llave); listas.set(llave, cuerpo); if (listas.size > 60) listas.delete(listas.keys().next().value); }
     return cuerpo;
   }).finally(() => mias.delete(llave));

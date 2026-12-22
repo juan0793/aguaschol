@@ -328,7 +328,7 @@ test("MySQL real: permisos, cierre concurrente, correcciones, recordatorios y re
     if (barrioQa) {
       const conBarrio = { barrio_codigo: barrioQa.codigo, abonado_nombre: "Vecino QA" };
       const uno = await servicios.crearServicio({ ...conBarrio, tipo: "AGUA" }, supervisor);
-      const dos = await servicios.crearServicio({ ...conBarrio, tipo: "AGUA" }, supervisor);
+      const dos = await servicios.crearServicio({ ...conBarrio, tipo: "AGUA", abonado_nombre: "Otra vecina" }, supervisor);
       assert.deepEqual([uno.van, dos.van, dos.repetido], [1, 2, false]);
       const { getMasterRecords } = await import("./claveLookupService.js");
       const cuenta = getMasterRecords().find((item) => String(item.abonado || "").trim() && /^0*[1-9]\d{0,2}-/.test(item.clave_catastral));
@@ -355,9 +355,50 @@ test("MySQL real: permisos, cierre concurrente, correcciones, recordatorios y re
       assert.equal((await servicios.cambiarServicio({ id: primera.id, estado: "PENDIENTE" }, supervisor)).cambiados, 1);
       assert.equal((await servicios.listServicios({ estado: "TODOS", fecha: "2020" }, supervisor)).total, 0);
       await assert.rejects(servicios.crearServicio({ ...conBarrio, tipo: "AGUA" }, { ...supervisor, preview: { read_only: true } }), { status: 403 });
+      // Varios problemas en una llamada: cada uno cuenta y se resuelve aparte, y es una sola persona.
+      const antes = await servicios.listServicios({}, supervisor);
+      const varios = await servicios.crearServicio({ ...conBarrio, tipos: ["FUGA", "BARRIDO"], abonado_nombre: "Zutano Doble" }, supervisor);
+      assert.deepEqual(varios.reclamos.map((item) => [item.tipo, item.repetido]), [["FUGA", false], ["BARRIDO", false]]);
+      const despues = await servicios.listServicios({}, supervisor);
+      assert.deepEqual([despues.total - antes.total, despues.personas - antes.personas], [2, 1]);
+      const hoy = new Date(Date.now() - 6 * 3600000).toISOString().slice(0, 10);
+      assert.equal(despues.por_dia[hoy], (await servicios.listServicios({ fecha: hoy }, supervisor)).total);
+      await servicios.cambiarServicio({ id: varios.reclamos[0].id, estado: "RESUELTO" }, supervisor);
+      assert.equal((await servicios.listServicios({ tipo: "BARRIDO" }, supervisor)).total, 1);
+      // Páginas, búsqueda por palabras y la versión que avisa que algo cambió.
+      const { version } = servicios.versionServicios(supervisor);
+      const [uno1, dos1] = await Promise.all([1, 2].map((pagina) => servicios.listServicios({ solo: "lista", filas: "1", pagina }, supervisor)));
+      assert.deepEqual([uno1.items.length, uno1.por_pagina, uno1.version], [1, 1, version]);
+      assert.notEqual(uno1.items[0].id, dos1.items[0].id);
+      const barrioPalabra = barrioQa.nombre.split(" ").at(-1);
+      assert.equal((await servicios.listServicios({ q: `${barrioPalabra} zutano` }, supervisor)).total, 1);
+      assert.equal((await servicios.listServicios({ q: "100%" }, supervisor)).total, 0);
+      const mezcla = await servicios.crearServicio({ ...abonado, tipos: ["BASURA", "CALIDAD"] }, supervisor);
+      assert.deepEqual(mezcla.reclamos.map((item) => item.repetido), [true, false]);
+      assert.notEqual(servicios.versionServicios(supervisor).version, version);
+      // La alerta diaria: solo lo que pasa de 7 días, una vez por persona y día.
+      const { enviarAlertaServicios } = await import("./serviciosAlertaService.js");
+      const { avisosPersonales } = await import("./profileService.js");
+      assert.equal(await enviarAlertaServicios(), 0);
+      assert.equal((await servicios.listServicios({}, supervisor)).atrasados, 0);
+      await pool.query("UPDATE servicio_reclamos SET created_at = created_at - INTERVAL 20 DAY WHERE id = ?", [tres.id]);
+      const viejos = await servicios.listServicios({ estado: "ATRASADOS", q: barrioPalabra, tipo: "AGUA", barrio: conBarrio.barrio_codigo }, supervisor);
+      assert.deepEqual([viejos.estado, viejos.atrasados, viejos.personas, viejos.items.map((item) => item.id)], ["ATRASADOS", 1, 1, [tres.id]]);
+      const [[{ esperados }]] = await pool.query("SELECT COUNT(*) AS esperados FROM app_users WHERE is_active = 1 AND role IN ('admin', 'reclamos')");
+      assert.ok(esperados > 0);
+      assert.equal(await enviarAlertaServicios(), esperados);
+      assert.equal(await enviarAlertaServicios(), 0);
+      const [[{ quien }]] = await pool.query("SELECT MIN(recipient_user_id) AS quien FROM servicio_alertas");
+      assert.equal(await enviarAlertaServicios(new Date(Date.now() + 86400000)), esperados);
+      const suyas = (await avisosPersonales(quien)).filter((item) => item.servicio_alerta);
+      assert.deepEqual([suyas.length, suyas.filter((item) => !item.read_at).length], [2, 1]); // la de ayer queda leída
+      assert.match(suyas[0].body, /^1 reclamo lleva más de 7 días sin resolver\. Es: No llega el agua, .+, 21 días\.$/);
     } else console.warn("Sin padrón: no se probaron los reclamos de servicio.");
     // Los técnicos no ven estos reclamos: son de otro departamento.
-    for (const role of ["operator", "validadora_campo", "transport", "gerente", "comercializacion"]) await assert.rejects(servicios.listServicios({}, { id: 1, role }), { status: 403 });
+    for (const role of ["operator", "validadora_campo", "transport", "gerente", "comercializacion"]) {
+      await assert.rejects(servicios.listServicios({}, { id: 1, role }), { status: 403 });
+      assert.throws(() => servicios.versionServicios({ id: 1, role }), { status: 403 });
+    }
     console.log(`QA MySQL verificado: ${database}`);
   } finally {
     if (pool) await pool.end();

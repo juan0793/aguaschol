@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Icon } from "../../components/Icon";
+import IndicePaginas from "./IndicePaginas";
 import ReclamosCampo from "./ReclamosCampo";
 import ReclamosOficina from "./ReclamosOficina";
 import ReclamosImpresion from "./ReclamosImpresion";
@@ -153,14 +153,7 @@ export default function ReclamosWorkspace({ apiFetch, session, showAlert, focusR
   // Quita los filtros; con `texto`, deja solo esa búsqueda.
   const limpiar = (texto = "", estado = "ABIERTOS") => { setBusqueda(texto); setFiltros((actual) => ({ ...FILTRO_INICIAL, agrupar: actual.agrupar, orden: actual.orden, estado, q: texto })); };
 
-  const total = data?.total || 0;
-  const desde = total ? (filtros.pagina - 1) * (data?.por_pagina || 30) + 1 : 0;
-  const hasta = Math.min(filtros.pagina * (data?.por_pagina || 30), total);
-  const paginas = total > (data?.por_pagina || 30) ? <nav className="rc-paginas" aria-label="Páginas">
-      <span>{desde}–{hasta} de {total}</span>
-      <button type="button" onClick={() => cambiar({ pagina: filtros.pagina - 1 })} disabled={filtros.pagina === 1} aria-label="Página anterior"><Icon name="arrowLeft" /></button>
-      <button type="button" onClick={() => cambiar({ pagina: filtros.pagina + 1 })} disabled={hasta >= total} aria-label="Página siguiente"><Icon name="arrowRight" /></button>
-    </nav> : null;
+  const paginas = <IndicePaginas pagina={filtros.pagina} porPagina={data?.por_pagina || 30} total={data?.total || 0} onPagina={(pagina) => cambiar({ pagina })} />;
   const portalImpresion = impresion?.ubicaciones ? createPortal(
     <div className="rc-imp-portal">
       <ReclamosImpresion reclamos={impresion.reclamos} ubicaciones={impresion.ubicaciones} sobrantes={impresion.sobrantes} onListo={fichaLista}

@@ -197,8 +197,38 @@ section.rc { display: grid; gap: 16px; max-width: 1560px; margin: 0 auto; paddin
 .rc .rc-filtro-texto input { width: 100%; padding: 0 10px 0 33px; }
 .rc .rc-filtro-texto input::placeholder { color: #6b7c8d; }
 .rc .rc-filtros select { flex: 0 1 auto; width: auto; max-width: 236px; padding: 0 30px 0 10px; }
-.rc-fecha, .rc-fecha-paso { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.rc .rc-fecha input { height: 38px; min-height: 38px; width: 142px; padding: 0 8px 0 10px; color: var(--rc-ink); background: #fff; border: 1px solid #c8d8e4; border-radius: 8px; font: inherit; font-size: 13px; }
+.rc-fecha { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.rc .rc-fecha-boton { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; padding: 0 12px; color: var(--rc-ink); white-space: nowrap; background: #fff; border: 1px solid #c8d8e4; border-radius: 8px; box-shadow: none; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; transition: background 140ms ease, border-color 140ms ease; }
+.rc .rc-fecha-boton:hover:not(:disabled), .rc .rc-fecha-boton[aria-expanded="true"] { background: #f4f8fd; border-color: #9dbbe0; box-shadow: none; transform: none; }
+.rc .is-puesta .rc-fecha-boton { color: var(--rc-deep); background: var(--rc-blue-wash); border-color: var(--rc-blue); }
+.rc-fecha-boton .app-icon { flex: none; width: 17px; height: 17px; margin: 0; color: var(--rc-blue); }
+
+/* Calendario: un día se elige con un toque; el número azul es cuántos entraron. */
+.rc-cal { position: fixed; inset: auto; z-index: 1000; box-sizing: border-box; width: 344px; max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); margin: 0; padding: 12px; overflow: auto; color: var(--rc-ink); background: #fff; border: 1px solid var(--rc-line); border-radius: 14px; box-shadow: 0 18px 44px -14px rgba(22, 40, 59, .34); font-size: 15px; animation: rc-aparecer 140ms cubic-bezier(0.16, 1, 0.3, 1); }
+.rc-cal-mes { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rc-cal-mes strong { font-size: 16px; font-weight: 700; }
+.rc-cal-mes strong::first-letter { text-transform: uppercase; }
+.rc .rc-cal .rc-icono-boton { width: 44px; height: 44px; }
+.rc-cal table { width: 100%; margin: 6px 0 0; border-collapse: collapse; table-layout: fixed; }
+.rc-cal :is(th, td) { padding: 1px; text-align: center; background: none; border: 0; }
+.rc-cal th { padding: 4px 0; color: var(--rc-muted); font-size: 13px; font-weight: 600; text-transform: none; letter-spacing: 0; }
+.rc .rc-cal td button { display: grid; align-content: center; justify-items: center; gap: 1px; width: 100%; height: 44px; min-height: 44px; padding: 0; color: var(--rc-ink); background: none; border: 0; border-radius: 9px; box-shadow: none; font: inherit; font-variant-numeric: tabular-nums; cursor: pointer; }
+.rc-cal td b { font-size: 15.5px; font-weight: 550; line-height: 1.1; }
+.rc-cal td small { color: var(--rc-blue); font-size: 12px; font-weight: 750; line-height: 1; }
+.rc .rc-cal td .con-reclamos { background: var(--rc-blue-wash); }
+.rc-cal td .is-hoy b { font-weight: 800; }
+.rc .rc-cal td .is-hoy { box-shadow: inset 0 0 0 2px var(--rc-blue); }
+.rc .rc-cal td button:hover:not(:disabled) { background: #dbe8fa; transform: none; }
+.rc .rc-cal td button[aria-pressed="true"] { color: #fff; background: var(--rc-blue); }
+.rc-cal td button[aria-pressed="true"] small { color: #fff; }
+.rc .rc-cal td button:disabled { color: #a9b6c3; background: none; cursor: default; }
+.rc .rc-cal-nota { margin: 6px 2px 0; color: var(--rc-muted); font-size: 13px; }
+.rc-cal-pie { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--rc-line); }
+.rc .rc-cal-pie button { min-height: 42px; padding: 0 8px; color: var(--rc-ink); background: var(--rc-soft); border: 0; border-radius: 8px; box-shadow: none; font: inherit; font-size: 14.5px; font-weight: 600; cursor: pointer; }
+.rc .rc-cal-pie button:hover:not(:disabled) { background: #dbe8fa; box-shadow: none; transform: none; }
+.rc .rc-cal-pie button[aria-pressed="true"] { color: #fff; background: var(--rc-blue); }
+.rc .rc-cal-pie button:disabled { opacity: .45; cursor: default; }
+.rc .rc-cal-pie .is-todas { grid-column: 1 / -1; }
 .rc-fila-casilla { display: grid; flex: none; width: 44px; align-self: stretch; min-height: 38px; place-items: center; cursor: pointer; }
 .rc .rc-fila-casilla input, .rc .rc-rep-separar input { width: 17px; height: 17px; min-height: 0; margin: 0; accent-color: var(--rc-blue); cursor: pointer; }
 
@@ -251,10 +281,19 @@ section.rc { display: grid; gap: 16px; max-width: 1560px; margin: 0 auto; paddin
 .rc-lista.is-cargando span { height: 12px; border-radius: 4px; background: var(--rc-soft); animation: rc-pulso 1.2s ease-in-out infinite alternate; }
 @keyframes rc-pulso { to { opacity: .45; } }
 
-.rc-paginas { display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding: 10px 16px; color: var(--rc-muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
-.rc .rc-paginas button { display: grid; width: 36px; height: 36px; min-height: 36px; padding: 0; place-items: center; color: var(--rc-ink); background: #fff; border: 1px solid #c8d8e4; border-radius: 8px; box-shadow: none; cursor: pointer; }
-.rc .rc-paginas button:disabled { opacity: .45; cursor: default; }
-.rc-paginas .app-icon { width: 15px; height: 15px; }
+.rc-paginas { display: flex; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 48px; padding: 5px 16px; color: var(--rc-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.rc-paginas nav { display: flex; gap: 2px; min-width: 0; }
+.rc-paginas i { align-self: center; min-width: 20px; font-style: normal; text-align: center; }
+.rc .rc-paginas button { display: grid; min-width: 38px; height: 38px; min-height: 38px; padding: 0 6px; place-items: center; color: var(--rc-ink); background: none; border: 0; border-radius: 8px; box-shadow: none; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.rc .rc-paginas button:hover:not(:disabled) { background: var(--rc-soft); box-shadow: none; transform: none; }
+.rc .rc-paginas button[aria-current] { color: #fff; background: var(--rc-blue); }
+.rc .rc-paginas button:disabled { opacity: .35; cursor: default; }
+.rc-paginas .app-icon { width: 15px; height: 15px; margin: 0; }
+@container (max-width: 520px) {
+  .rc-paginas:has(nav) { flex-wrap: wrap; justify-content: center; padding: 6px 8px; }
+  .rc-paginas nav { flex: 1 1 100%; justify-content: center; }
+  .rc .rc-paginas button { flex: 0 1 44px; min-width: 0; height: 44px; }
+}
 
 /* Lo elegido acompaña a la lista, pegado al pie. */
 .rc-seleccion { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 12px; padding: 10px 10px 10px 16px; color: #fff; background: var(--rc-deep); border-radius: 12px; box-shadow: 0 10px 24px -8px rgba(11, 63, 115, 0.55); animation: rc-aparecer 200ms cubic-bezier(0.16, 1, 0.3, 1); }
@@ -403,10 +442,9 @@ dialog.rc-rep[open] { animation: rc-aparecer 220ms cubic-bezier(0.16, 1, 0.3, 1)
   .rc .rc-filtro-texto input, .rc .rc-filtros select { height: 44px; min-height: 44px; font-size: 16px; }
   .rc .rc-filtros select { flex: 1 1 0; min-width: 0; max-width: none; padding: 0 22px 0 10px; text-overflow: ellipsis; }
   .rc .rc-filtros-campos > select { flex: 1 1 calc(50% - 14px); }
-  .rc-fecha { flex: 1 1 100%; flex-wrap: wrap; }
-  .rc .rc-fecha select, .rc .rc-fecha input { flex: 1 1 0; width: auto; height: 44px; min-height: 44px; font-size: 16px; }
-  .rc .rc-fecha > select { flex: 1 1 100%; }
-  .rc-fecha-paso { flex: 1 1 100%; }
+  .rc-fecha { flex: 1 1 100%; }
+  .rc .rc-fecha-boton { flex: 1 1 auto; min-width: 0; min-height: 44px; font-size: 15px; }
+  .rc .rc-fecha .rc-icono-boton { width: 44px; height: 44px; }
   .rc-fila { margin-left: 0; }
   .rc-exp-head, .rc-exp-cuerpo, .rc-exp-pie { padding-left: 16px; padding-right: 16px; }
   .rc-exp-head { padding-right: 6px; }

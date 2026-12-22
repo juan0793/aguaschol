@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { jsPDF } from "jspdf";
 import { TOPE_ESPERA, columnasEspera, filtrosEnPalabras, gruposPorTecnico, tonoDe, totalesReclamos } from "./reclamosMesa.js";
-import { modoFecha, moverFecha, periodosHasta } from "./reclamosFormato.js";
+import { modoFecha, moverFecha, semanasDelMes, tituloFiltro } from "./reclamosFormato.js";
 import { crearReporteReclamos } from "./reclamosPdf.js";
 
 const ahora = new Date("2026-12-21T18:00:00Z");
@@ -25,7 +25,10 @@ test("el filtro por fecha avanza entre días, meses y años", () => {
   assert.equal(moverFecha("2026-12-31", 1), "2027-01-01");
   assert.equal(moverFecha("2027-01", -1), "2026-12");
   assert.equal(moverFecha("2026", -1), "2025");
-  assert.deepEqual(periodosHasta("2026-11", "2027-01"), ["2027-01", "2026-12", "2026-11"]);
+  const semanas = semanasDelMes("2026-02"); // empieza en domingo y cabe en cuatro semanas
+  assert.deepEqual([semanas.length, semanas[0][0], semanas[3][6]], [4, "2026-02-01", "2026-02-28"]);
+  assert.deepEqual(semanasDelMes("2026-12")[0], ["", "", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"]);
+  assert.deepEqual(["", "2026-12-22", "2026-12-21", "2026-12-05", "2025-12-05", "2026-12", "2026"].map((fecha) => tituloFiltro(fecha, "2026-12-22")), ["Calendario", "Hoy", "Ayer", "5 de diciembre", "5 de diciembre de 2025", "Diciembre", "Año 2026"]);
 });
 
 test("tono, totales y grupos", () => {

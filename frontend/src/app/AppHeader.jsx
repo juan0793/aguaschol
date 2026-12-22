@@ -184,6 +184,10 @@ export default function AppHeader({ model }) {
               setWorkspaceView("entregas");
             }}
             onReclamoNotification={(id) => model.navigateWithFocus("reclamos", Number(id) ? { reclamoId: Number(id) } : null)}
+            onServiciosNotification={() => {
+              window.location.hash = "atrasados";
+              setWorkspaceView("servicios");
+            }}
             onBancoNotification={() => {
               abrirMisAsignaciones();
               window.location.hash = "clandestinos/banco";

@@ -8,7 +8,7 @@ export const READ_ROUTES = {
   "/api/entregas": /^\/(?:config|resumen|avance-mes|plan|prioridad|cuadre|descartes|exclusiones|solares(?:\/ficha)?|personal|reparto(?:\/mapa)?|lotes(?:\/\d+)?|no-entregadas(?:\/\d+)?|reportes\/semanales(?:\/(?:preview|\d+))?)\/?$/,
   "/api/entregas/reclamos": /^\/(?:buscar|ubicaciones|sobrantes)?\/?$/,
   // Solo por la vista previa del perfil Reclamos; a Gerencia la rechaza el servicio.
-  "/api/reclamos-servicio": /^\/(?:barrios|buscar)?\/?$/,
+  "/api/reclamos-servicio": /^\/(?:barrios|buscar|version)?\/?$/,
   // Portada del técnico: entra aquí por la vista previa de perfil; a Gerencia la rechaza el servicio.
   "/api/mi-dia": /^\/?$/,
   "/api/claves": /^\/(?:meta|alcaldia\/(?:meta|compare|search(?:\/[^/]+)?)|requests\/meta|services\/(?:report|accounts)|search(?:\/[^/]+)?)\/?$/,

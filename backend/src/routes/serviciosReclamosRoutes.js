@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { barriosServicios, buscarAbonado, cambiarServicio, crearServicio, eliminarServicio, listServicios, prepararBusqueda } from "../services/serviciosReclamosService.js";
+import { barriosServicios, buscarAbonado, cambiarServicio, crearServicio, eliminarServicio, listServicios, prepararBusqueda, versionServicios } from "../services/serviciosReclamosService.js";
 import { consultaDe } from "../services/serviciosReclamosRules.js";
 
 // Reclamos de servicio (agua, alcantarillado, basura…). Cada servicio valida el perfil.
@@ -9,6 +9,7 @@ const handle = (fn, status = 200) => async (req, res, next) => {
 };
 
 router.get("/", handle((req) => listServicios(consultaDe(req), req.authUser)));
+router.get("/version", handle((req) => versionServicios(req.authUser)));
 router.get("/barrios", handle((req) => barriosServicios(req.authUser)));
 router.get("/buscar", async (req, res, next) => {
   if (req.headers["x-consulta"] !== "preparar") return next();

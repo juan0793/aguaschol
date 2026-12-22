@@ -287,6 +287,7 @@ export const normalizeMessage = (message) => ({
   entrega_reclamo_id: message.entrega_reclamo_id ?? null,
   entrega_documento_id: message.entrega_documento_id ?? null,
   banco_asignacion: Boolean(message.banco_asignacion),
+  servicio_alerta: Boolean(message.servicio_alerta),
   difusion: Boolean(message.difusion),
   read_at: message.read_at,
   created_at: message.created_at,
@@ -499,6 +500,9 @@ export const getProfile = async ({ authUser, userId }) => {
     const [avisosReclamo] = await pool.query("SELECT message_id, reclamo_id FROM entrega_reclamo_avisos WHERE message_id IN (?)", [messages.map((item) => item.id)]);
     const reclamos = new Map(avisosReclamo.map((item) => [Number(item.message_id), item.reclamo_id]));
     messages.forEach((item) => { item.entrega_reclamo_id = reclamos.get(Number(item.id)) || null; });
+    const [alertas] = await pool.query("SELECT message_id FROM servicio_alertas WHERE message_id IN (?)", [messages.map((item) => item.id)]);
+    const deServicio = new Set(alertas.map((item) => Number(item.message_id)));
+    messages.forEach((item) => { item.servicio_alerta = deServicio.has(Number(item.id)); });
     const [avisosDocumento] = await pool.query("SELECT message_id, no_entregada_id FROM entrega_documento_avisos WHERE message_id IN (?)", [messages.map((item) => item.id)]);
     const documentos = new Map(avisosDocumento.map((item) => [Number(item.message_id), item.no_entregada_id]));
     messages.forEach((item) => { item.entrega_documento_id = documentos.get(Number(item.id)) || null; });
@@ -935,11 +939,12 @@ export const deleteGeneralProfileMessage = async ({ authUser, messageId }) => {
 export async function avisosPersonales(userId) {
   if (env.useMemoryDb) return [];
   const [rows] = await getPool().query(
-    "SELECT m.id, m.body, m.created_at, m.read_at, u.full_name AS sender_name, COALESCE(c.lote_id, r.lote_id) AS lote_id, x.reclamo_id " +
+    "SELECT m.id, m.body, m.created_at, m.read_at, u.full_name AS sender_name, COALESCE(c.lote_id, r.lote_id) AS lote_id, x.reclamo_id, s.message_id IS NOT NULL AS servicio_alerta " +
     "FROM user_profile_messages m LEFT JOIN app_users u ON u.id = m.sender_user_id " +
     "LEFT JOIN entrega_lote_comentario_avisos c ON c.message_id = m.id " +
     "LEFT JOIN entrega_recordatorios r ON r.message_id = m.id " +
     "LEFT JOIN entrega_reclamo_avisos x ON x.message_id = m.id " +
+    "LEFT JOIN servicio_alertas s ON s.message_id = m.id " +
     "WHERE m.recipient_user_id = ? ORDER BY (m.read_at IS NULL) DESC, m.id DESC LIMIT 30", [userId]);
   return rows;
 }

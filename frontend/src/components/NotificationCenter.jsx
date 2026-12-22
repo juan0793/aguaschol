@@ -18,6 +18,7 @@ export function NotificationCenter({
   onEntregaNotification,
   onBancoNotification,
   onReclamoNotification,
+  onServiciosNotification,
   onDocumentoNotification,
   onUnreadCountChange,
   onTeamActivityClick,
@@ -228,6 +229,9 @@ export function NotificationCenter({
       handleMarkAsRead(notification.id);
     } else if (notification?.entrega_reclamo_id) {
       onReclamoNotification?.(notification.entrega_reclamo_id);
+      handleMarkAsRead(notification.id);
+    } else if (notification?.servicio_alerta) {
+      onServiciosNotification?.();
       handleMarkAsRead(notification.id);
     } else if (notification?.banco_asignacion) {
       onBancoNotification?.();

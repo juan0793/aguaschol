@@ -20,11 +20,13 @@ export const ESTADOS_SERVICIO = ["PENDIENTE", "EN_ATENCION", "RESUELTO"];
 export const etiquetaTipo = (codigo) => TIPOS_SERVICIO.find((tipo) => tipo.codigo === codigo)?.etiqueta || codigo;
 export const esTipo = (codigo) => CODIGOS.has(codigo);
 
+// Una llamada puede traer varios problemas (`tipos`): cada uno queda como su propio reclamo,
+// porque se resuelven por separado (vuelve el agua y la basura sigue sin pasar).
 export const normalizarServicio = (payload = {}) => {
-  const tipo = clean(payload.tipo).toUpperCase();
-  if (!CODIGOS.has(tipo)) throw fail("Elige qué problema reporta.");
+  const tipos = [...new Set((Array.isArray(payload.tipos) ? payload.tipos : [payload.tipo]).map((tipo) => clean(tipo).toUpperCase()))];
+  if (!tipos.length || !tipos.every(esTipo)) throw fail("Elige qué problema reporta.");
   const datos = {
-    tipo,
+    tipos,
     clave_catastral: texto(payload.clave_catastral, 30),
     numero_abonado: texto(payload.numero_abonado, 80),
     abonado_nombre: texto(payload.abonado_nombre, 180),
@@ -33,7 +35,7 @@ export const normalizarServicio = (payload = {}) => {
     detalle: texto(payload.detalle, 1000)
   };
   if (!datos.clave_catastral && !datos.numero_abonado && !datos.barrio_codigo) throw fail("Busca al abonado o elige el barrio.");
-  if (tipo === "OTRO" && datos.detalle.length < 5) throw fail("Con «Otro problema», cuenta qué pasa (mínimo 5 caracteres).");
+  if (tipos.includes("OTRO") && datos.detalle.length < 5) throw fail("Con «Otro problema», cuenta qué pasa (mínimo 5 caracteres).");
   return datos;
 };
 
@@ -62,6 +64,24 @@ export const normalizarCambio = (payload = {}) => {
   if (!(id > 0)) throw fail("El reclamo indicado no es válido.");
   return { estado, nota, grupo: null, id };
 };
+
+// Con más de una semana sin resolver, un reclamo está atrasado. Se cuenta por días de Honduras
+// (UTC-6), igual que en la pantalla: atrasado es lo que entró antes de esta fecha.
+export const DIAS_LARGO = 7;
+const HONDURAS_MS = 6 * 3600000;
+const diaHn = (fecha) => Math.floor((new Date(fecha).getTime() - HONDURAS_MS) / 86400000);
+export const limiteAtrasados = (ahora = new Date()) => new Date((diaHn(ahora) - DIAS_LARGO) * 86400000 + HONDURAS_MS);
+
+// La alerta sale una vez al día, en horas de oficina y nunca en domingo.
+export const tocaAlerta = ({ fecha, hora }) => hora >= "08:00" && hora < "17:00" && new Date(`${fecha}T12:00:00Z`).getUTCDay() !== 0;
+export const textoAlerta = ({ total, barrios, antiguo }, ahora = new Date()) => {
+  const uno = total === 1;
+  const donde = uno || barrios === 1 ? "" : ` en ${barrios} barrios`;
+  return `${total} ${uno ? "reclamo lleva" : "reclamos llevan"} más de ${DIAS_LARGO} días sin resolver${donde}. ${uno ? "Es" : "El más antiguo"}: ${etiquetaTipo(antiguo.tipo)}, ${antiguo.barrio_nombre}, ${diaHn(ahora) - diaHn(antiguo.created_at)} días.`;
+};
+
+// Los días con reclamos, para el calendario: el número de día de Honduras pasa a "2026-10-15".
+export const porDia = (filas = []) => Object.fromEntries(filas.map((fila) => [new Date(Number(fila.dia) * 86400000).toISOString().slice(0, 10), toEntero(fila.total)]));
 
 // Búsqueda por nombre: todas las palabras, en cualquier orden y sin importar acentos.
 const plano = (valor) => clean(valor).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();

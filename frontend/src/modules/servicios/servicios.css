@@ -9,7 +9,16 @@
 .rc [data-tipo="CALIDAD"] { --t: #9a6500; }
 .rc [data-tipo="BARRIDO"] { --t: #8c5a3c; }
 
-.sv .rc-mesa { grid-template-columns: minmax(0, 1fr); overflow: hidden; }
+/* clip y no hidden: con hidden el pie de la lista no podría quedarse a la vista. */
+.sv .rc-mesa { grid-template-columns: minmax(0, 1fr); overflow: clip; }
+.sv .rc-bandeja > .rc-paginas { position: sticky; bottom: 0; z-index: 3; padding-bottom: calc(5px + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid var(--rc-line); }
+.sv .rc-paginas { font-size: 14px; }
+.sv-panel .rc-paginas { padding: 5px 0; border-top: 1px solid var(--rc-line); }
+.sv-barrios, .sv-lista { scroll-margin-top: 80px; }
+.sv-lista.is-vieja { opacity: .55; }
+.sv .rc-filtro-texto { max-width: 380px; }
+.sv .rc-filtro-texto input { padding-right: 42px; }
+.sv .rc-filtro-texto .rc-buscar-limpiar .app-icon { position: static; transform: none; }
 .sv .rc-bandeja { border-right: 0; }
 .sv-cima { display: flex; align-items: center; justify-content: space-between; gap: 0 16px; border-bottom: 1px solid var(--rc-line); }
 .sv-cima .rc-pestanas { flex: none; border-bottom: 0; }
@@ -55,9 +64,8 @@
 .sv-total { font-size: 22px; font-weight: 750; letter-spacing: -.01em; text-align: right; }
 .sv-espera { font-size: 14.5px; font-weight: 600; line-height: 1.2; text-align: right; }
 .sv-espera small { display: block; margin-top: 2px; color: var(--rc-muted); font-size: 12.5px; font-weight: 500; }
-.sv-espera.is-larga, .sv-dias.is-larga { color: var(--rc-red-ink); font-weight: 700; }
+.sv-espera.is-larga { color: var(--rc-red-ink); font-weight: 700; }
 .sv-tipo { color: var(--t); }
-.sv-item-datos .sv-tipo { align-items: center; gap: 6px; margin: 2px 0 1px; font-size: 15px; font-weight: 600; }
 .sv-panel-head .sv-tipo { display: flex; align-items: center; gap: 8px; }
 .sv-tipo .app-icon { flex: none; width: 17px; height: 17px; margin: 0; color: inherit; }
 .rc .rc-boton.is-listo .app-icon { color: var(--rc-green); }
@@ -70,39 +78,93 @@
 .sv-resolver label { display: grid; flex: 1 1 240px; gap: 6px; }
 .rc .sv-resolver input, .rc .sv-datos input:not([type="radio"]), .rc .sv-datos select { width: 100%; height: 48px; min-height: 48px; padding: 0 12px; color: var(--rc-ink); background: #fff; border: 1px solid #c8d8e4; border-radius: 8px; font: inherit; font-size: 14px; }
 .sv-resolver .rc-boton { min-height: 42px; }
-.sv-lista { margin: 0; padding: 0; list-style: none; }
-.rc-bandeja > .sv-lista { padding: 0 16px; }
-.sv-item { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; padding: 11px 0; border-top: 1px solid var(--rc-line); }
-.rc-bandeja > .sv-lista > .sv-item:first-child { border-top: 0; }
-.sv-dias { display: grid; justify-items: center; color: var(--rc-ink); font-variant-numeric: tabular-nums; }
-.sv-dias strong { font-size: 19px; font-weight: 750; line-height: 1; }
-.sv-dias strong:only-child { font-size: 14px; }
-.sv-dias small { margin-top: 3px; color: var(--rc-muted); font-size: 11px; line-height: 1; }
-.sv-dias .app-icon { width: 18px; height: 18px; margin: 0; color: var(--rc-green-ink); }
-.sv-item-datos { min-width: 0; overflow-wrap: anywhere; }
-.sv-item-datos p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; font-size: 14px; }
-.sv-item-datos p strong { font-weight: 650; }
-.sv-item-datos em { color: var(--rc-ocre-ink); font-size: 12.5px; font-style: normal; font-weight: 650; }
-.sv-item-datos small { display: block; color: var(--rc-muted); font-size: 12.5px; line-height: 1.5; }
-.sv-item-datos small b { color: var(--rc-blue-hover); font-weight: 650; }
-.sv-item-datos small b::before { content: "·"; margin: 0 4px 0 2px; color: var(--rc-muted); }
-.rc .sv-item-datos .sv-detalle { display: block; max-width: 78ch; line-height: 1.45; white-space: pre-line; }
-.sv-item-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.sv-item-acciones > span { color: var(--rc-red-ink); font-size: 13px; font-weight: 650; }
-.rc .sv-mas { min-height: 40px; }
-.rc-bandeja > .sv-mas { margin: 0 16px; }
+/* ---------- Ficha de una persona ---------- */
+.sv-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.rc-bandeja > .sv-lista { padding: 12px 16px 16px; background: var(--rc-wash); }
+.sv-panel .sv-lista { padding: 4px 0 10px; }
+/* Como un expediente: encabezado, problema y un pie que queda alineado en toda la fila. El
+   color va solo en el icono del problema y en el estado. */
+.sv-ficha { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 12px 14px 0; background: #fff; border: 1px solid #d5dee7; border-radius: 8px; overflow-wrap: anywhere; transition: border-color 140ms ease, box-shadow 140ms ease; }
+.sv-ficha:hover { border-color: #9dbbe0; box-shadow: 0 4px 14px -6px rgba(22, 40, 59, 0.2); }
+.rc .sv-ficha-cabeza { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; align-items: baseline; width: 100%; min-height: 0; padding: 0; color: var(--rc-ink); text-align: left; background: none; border: 0; border-radius: 0; box-shadow: none; font: inherit; cursor: pointer; }
+.rc .sv-ficha-cabeza:hover { color: var(--rc-ink); background: none; box-shadow: none; transform: none; }
+/* Marcar para imprimir: la casilla queda en la esquina, encima del botón que cubre la ficha. */
+.rc .sv-ficha .sv-ficha-cabeza { padding-right: 28px; }
+.sv-marca { position: absolute; top: 2px; right: 2px; z-index: 1; display: grid; place-items: center; width: 40px; height: 40px; cursor: pointer; }
+.sv-marca input, .sv-todas input { width: 17px; height: 17px; margin: 0; accent-color: var(--rc-blue); cursor: pointer; }
+.sv-todas { display: flex; align-items: center; gap: 9px; width: fit-content; min-height: 40px; padding: 0 12px; color: var(--rc-muted); font-size: 13.5px; font-weight: 500; cursor: pointer; }
+.sv-ficha.is-elegida { border-color: var(--rc-blue); box-shadow: 0 0 0 1px var(--rc-blue); }
+/* Con algo marcado, la barra ocupa el lugar fijo de abajo. */
+.sv .rc-bandeja:has(> .rc-seleccion) > .rc-paginas { position: static; }
+/* Más de 7 días sin resolver: la ficha entera en rojo suave. */
+.sv-ficha.is-atrasada { background: #fdf1f0; border-color: #e2a29b; }
+.sv-ficha.is-atrasada:hover { border-color: var(--rc-red-ink); }
+.sv-ficha.is-atrasada .sv-ficha-pie::before { background: #efc9c4; }
+.sv-ficha.is-atrasada .rc-boton { background: #fff; }
+.rc-pestanas button.is-rojo, .rc-pestanas button.is-rojo span { color: var(--rc-red-ink); }
+.rc.sv .sv-alerta { display: flex; align-items: center; gap: 10px; width: calc(100% - 32px); min-height: 48px; margin: 12px 16px 0; padding: 8px 14px; color: var(--rc-red-ink); text-align: left; background: #fdf1f0; border: 1px solid #e2a29b; border-radius: 8px; box-shadow: none; font: inherit; font-size: 15px; cursor: pointer; }
+.rc.sv .sv-alerta:hover { background: #fae3e0; transform: none; }
+.sv-alerta > span { flex: 1; min-width: 0; }
+.sv-alerta b { display: flex; align-items: center; gap: 4px; flex: none; font-weight: 650; }
+.sv-alerta .app-icon { flex: none; margin: 0; }
+.sv-ficha-cabeza strong { font-size: 15px; font-weight: 650; line-height: 1.3; }
+.sv-ficha-cabeza span { color: var(--rc-muted); font-size: 12.5px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sv-ficha-cabeza small { grid-column: 1 / -1; overflow: hidden; color: var(--rc-muted); font-size: 13px; font-weight: 500; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+/* Toda la ficha abre la ventana; sus botones quedan por encima. */
+.sv-ficha-cabeza::after { content: ""; position: absolute; inset: 0; border-radius: 8px; }
+.rc .sv-ficha-cabeza:focus-visible { outline: 0; }
+.sv-ficha-cabeza:focus-visible::after { outline: 2px solid var(--rc-blue); outline-offset: 2px; }
+.sv-problema { margin-top: 8px; }
+.sv-problema-linea { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sv-ficha .sv-tipo { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--rc-ink); font-size: 14px; font-weight: 600; line-height: 1.3; }
+.sv-ficha .sv-tipo .app-icon { color: var(--t); }
+.sv-ficha .sv-tipo small { color: var(--rc-muted); font-size: 12.5px; font-weight: 500; }
+.rc.sv .sv-ficha .rc-boton { position: relative; z-index: 1; flex: none; min-height: 36px; padding: 0 10px; font-size: 13.5px; white-space: nowrap; }
+.sv-ficha .sv-detalle { overflow: hidden; margin-top: 2px; padding-left: 24px; color: var(--rc-muted); font-size: 13px; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+.sv-en-atencion { padding-left: 24px; color: var(--rc-blue-hover); font-size: 13px; font-weight: 600; line-height: 1.4; }
+.sv-ficha .sv-ficha-pie { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; margin-top: auto; padding: 8px 0 9px; color: var(--rc-muted); font-size: 12.5px; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.sv-ficha-pie::before { content: ""; flex: 0 0 100%; height: 1px; margin: 2px 0 8px; background: var(--rc-line); }
+.sv-ficha-pie em { margin-left: 10px; color: var(--rc-ocre-ink); font-style: normal; font-weight: 650; }
+.sv-ficha-pie b { display: flex; align-items: center; gap: 5px; color: var(--rc-ink); font-weight: 650; }
+.sv-ficha-pie b.is-larga { color: var(--rc-red-ink); }
+.sv-ficha-pie b.is-lista { color: var(--rc-green-ink); }
+.sv-ficha-pie .app-icon { width: 14px; height: 14px; margin: 0; }
+
+/* ---------- Ventana de una persona ---------- */
+dialog.sv-ventana { width: min(460px, calc(100vw - 24px)); }
+.sv-ventana .rc-rep-hoja { gap: 14px; }
+.sv-ventana header { align-items: flex-start; }
+.sv-ventana header p { color: var(--rc-muted); font-size: 14.5px; line-height: 1.4; }
+.sv-ventana header .sv-ventana-estado { margin-top: 4px; color: var(--rc-ink); font-weight: 700; }
+.sv-ventana header .is-larga { color: var(--rc-red-ink); }
+.sv-ventana header .is-lista { color: var(--rc-green-ink); }
+.sv-ventana dl { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
+.sv-ventana dt { color: var(--rc-muted); font-size: 13px; }
+.sv-ventana dd { margin: 0; font-size: 15px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.sv-ventana dd a { color: var(--rc-blue); }
+.sv-ventana section { display: grid; gap: 8px; padding-top: 14px; border-top: 1px solid var(--rc-line); font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.sv-ventana .sv-tipo { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 700; }
+.sv-ventana ol { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.sv-ventana li { position: relative; padding-left: 20px; color: var(--rc-muted); }
+.sv-ventana li strong { color: var(--rc-ink); font-weight: 650; }
+.sv-ventana li::before { content: ""; position: absolute; top: 6px; left: 2px; width: 9px; height: 9px; background: var(--rc-deep); border-radius: 50%; }
+.sv-ventana li:last-child:not(.is-falta)::before { background: var(--rc-green-ink); }
+.sv-ventana li.is-falta::before { background: #fff; box-shadow: inset 0 0 0 1.5px var(--rc-muted); }
+.sv-ventana li:not(:last-child)::after { content: ""; position: absolute; top: 17px; bottom: -10px; left: 6px; width: 1px; background: #b9c8d6; }
+.sv-ventana .sv-ventana-llamo { color: var(--rc-ocre-ink); font-weight: 650; }
+.sv-opciones { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.sv-opciones > span { color: var(--rc-red-ink); font-size: 13.5px; font-weight: 650; }
+.rc .sv-opciones .rc-enlace { min-height: 40px; padding: 0 6px; }
 .sv-cargando { padding: 14px 16px; }
 
 /* Letra más grande que en el resto: la usa a diario alguien con poca práctica en computadora. */
 .sv .rc-head h1 { font-size: 26px; }
-.sv .rc-head p, .sv-nombre strong, .sv-item-datos p { font-size: 16px; }
+.sv .rc-head p, .sv-nombre strong { font-size: 16px; }
 .sv .rc-pestanas button, .rc.sv .rc-boton { font-size: 15px; }
 .rc.sv .rc-boton { min-height: 44px; }
-.sv-item-datos small, .sv-item-datos em { font-size: 14px; }
 .rc.sv .rc-filtros :is(input, select) { height: 44px; min-height: 44px; font-size: 15px; }
 .sv .rc-fecha .rc-icono-boton, .sv .rc-head .rc-icono-boton { width: 44px; height: 44px; }
-.rc.sv .rc-filtros select { max-width: 280px; }
-.rc .sv-otras { min-height: 44px; padding: 0 8px; }
+:is(.sv, .sv-informe) .rc-fecha .rc-fecha-boton { min-height: 44px; font-size: 15px; }
 .sv-resolver .rc-label { font-size: 15px; }
 
 /* ---------- Anotar: siempre arriba ---------- */
@@ -122,10 +184,12 @@
 .sv-anotar legend { margin-bottom: 8px; padding: 0; font-size: 16px; font-weight: 650; }
 .sv-anotar .rc-label { font-size: 15px; }
 .sv-problemas { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
-.rc .sv-problemas label { display: grid; align-content: start; justify-items: start; gap: 9px; min-height: 96px; padding: 13px 12px; border-radius: 10px; font-size: 15px; font-weight: 600; line-height: 1.25; }
+.rc .sv-problemas label { position: relative; display: grid; align-content: start; justify-items: start; gap: 9px; min-height: 96px; padding: 13px 12px; border-radius: 10px; font-size: 15px; font-weight: 600; line-height: 1.25; }
 .sv-problemas .app-icon { width: 26px; height: 26px; margin: 0; color: var(--t); }
 .rc .sv-problemas label:hover { background: color-mix(in srgb, var(--t) 7%, #fff); border-color: var(--t); }
 .rc .sv-problemas label.is-activo { color: var(--rc-ink); background: color-mix(in srgb, var(--t) 13%, #fff); border-color: var(--t); box-shadow: inset 0 0 0 1px var(--t); }
+.rc .sv-problemas .sv-marca { position: absolute; top: 9px; right: 9px; width: 20px; height: 20px; }
+.sv-anotar legend small { margin-left: 8px; color: var(--rc-muted); font-size: 15px; font-weight: 500; }
 .sv-cierre { display: grid; grid-template-columns: minmax(0, 1fr) 210px auto; gap: 12px; align-items: end; animation: rc-aparecer 200ms cubic-bezier(0.16, 1, 0.3, 1); }
 .sv-cierre label { display: grid; gap: 6px; min-width: 0; }
 @container (max-width: 860px) {
@@ -137,14 +201,14 @@
   .sv-problemas { grid-template-columns: 1fr 1fr; }
   .rc .sv-problemas label { grid-template-columns: auto minmax(0, 1fr); align-content: center; align-items: center; min-height: 60px; padding: 8px 10px; }
   .sv-problemas .app-icon { width: 21px; height: 21px; }
+  .rc .sv-problemas .sv-marca { top: 4px; right: 4px; width: 16px; height: 16px; }
   .sv-cierre { grid-template-columns: minmax(0, 1fr); }
   .sv-quien-linea { flex-direction: column; }
   .rc.sv .sv-quien-linea .rc-boton { min-height: 46px; }
 }
 
 /* ---------- Informe ---------- */
-.rc.sv-informe .rc-fecha { flex-wrap: wrap; }
-.rc.sv-informe .rc-fecha :is(select, input) { width: auto; height: 44px; min-height: 44px; padding: 0 10px; background: #fff; border: 1px solid #c8d8e4; border-radius: 8px; font: inherit; font-size: 15px; }
+.rc.sv-informe .rc-fecha .rc-icono-boton { width: 44px; height: 44px; }
 .rc.sv-informe .rc-label, .rc.sv-informe .rc-chips label, .rc.sv-informe .rc-rep-separar { font-size: 15px; }
 .sv-datos { display: grid; gap: 16px; min-width: 0; }
 .sv-hallados { max-height: 300px; margin: 4px 0 0; padding: 0; overflow-y: auto; list-style: none; }
@@ -164,6 +228,7 @@
 .rc .sv-datos :is(input, select, textarea):focus, .rc .sv-resolver input:focus { outline: none; border-color: var(--rc-blue); box-shadow: 0 0 0 3px rgba(20, 101, 217, .16); }
 .rc .sv-ya { padding: 10px 14px; color: var(--rc-ocre-ink); background: var(--rc-ocre-wash); border-radius: 8px; font-size: 15px; line-height: 1.45; }
 .rc .sv-hecho { display: flex; gap: 10px; padding: 11px 14px; color: #0d5a4b; background: #e9f7f3; border-radius: 8px; font-size: 15px; line-height: 1.45; animation: rc-aparecer 220ms cubic-bezier(0.16, 1, 0.3, 1); }
+.sv-hecho span > span { display: block; }
 .sv-hecho .app-icon { flex: none; width: 18px; height: 18px; margin: 1px 0 0; }
 
 /* Angosto: los filtros bajan, la franja va de cuatro en cuatro y la barra debajo del nombre. */
@@ -172,10 +237,9 @@
   .sv-cima .rc-pestanas button { min-height: 52px; }
   .sv-filtros { padding: 12px 14px; border-top: 1px solid var(--rc-line); }
   .sv-filtros .rc-filtros-campos { display: flex; justify-content: flex-start; }
-  .rc .sv-filtros .rc-filtro-texto { flex: 1 1 130px; }
+  .rc .sv-filtros .rc-filtro-texto { flex: 1 1 260px; max-width: none; }
   .rc .sv-filtros .rc-fecha { flex: 0 1 auto; }
-  .rc .sv-filtros .rc-fecha:not(:has(.rc-fecha-paso)) select { padding-right: 24px; }
-  .rc .sv-filtros .rc-fecha:has(.rc-fecha-paso) { flex: 1 1 100%; }
+  .rc .sv-filtros .rc-fecha.is-puesta { flex: 1 1 100%; }
   .sv-fila { grid-template-columns: minmax(0, 1fr) auto auto; padding: 8px 14px 12px 8px; }
   .sv-barra { --largo: 62%; grid-row: 2; grid-column: 1 / -1; padding-left: 6px; }
 }
@@ -188,12 +252,10 @@
   .sv-franja span:not(.app-icon) { font-size: 12.5px; }
   .sv-franja button::before, .sv-franja button::after { right: 8px; bottom: 5px; left: 8px; }
   .sv-panel { padding: 0 14px 10px; }
-  .sv-item { grid-template-columns: 40px minmax(0, 1fr); }
-  .sv-item-acciones { grid-column: 2; margin-top: 6px; }
 }
 @media (max-width: 640px) {
   .rc.sv .rc-head-acciones .rc-boton { font-size: 0; }
-  .sv-item-acciones .rc-boton, .rc .sv-otras { min-height: 44px; }
+  .rc.sv .sv-ficha .rc-boton, .rc .sv-opciones .rc-enlace { min-height: 44px; }
   .sv-panel-head > div, .sv-panel-head .rc-boton, .sv-resolver .rc-boton { flex: 1 1 auto; min-height: 44px; }
   .sv-dos { grid-template-columns: 1fr; }
   .rc .sv-datos :is(input:not([type="radio"]), select, textarea), .rc .sv-resolver input { font-size: 16px; }

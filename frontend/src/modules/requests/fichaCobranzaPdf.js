@@ -1,4 +1,14 @@
 // Formato carta, medidas en milímetros. Compartido por impresión, PDF y WhatsApp.
+// El logo grande y tenue en el centro de la hoja; también lo usa la lista de Reclamos de servicio.
+export function marcaDeAgua(pdf, logo) {
+  if (!logo) return;
+  const lado = 160;
+  pdf.saveGraphicsState();
+  pdf.setGState(new pdf.GState({ opacity: 0.085 }));
+  pdf.addImage(logo, "PNG", (pdf.internal.pageSize.getWidth() - lado) / 2, (pdf.internal.pageSize.getHeight() - lado) / 2, lado, lado);
+  pdf.restoreGraphicsState();
+}
+
 function formatoCarta(pdf, { letra, logo, titulo, fecha }) {
   const azul = "#103754", gris = "#49647B", verde = "#086856";
   const margen = 16, fin = pdf.internal.pageSize.getWidth() - margen;
@@ -29,25 +39,16 @@ function formatoCarta(pdf, { letra, logo, titulo, fecha }) {
   texto(fecha, fin, 28, 12, "bold", azul, 60, "right");
   pdf.setDrawColor("#1465B5").setLineWidth(0.85).line(margen, 37, fin, 37);
 
-  function marcaDeAgua() {
-    if (logo) {
-      const lado = 160;
-      pdf.saveGraphicsState();
-      pdf.setGState(new pdf.GState({ opacity: 0.085 }));
-      pdf.addImage(logo, "PNG", mitad - lado / 2, (pdf.internal.pageSize.getHeight() - lado) / 2, lado, lado);
-      pdf.restoreGraphicsState();
-    }
-  }
   linea(253);
   texto("Control Aguas", margen, 262, 10, "bold");
   texto("Uso interno · No es un comprobante de pago", fin, 262, 10, "normal", gris, 130, "right");
-  return { texto, campo, linea, margen, fin, ancho, mitad, azul, verde, gris, marcaDeAgua };
+  return { texto, campo, linea, margen, fin, ancho, mitad, azul, verde, gris };
 }
 
 export function dibujarFicha(pdf, opciones) {
   const { letra, nombre, identificacion, saldos, cambios } = opciones;
   const barrio = identificacion.length === 1;
-  const { texto, campo, linea, margen, fin, ancho, mitad, azul, verde, gris, marcaDeAgua } = formatoCarta(pdf, opciones);
+  const { texto, campo, linea, margen, fin, ancho, mitad, azul, verde, gris } = formatoCarta(pdf, opciones);
   texto(barrio ? "Barrio" : "Titular registrado", margen, 49, 11, "semi", gris);
   if (opciones.impresion) texto(opciones.impresion, fin, 49, 11, "semi", gris, 75, "right");
   if (opciones.reporte) texto("Reporte #"+opciones.reporte, fin, 49, 11, "semi", gris, 75, "right");
@@ -72,7 +73,7 @@ export function dibujarFicha(pdf, opciones) {
 
   y += 19;
   pdf.setFillColor("#EAF4FF").roundedRect(margen, y, ancho, 60, 4, 4, "F");
-  marcaDeAgua();
+  marcaDeAgua(pdf, opciones.logo);
   campo(saldos[2], margen + 9, y + 10, ancho - 18, 28);
   linea(y + 31, margen + 9, fin - 9);
   campo(saldos[0], margen + 9, y + 42, ancho / 2 - 16, 17);
@@ -97,9 +98,9 @@ export function dibujarFicha(pdf, opciones) {
 
 export function dibujarResumen(pdf, opciones) {
   const { cifras, detalle, columnas, hojas } = opciones;
-  const { texto, margen, ancho, azul, gris, verde, marcaDeAgua } = formatoCarta(pdf, opciones);
+  const { texto, margen, ancho, azul, gris, verde } = formatoCarta(pdf, opciones);
   pdf.setFillColor("#EAF4FF").roundedRect(margen, 44, ancho, 27, 4, 4, "F");
-  marcaDeAgua();
+  marcaDeAgua(pdf, opciones.logo);
   const espacio = (ancho - 6) / cifras.length;
   cifras.forEach(([nombre, valor], i) => {
     const x = margen + 6 + i * espacio;

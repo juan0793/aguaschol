@@ -1,17 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
 import FiltroFecha from "../reclamos/FiltroFecha";
-import { fechaBreve, fechaHora, nombrePropio, plural, textoError, textoLegible } from "../reclamos/reclamosFormato";
+import IndicePaginas from "../reclamos/IndicePaginas";
+import { fechaBreve, nombrePropio, plural, textoError, textoLegible } from "../reclamos/reclamosFormato";
 import AnotarServicio from "./AnotarServicio";
+import FichaReclamo from "./FichaReclamo";
 import InformeServicios from "./InformeServicios";
-import { adelantarLista, borrarReclamo, cambiarReclamos, listaGuardada, prepararServicios, traerLista, usarMemoriaDe } from "./serviciosApi";
-import { DIAS_LARGO, ICONO, armarTabla, diasEntre, personaDe, promedio, restarResueltos, sumarReclamo, tardo, textoDias } from "./serviciosDatos";
+import { adelantarLista, borrarReclamo, cambiarReclamos, huboCambios, listaGuardada, olvidar, prepararServicios, traerLista, usarMemoriaDe } from "./serviciosApi";
+import { DIAS_LARGO, ICONO, actualizarElegidas, armarTabla, diasEntre, juntarPersonas, llaveDe, numerosDe, ordenarElegidas, personaDe, promedio, restarResueltos, sumarReclamo, tardo, textoDias } from "./serviciosDatos";
 import "../reclamos/reclamos.css";
 import "./servicios.css";
 
 const INICIO = { estado: "ABIERTOS", fecha: "", q: "" };
+const FILAS = 8; // barrios por página
+const filasDe = (barrio) => (barrio ? 6 : 12); // fichas: llenan filas de dos y de tres
+const REVISAR_MS = 60_000; // cada cuánto se pregunta si otra persona cambió algo
 // Las personas de un barrio, tal como las pide el panel.
-const personasDe = ({ estado, fecha, q, tipo }, barrio = "", pagina = 1) => ({ estado, fecha, q, tipo, barrio, pagina, solo: "lista" });
+const personasDe = ({ estado, fecha, q, tipo }, barrio = "", pagina = 1) => ({ estado, fecha, q, tipo, barrio, pagina, filas: filasDe(barrio), solo: "lista" });
+const paginaDe = (total, pagina, filas = FILAS) => Math.min(pagina, Math.max(1, Math.ceil(total / filas)));
 
 // Reclamos de servicio (agua, alcantarillado, basura…): los atiende otro departamento y aquí se
 // lleva el control. Van aparte de los reclamos de entrega y los técnicos no los ven.
@@ -28,8 +34,26 @@ export default function ServiciosWorkspace({ apiFetch, session, showAlert }) {
   const [version, setVersion] = useState(0);
   const [informe, setInforme] = useState(false);
   const turno = useRef(0);
+  const [elegidas, setElegidas] = useState(() => new Map()); // fichas marcadas para imprimir
+  const [paso, setPaso] = useState("");
+  const [pagina, setPagina] = useState(1);
+  const callada = useRef(false); // la recarga automática no mueve ni avisa nada
+  const versionVista = useRef("");
+  versionVista.current = data?.version;
 
-  const cambiar = (nuevos) => { setAbierto(null); setFiltros((actual) => ({ ...actual, ...nuevos })); };
+  // El aviso de la campana y la notificación llegan con "#atrasados".
+  useEffect(() => {
+    const leer = () => {
+      if (window.location.hash !== "#atrasados") return;
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+      setBusqueda(""); cambiar({ ...INICIO, tipo: "", estado: "ATRASADOS" });
+    };
+    leer();
+    window.addEventListener("hashchange", leer);
+    return () => window.removeEventListener("hashchange", leer);
+  }, []);
+
+  const cambiar = (nuevos) => { setAbierto(null); setPagina(1); setFiltros((actual) => ({ ...actual, ...nuevos })); };
   useEffect(() => {
     if (busqueda === filtros.q) return undefined;
     const espera = window.setTimeout(() => cambiar({ q: busqueda }), 120);
@@ -44,33 +68,52 @@ export default function ServiciosWorkspace({ apiFetch, session, showAlert }) {
     return () => window.removeEventListener("focus", preparar);
   }, []);
 
+  // Se actualiza sola: una pregunta mínima por minuto, solo con la pantalla a la vista, y al
+  // volver a ella. La lista se pide otra vez únicamente si algo cambió.
+  useEffect(() => {
+    let ultima = Date.now();
+    const revisar = async () => {
+      if (document.hidden || !versionVista.current || Date.now() - ultima < REVISAR_MS / 4) return;
+      ultima = Date.now();
+      if (await huboCambios(api.current, versionVista.current)) { olvidar(); callada.current = true; setVersion((n) => n + 1); }
+    };
+    const reloj = window.setInterval(revisar, REVISAR_MS);
+    document.addEventListener("visibilitychange", revisar);
+    return () => { window.clearInterval(reloj); document.removeEventListener("visibilitychange", revisar); };
+  }, []);
+
   // Las cifras y la tabla; las listas de abonados las pide cada panel.
   useEffect(() => {
     const mio = ++turno.current;
     const { tipo, ...sinTipo } = filtros;
     const guardada = listaGuardada(sinTipo);
     if (guardada) { setData(guardada); setError(""); }
-    setCargando(true);
+    const sinAviso = callada.current;
+    callada.current = false;
+    if (!sinAviso) setCargando(true);
     (async () => {
       try {
         const cuerpo = await traerLista(api.current, sinTipo);
         if (mio === turno.current) { setData(cuerpo); setError(""); }
         // La otra pestaña queda lista: cambiar no espera.
         if (mio === turno.current && !sinTipo.q) adelantarLista(api.current, { ...sinTipo, estado: sinTipo.estado === "ABIERTOS" ? "RESUELTO" : "ABIERTOS" });
-      } catch (reason) { if (mio === turno.current) setError(textoError(reason)); }
+      } catch (reason) { if (mio === turno.current && !sinAviso) setError(textoError(reason)); }
       finally { if (mio === turno.current) setCargando(false); }
     })();
   // El problema elegido solo reordena la tabla: no hace falta pedirla otra vez.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filtros.estado, filtros.fecha, filtros.q, version]);
 
-  const recargar = useCallback(() => setVersion((n) => n + 1), []);
+  const recargar = useCallback(() => { olvidar(); setVersion((n) => n + 1); }, []);
   // Las cifras cambian de una vez; la recarga que sigue trae las del servidor, también si falló.
   const enVista = (cambio) => { turno.current += 1; setData((actual) => (actual && !conFiltro && abiertosAhora ? cambio(actual) : actual)); };
   const cambiarEstado = async (cuerpo, mensaje, item) => {
     if (cuerpo.estado === "RESUELTO") enVista((actual) => restarResueltos(actual, cuerpo.grupo || item));
     try {
       const { cambiados } = await cambiarReclamos(api.current, cuerpo);
+      const { estado, grupo, id } = cuerpo;
+      const suyo = (otro) => (grupo ? otro.tipo === grupo.tipo && otro.barrio_codigo === grupo.barrio_codigo && otro.id <= grupo.hasta_id : otro.id === id);
+      setElegidas((actual) => actualizarElegidas(actual, (otro) => (!suyo(otro) ? otro : estado === "EN_ATENCION" ? { ...otro, estado, atendido_en: otro.atendido_en || new Date().toISOString() } : null)));
       showAlert?.(cambiados ? mensaje(cambiados) : "Ya estaba así: otra persona lo cambió antes.");
       return true;
     } catch (reason) { showAlert?.(textoError(reason, "Sin conexión: no se guardó el cambio."), "error"); return false; }
@@ -79,9 +122,29 @@ export default function ServiciosWorkspace({ apiFetch, session, showAlert }) {
   const borrar = async (item) => {
     try {
       await borrarReclamo(api.current, item.id);
+      setElegidas((actual) => actualizarElegidas(actual, (otro) => (otro.id === item.id ? null : otro)));
       showAlert?.("Reclamo borrado.");
     } catch (reason) { showAlert?.(textoError(reason, "Sin conexión: no se borró."), "error"); }
     finally { recargar(); }
+  };
+
+  const elegir = useCallback((grupos, si) => setElegidas((actual) => {
+    const nuevas = new Map(actual);
+    grupos.forEach((items) => { if (si) nuevas.set(llaveDe(items[0]), items); else nuevas.delete(llaveDe(items[0])); });
+    return nuevas;
+  }), []);
+  // Lo elegido toma lo último que se leyó: si otra persona lo cambió, así sale en el papel.
+  const alDia = useCallback((items) => setElegidas((actual) => (actual.size ? actualizarElegidas(actual, (otro) => {
+    const visto = items.find((item) => item.id === otro.id);
+    return visto && JSON.stringify(visto) !== JSON.stringify(otro) ? visto : otro;
+  }) : actual)), []);
+  const imprimirElegidas = async (modo) => {
+    setPaso("Preparando…");
+    try {
+      const { generarFichaServicio } = await import("./serviciosReporte");
+      await generarFichaServicio({ personas: ordenarElegidas(elegidas), tipos: data?.tipos, impresoPor, modo });
+    } catch (reason) { showAlert?.(textoError(reason, "Sin conexión: la hoja necesita señal la primera vez."), "error"); }
+    setPaso("");
   };
 
   const tipos = data?.tipos || [];
@@ -98,12 +161,19 @@ export default function ServiciosWorkspace({ apiFetch, session, showAlert }) {
   const estrenando = listo && !conFiltro && !sinResolver && !conteos.RESUELTO;
   const puede = Boolean(data?.permisos?.anotar);
   const tiempos = Object.fromEntries((data?.tiempos || []).map((fila) => [fila.tipo, fila]));
-  const pestanas = [["ABIERTOS", "Sin resolver", sinResolver], ["RESUELTO", "Resueltos", conteos.RESUELTO || 0]];
+  const atrasados = data?.atrasados || 0;
+  const enAtrasados = filtros.estado === "ATRASADOS";
+  const pestanas = [["ABIERTOS", "Sin resolver", sinResolver], ...(atrasados || enAtrasados ? [["ATRASADOS", "Atrasados", atrasados]] : []), ["RESUELTO", "Resueltos", conteos.RESUELTO || 0]];
   const quitar = () => { setBusqueda(""); cambiar({ fecha: "", q: "", tipo: "" }); };
   const abrir = (barrio, tipo = "") => setAbierto((actual) => (actual?.barrio === barrio && actual.tipo === tipo ? null : { barrio, tipo }));
-  const lista = { api, version, puede, tipos, onEstado: cambiarEstado, onBorrar: borrar };
+  const impresoPor = session?.user?.full_name || session?.user?.username || "";
+  const lista = { api, version, puede, tipos, impresoPor, elegidas, onElegir: elegir, onLeidos: alDia, onEstado: cambiarEstado, onBorrar: borrar };
   const dias = diasEntre(tabla.mas_antiguo);
   const cuantos = (fila) => (filtros.tipo ? fila.celdas[filtros.tipo].total : fila.total);
+  const visible = paginaDe(tabla.filas.length, pagina);
+  const barriosEnPagina = tabla.filas.slice((visible - 1) * FILAS, visible * FILAS);
+  const irAPagina = (numero) => { setAbierto(null); setPagina(numero); };
+  const marco = useSubir(visible);
   const mayorBarrio = Math.max(1, ...tabla.filas.map(cuantos));
   const mayorProblema = Math.max(1, ...Object.values(tabla.totales));
 
@@ -126,11 +196,11 @@ export default function ServiciosWorkspace({ apiFetch, session, showAlert }) {
     <div className="rc-mesa"><div className="rc-bandeja">
       {!estrenando ? <div className="sv-cima">
         <div className="rc-pestanas" role="group" aria-label="Estado">
-          {pestanas.map(([valor, rotulo, cantidad]) => <button type="button" key={valor} className={filtros.estado === valor ? "is-activo" : ""} aria-pressed={filtros.estado === valor} onClick={() => cambiar({ estado: valor })}>{rotulo}<span>{data ? cantidad : "–"}</span></button>)}
+          {pestanas.map(([valor, rotulo, cantidad]) => <button type="button" key={valor} className={`${filtros.estado === valor ? "is-activo" : ""}${valor === "ATRASADOS" ? " is-rojo" : ""}`} title={valor === "ATRASADOS" ? `Más de ${DIAS_LARGO} días sin resolver` : undefined} aria-pressed={filtros.estado === valor} onClick={() => cambiar({ estado: valor })}>{rotulo}<span>{data ? cantidad : "–"}</span></button>)}
         </div>
       <div className="rc-filtros sv-filtros"><div className="rc-filtros-campos">
-        <label className="rc-filtro-texto"><span className="rc-sr">Buscar</span><Icon name="search" /><input value={busqueda} onChange={(event) => setBusqueda(event.target.value)} placeholder="Buscar en la lista" /></label>
-        <FiltroFecha valor={filtros.fecha} primero={data?.primero} onCambiar={(fecha) => cambiar({ fecha })} />
+        <label className="rc-filtro-texto"><span className="rc-sr">Buscar</span><Icon name="search" /><input value={busqueda} onChange={(event) => setBusqueda(event.target.value)} placeholder="Buscar nombre, abonado o barrio" autoComplete="off" />{busqueda ? <button type="button" className="rc-buscar-limpiar" onClick={() => setBusqueda("")} aria-label="Borrar búsqueda"><Icon name="close" /></button> : null}</label>
+        <FiltroFecha valor={filtros.fecha} primero={data?.primero} porDia={listo ? data.por_dia : undefined} onCambiar={(fecha) => cambiar({ fecha })} />
       </div></div>
       </div> : null}
 
@@ -141,22 +211,26 @@ export default function ServiciosWorkspace({ apiFetch, session, showAlert }) {
           const elegido = filtros.tipo === tipo.codigo;
           return <button type="button" key={tipo.codigo} data-tipo={tipo.codigo} disabled={!total && !elegido} aria-pressed={elegido} aria-label={`${tipo.etiqueta}: ${total}`} title={elegido ? "Ver todos los problemas" : `Ver solo: ${tipo.etiqueta}`} style={{ "--nivel": total / mayorProblema }} onClick={() => cambiar({ tipo: elegido ? "" : tipo.codigo })}>
             <Icon name={ICONO[tipo.codigo]} /><strong>{listo ? total : "–"}</strong><span>{tipo.corto}</span>
-            {listo && !abiertosAhora && tiempos[tipo.codigo] ? <small>tarda {promedio(tiempos[tipo.codigo].dias)}</small> : null}
+            {listo && filtros.estado === "RESUELTO" && tiempos[tipo.codigo] ? <small>tarda {promedio(tiempos[tipo.codigo].dias)}</small> : null}
           </button>;
         })}
       </div> : null}
 
+      {listo && abiertosAhora && !conFiltro && atrasados ? <button type="button" className="sv-alerta" onClick={() => cambiar({ estado: "ATRASADOS" })}>
+        <Icon name="warning" /><span><strong>{plural(atrasados, "reclamo lleva", "reclamos llevan")} más de {DIAS_LARGO} días</strong> sin resolver</span><b>Ver cuáles<Icon name="chevronRight" /></b>
+      </button> : null}
+
       {error ? <p className="rc-aviso is-error" role="alert">{error} <button type="button" className="rc-enlace" onClick={recargar}>Reintentar</button></p> : null}
       {!listo && !error ? <ol className="rc-lista is-cargando" aria-hidden="true">{[0, 1, 2, 3].map((n) => <li key={n}><span /><span /><span /></li>)}</ol> : null}
       {listo && !tabla.filas.length ? <div className="rc-vacio">
-        <strong>{filtros.q ? `Nadie coincide con “${filtros.q}”` : conFiltro ? "Nada con estos filtros" : filtros.estado === "RESUELTO" ? "Todavía no hay reclamos resueltos" : estrenando ? "Todavía no hay reclamos" : "Nada pendiente"}</strong>
-        <span>{filtros.q ? `Revisa cómo está escrito o mira en ${abiertosAhora ? "Resueltos" : "Sin resolver"}.` : conFiltro ? "Prueba con otra fecha u otro problema, o toca «Ver todo otra vez»." : filtros.estado === "RESUELTO" ? "Cuando marques uno como resuelto, aquí verás cuánto tardó." : estrenando ? "Cuando alguien llame, escribe arriba su nombre, abonado o clave. Aquí verás en qué barrios reclaman más." : "Todos los reclamos están resueltos."}</span>
+        <strong>{filtros.q ? `Nadie coincide con “${filtros.q}”` : conFiltro ? "Nada con estos filtros" : enAtrasados ? "Nada atrasado" : filtros.estado === "RESUELTO" ? "Todavía no hay reclamos resueltos" : estrenando ? "Todavía no hay reclamos" : "Nada pendiente"}</strong>
+        <span>{filtros.q ? `Revisa cómo está escrito o mira en ${abiertosAhora ? "Resueltos" : "Sin resolver"}.` : conFiltro ? "Prueba con otra fecha u otro problema, o toca «Ver todo otra vez»." : enAtrasados ? `Ningún reclamo lleva más de ${DIAS_LARGO} días sin resolver.` : filtros.estado === "RESUELTO" ? "Cuando marques uno como resuelto, aquí verás cuánto tardó." : estrenando ? "Cuando alguien llame, escribe arriba su nombre, abonado o clave. Aquí verás en qué barrios reclaman más." : "Todos los reclamos están resueltos."}</span>
         {conFiltro ? <button type="button" className="rc-boton" onClick={quitar}>Ver todo otra vez</button> : null}
       </div> : null}
 
       {tabla.filas.length && (porBarrio || conFiltro) ? <p className="sv-guia">{conFiltro ? <button type="button" className="rc-enlace" onClick={quitar}>Ver todo otra vez</button> : "Toca un color para ver quiénes reclamaron."}</p> : null}
-      {tabla.filas.length && porBarrio ? <div className="sv-barrios">
-        {tabla.filas.map((fila, indice) => {
+      {tabla.filas.length && porBarrio ? <><div className="sv-barrios" ref={marco}>
+        {barriosEnPagina.map((fila, indice) => {
           const espera = diasEntre(fila.mas_antiguo);
           const activo = abierto?.barrio === fila.codigo;
           return <div key={fila.codigo} className={`sv-barrio${activo ? " is-abierto" : ""}`}>
@@ -176,12 +250,32 @@ export default function ServiciosWorkspace({ apiFetch, session, showAlert }) {
             {activo ? <Panel key={`${abierto.tipo}`} {...lista} filtros={filtros} fila={fila} tipo={abierto.tipo} onCerrar={() => setAbierto(null)} /> : null}
           </div>;
         })}
+      </div>
+      <IndicePaginas pagina={visible} porPagina={FILAS} total={tabla.filas.length} uno="barrio" varios="barrios" onPagina={irAPagina} /></> : null}
+      {tabla.filas.length && !porBarrio ? <Reclamos {...lista} filtros={filtros} /> : null}
+      {elegidas.size ? <div className="rc-seleccion" role="region" aria-label="Fichas elegidas">
+        <strong role="status">{plural(elegidas.size, "ficha elegida", "fichas elegidas")}</strong>
+        <button type="button" className="rc-enlace" onClick={() => setElegidas(new Map())}>Quitar todas</button>
+        <span>{paso}</span>
+        <button type="button" className="rc-boton" disabled={Boolean(paso)} onClick={() => imprimirElegidas("pdf")}><Icon name="download" />Guardar PDF</button>
+        <button type="button" className="rc-boton is-primario" disabled={Boolean(paso)} onClick={() => imprimirElegidas("imprimir")}><Icon name="print" />Imprimir</button>
       </div> : null}
-      {tabla.filas.length && !porBarrio ? <Reclamos {...lista} filtros={filtros} conBarrio /> : null}
     </div></div>
 
-    {informe ? <InformeServicios apiFetch={apiFetch} filtros={filtros} primero={data?.primero} impresoPor={session?.user?.full_name || session?.user?.username || ""} onCerrar={() => setInforme(false)} /> : null}
+    {informe ? <InformeServicios apiFetch={apiFetch} filtros={filtros} primero={data?.primero} impresoPor={impresoPor} onCerrar={() => setInforme(false)} /> : null}
   </section>;
+}
+
+// Al pasar de página desde abajo, la lista vuelve a su inicio.
+function useSubir(pagina) {
+  const marco = useRef(null);
+  const anterior = useRef(pagina);
+  useEffect(() => {
+    if (anterior.current === pagina) return;
+    anterior.current = pagina;
+    if (marco.current?.getBoundingClientRect().top < 0) marco.current.scrollIntoView({ block: "start" });
+  }, [pagina]);
+  return marco;
 }
 
 // Los abonados de un barrio. Con un solo problema se resuelven todos juntos: cuando vuelve el
@@ -217,72 +311,97 @@ function Panel({ filtros, fila, tipo, onCerrar, ...lista }) {
       <button type="button" className="rc-boton" disabled={guardando} onClick={() => setResolviendo(false)}>Cancelar</button>
       <button type="submit" className="rc-boton is-primario" disabled={guardando}>{guardando ? "Guardando…" : `Marcar ${celda.abiertos} como resueltos`}</button>
     </form> : null}
-    <Reclamos {...lista} filtros={{ ...filtros, tipo }} barrio={fila.codigo} conTipo={!tipo} />
+    <Reclamos {...lista} filtros={{ ...filtros, tipo }} barrio={fila.codigo} />
   </div>;
 }
 
-function Reclamos({ api, version, filtros, barrio = "", conBarrio = false, conTipo = conBarrio, puede, onEstado, onBorrar }) {
+function Reclamos({ api, version, filtros, barrio = "", tipos, puede, impresoPor, elegidas, onElegir, onLeidos, onEstado, onBorrar }) {
   const { estado, fecha, q, tipo } = filtros;
   const llave = [estado, fecha, q, tipo, barrio].join("|");
-  const unir = (partes) => ({ llave, total: partes[0].total, items: [...new Map(partes.flatMap((parte) => parte.items).map((item) => [item.id, item])).values()] });
-  const [pagina, setPagina] = useState({ llave, hasta: 1 });
-  const paginas = pagina.llave === llave ? pagina.hasta : 1;
+  const [puesta, setPuesta] = useState({ llave, pagina: 1 });
+  const pagina = puesta.llave === llave ? puesta.pagina : 1;
+  const [idos, setIdos] = useState({ llave, ids: [] }); // resueltos aquí: salen sin esperar
+  const fuera = idos.llave === llave ? idos.ids : [];
+  const onIr = (id, va) => setIdos({ llave, ids: va ? [...fuera, id] : fuera.filter((otro) => otro !== id) });
   const [leido, setLeido] = useState(null);
   const [error, setError] = useState("");
-  const pedidas = Array.from({ length: paginas }, (_, i) => personasDe(filtros, barrio, i + 1));
-  const guardadas = pedidas.map(listaGuardada);
+  const filas = filasDe(barrio);
+  const pedida = personasDe(filtros, barrio, pagina);
+  const guardada = listaGuardada(pedida);
   useEffect(() => {
     let vigente = true;
-    Promise.all(pedidas.map((filtro) => traerLista(api.current, filtro)))
-      .then((partes) => { if (vigente) { setLeido(unir(partes)); setError(""); } })
-      .catch((reason) => { if (vigente) setError(textoError(reason)); });
+    const mostrar = (cuerpo) => {
+      if (!vigente) return;
+      setLeido({ ...cuerpo, llave }); setError("");
+      const ultima = paginaDe(cuerpo.total, pagina, filas);
+      if (ultima < pagina) setPuesta({ llave, pagina: ultima }); // se resolvió la última página
+      else if (pagina * filas < cuerpo.total) adelantarLista(api.current, personasDe(filtros, barrio, pagina + 1)); // la siguiente, lista
+    };
+    const lista = listaGuardada(pedida);
+    if (lista) mostrar(lista);
+    else traerLista(api.current, pedida).then(mostrar).catch((reason) => { if (vigente) setError(textoError(reason)); });
     return () => { vigente = false; };
-  // `pedidas` y `unir` salen de la llave y las páginas.
+  // `pedida` y los filtros salen de la llave y la página.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [api, version, llave, paginas]);
-  // Lo último leído de esta misma lista, o lo que ya estaba en memoria.
-  const cuerpo = guardadas.every(Boolean) ? unir(guardadas) : leido?.llave === llave ? leido : null;
-  if (error) return <p className="rc-aviso is-error" role="alert">{error}</p>;
-  if (!cuerpo) return <p className="rc-nota sv-cargando">Cargando…</p>;
-  const faltan = cuerpo.total - cuerpo.items.length;
+  }, [api, version, llave, pagina]);
+  // La página pedida o, mientras llega, lo último leído de esta misma lista.
+  const cuerpo = guardada || (leido?.llave === llave ? leido : null);
+  const marco = useSubir(pagina);
+  useEffect(() => { if (cuerpo) onLeidos(cuerpo.items); }, [cuerpo, onLeidos]);
+  if (!cuerpo) return error ? <p className="rc-aviso is-error" role="alert">{error}</p> : <p className="rc-nota sv-cargando">Cargando…</p>;
+  const grupos = juntarPersonas(cuerpo.items.filter((item) => !fuera.includes(item.id)));
+  const marcada = (items) => elegidas.has(llaveDe(items[0]));
+  const todas = grupos.length > 0 && grupos.every(marcada);
   return <>
-    <ul className="sv-lista">{cuerpo.items.map((item) => <Reclamo key={item.id} item={item} conBarrio={conBarrio} conTipo={conTipo} puede={puede} onEstado={onEstado} onBorrar={onBorrar} />)}</ul>
-    {faltan > 0 ? <button type="button" className="rc-enlace sv-mas" onClick={() => setPagina({ llave, hasta: paginas + 1 })}>Ver más ({faltan})</button> : null}
+    {grupos.length > 1 ? <label className="sv-todas"><input type="checkbox" checked={todas} onChange={() => onElegir(grupos, !todas)} />Marcar las {grupos.length} de esta página para imprimir</label> : null}
+    <ul ref={marco} className={`sv-lista${cuerpo.pagina !== pagina ? " is-vieja" : ""}`}>{grupos.map((items) => <Ficha key={items[0].id} items={items} elegida={marcada(items)} onElegir={(si) => onElegir([items], si)} conBarrio={!barrio} tipos={tipos} onIr={onIr} puede={puede} impresoPor={impresoPor} onEstado={onEstado} onBorrar={onBorrar} />)}</ul>
+    {cuerpo.pagina !== pagina && error ? <p className="rc-aviso is-error" role="alert">{error}</p> : null}
+    {barrio && cuerpo.total <= filas ? null : <IndicePaginas pagina={pagina} porPagina={filas} total={cuerpo.total} onPagina={(numero) => setPuesta({ llave, pagina: numero })} />}
   </>;
 }
 
-function Reclamo({ item, conBarrio, conTipo, puede, onEstado, onBorrar }) {
+// La ficha de una persona: quién, dónde, cuánto lleva y qué problema. Con un clic (o doble
+// clic) en cualquier parte se abre su ventana con lo demás y la hoja para imprimir.
+function Ficha({ items, elegida, onElegir, conBarrio, tipos, puede, impresoPor, onIr, onEstado, onBorrar }) {
+  const [abierta, setAbierta] = useState(false);
   const [ocupado, setOcupado] = useState(false);
-  const [borrando, setBorrando] = useState(false);
-  const [mas, setMas] = useState(false);
-  const [ido, setIdo] = useState(false); // resuelto: sale de la lista sin esperar
-  const resuelto = item.estado === "RESUELTO";
-  const dias = diasEntre(item.created_at);
-  const persona = nombrePropio(personaDe(item));
-  const pasar = async (estado, texto) => {
+  const [primero] = items;
+  const resuelto = primero.estado === "RESUELTO";
+  const dias = Math.max(...items.map((item) => diasEntre(item.created_at)));
+  const llamadas = Math.max(...items.map((item) => item.llamadas));
+  const persona = nombrePropio(personaDe(primero));
+  const desde = items.map((item) => item.created_at).sort()[0];
+  const lugar = conBarrio ? primero.barrio_nombre : primero.numero_abonado && `Abonado ${primero.numero_abonado}`;
+  const pasar = async (item, estado, texto) => {
     setOcupado(true);
-    if (estado === "RESUELTO") setIdo(true);
-    if (!await onEstado({ id: item.id, estado }, () => `${persona}: ${texto}.`, item)) setIdo(false);
+    if (estado === "RESUELTO") onIr(item.id, true);
+    if (!await onEstado({ id: item.id, estado }, () => `${persona}: ${texto}.`, item) && estado === "RESUELTO") onIr(item.id, false);
     setOcupado(false);
   };
-  if (ido) return null;
-  return <li className={`sv-item${resuelto ? " is-resuelto" : ""}`}>
-    <span className={`sv-dias${!resuelto && dias > DIAS_LARGO ? " is-larga" : ""}`}>{resuelto ? <Icon name="checkCircle" /> : <><strong>{dias || "Hoy"}</strong>{dias ? <small>{dias === 1 ? "día" : "días"}</small> : null}</>}</span>
-    <div className="sv-item-datos">
-      <p><strong>{persona}</strong>{item.llamadas > 1 ? <em title={`Última llamada: ${fechaHora(item.ultima_llamada)}`}>Llamó {item.llamadas} veces</em> : null}</p>
-      {conTipo ? <p className="sv-tipo" data-tipo={item.tipo}><Icon name={ICONO[item.tipo]} />{item.tipo_etiqueta}</p> : null}
-      <small>{[conBarrio && item.barrio_nombre, item.numero_abonado && `Abonado ${item.numero_abonado}`, item.clave_catastral, item.telefono && `Tel. ${item.telefono}`].filter(Boolean).join(" · ") || "Sin cuenta"}</small>
-      {item.detalle ? <p className="sv-detalle">{textoLegible(item.detalle)}</p> : null}
-      <small>Anotó {item.created_by_nombre || "la oficina"}, {fechaBreve(item.created_at)}{resuelto ? `. ${tardo(item)}${item.nota ? `: ${item.nota}` : ""}` : item.estado === "EN_ATENCION" ? <b> En atención desde el {fechaBreve(item.atendido_en)}</b> : null}</small>
-    </div>
-    {puede ? <div className="sv-item-acciones">
-      {borrando ? <><span>¿Borrar?</span><button type="button" className="rc-boton is-peligro" disabled={ocupado} onClick={async () => { setOcupado(true); await onBorrar(item); setOcupado(false); setBorrando(false); }}>Sí, borrar</button><button type="button" className="rc-boton" onClick={() => setBorrando(false)}>No</button></> : <>
-        {resuelto ? <button type="button" className="rc-boton" disabled={ocupado} onClick={() => pasar("PENDIENTE", "abierto otra vez")}>Volver a abrir</button> : <>
-          {mas && item.estado === "PENDIENTE" ? <button type="button" className="rc-boton" disabled={ocupado} onClick={() => pasar("EN_ATENCION", "en atención")}>Ya lo están atendiendo</button> : null}
-          {mas ? null : <button type="button" className="rc-boton is-listo" disabled={ocupado} onClick={() => pasar("RESUELTO", "resuelto")}><Icon name="checkCircle" />Ya se resolvió</button>}</>}
-        {mas ? <button type="button" className="rc-boton" onClick={() => setBorrando(true)}>Borrar</button> : null}
-        <button type="button" className="rc-enlace sv-otras" aria-expanded={mas} aria-label={`${mas ? "Menos" : "Más"} opciones de ${persona}`} onClick={() => setMas(!mas)}>{mas ? "Menos" : "Más"}</button>
-      </>}
-    </div> : null}
+  return <li className={`sv-ficha${!resuelto && dias > DIAS_LARGO ? " is-atrasada" : ""}${elegida ? " is-elegida" : ""}`}>
+    <button type="button" className="sv-ficha-cabeza" aria-haspopup="dialog" title="Ver la información e imprimir" onClick={() => setAbierta(true)}>
+      <strong>{persona}</strong><span>{numerosDe(items)}</span>
+      <small>{lugar || "Sin cuenta"}</small>
+    </button>
+    <label className="sv-marca" title="Marcar para imprimir"><input type="checkbox" checked={elegida} aria-label={`Marcar para imprimir: ${persona}`} onChange={(event) => onElegir(event.target.checked)} /></label>
+    {items.map((item, n) => {
+      const nombre = tipos.find((tipo) => tipo.codigo === item.tipo)?.corto || item.tipo_etiqueta;
+      const suyos = diasEntre(item.created_at);
+      const repetido = n > 0 && item.created_at === items[n - 1].created_at && item.detalle === items[n - 1].detalle;
+      const texto = resuelto ? item.nota : !repetido && textoLegible(item.detalle); // lo que se hizo o lo que contó
+      return <div key={item.id} className="sv-problema">
+        <div className="sv-problema-linea">
+          <p className="sv-tipo" data-tipo={item.tipo}><Icon name={ICONO[item.tipo]} />{nombre}{suyos === dias ? null : <small>{suyos ? textoDias(suyos) : "Hoy"}</small>}</p>
+          {puede && !resuelto ? <button type="button" className="rc-boton is-listo" disabled={ocupado} aria-label={`Ya se resolvió: ${nombre}, ${persona}`} onClick={() => pasar(item, "RESUELTO", "resuelto")}><Icon name="checkCircle" />Ya se resolvió</button> : null}
+        </div>
+        {item.estado === "EN_ATENCION" ? <p className="sv-en-atencion">En atención desde el {fechaBreve(item.atendido_en)}</p> : null}
+        {texto ? <p className="sv-detalle">{texto}</p> : null}
+      </div>;
+    })}
+    <p className="sv-ficha-pie">
+      <span>{fechaBreve(desde)}{resuelto && tardo(primero) !== "El mismo día" ? ` – ${fechaBreve(primero.resuelto_en)}` : ""}{llamadas > 1 ? <em>{llamadas} llamadas</em> : null}</span>
+      <b className={resuelto ? "is-lista" : dias > DIAS_LARGO ? "is-larga" : ""}>{resuelto ? <><Icon name="checkCircle" />{tardo(primero)}</> : dias ? `${textoDias(dias)} esperando` : "De hoy"}</b>
+    </p>
+    {abierta ? <FichaReclamo items={items} puede={puede} impresoPor={impresoPor} onPasar={pasar} onBorrar={onBorrar} onCerrar={() => setAbierta(false)} /> : null}
   </li>;
 }

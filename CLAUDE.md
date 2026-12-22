@@ -809,3 +809,37 @@ Rules:
 - Al guardar, el formulario queda libre y la cifra sube de una vez; "Reclamo anotado" sale solo cuando el servidor confirma. Si falla, sale "No se guardó el reclamo de…" con "Volver a intentarlo" y lo escrito.
 - Backend: los nombres del padrón se aplanan una vez por importación (de ~20 a ~2 ms por búsqueda) y los nombres de barrio se guardan 60 s.
 - Medido contra el backend real con MySQL local, 25,000 cuentas ficticias y 120 ms de red simulada: buscar 0.26–0.31 s, repetir 2 ms, guardar libera el formulario en 8 ms y confirma en 0.13 s con un solo viaje, cambiar de pestaña menos de 20 ms. Pruebas: backend 458, integración de entregas, `test:reclamos` 16, `test:lookup` 7, `test:role-preview` 27 y `npm run build`. No se probó en producción ni en un teléfono real.
+
+## Nota para Claude: varios problemas por reclamo y calendario (2026-12-22)
+
+- Una llamada de Reclamos de servicio puede traer varios problemas: el POST acepta `tipos` (o `tipo`, como antes) y guarda una fila por problema en una transacción, porque cada uno se resuelve por separado. Responde `reclamos`. Sin cambios en la tabla. Las filas de una llamada sin cuenta comparten barrio, nombre y `created_at`: así cuentan como una persona.
+- En la lista, los problemas abiertos de una persona salen juntos bajo su nombre (`juntarPersonas`). En Resueltos no se juntan.
+- `FiltroFecha.jsx` (Reclamos de entrega, de servicio e informe) es ahora un botón "Calendario": se toca el día, o Hoy, Ayer, todo el mes o todo el año. El usuario no encontraba el día dentro de la lista "Todas las fechas". Usa `popover="manual"` para quedar encima de diálogos y cajas que recortan.
+- En servicio, cada día muestra cuántos reclamos entraron (`por_dia` de `GET /reclamos-servicio`, sigue al estado y la búsqueda, no a la fecha).
+- Verificado: `npm test` del backend (460), integración contra MySQL local en base temporal, `test:reclamos` (17), `npm run build` y los bancos `qa-servicios.html` y `qa-reclamos.html` a 1280 y 375 px. No se probó con sesión iniciada ni en un teléfono real.
+
+## Nota para Claude: Reclamos de servicio por páginas y se actualiza sola (2026-12-22)
+
+- 8 barrios por página, 12 reclamos en Resueltos o al buscar y 6 dentro de un barrio (`filas` en `GET /reclamos-servicio`, máximo 30, que sigue siendo el valor del informe). El pie con el índice (`reclamos/IndicePaginas.jsx`, compartido con Reclamos de entrega) queda fijo abajo; por eso `.sv .rc-mesa` usa `overflow: clip`. Reemplaza a "Ver más".
+- Cada persona es una ficha pequeña (`Ficha` en `ServiciosWorkspace.jsx`; `juntarPersonas` devuelve un grupo por persona): nombre, N.º, barrio, problema con "Ya se resolvió" y un pie con fechas, llamadas y estado. Un clic o doble clic abre `FichaReclamo.jsx`, una ventana con cuenta, teléfono, recorrido, las demás acciones, Guardar PDF e Imprimir; ignora el segundo toque del doble clic (`event.detail` y la hora del toque, no la de su llegada: con la computadora ocupada llegaba tarde y cerraba la ventana).
+- La hoja de la persona es `serviciosFichaPdf.js` (jsPDF puro, carta): recorrido anotado → en atención → resuelto y, si sigue pendiente, dos renglones para escribir qué se hizo. La fecha y quién lo anotó salen del sistema; el usuario no quiso fila de firmas. No pide nada al servidor. Revisada como imagen con 1, 2 y 7 problemas; no se vio el diálogo de impresión real.
+- La búsqueda exige todas las palabras en cualquier orden (nombre, abonado, clave, barrio o teléfono).
+- Actualización sin F5: `GET /reclamos-servicio/version` una vez por minuto, solo con la pestaña a la vista, y al volver a ella (nunca antes de 15 s). Responde de memoria, sin MySQL; la lista se pide otra vez solo si la versión cambió. El usuario pidió cuidar esto: no acortar el intervalo. Cada escritura nueva en `serviciosReclamosService.js` debe sumar `cambios`. Vale para un solo proceso del servidor; con varios habría que guardar la versión en la base.
+- Verificado: un minuto sin cambios, 1 petición de 24 bytes; pestaña oculta, 0; con un cambio, la lista entra sin cerrar el barrio abierto ni borrar lo que se escribe. Pasar de página, ~20 ms y sin esperar al servidor. Con 5,000 reclamos ficticios en MySQL local: pantalla 14 ms, página de personas 1 ms, búsqueda 10 ms. No se probó en producción ni en un teléfono real.
+
+## Nota para Claude: alerta de reclamos de servicio atrasados (2026-12-22)
+
+- Atrasado = más de 7 días de calendario de Honduras sin resolver (`DIAS_LARGO`, en `serviciosReclamosRules.js` y en `serviciosDatos.js`: si cambia uno, cambia el otro). La ficha sale en rojo suave, hay una pestaña "Atrasados" y una franja roja "N reclamos llevan más de 7 días" en Sin resolver. `GET /reclamos-servicio` manda `atrasados` y acepta `estado=ATRASADOS`.
+- Alerta diaria (`serviciosAlertaService.js`): de lunes a sábado, la primera revisión desde las 8:00 a. m. (hasta las 5:00 p. m. si el servidor estaba apagado), a administración y al perfil Reclamos, por la campana y como notificación. Una por persona y día (tabla `servicio_alertas`, índice único); la anterior sin leer queda leída. Si no hay atrasados no sale nada. Con la del día enviada no vuelve a consultar MySQL.
+- Marcar para imprimir: cada ficha tiene su casilla y hay "Marcar las N de esta página"; lo elegido se conserva entre pestañas y páginas (`elegidas`, un Map por persona) y sale de la lista al resolverlo. Con una persona se imprime su hoja completa; con varias, `serviciosListaPdf.js`: lo básico, el servicio y "Resuelto" o "No resuelto", con el logo de fondo de Cobranza (`marcaDeAgua` en `fichaCobranzaPdf.js`). No pide nada al servidor.
+- La alerta abre `#atrasados`, que la pantalla lee y borra de la dirección.
+- Verificado: `npm test` del backend, integración contra MySQL local en base temporal (cuántas salen, no se repite, la de ayer queda leída), `npm run build` y el banco `qa-servicios.html` (`?rol=supervisor` trae la alerta en la campana). No se probó la notificación en un teléfono ni en producción.
+
+## Nota para Claude: "Finalizar inspección" fuera de la vista y detalle rediseñado (2026-12-22)
+
+- Síntoma: los técnicos no podían finalizar; la inspección quedaba "En proceso". En producción no había ninguna petición rechazada: `/finalizar` nunca salía del teléfono.
+- Causa: `fichaMovil.css` (20 dic, ficha de Clandestinos) tenía reglas para todo `.cl-drawer`. Una hoja de estilos queda cargada al cambiar de pantalla, así que, si antes se abría Clandestinos en el teléfono, el cajón de Inspecciones no se desplazaba y el botón quedaba unos 1,600 px más abajo. Ahora esas reglas valen solo para `.cl-ficha`. Un estilo de un módulo nunca debe apuntar a `body .cl-…` sin una clase propia.
+- El detalle ya no usa `.cl-drawer`: tiene su hoja `styles/inspeccionDetalle.css` (`.insd`), con encabezado y pie fijos. Diseño en DESIGN.md.
+- Al cerrar con hallazgos escritos y sin finalizar, el técnico ve "¿Ya terminaste la visita?" (Todavía no / Sí, finalizar).
+- El guardado automático mandaba una petición por letra mientras la anterior viajaba, y cada una recargaba la lista de atrás (tres consultas). Ahora `autosave.guardar()` manda una por pausa, `flush()` (cerrar o finalizar) guarda todo, y la lista se recarga una vez al cerrar.
+- Banco: `qa-cajon-preview.html?rol=tecnico` carga también `fichaMovil.css`, para repetir el caso real. Verificado a 390 × 560, 390 × 740 y 1280 px. No se probó en un iPhone real ni con sesión iniciada.

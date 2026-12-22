@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { anotarReclamo, buscarPersonas, cambiarReclamos, listaGuardada, personasGuardadas, prepararServicios, traerLista, usarMemoriaDe } from "./serviciosApi.js";
+import { anotarReclamo, buscarPersonas, cambiarReclamos, huboCambios, listaGuardada, personasGuardadas, prepararServicios, traerLista, usarMemoriaDe } from "./serviciosApi.js";
 
 const pedidos = [];
 const servidor = (cuerpo) => async (ruta, opciones = {}) => {
@@ -33,6 +33,21 @@ test("lo ya visto queda en memoria, los pedidos iguales se comparten y un cambio
   await traerLista(servidor({ total: 3 }), filtros);
   usarMemoriaDe({ id: 2, role: "reclamos" });
   assert.equal(listaGuardada(filtros), null, "otro usuario no ve lo del anterior");
+});
+
+test("las primeras páginas salen de lo ya leído y una versión nueva descarta lo viejo", async () => {
+  usarMemoriaDe({ id: 3, role: "reclamos" });
+  const items = Array.from({ length: 30 }, (_, id) => ({ id }));
+  const base = { estado: "RESUELTO", fecha: "", q: "" };
+  const personas = (pagina) => ({ ...base, tipo: "", barrio: "", pagina, filas: 8, solo: "lista" });
+  await traerLista(servidor({ items, total: 40, version: "a-1" }), base);
+  assert.deepEqual(listaGuardada(personas(2)).items.map((item) => item.id), [8, 9, 10, 11, 12, 13, 14, 15]);
+  assert.equal(listaGuardada(personas(4)), null, "la página 4 no vino completa");
+  await traerLista(servidor({ items: [], total: 0, version: "a-2" }), { ...base, estado: "ABIERTOS" });
+  assert.equal(listaGuardada(base), null);
+  assert.equal(await huboCambios(servidor({ version: "a-2" }), "a-2"), false);
+  assert.equal(await huboCambios(servidor({ version: "a-3" }), "a-2"), true);
+  assert.equal(await huboCambios(async () => { throw new TypeError("Failed to fetch"); }, "a-2"), false, "sin señal no recarga");
 });
 
 test("seguir escribiendo un nombre ya listado no pregunta otra vez", async () => {

@@ -4,9 +4,9 @@ import { anotarReclamo, buscarPersonas, personasGuardadas } from "./serviciosApi
 import { ICONO } from "./serviciosDatos";
 import { fechaCorta, leerJson, nombrePropio, plural, textoError } from "../reclamos/reclamosFormato";
 
-const VACIO = { tipo: "", telefono: "", detalle: "", nombre: "", barrio: "" };
+const VACIO = { tipos: [], telefono: "", detalle: "", nombre: "", barrio: "" };
 
-// Anotar mientras la persona habla, siempre a la vista arriba de la lista: quién es, qué pasa y
+// Anotar mientras la persona habla, siempre a la vista arriba de la lista: quién es, qué pasa (uno o varios problemas) y
 // guardar. Al terminar dice cuántos van en ese barrio y queda listo para la siguiente llamada.
 // En la prueba de perfil (`previa`) se puede recorrer todo, pero no guarda.
 export default function AnotarServicio({ apiFetch, tipos, previa, showAlert, onAnotado, onGuardado }) {
@@ -70,20 +70,20 @@ export default function AnotarServicio({ apiFetch, tipos, previa, showAlert, onA
   // detrás. Si falla, el reclamo vuelve con lo escrito.
   const guardar = async (event) => {
     event.preventDefault();
-    if (previa || !datos.tipo) return;
+    if (previa || !datos.tipos.length) return;
     if (sinCuenta && !datos.barrio) { setError("Elige el barrio."); return; }
-    const envio = { id: Date.now(), datos, cuenta, sinCuenta, abierto };
+    const envio = { id: Date.now(), datos, cuenta, sinCuenta };
     const persona = cuenta ? nombrePropio(cuenta.abonado_nombre) || cuenta.clave_catastral : datos.nombre || "Sin nombre";
     const barrio = cuenta || { barrio_codigo: datos.barrio, barrio_nombre: barrios?.find((item) => item.codigo === datos.barrio)?.nombre || "" };
     otraVez();
     setHecho({ id: envio.id, guardando: true, persona });
-    if (!abierto && barrio.barrio_codigo) onAnotado({ barrio_codigo: barrio.barrio_codigo, barrio_nombre: barrio.barrio_nombre, tipo: datos.tipo });
+    if (barrio.barrio_codigo) datos.tipos.filter((tipo) => !yaAbierto(tipo)).forEach((tipo) => onAnotado({ barrio_codigo: barrio.barrio_codigo, barrio_nombre: barrio.barrio_nombre, tipo }));
     try {
       const cuerpo = await anotarReclamo(api.current, {
-        tipo: datos.tipo, telefono: datos.telefono, detalle: datos.detalle,
+        tipos: datos.tipos, telefono: datos.telefono, detalle: datos.detalle,
         ...(sinCuenta ? { barrio_codigo: datos.barrio, abonado_nombre: datos.nombre } : { clave_catastral: cuenta.clave_catastral, numero_abonado: cuenta.numero_abonado })
       });
-      setHecho((actual) => (actual?.id === envio.id ? { ...cuerpo, id: envio.id } : actual));
+      setHecho((actual) => (actual?.id === envio.id ? { id: envio.id, reclamos: cuerpo.reclamos } : actual));
     } catch (reason) {
       const motivo = textoError(reason, "Se cortó la conexión. Revisa en la lista si ya aparece antes de guardarlo otra vez.");
       if (!montado.current) { showAlert?.(`No se guardó el reclamo de ${persona}. ${motivo}`, "error"); return; }
@@ -96,7 +96,10 @@ export default function AnotarServicio({ apiFetch, tipos, previa, showAlert, onA
     setHecho(null); setError(""); setDatos(envio.datos); setCuenta(envio.cuenta); setSinCuenta(envio.sinCuenta);
   };
 
-  const abierto = cuenta?.abiertos.find((item) => item.tipo === datos.tipo);
+  const yaAbierto = (tipo) => cuenta?.abiertos.find((item) => item.tipo === tipo);
+  const abiertos = datos.tipos.map(yaAbierto).filter(Boolean);
+  const marcar = (tipo) => { setError(""); setDatos((actual) => ({ ...actual, tipos: actual.tipos.includes(tipo) ? actual.tipos.filter((otro) => otro !== tipo) : [...actual.tipos, tipo] })); };
+  const corto = (codigo) => tipos.find((tipo) => tipo.codigo === codigo)?.corto;
   const conPersona = Boolean(cuenta || sinCuenta);
 
   const unico = hallado?.coincidencias.length === 1 ? hallado.coincidencias[0] : null;
@@ -115,8 +118,8 @@ export default function AnotarServicio({ apiFetch, tipos, previa, showAlert, onA
       </div>
       {previa ? <p className="sv-previa"><strong>Estás probando este perfil: puedes ver cómo se anota, pero no se guarda.</strong> Para anotar de verdad, termina la prueba y entra a Operación, Reclamos de servicio.</p> : null}
       {hecho ? <p className={`sv-hecho${hecho.guardando ? " is-guardando" : ""}`} role="status"><Icon name="checkCircle" />{hecho.guardando ? <span>Guardando el reclamo de {hecho.persona}…</span> : <span>
-        <strong>{hecho.repetido ? "Ya estaba anotado; se sumó esta llamada." : "Reclamo anotado."}</strong>
-        {hecho.repetido ? ` Espera desde el ${fechaCorta(hecho.created_at)} y ha llamado ${hecho.llamadas} veces.` : ` ${hecho.tipo_etiqueta}: ${hecho.van === 1 ? "va" : "van"} ${hecho.van} sin resolver en ${hecho.barrio_nombre}.`}
+        <strong>{hecho.reclamos.every((item) => item.repetido) ? "Ya estaba anotado; se sumó esta llamada." : hecho.reclamos.length > 1 ? `Reclamo anotado con ${hecho.reclamos.length} problemas.` : "Reclamo anotado."}</strong>
+        {hecho.reclamos.map((item) => <span key={item.id}>{item.tipo_etiqueta}: {item.repetido ? `espera desde el ${fechaCorta(item.created_at)} y ha llamado ${item.llamadas} veces.` : `${item.van === 1 ? "va" : "van"} ${item.van} sin resolver en ${item.barrio_nombre}.`}</span>)}
       </span>}</p> : null}
       <div aria-live="polite">
         {errorBusqueda ? <p className="rc-aviso is-error">{errorBusqueda}</p> : null}
@@ -140,18 +143,18 @@ export default function AnotarServicio({ apiFetch, tipos, previa, showAlert, onA
         <button type="button" className="rc-boton" onClick={otraVez}>Cancelar</button>
       </div>
 
-      <fieldset><legend>¿Qué problema tiene?</legend>
-        <div className="rc-chips sv-problemas">{tipos.map((tipo) => <label key={tipo.codigo} data-tipo={tipo.codigo} className={datos.tipo === tipo.codigo ? "is-activo" : ""}>
-          <input type="radio" name="sv-tipo" checked={datos.tipo === tipo.codigo} onChange={() => { setError(""); setDatos((actual) => ({ ...actual, tipo: tipo.codigo })); }} /><Icon name={ICONO[tipo.codigo]} />{tipo.etiqueta}
+      <fieldset><legend>¿Qué problema tiene?<small>Puedes marcar varios</small></legend>
+        <div className="rc-chips sv-problemas">{tipos.map((tipo) => <label key={tipo.codigo} data-tipo={tipo.codigo} className={datos.tipos.includes(tipo.codigo) ? "is-activo" : ""}>
+          <input type="checkbox" checked={datos.tipos.includes(tipo.codigo)} onChange={() => marcar(tipo.codigo)} /><Icon name={ICONO[tipo.codigo]} />{tipo.etiqueta}{datos.tipos.includes(tipo.codigo) ? <Icon name="checkCircle" className="sv-marca" /> : null}
         </label>)}</div>
       </fieldset>
 
-      {datos.tipo ? <>
-        {abierto ? <p className="sv-ya">Ya lo reclamó el {fechaCorta(abierto.created_at)} y sigue abierto. Al guardar se suma esta llamada, sin contarlo dos veces.</p> : null}
+      {datos.tipos.length ? <>
+        {abiertos.length ? <p className="sv-ya">Ya reclamó {abiertos.map((item) => `${corto(item.tipo)} (${fechaCorta(item.created_at)})`).join(" y ")} y sigue sin resolver. Al guardar se suma esta llamada, sin contarlo dos veces.</p> : null}
         <div className="sv-cierre">
-          <label><span className="rc-label">Detalle{datos.tipo === "OTRO" ? "" : " (opcional)"}</span><input value={datos.detalle} onChange={poner("detalle")} maxLength={1000} placeholder="Desde cuándo, en qué calle" autoComplete="off" /></label>
+          <label><span className="rc-label">Detalle{datos.tipos.includes("OTRO") ? "" : " (opcional)"}</span><input value={datos.detalle} onChange={poner("detalle")} maxLength={1000} placeholder="Desde cuándo, en qué calle" autoComplete="off" /></label>
           <label><span className="rc-label">Teléfono (opcional)</span><input value={datos.telefono} onChange={poner("telefono")} maxLength={40} inputMode="tel" autoComplete="off" /></label>
-          <button type="submit" className="rc-boton is-primario" disabled={previa}>{abierto ? "Sumar la llamada" : "Guardar reclamo"}</button>
+          <button type="submit" className="rc-boton is-primario" disabled={previa}>{abiertos.length === datos.tipos.length ? "Sumar la llamada" : "Guardar reclamo"}</button>
         </div>
         {previa ? <p className="sv-previa"><strong>Aquí se guardaría.</strong> Estás probando el perfil, por eso el botón está apagado.</p> : null}
       </> : null}

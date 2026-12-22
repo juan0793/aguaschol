@@ -8,6 +8,7 @@ import { initializeTransportRealtime } from "./services/transportRealtimeService
 import { initializeProfileRealtime } from "./services/profileRealtimeService.js";
 import { startTelegramBot } from "./services/telegramBotService.js";
 import { startEntregasReminders } from "./services/entregasReminderService.js";
+import { startServiciosAlerta } from "./services/serviciosAlertaService.js";
 import { startNotesPurge } from "./services/notesService.js";
 import { prepararCobranza } from "./controllers/cobranzaController.js";
 import { prepararTablero } from "./services/prepararTablero.js";
@@ -46,6 +47,7 @@ try {
   });
   startTelegramBot();
   startEntregasReminders();
+  startServiciosAlerta();
   startNotesPurge();
   server.listen(env.port, () => {
     console.log(`Backend ejecutandose en puerto ${env.port}`);

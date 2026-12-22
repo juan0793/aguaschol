@@ -14,9 +14,11 @@ import {
   buscarPorNombre,
   esTipo,
   etiquetaTipo,
+  limiteAtrasados,
   llaveAbierta,
   normalizarCambio,
-  normalizarServicio
+  normalizarServicio,
+  porDia
 } from "./serviciosReclamosRules.js";
 
 const clean = (value) => String(value ?? "").trim();
@@ -24,6 +26,12 @@ const nombreDe = (user) => clean(user?.full_name || user?.username).slice(0, 180
 const iso = (fecha) => (fecha ? new Date(fecha).toISOString() : null);
 const POR_PAGINA = 30;
 const MAX_COINCIDENCIAS = 8;
+
+// Cambia con cada escritura. La pantalla pregunta una vez por minuto si es la misma y solo
+// entonces vuelve a pedir la lista: esa pregunta no toca la tabla de reclamos.
+const arranque = Date.now().toString(36);
+let cambios = 0;
+const versionActual = () => `${arranque}-${cambios}`;
 
 const puedeVer = (user) => ["admin", "reclamos"].includes(user?.role);
 const puedeAnotar = (user) => puedeVer(user) && !user?.preview;
@@ -63,66 +71,78 @@ const mapServicio = (fila) => ({
   created_at: iso(fila.created_at)
 });
 
+export const versionServicios = (user) => { assertVer(user); return { version: versionActual() }; };
+
 export const listServicios = async (query = {}, user) => {
   assertVer(user);
+  const version = versionActual(); // antes de leer: un cambio a media consulta se nota después
+  const porPagina = Math.min(Math.max(toEntero(query.filas), 0), POR_PAGINA) || POR_PAGINA;
   const pagina = Math.max(toEntero(query.pagina), 1);
-  const estado = ["RESUELTO", "TODOS"].includes(clean(query.estado)) ? clean(query.estado) : "ABIERTOS";
+  const estado = ["RESUELTO", "ATRASADOS", "TODOS"].includes(clean(query.estado)) ? clean(query.estado) : "ABIERTOS";
   // La tabla por barrio sigue a la fecha, el estado y la búsqueda; la lista, además, al
   // barrio y al problema elegidos en ella.
-  const comunes = [];
-  const deComunes = [];
+  // Todas las palabras, en cualquier orden y campo: "maria centro" halla a María del Bo. El Centro.
+  const palabras = clean(query.q).slice(0, 80).split(/\s+/).filter(Boolean);
+  const deBusqueda = palabras.map(() => "CONCAT_WS(' ', clave_catastral, numero_abonado, abonado_nombre, barrio_nombre, telefono) LIKE ?");
+  const deQ = palabras.map((palabra) => `%${palabra.replace(/[\\%_]/g, "\\$&")}%`);
   const rango = rangoDeFecha(query.fecha);
-  if (rango) { comunes.push("created_at >= ? AND created_at < ?"); deComunes.push(rango.desde, rango.hasta); }
-  const q = clean(query.q).slice(0, 80);
-  if (q) {
-    comunes.push("(clave_catastral LIKE ? OR numero_abonado LIKE ? OR abonado_nombre LIKE ? OR barrio_nombre LIKE ?)");
-    deComunes.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`);
-  }
-  const deTabla = [...comunes];
-  if (estado === "ABIERTOS") deTabla.push("estado <> 'RESUELTO'");
-  if (estado === "RESUELTO") deTabla.push("estado = 'RESUELTO'");
+  const comunes = [...(rango ? ["created_at >= ? AND created_at < ?"] : []), ...deBusqueda];
+  const deComunes = [...(rango ? [rango.desde, rango.hasta] : []), ...deQ];
+  const deEstado = { ABIERTOS: ["estado <> 'RESUELTO'"], ATRASADOS: ["estado <> 'RESUELTO'", "created_at < ?"], RESUELTO: ["estado = 'RESUELTO'"], TODOS: [] }[estado];
+  const limite = limiteAtrasados();
+  const deLimite = estado === "ATRASADOS" ? [limite] : [];
+  const deTabla = [...comunes, ...deEstado];
+  const paramsTabla = [...deComunes, ...deLimite];
   const deLista = [...deTabla];
-  const params = [...deComunes];
+  const params = [...paramsTabla];
   if (esTipo(clean(query.tipo))) { deLista.push("tipo = ?"); params.push(clean(query.tipo)); }
   if (clean(query.barrio)) { deLista.push("barrio_codigo = ?"); params.push(clean(query.barrio)); }
   const donde = (filtros) => (filtros.length ? `WHERE ${filtros.join(" AND ")}` : "");
-  const persona = "COALESCE(NULLIF(numero_abonado, ''), NULLIF(clave_catastral, ''), CONCAT('#', id))";
+  // Sin cuenta, los problemas de una misma llamada comparten barrio y hora: es una persona.
+  const persona = "COALESCE(NULLIF(numero_abonado, ''), NULLIF(clave_catastral, ''), CONCAT('#', barrio_codigo, ' ', abonado_nombre, ' ', created_at))";
 
   const pool = getPool();
   const orden = estado === "RESUELTO" ? "resuelto_en DESC, id DESC" : "estado = 'RESUELTO', created_at, id";
   const leerLista = () => [
-    pool.query(`SELECT * FROM servicio_reclamos ${donde(deLista)} ORDER BY ${orden} LIMIT ? OFFSET ?`, [...params, POR_PAGINA, (pagina - 1) * POR_PAGINA]),
+    pool.query(`SELECT * FROM servicio_reclamos ${donde(deLista)} ORDER BY ${orden} LIMIT ? OFFSET ?`, [...params, porPagina, (pagina - 1) * porPagina]),
     pool.query(`SELECT COUNT(*) AS total FROM servicio_reclamos ${donde(deLista)}`, params)
   ];
   // Las personas de un barrio: sin volver a sumar toda la tabla.
   if (clean(query.solo) === "lista") {
     const [[filas], [[{ total }]]] = await Promise.all(leerLista());
-    return { items: filas.map(mapServicio), total: toEntero(total), pagina, por_pagina: POR_PAGINA, estado };
+    return { items: filas.map(mapServicio), total: toEntero(total), pagina, por_pagina: porPagina, estado, version };
   }
-  const [[filas], [[{ total }]], [tabla], [conteos], [tiempos], [[{ personas }]], [[{ primero }]]] = await Promise.all([
+  const [[filas], [[{ total }]], [tabla], [conteos], [tiempos], [[{ personas }]], [[{ primero }]], [dias]] = await Promise.all([
     ...leerLista(),
     pool.query(
       `SELECT barrio_codigo, tipo, MAX(barrio_nombre) AS barrio_nombre, COUNT(*) AS total,
          SUM(estado <> 'RESUELTO') AS abiertos, SUM(estado = 'EN_ATENCION') AS en_atencion,
          MIN(CASE WHEN estado <> 'RESUELTO' THEN created_at END) AS mas_antiguo, MAX(id) AS hasta_id
        FROM servicio_reclamos ${donde(deTabla)} GROUP BY barrio_codigo, tipo`,
-      deComunes
+      paramsTabla
     ),
-    pool.query(`SELECT estado, COUNT(*) AS total FROM servicio_reclamos ${donde(comunes)} GROUP BY estado`, deComunes),
+    pool.query(`SELECT estado, COUNT(*) AS total, SUM(estado <> 'RESUELTO' AND created_at < ?) AS atrasados FROM servicio_reclamos ${donde(comunes)} GROUP BY estado`, [limite, ...deComunes]),
     pool.query(
       `SELECT tipo, COUNT(*) AS resueltos, AVG(TIMESTAMPDIFF(MINUTE, created_at, resuelto_en)) / 1440 AS dias
        FROM servicio_reclamos ${donde([...comunes, "estado = 'RESUELTO'"])} GROUP BY tipo`,
       deComunes
     ),
-    pool.query(`SELECT COUNT(DISTINCT ${persona}) AS personas FROM servicio_reclamos ${donde(deTabla)}`, deComunes),
-    pool.query("SELECT MIN(created_at) AS primero FROM servicio_reclamos")
+    pool.query(`SELECT COUNT(DISTINCT ${persona}) AS personas FROM servicio_reclamos ${donde(deTabla)}`, paramsTabla),
+    pool.query("SELECT MIN(created_at) AS primero FROM servicio_reclamos"),
+    // Para el calendario: cuántos entraron cada día (hora de Honduras, UTC-6), sin mirar la fecha elegida.
+    pool.query(
+      `SELECT FLOOR((UNIX_TIMESTAMP(created_at) - 21600) / 86400) AS dia, COUNT(*) AS total
+       FROM servicio_reclamos ${donde([...deBusqueda, ...deEstado])} GROUP BY dia`,
+      [...deQ, ...deLimite]
+    )
   ]);
   return {
     items: filas.map(mapServicio),
     total: toEntero(total),
     pagina,
-    por_pagina: POR_PAGINA,
+    por_pagina: porPagina,
     estado,
+    version,
     por_barrio: tabla.map((fila) => ({
       barrio_codigo: fila.barrio_codigo,
       barrio_nombre: fila.barrio_nombre,
@@ -135,8 +155,10 @@ export const listServicios = async (query = {}, user) => {
     })),
     personas: toEntero(personas),
     conteos: Object.fromEntries(conteos.map((fila) => [fila.estado, toEntero(fila.total)])),
+    atrasados: conteos.reduce((suma, fila) => suma + toEntero(fila.atrasados), 0),
     tiempos: tiempos.map((fila) => ({ tipo: fila.tipo, resueltos: toEntero(fila.resueltos), dias: Math.round(Number(fila.dias) * 10) / 10 })),
     primero: iso(primero),
+    por_dia: porDia(dias),
     tipos: TIPOS_SERVICIO,
     permisos: { anotar: puedeAnotar(user) }
   };
@@ -219,24 +241,39 @@ export const crearServicio = async (payload = {}, user) => {
   datos.barrio_nombre = clean(nombre || datos.barrio_nombre || `Barrio ${datos.barrio_codigo}`).slice(0, 180);
 
   const pool = getPool();
-  // Si ya está abierto, la base lo reconoce por su llave y solo suma la llamada.
-  const [resultado] = await pool.query(
-    `INSERT INTO servicio_reclamos
-       (tipo, barrio_codigo, barrio_nombre, numero_abonado, clave_catastral, abonado_nombre, telefono, detalle, llave_abierta, created_by, created_by_nombre)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-     ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), llamadas = llamadas + 1, ultima_llamada = CURRENT_TIMESTAMP,
-       telefono = IF(VALUES(telefono) <> '', VALUES(telefono), telefono),
-       detalle = IF(VALUES(detalle) <> '', LEFT(CONCAT_WS('\\n', NULLIF(detalle, ''), VALUES(detalle)), 4000), detalle)`,
-    [datos.tipo, datos.barrio_codigo, datos.barrio_nombre, datos.numero_abonado, datos.clave_catastral, datos.abonado_nombre,
-      datos.telefono, datos.detalle, llaveAbierta(datos), user.id ?? null, nombreDe(user)]
-  );
-  const repetido = resultado.affectedRows !== 1;
-  const [reclamo, [[{ van }]]] = await Promise.all([
-    leer(resultado.insertId),
-    pool.query("SELECT COUNT(*) AS van FROM servicio_reclamos WHERE barrio_codigo = ? AND tipo = ? AND estado <> 'RESUELTO'", [datos.barrio_codigo, datos.tipo])
+  const conexion = await pool.getConnection();
+  const guardados = [];
+  try {
+    await conexion.beginTransaction();
+    const ahora = Math.floor(Date.now() / 1000);
+    for (const tipo of datos.tipos) {
+      // Si ya está abierto, la base lo reconoce por su llave y solo suma la llamada.
+      const [resultado] = await conexion.query(
+        `INSERT INTO servicio_reclamos
+           (tipo, barrio_codigo, barrio_nombre, numero_abonado, clave_catastral, abonado_nombre, telefono, detalle, llave_abierta, created_by, created_by_nombre, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, FROM_UNIXTIME(?))
+         ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), llamadas = llamadas + 1, ultima_llamada = CURRENT_TIMESTAMP,
+           telefono = IF(VALUES(telefono) <> '', VALUES(telefono), telefono),
+           detalle = IF(VALUES(detalle) <> '', LEFT(CONCAT_WS('\\n', NULLIF(detalle, ''), VALUES(detalle)), 4000), detalle)`,
+        [tipo, datos.barrio_codigo, datos.barrio_nombre, datos.numero_abonado, datos.clave_catastral, datos.abonado_nombre,
+          datos.telefono, datos.detalle, llaveAbierta({ ...datos, tipo }), user.id ?? null, nombreDe(user), ahora]
+      );
+      guardados.push({ id: resultado.insertId, tipo, repetido: resultado.affectedRows !== 1 });
+    }
+    await conexion.commit();
+    cambios += 1;
+  } catch (error) { await conexion.rollback(); throw error; } finally { conexion.release(); }
+
+  const [[filas], [cuentas]] = await Promise.all([
+    pool.query("SELECT * FROM servicio_reclamos WHERE id IN (?)", [guardados.map((item) => item.id)]),
+    pool.query("SELECT tipo, COUNT(*) AS van FROM servicio_reclamos WHERE barrio_codigo = ? AND tipo IN (?) AND estado <> 'RESUELTO' GROUP BY tipo", [datos.barrio_codigo, datos.tipos])
   ]);
-  await audit(user, repetido ? "SERVICIO_LLAMADA" : "SERVICIO_ANOTADO", reclamo.id, `${etiquetaTipo(datos.tipo)} en ${datos.barrio_nombre}`, { tipo: datos.tipo, barrio: datos.barrio_codigo });
-  return { ...mapServicio(reclamo), repetido, van: toEntero(van) };
+  const reclamos = guardados.map(({ id, tipo, repetido }) => ({
+    ...mapServicio(filas.find((fila) => toEntero(fila.id) === toEntero(id))), repetido, van: toEntero(cuentas.find((fila) => fila.tipo === tipo)?.van)
+  }));
+  await Promise.all(reclamos.map((item) => audit(user, item.repetido ? "SERVICIO_LLAMADA" : "SERVICIO_ANOTADO", item.id, `${item.tipo_etiqueta} en ${datos.barrio_nombre}`, { tipo: item.tipo, barrio: datos.barrio_codigo })));
+  // El primero va también suelto: así lo lee una pestaña abierta con la versión anterior.
+  return { ...reclamos[0], reclamos };
 };
 
 const CAMBIOS = {
@@ -271,6 +308,7 @@ export const cambiarServicio = async (payload = {}, user) => {
     );
   }
   if (cambiados) {
+    cambios += 1;
     await audit(user, `SERVICIO_${estado}`, id || null, grupo ? `${etiquetaTipo(grupo.tipo)}: ${cambiados} reclamos del barrio ${grupo.barrio_codigo}` : `${etiquetaTipo(actual.tipo)} en ${actual.barrio_nombre}`, { estado, cambiados, ...(grupo || {}) });
   }
   return { cambiados };
@@ -280,6 +318,7 @@ export const eliminarServicio = async (id, user) => {
   assertAnotar(user);
   const reclamo = await leer(id);
   await getPool().query("DELETE FROM servicio_reclamos WHERE id = ?", [reclamo.id]);
+  cambios += 1;
   await audit(user, "SERVICIO_ELIMINADO", reclamo.id, `${etiquetaTipo(reclamo.tipo)} en ${reclamo.barrio_nombre}`, { tipo: reclamo.tipo, barrio: reclamo.barrio_codigo });
   return { eliminado: toEntero(reclamo.id) };
 };

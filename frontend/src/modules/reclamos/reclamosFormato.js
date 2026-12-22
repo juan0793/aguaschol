@@ -73,11 +73,24 @@ export const moverFecha = (fecha, paso) => {
   if (mes) return new Date(Date.UTC(anio, mes - 1 + paso, 1)).toISOString().slice(0, 7);
   return String(anio + paso);
 };
-// Los meses o años entre dos periodos, del más reciente al más antiguo.
-export const periodosHasta = (primero, ultimo) => {
-  const lista = [];
-  for (let periodo = ultimo; periodo >= primero && lista.length < 240; periodo = moverFecha(periodo, -1)) lista.push(periodo);
-  return lista;
+// El botón del calendario: corto, y con el año solo si no es el de hoy.
+export const tituloFiltro = (fecha = "", hoy = periodoHn(new Date().toISOString())) => {
+  if (!fecha) return "Calendario";
+  if (fecha === hoy) return "Hoy";
+  if (fecha === moverFecha(hoy, -1)) return "Ayer";
+  if (fecha.length === 4) return `Año ${fecha}`;
+  const [anio, mes, dia] = fecha.split("-").map(Number);
+  const deAnio = hoy.startsWith(`${anio}`) ? "" : ` de ${anio}`;
+  if (dia) return `${dia} de ${MESES[mes - 1]}${deAnio}`;
+  return `${MESES[mes - 1][0].toUpperCase()}${MESES[mes - 1].slice(1)}${deAnio}`;
+};
+// Un mes ("2026-10") en semanas de domingo a sábado; los días de otro mes van vacíos.
+export const semanasDelMes = (mes) => {
+  const [anio, numero] = mes.split("-").map(Number);
+  const casillas = Array(new Date(Date.UTC(anio, numero - 1, 1)).getUTCDay()).fill("");
+  for (let dia = 1; dia <= new Date(Date.UTC(anio, numero, 0)).getUTCDate(); dia += 1) casillas.push(`${mes}-${String(dia).padStart(2, "0")}`);
+  while (casillas.length % 7) casillas.push("");
+  return Array.from({ length: casillas.length / 7 }, (_, semana) => casillas.slice(semana * 7, semana * 7 + 7));
 };
 
 export const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;

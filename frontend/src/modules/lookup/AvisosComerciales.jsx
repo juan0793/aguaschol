@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AvisosPush } from "../../components/AvisosPush";
 import { ArrowRight, Bell, Check } from "lucide-react";
 
-export default function AvisosComerciales({api,preview,onLote,onReclamo}) {
+export default function AvisosComerciales({api,preview,onLote,onReclamo,onAtrasados}) {
   const [abierto,abrir] = useState(false);
   const [mensajes,guardar] = useState(null);
   const [error,avisar] = useState("");
@@ -69,6 +69,7 @@ export default function AvisosComerciales({api,preview,onLote,onReclamo}) {
           <small>{new Date(m.created_at).toLocaleString("es-HN",{dateStyle:"medium",timeStyle:"short",timeZone:"America/Tegucigalpa"})}</small>
           {m.lote_id && onLote && <button type="button" onClick={()=>{if(!m.read_at) marcar(m.id); abrir(false); onLote(m.lote_id);}}><ArrowRight/>Ver lote #{m.lote_id}</button>}
           {m.reclamo_id && onReclamo && <button type="button" onClick={()=>{if(!m.read_at) marcar(m.id); abrir(false); onReclamo(m.reclamo_id);}}><ArrowRight/>Ver reclamo #{m.reclamo_id}</button>}
+          {Boolean(m.servicio_alerta) && onAtrasados && <button type="button" onClick={()=>{if(!m.read_at) marcar(m.id); abrir(false); onAtrasados();}}><ArrowRight/>Ver los atrasados</button>}
           {!m.read_at && <button type="button" onClick={()=>marcar(m.id)}><Check/>Marcar como leído</button>}
         </article>)}
       {!preview && <AvisosPush apiFetch={api}/>}
