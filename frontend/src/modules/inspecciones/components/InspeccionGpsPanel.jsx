@@ -83,54 +83,49 @@ export default function InspeccionGpsPanel({ api, inspeccionId, puntos = [], rea
   };
 
   return (
-    <div className="ins-gps-panel">
+    <div className="insd-gps">
+      {puntos.length ? (
+        <ul>
+          {puntos.map((punto) => (
+            <li key={punto.id}>
+              <b>{TIPOS_PUNTO.find(([key]) => key === punto.tipo_punto)?.[1] || punto.tipo_punto}</b>
+              <span>{punto.usuario_nombre || "—"} · {formatDateTime(punto.created_at)} · {punto.accuracy_meters ? `±${Math.round(punto.accuracy_meters)} m` : "escrito a mano"}</span>
+              {punto.descripcion ? <span>{punto.descripcion}</span> : null}
+            </li>
+          ))}
+        </ul>
+      ) : readOnly ? <p className="insd-vacio">Sin puntos GPS registrados.</p> : null}
       {!readOnly ? (
-        <div className="ins-gps-form">
-          <select value={tipoPunto} onChange={(event) => setTipoPunto(event.target.value)}>
-            {TIPOS_PUNTO.map(([key, label]) => (
-              <option key={key} value={key}>{label}</option>
-            ))}
-          </select>
-          <input placeholder="Descripción opcional" value={descripcion} onChange={(event) => setDescripcion(event.target.value)} />
-          <button type="button" className="cl-primary" onClick={marcarPunto} disabled={capturing}>
+        <>
+          <button type="button" className="insd-marcar" onClick={marcarPunto} disabled={capturing}>
             <Icon name="map" />
-            {capturing ? "Obteniendo ubicación…" : "Marcar punto GPS"}
+            {capturing ? "Buscando tu ubicación…" : puntos.length ? "Marcar otro punto" : "Marcar dónde estoy"}
           </button>
           {ayuda ? <p className="ins-gps-ayuda" role="alert">{ayuda}</p> : null}
           {manual ? (
-            <div className="ins-gps-manual">
+            <div className="insd-fila">
               <input
                 inputMode="decimal"
                 autoComplete="off"
                 aria-label="Coordenadas del punto (latitud, longitud)"
-                placeholder="Latitud, longitud (ej. 13.3012, -87.1934)"
+                placeholder="13.3012, -87.1934"
                 value={coordenadas}
                 onChange={(event) => setCoordenadas(event.target.value)}
               />
-              <button type="button" className="cl-secondary" onClick={guardarManual} disabled={capturing || !coordenadas.trim()}>
-                Guardar coordenadas
-              </button>
+              <button type="button" className="cl-secondary" onClick={guardarManual} disabled={capturing || !coordenadas.trim()}>Guardar</button>
             </div>
           ) : null}
-          <small className="ins-gps-nota">El punto GPS no es obligatorio para finalizar la inspección.</small>
-        </div>
+          <details className="insd-gps-mas">
+            <summary>Elegir tipo de punto o agregar una nota</summary>
+            <div>
+              <select aria-label="Tipo de punto" value={tipoPunto} onChange={(event) => setTipoPunto(event.target.value)}>
+                {TIPOS_PUNTO.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </select>
+              <input aria-label="Nota del punto" placeholder="Nota (opcional)" value={descripcion} onChange={(event) => setDescripcion(event.target.value)} />
+            </div>
+          </details>
+        </>
       ) : null}
-      <ul className="cl-history">
-        {!puntos.length ? (
-          <li className="is-empty">Sin puntos GPS registrados.</li>
-        ) : (
-          puntos.map((punto) => (
-            <li key={punto.id}>
-              <i />
-              <div>
-                <strong>{TIPOS_PUNTO.find(([key]) => key === punto.tipo_punto)?.[1] || punto.tipo_punto}</strong>
-                <span>{punto.usuario_nombre || "—"} · {formatDateTime(punto.created_at)} · {punto.accuracy_meters ? `±${Math.round(punto.accuracy_meters)} m` : "escrito a mano"}</span>
-                {punto.descripcion ? <small>{punto.descripcion}</small> : null}
-              </div>
-            </li>
-          ))
-        )}
-      </ul>
     </div>
   );
 }

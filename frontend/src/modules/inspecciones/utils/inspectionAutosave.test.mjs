@@ -50,3 +50,29 @@ test("clear descarta lo pendiente para que cerrar no reintente un guardado ya en
   await autosave.flush();
   assert.deepEqual(saved, []);
 });
+
+test("mientras se escribe guarda una vez por pausa y al cerrar guarda el resto", async () => {
+  const saved = [];
+  let soltar;
+  const autosave = createInspectionAutosave((patch) => {
+    saved.push(patch.informacion_encontrada);
+    return new Promise((resolve) => { soltar = resolve; });
+  });
+  autosave.enqueue({ informacion_encontrada: "Me" });
+  const primera = autosave.guardar();
+  autosave.enqueue({ informacion_encontrada: "Med" });
+  autosave.enqueue({ informacion_encontrada: "Medidor" });
+  soltar();
+  await primera;
+  assert.deepEqual(saved, ["Me"]);
+  assert.deepEqual(autosave.getPending(), { informacion_encontrada: "Medidor" });
+
+  const segunda = autosave.guardar();
+  autosave.enqueue({ informacion_encontrada: "Medidor dañado" });
+  const cierre = autosave.flush();
+  soltar();
+  await new Promise((resolve) => setTimeout(resolve));
+  soltar();
+  await Promise.all([segunda, cierre]);
+  assert.deepEqual(saved, ["Me", "Medidor", "Medidor dañado"]);
+});

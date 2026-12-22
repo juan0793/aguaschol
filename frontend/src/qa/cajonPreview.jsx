@@ -4,11 +4,13 @@ import InspeccionDetallePanel from "../modules/inspecciones/components/Inspeccio
 import "../styles.css";
 import "../modules/clandestinos/styles/clandestinos.css";
 import "../modules/inspecciones/styles/inspecciones.css";
+// Como en la app cuando antes se abrió Clandestinos: su hoja queda cargada.
+import "../modules/clandestinos/styles/fichaMovil.css";
 
 // Banco de pruebas del cajón de detalle: se monta con una API de mentira para
 // poder revisar jerarquía, íconos y transiciones sin sesión ni backend.
 
-const INSPECCION = {
+let INSPECCION = {
   id: 21,
   numero_inspeccion: "INS-2026-00021",
   clave_catastral: "43-19-06",
@@ -36,15 +38,17 @@ const HISTORIAL = [
 
 const api = {
   detail: async () => INSPECCION,
-  gps: async () => [],
+  gps: async () => window.__puntos || [],
   historial: async () => HISTORIAL,
   // window.__fallarGuardado = true simula el 409 de "modificada por otro usuario".
   update: async (_id, patch) => {
     if (window.__fallarGuardado) throw new Error("La inspección fue modificada por otro usuario.");
-    return { ...INSPECCION, ...patch, updated_at: new Date().toISOString() };
+    (window.__guardados ||= []).push(patch);
+    INSPECCION = { ...INSPECCION, ...patch, estado: INSPECCION.estado === "ASIGNADA" ? "EN_PROCESO" : INSPECCION.estado, updated_at: new Date().toISOString() };
+    return INSPECCION;
   },
-  addGps: async (_id, punto) => { window.__gps = punto; return {}; },
-  finalizar: async (_id, payload) => { window.__finalizar = payload; return { ...INSPECCION, ...payload, estado: "FINALIZADA" }; },
+  addGps: async (_id, punto) => { window.__gps = punto; window.__puntos = [...(window.__puntos || []), { id: Date.now(), ...punto, usuario_nombre: "Melisa maradiaga", created_at: new Date().toISOString() }]; return {}; },
+  finalizar: async (_id, payload) => { window.__finalizar = payload; INSPECCION = { ...INSPECCION, ...payload, estado: "FINALIZADA" }; return INSPECCION; },
   corregirTexto: async (texto) => ({ text: texto }),
   sugerenciaTecnico: async () => ({
     barrio_codigo: "43",
@@ -71,8 +75,8 @@ ReactDOM.createRoot(document.getElementById("root")).render(
       id={21}
       tecnicosElegibles={[{ id: 11, full_name: "Diego Andino" }, { id: 12, full_name: "Rosa Mejía" }]}
       notify={() => {}}
-      onClose={() => {}}
-      onChanged={() => {}}
+      onClose={() => { window.__cerrado = true; }}
+      onChanged={() => { window.__cambios = (window.__cambios || 0) + 1; }}
     />
   </React.StrictMode>
 );

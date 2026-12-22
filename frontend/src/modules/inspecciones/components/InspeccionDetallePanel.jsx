@@ -6,27 +6,63 @@ import InspeccionPrintPreview from "./InspeccionPrintPreview";
 import CorregirOrtografia, { SPELLCHECK_PROPS } from "./CorregirOrtografia";
 import PrintBadge from "./PrintBadge";
 import SugerenciasTecnico from "./SugerenciasTecnico";
-import { estadoClass, estadoLabel, formatDate, formatDateTime } from "../utils/inspeccionesFormatters";
+import { formatDate, formatDateTime } from "../utils/inspeccionesFormatters";
 import { createInspectionAutosave } from "../utils/inspectionAutosave";
 import LatticeLoader from "../../../components/micro/LatticeLoader";
+import { nombrePropio, textoLegible } from "../../reclamos/reclamosFormato";
+import "../styles/inspeccionDetalle.css";
 
 const ESTADO_SIGUIENTE = { ASIGNADA: "EN_PROCESO", EN_PROCESO: "SEGUIMIENTO" };
 const ESTADO_SIGUIENTE_LABEL = { ASIGNADA: "Iniciar inspección", EN_PROCESO: "Marcar seguimiento" };
 
-// Cada bloque del cajón se anuncia con su ícono y una franja al costado. El tono
-// dice de qué tipo de trabajo se trata: lo que se llena en campo, lo que decide
-// la administración, y lo que solo se consulta. No es decoración: al abrir una
-// inspección ajena o ya finalizada, la franja apagada avisa antes de leer.
-function Seccion({ icon, title, tone = "campo", meta, children }) {
+function Recorrido({ estado }) {
+  const lugar = estado === "FINALIZADA" ? 2 : estado === "ASIGNADA" ? 0 : 1;
   return (
-    <section className={`ins-form-section ins-section ins-section--${tone}`}>
-      <header className="ins-section__head">
-        <span className="ins-section__icon" aria-hidden="true"><Icon name={icon} /></span>
-        <h3>{title}</h3>
-        {meta ? <span className="ins-section__meta">{meta}</span> : null}
-      </header>
-      <div className="ins-section__body">{children}</div>
+    <ol className="insd-recorrido" aria-label="Estado de la inspección">
+      {["Asignada", estado === "SEGUIMIENTO" ? "En seguimiento" : "En proceso", "Finalizada"].map((nombre, indice) => (
+        <li key={nombre} aria-current={indice === lugar ? "step" : undefined}
+          className={indice < lugar ? "is-hecho" : indice > lugar ? "" : `is-actual${lugar === 2 ? " is-final" : ""}`}>{nombre}</li>
+      ))}
+    </ol>
+  );
+}
+
+// Un paso de la visita. El círculo se llena de verde al completarlo: de un vistazo se ve qué falta.
+function Paso({ icon, titulo, nota, listo = false, volver = false, children }) {
+  return (
+    <section className={`insd-paso${listo ? " is-listo" : volver ? " is-volver" : ""}`}>
+      <div className="insd-paso-titulo">
+        <span className="insd-marca" aria-hidden="true"><Icon name={listo ? "check" : icon} /></span>
+        <h3>{titulo}</h3>
+        {nota ? <small>{nota}</small> : null}
+      </div>
+      {children}
     </section>
+  );
+}
+
+// El texto y su pie (ortografía y guardado) en una sola caja.
+function Escrito({ api, campo, caja, value, onChange, onApply, bloqueado, estado, ...resto }) {
+  return (
+    <div className={`insd-escrito${bloqueado ? " is-fijo" : ""}`}>
+      <textarea ref={caja} className="insd-texto" {...SPELLCHECK_PROPS} {...resto} {...campo} disabled={bloqueado} onChange={(event) => onChange(event.target.value)} />
+      {!bloqueado && String(value || "").trim() ? (
+        <div className="insd-escrito-pie">
+          <CorregirOrtografia api={api} value={value} onApply={onApply} />
+          {estado ? <span role="status" className={estado === "Guardado" ? "is-listo" : ""}>{estado}</span> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+// Lo que no hace falta para trabajar la visita queda en un renglón que se abre.
+function Plegable({ icon, titulo, nota, children }) {
+  return (
+    <details className="insd-plegable">
+      <summary><Icon name={icon} />{titulo}{nota ? <small>{nota}</small> : null}<Icon name="chevronDown" /></summary>
+      <div>{children}</div>
+    </details>
   );
 }
 
@@ -36,6 +72,9 @@ export default function InspeccionDetallePanel({ api, session, id, tecnicosElegi
   const [historial, setHistorial] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [guardado, setGuardado] = useState(false);
+  const [verObservaciones, setVerObservaciones] = useState(false);
+  const [preguntar, setPreguntar] = useState(false); // al salir: ¿ya terminaste la visita?
   const [finalizing, setFinalizing] = useState(false);
   const [reabrirMotivo, setReabrirMotivo] = useState("");
   const [reabriendo, setReabriendo] = useState(false);
@@ -51,6 +90,7 @@ export default function InspeccionDetallePanel({ api, session, id, tecnicosElegi
   const autosaveRef = useRef(null);
   const informacionRef = useRef(null);
   const observacionesRef = useRef(null);
+  const cambioRef = useRef(false);
 
   if (!autosaveRef.current) {
     autosaveRef.current = createInspectionAutosave(async (patch, getPending) => {
@@ -59,7 +99,8 @@ export default function InspeccionDetallePanel({ api, session, id, tecnicosElegi
       const visible = { ...updated, ...getPending() };
       inspeccionRef.current = visible;
       setInspeccion(visible);
-      onChanged();
+      setGuardado(!Object.keys(getPending()).length);
+      cambioRef.current = true; // la lista de atrás se recarga una vez, al cerrar
     });
   }
 
@@ -76,6 +117,10 @@ export default function InspeccionDetallePanel({ api, session, id, tecnicosElegi
   const finalizada = inspeccion?.estado === "FINALIZADA";
   const bloqueadaParaTecnico = readOnly || (finalizada && !isAdmin);
   const textoLibreBloqueado = bloqueadaParaTecnico || (!isAdmin && !isResponsable && !isApoyo);
+
+  const seguimientoBloqueado = bloqueadaParaTecnico || !puedeGestionar;
+  const hayHallazgo = Boolean(inspeccion?.informacion_encontrada?.trim());
+  const estadoGuardado = saving ? "Guardando…" : guardado ? "Guardado" : "";
 
   const cargar = async () => {
     if (!inspeccionRef.current) setLoading(true);
@@ -107,10 +152,16 @@ export default function InspeccionDetallePanel({ api, session, id, tecnicosElegi
     const visible = { ...inspeccionRef.current, ...patch };
     inspeccionRef.current = visible;
     setInspeccion(visible);
+    setGuardado(false);
+    programarGuardado();
+  };
+
+  const programarGuardado = () => {
     clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
       setSaving(true);
-      autosaveRef.current.flush()
+      autosaveRef.current.guardar()
+        .then(() => { if (Object.keys(autosaveRef.current.getPending()).length) programarGuardado(); })
         .catch((error) => notify(`${error.message} El texto se conserva para reintentar.`))
         .finally(() => setSaving(false));
     }, 800);
@@ -168,6 +219,8 @@ export default function InspeccionDetallePanel({ api, session, id, tecnicosElegi
       autosaveRef.current.clear();
       inspeccionRef.current = updated;
       setInspeccion(updated);
+      setPreguntar(false);
+      cambioRef.current = false;
       cargar();
       onChanged();
       notify("Inspección finalizada.");
@@ -199,7 +252,14 @@ export default function InspeccionDetallePanel({ api, session, id, tecnicosElegi
   };
 
   const cerrar = async () => {
-    if (await guardarPendiente()) onClose();
+    // Escribir lo encontrado no la finaliza: varios salían creyendo que sí.
+    if (puedeFinalizar && !isAdmin && !preguntar && ["ASIGNADA", "EN_PROCESO"].includes(inspeccion.estado) && inspeccion.informacion_encontrada?.trim()) {
+      setPreguntar(true);
+      return;
+    }
+    if (!(await guardarPendiente())) return;
+    if (cambioRef.current) onChanged();
+    onClose();
   };
 
   // La confirmación es el gesto sostenido del HoldButton, no un window.confirm.
@@ -271,245 +331,191 @@ export default function InspeccionDetallePanel({ api, session, id, tecnicosElegi
   if (loading || !inspeccion) {
     return (
       <div className="cl-drawer-backdrop">
-        <div className="cl-drawer"><div className="cl-module-loading"><LatticeLoader label="Cargando inspección…" showTimer /></div></div>
+        <div className="insd"><div className="cl-module-loading"><LatticeLoader label="Cargando inspección…" showTimer /></div></div>
       </div>
     );
   }
 
   return (
     <div className="cl-drawer-backdrop" role="dialog" aria-modal="true" aria-label={`Inspección ${inspeccion.numero_inspeccion}`}>
-      <div className="cl-drawer ins-drawer">
-        <header>
-          <div>
-            <span className="cl-kicker">{inspeccion.numero_inspeccion}</span>
-            <h2>{inspeccion.abonado_nombre_snapshot || "Inspección general"}</h2>
-            <div className="ins-head-meta">
-              <span className={`cl-status ${estadoClass(inspeccion.estado)}`}><i />{estadoLabel(inspeccion.estado)}</span>
-              <span className="ins-head-date"><Icon name="calendar" />{formatDate(inspeccion.fecha_asignacion)}</span>
-              {saving ? <span className="ins-saving" role="status"><i />Guardando…</span> : null}
-            </div>
+      <div className="insd">
+        <header className="insd-cabeza">
+          <div className="insd-titulo">
+            <span>{inspeccion.numero_inspeccion} · {formatDate(inspeccion.fecha_asignacion)}</span>
+            <h2>{inspeccion.abonado_nombre_snapshot ? nombrePropio(inspeccion.abonado_nombre_snapshot) : "Inspección general"}</h2>
+            <p>Clave <b>{inspeccion.clave_catastral || "sin asignar"}</b>{inspeccion.barrio_snapshot ? ` · ${inspeccion.barrio_snapshot}` : ""}</p>
+            <button type="button" className="insd-cerrar" onClick={cerrar} disabled={finalizing || deleting} aria-label="Cerrar inspección"><Icon name="close" /></button>
           </div>
-          <button type="button" className="cl-icon-button" onClick={cerrar} aria-label="Cerrar inspección"><Icon name="close" /></button>
+          <Recorrido estado={inspeccion.estado} />
         </header>
-        <div className="cl-drawer-scroll">
-          {/* La clave catastral es como la oficina nombra un predio: va tratada como
-              el identificador que es, no como una fila más de la ficha. */}
-          <div className="ins-identity">
-            <span className="ins-identity__label">Clave catastral</span>
-            <strong className="ins-identity__key">{inspeccion.clave_catastral || "Sin clave"}</strong>
-            <dl className="ins-identity__data">
-              <div><dt><Icon name="map" />Barrio</dt><dd>{inspeccion.barrio_snapshot || "—"}</dd></div>
-              <div><dt><Icon name="clipboard" />Motivo</dt><dd>{inspeccion.motivo || "—"}</dd></div>
-              <div><dt><Icon name="users" />Responsable</dt><dd>{responsable?.tecnico_nombre || "—"}</dd></div>
-              <div><dt><Icon name="userCreated" />Apoyo</dt><dd>{apoyos.map((item) => item.tecnico_nombre).join(", ") || "Sin apoyo"}</dd></div>
-            </dl>
-          </div>
 
-          {isAdmin && finalizada && !readOnly ? (
-            <Seccion icon="refresh" title="Reabrir inspección" tone="admin">
-              <p className="ins-reabrir-ayuda">Si quedó a medias (sin hallazgos, sin GPS o se cerró por error), vuelve a <strong>En proceso</strong> y el técnico responsable recibe un aviso. Lo escrito se conserva.</p>
-              <div className="ins-reabrir-motivos" role="group" aria-label="Motivos frecuentes">
-                {["Faltan hallazgos", "Falta punto GPS", "Se cerró por error"].map((texto) => (
-                  <button key={texto} type="button" className={reabrirMotivo === texto ? "is-active" : ""} aria-pressed={reabrirMotivo === texto} onClick={() => setReabrirMotivo(texto)}>{texto}</button>
-                ))}
-              </div>
-              <div className="ins-clave-search">
-                <input value={reabrirMotivo} maxLength={300} placeholder="Motivo para reabrir" aria-label="Motivo para reabrir" onChange={(event) => setReabrirMotivo(event.target.value)} />
-                <button type="button" className="cl-secondary" onClick={reabrir} disabled={!reabrirMotivo.trim() || reabriendo}>
-                  <Icon name="refresh" />{reabriendo ? "Reabriendo…" : "Reabrir"}
-                </button>
-              </div>
-            </Seccion>
-          ) : null}
-
-          <Seccion icon="clipboard" title="Trabajo solicitado" tone="admin">
+        <div className="insd-cuerpo">
+          <section className="insd-encargo" aria-label="Qué hay que revisar">
             {isAdmin ? (
               <>
-                <textarea
-                  rows={3}
-                  {...SPELLCHECK_PROPS}
-                  value={inspeccion.trabajo_solicitado || ""}
-                  onChange={(event) => guardarCampo({ trabajo_solicitado: event.target.value })}
-                />
-                <CorregirOrtografia api={api} value={inspeccion.trabajo_solicitado} onApply={(texto) => guardarCampo({ trabajo_solicitado: texto })} />
+                <label className="insd-campo">Motivo
+                  <input value={inspeccion.motivo || ""} onChange={(event) => guardarCampo({ motivo: event.target.value })} />
+                </label>
+                <div className="insd-campo"><span>Trabajo solicitado</span>
+                  <Escrito api={api} aria-label="Trabajo solicitado" rows={2} campo={{ value: inspeccion.trabajo_solicitado || "" }} value={inspeccion.trabajo_solicitado}
+                    onChange={(texto) => guardarCampo({ trabajo_solicitado: texto })} onApply={(texto) => guardarCampo({ trabajo_solicitado: texto })} />
+                </div>
               </>
-            ) : <p>{inspeccion.trabajo_solicitado}</p>}
-          </Seccion>
+            ) : (
+              <>
+                <h3>{inspeccion.motivo || "Qué hay que revisar"}</h3>
+                <p>{textoLegible(inspeccion.trabajo_solicitado)}</p>
+              </>
+            )}
+          </section>
 
-          {isAdmin ? (
-            <Seccion icon="edit" title="Motivo" tone="admin">
-              <input
-                value={inspeccion.motivo || ""}
-                onChange={(event) => guardarCampo({ motivo: event.target.value })}
-              />
-            </Seccion>
-          ) : null}
-
-          <Seccion icon="search" title="Información encontrada" tone="campo">
-            <textarea
-              ref={informacionRef}
-              rows={4}
-              {...SPELLCHECK_PROPS}
-              disabled={textoLibreBloqueado}
-              defaultValue={inspeccion.informacion_encontrada}
-              placeholder="Describe lo verificado en campo…"
-              onChange={(event) => guardarCampo({ informacion_encontrada: event.target.value })}
-            />
-            <CorregirOrtografia
-              api={api}
-              value={inspeccion.informacion_encontrada}
-              disabled={textoLibreBloqueado}
-              onApply={(texto) => { informacionRef.current.value = texto; guardarCampo({ informacion_encontrada: texto }); }}
-            />
-          </Seccion>
-
-          <Seccion icon="notes" title="Observaciones adicionales" tone="campo">
-            <textarea
-              ref={observacionesRef}
-              rows={2}
-              {...SPELLCHECK_PROPS}
-              disabled={textoLibreBloqueado}
-              defaultValue={inspeccion.observaciones}
-              placeholder="Observaciones opcionales…"
-              onChange={(event) => guardarCampo({ observaciones: event.target.value })}
-            />
-            <CorregirOrtografia
-              api={api}
-              value={inspeccion.observaciones}
-              disabled={textoLibreBloqueado}
-              onApply={(texto) => { observacionesRef.current.value = texto; guardarCampo({ observaciones: texto }); }}
-            />
-          </Seccion>
-
-          <Seccion icon="pin" title="Ubicaciones registradas" tone="campo">
-            <InspeccionGpsPanel
-              api={api}
-              inspeccionId={id}
-              puntos={gpsPuntos}
-              readOnly={readOnly || finalizada || (!isAdmin && !isResponsable && !isApoyo)}
-              onRegistered={cargar}
-              notify={notify}
-            />
-          </Seccion>
-
-          <Seccion icon="flag" title="Seguimiento" tone="campo">
-            <label className="ins-apoyo-chip">
-              <input
-                type="checkbox"
-                disabled={bloqueadaParaTecnico || !puedeGestionar}
-                checked={Boolean(inspeccion.requiere_seguimiento)}
-                onChange={(event) => guardarCampo({ requiere_seguimiento: event.target.checked })}
-              />
-              <span><strong>Requiere seguimiento</strong></span>
-            </label>
-            {inspeccion.requiere_seguimiento ? (
-              <div className="cl-fields">
-                <label className="cl-field is-wide">
-                  <span>Detalle del seguimiento</span>
-                  <textarea rows={2} {...SPELLCHECK_PROPS} disabled={bloqueadaParaTecnico || !puedeGestionar} value={seguimientoDetalle} onChange={(event) => { setSeguimientoDetalle(event.target.value); guardarCampo({ seguimiento_detalle: event.target.value }); }} />
-                  <CorregirOrtografia api={api} value={seguimientoDetalle} disabled={bloqueadaParaTecnico || !puedeGestionar} onApply={(texto) => { setSeguimientoDetalle(texto); guardarCampo({ seguimiento_detalle: texto }); }} />
-                </label>
-                <label className="cl-field">
-                  <span>Fecha sugerida</span>
-                  <input type="date" disabled={bloqueadaParaTecnico || !puedeGestionar} value={seguimientoFecha || ""} onChange={(event) => { setSeguimientoFecha(event.target.value); guardarCampo({ seguimiento_fecha_sugerida: event.target.value }); }} />
-                </label>
-              </div>
+          <div className="insd-trabajo">
+            {isAdmin && finalizada && !readOnly ? (
+              <Paso icon="refresh" titulo="Reabrir inspección">
+                <p>Vuelve a <strong>En proceso</strong> y el técnico recibe un aviso. Lo escrito se conserva.</p>
+                <div className="ins-reabrir-motivos" role="group" aria-label="Motivos frecuentes">
+                  {["Faltan hallazgos", "Falta punto GPS", "Se cerró por error"].map((texto) => (
+                    <button key={texto} type="button" className={reabrirMotivo === texto ? "is-active" : ""} aria-pressed={reabrirMotivo === texto} onClick={() => setReabrirMotivo(texto)}>{texto}</button>
+                  ))}
+                </div>
+                <div className="insd-fila">
+                  <input value={reabrirMotivo} maxLength={300} placeholder="Motivo para reabrir" aria-label="Motivo para reabrir" onChange={(event) => setReabrirMotivo(event.target.value)} />
+                  <button type="button" className="cl-secondary" onClick={reabrir} disabled={!reabrirMotivo.trim() || reabriendo}>{reabriendo ? "Reabriendo…" : "Reabrir"}</button>
+                </div>
+              </Paso>
             ) : null}
-          </Seccion>
 
-          {/* "Finalizar" vive en el pie fijo del cajón: en el teléfono queda a la vista
-              sin bajar por GPS, seguimiento y apoyo. Aquí solo los cambios de estado. */}
-          {puedeGestionar && !finalizada && (ESTADO_SIGUIENTE[inspeccion.estado] || inspeccion.estado === "SEGUIMIENTO") ? (
-            <Seccion icon="activity" title="Estado" tone="admin">
-              <div className="cl-state-actions">
-                {ESTADO_SIGUIENTE[inspeccion.estado] ? (
-                  <button type="button" className="cl-secondary" onClick={() => cambiarEstado(ESTADO_SIGUIENTE[inspeccion.estado])}>
-                    {ESTADO_SIGUIENTE_LABEL[inspeccion.estado]}
-                  </button>
-                ) : null}
-                {inspeccion.estado === "SEGUIMIENTO" ? (
-                  <button type="button" className="cl-secondary" onClick={() => cambiarEstado("EN_PROCESO")}>Retomar (en proceso)</button>
-                ) : null}
-              </div>
-            </Seccion>
-          ) : null}
-
-          {puedeGestionar && !finalizada ? (
-            <Seccion icon="users" title="Técnicos de apoyo" tone="admin">
-              <div className="ins-clave-search">
-                <select value={nuevoApoyoId} onChange={(event) => setNuevoApoyoId(event.target.value)}>
-                  <option value="">Agregar técnico de apoyo…</option>
-                  {opcionesApoyo.map((tecnico) => (
-                    <option key={tecnico.id} value={tecnico.id}>{tecnico.full_name}</option>
-                  ))}
-                </select>
-                <button type="button" className="cl-secondary" onClick={agregarApoyo} disabled={!nuevoApoyoId}><Icon name="plus" />Agregar</button>
-              </div>
-              {apoyos.length ? (
-                <ul className="ins-apoyo-list">
-                  {apoyos.map((item) => (
-                    <li key={item.id}>
-                      <span className="ins-apoyo-avatar" aria-hidden="true"><Icon name="users" /></span>
-                      <strong>{item.tecnico_nombre}</strong>
-                      <button type="button" className="ins-apoyo-quitar" onClick={() => quitarApoyo(item.tecnico_id)} aria-label={`Quitar a ${item.tecnico_nombre} del apoyo`}>
-                        <Icon name="close" />Quitar
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+            <Paso icon="edit" titulo="Qué encontraste" listo={hayHallazgo}>
+              <Escrito api={api} caja={informacionRef} aria-label="Qué encontraste" rows={4} campo={{ defaultValue: inspeccion.informacion_encontrada || "" }} value={inspeccion.informacion_encontrada}
+                bloqueado={textoLibreBloqueado} estado={estadoGuardado}
+                placeholder={textoLibreBloqueado ? "Sin hallazgos escritos." : "Escribe lo que viste en la visita"}
+                onChange={(texto) => guardarCampo({ informacion_encontrada: texto })}
+                onApply={(texto) => { informacionRef.current.value = texto; guardarCampo({ informacion_encontrada: texto }); }} />
+              {verObservaciones || inspeccion.observaciones ? (
+                <div className="insd-campo"><span>Observaciones</span>
+                  <Escrito api={api} caja={observacionesRef} aria-label="Observaciones" rows={2} autoFocus={verObservaciones} campo={{ defaultValue: inspeccion.observaciones || "" }} value={inspeccion.observaciones}
+                    bloqueado={textoLibreBloqueado}
+                    onChange={(texto) => { setVerObservaciones(true); guardarCampo({ observaciones: texto }); }}
+                    onApply={(texto) => { observacionesRef.current.value = texto; guardarCampo({ observaciones: texto }); }} />
+                </div>
+              ) : !textoLibreBloqueado ? (
+                <button type="button" className="insd-agregar" onClick={() => setVerObservaciones(true)}><Icon name="plus" />Agregar observaciones</button>
               ) : null}
-            </Seccion>
-          ) : null}
+            </Paso>
 
-          {isAdmin && !finalizada ? (
-            <Seccion icon="userCreated" title="Reasignar responsable" tone="admin">
-              <SugerenciasTecnico sugerencia={sugerencia} selectedId={nuevoResponsableId} onSelect={(tecnicoId) => setNuevoResponsableId(String(tecnicoId))} />
-              <div className="ins-clave-search">
-                <select value={nuevoResponsableId} onChange={(event) => setNuevoResponsableId(event.target.value)}>
-                  <option value="">Selecciona nuevo responsable…</option>
+            <Paso icon="map" titulo="Ubicación" nota={gpsPuntos.length ? "" : "Opcional"} listo={gpsPuntos.length > 0}>
+              <InspeccionGpsPanel
+                api={api}
+                inspeccionId={id}
+                puntos={gpsPuntos}
+                readOnly={readOnly || finalizada || (!isAdmin && !isResponsable && !isApoyo)}
+                onRegistered={cargar}
+                notify={notify}
+              />
+            </Paso>
+
+            <Paso icon="flag" titulo="¿Hay que volver?" volver={Boolean(inspeccion.requiere_seguimiento)}>
+              <div className="insd-sino" role="group" aria-label="¿Hay que volver?">
+                {[[false, "No"], [true, "Sí, dar seguimiento"]].map(([valor, texto]) => (
+                  <button key={texto} type="button" disabled={seguimientoBloqueado} aria-pressed={Boolean(inspeccion.requiere_seguimiento) === valor}
+                    onClick={() => Boolean(inspeccion.requiere_seguimiento) !== valor && guardarCampo({ requiere_seguimiento: valor })}>{texto}</button>
+                ))}
+              </div>
+              {inspeccion.requiere_seguimiento ? (
+                <div className="insd-volver">
+                  <div className="insd-campo"><span>Qué falta por hacer</span>
+                    <Escrito api={api} aria-label="Qué falta por hacer" rows={2} campo={{ value: seguimientoDetalle }} value={seguimientoDetalle} bloqueado={seguimientoBloqueado}
+                      onChange={(texto) => { setSeguimientoDetalle(texto); guardarCampo({ seguimiento_detalle: texto }); }}
+                      onApply={(texto) => { setSeguimientoDetalle(texto); guardarCampo({ seguimiento_detalle: texto }); }} />
+                  </div>
+                  <label className="insd-campo">Fecha para volver
+                    <input type="date" disabled={seguimientoBloqueado} value={seguimientoFecha || ""} onChange={(event) => { setSeguimientoFecha(event.target.value); guardarCampo({ seguimiento_fecha_sugerida: event.target.value }); }} />
+                  </label>
+                </div>
+              ) : null}
+            </Paso>
+          </div>
+
+          <aside className="insd-lado" aria-label="Datos de la inspección">
+            <dl>
+              <div className="insd-dato"><dt>Responsable</dt><dd>{responsable?.tecnico_nombre ? nombrePropio(responsable.tecnico_nombre) : "Sin asignar"}</dd></div>
+              {!puedeGestionar || finalizada ? <div className="insd-dato"><dt>Apoyo</dt><dd>{apoyos.map((item) => nombrePropio(item.tecnico_nombre)).join(", ") || "Sin apoyo"}</dd></div> : null}
+            </dl>
+
+            {isAdmin && !finalizada ? (
+              <Plegable icon="userCreated" titulo="Reasignar">
+                <SugerenciasTecnico sugerencia={sugerencia} selectedId={nuevoResponsableId} onSelect={(tecnicoId) => setNuevoResponsableId(String(tecnicoId))} />
+                <select aria-label="Nuevo responsable" value={nuevoResponsableId} onChange={(event) => setNuevoResponsableId(event.target.value)}>
+                  <option value="">Elige al nuevo responsable</option>
                   {tecnicosElegibles.filter((tecnico) => tecnico.id !== responsable?.tecnico_id).map((tecnico) => (
                     <option key={tecnico.id} value={tecnico.id}>{tecnico.full_name}</option>
                   ))}
                 </select>
                 <button type="button" className="cl-secondary" onClick={reasignar} disabled={!nuevoResponsableId}>Reasignar</button>
-              </div>
-            </Seccion>
-          ) : null}
+              </Plegable>
+            ) : null}
 
-          <Seccion icon="print" title="Impresión" tone="quiet">
-            <div className="ins-print-badges">
-              <PrintBadge etiqueta="Orden" estado={inspeccion.print_status?.ORDEN} />
-              <PrintBadge etiqueta="Reporte" estado={inspeccion.print_status?.REPORTE} />
-            </div>
-            <div className="cl-drawer-main-actions" style={{ justifyContent: "flex-start", marginTop: 10 }}>
-              <button type="button" className="cl-secondary" disabled={readOnly} onClick={() => setPrintTipo("orden")}><Icon name="print" />Orden de inspección</button>
-              <button type="button" className="cl-secondary" disabled={readOnly} onClick={() => setPrintTipo("reporte")}><Icon name="print" />Reporte de inspección</button>
-            </div>
-          </Seccion>
+            {puedeGestionar && !finalizada ? (
+              <Plegable icon="users" titulo="Técnicos de apoyo" nota={apoyos.length || "Ninguno"}>
+                {apoyos.length ? (
+                  <ul className="insd-apoyos">
+                    {apoyos.map((item) => (
+                      <li key={item.id}>{nombrePropio(item.tecnico_nombre)}
+                        <button type="button" className="insd-quitar" onClick={() => quitarApoyo(item.tecnico_id)} aria-label={`Quitar a ${item.tecnico_nombre} del apoyo`}>Quitar</button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                <div className="insd-fila">
+                  <select aria-label="Técnico de apoyo" value={nuevoApoyoId} onChange={(event) => setNuevoApoyoId(event.target.value)}>
+                    <option value="">Elige a quién agregar</option>
+                    {opcionesApoyo.map((tecnico) => (
+                      <option key={tecnico.id} value={tecnico.id}>{tecnico.full_name}</option>
+                    ))}
+                  </select>
+                  <button type="button" className="cl-secondary" onClick={agregarApoyo} disabled={!nuevoApoyoId}>Agregar</button>
+                </div>
+              </Plegable>
+            ) : null}
 
-          <Seccion icon="history" title="Bitácora" tone="quiet" meta={`${historial.length} ${historial.length === 1 ? "registro" : "registros"}`}>
-            <details>
-              <summary>Ver actividad</summary>
-              <ul className="cl-history">
-                {!historial.length ? (
-                  <li className="is-empty">Sin actividad registrada.</li>
+            {puedeGestionar && !finalizada ? (
+              <Plegable icon="activity" titulo="Cambiar estado">
+                {ESTADO_SIGUIENTE[inspeccion.estado] ? (
+                  <button type="button" className="cl-secondary" onClick={() => cambiarEstado(ESTADO_SIGUIENTE[inspeccion.estado])}>{ESTADO_SIGUIENTE_LABEL[inspeccion.estado]}</button>
                 ) : (
-                  historial.map((item, index) => (
-                    <li key={index}>
-                      <i />
-                      <div>
-                        <strong>{item.resumen}</strong>
-                        <span>{item.actor_name || "Sistema"} · {formatDateTime(item.created_at)}</span>
-                      </div>
-                    </li>
-                  ))
+                  <button type="button" className="cl-secondary" onClick={() => cambiarEstado("EN_PROCESO")}>Retomar (en proceso)</button>
                 )}
+              </Plegable>
+            ) : null}
+
+            <Plegable icon="print" titulo="Imprimir">
+              <div className="ins-print-badges">
+                <PrintBadge etiqueta="Orden" estado={inspeccion.print_status?.ORDEN} />
+                <PrintBadge etiqueta="Reporte" estado={inspeccion.print_status?.REPORTE} />
+              </div>
+              <button type="button" className="cl-secondary" disabled={readOnly} onClick={() => setPrintTipo("orden")}>Orden de inspección</button>
+              <button type="button" className="cl-secondary" disabled={readOnly} onClick={() => setPrintTipo("reporte")}>Reporte de inspección</button>
+            </Plegable>
+
+            <Plegable icon="history" titulo="Historial" nota={historial.length || "Vacío"}>
+              <ul className="cl-history">
+                {!historial.length ? <li className="is-empty">Sin actividad registrada.</li> : historial.map((item, index) => (
+                  <li key={index}><i /><div><strong>{item.resumen}</strong><span>{item.actor_name || "Sistema"} · {formatDateTime(item.created_at)}</span></div></li>
+                ))}
               </ul>
-            </details>
-          </Seccion>
+            </Plegable>
+          </aside>
         </div>
-        <footer>
-          <div className="cl-drawer-main-actions">
+
+        {preguntar && !finalizada ? (
+          <footer className="insd-pie is-pregunta" role="alertdialog" aria-label="¿Ya terminaste la visita?">
+            <p><b>¿Ya terminaste la visita?</b>Lo que escribiste está a salvo, pero la inspección sigue En proceso.</p>
+            <button type="button" className="cl-secondary" onClick={cerrar} disabled={finalizing}>Todavía no</button>
+            <button type="button" className="cl-primary" autoFocus onClick={finalizar} disabled={finalizing}><Icon name="checkCircle" />{finalizing ? "Finalizando…" : "Sí, finalizar"}</button>
+          </footer>
+        ) : (
+          <footer className={`insd-pie${puedeFinalizar && !isAdmin && !finalizada ? " is-tecnico" : ""}`}>
+            {puedeFinalizar && !isAdmin && !finalizada ? <p>{hayHallazgo ? <>Cuando termines la visita, toca <strong>Finalizar</strong>.</> : "Falta escribir qué encontraste."}</p> : <p>{finalizada ? "Inspección finalizada." : ""}</p>}
             {isAdmin ? (
               <HoldButton
                 icon={<Icon name="trash" />}
@@ -525,12 +531,11 @@ export default function InspeccionDetallePanel({ api, session, id, tecnicosElegi
             <button type="button" className="cl-secondary" onClick={cerrar} disabled={finalizing || deleting}>Cerrar</button>
             {puedeFinalizar && !finalizada ? (
               <button type="button" className="cl-primary" onClick={finalizar} disabled={finalizing || deleting}>
-                <Icon name="checkCircle" />
-                {finalizing ? "Finalizando…" : "Finalizar inspección"}
+                <Icon name="checkCircle" />{finalizing ? "Finalizando…" : "Finalizar inspección"}
               </button>
             ) : null}
-          </div>
-        </footer>
+          </footer>
+        )}
       </div>
 
       {printTipo ? (

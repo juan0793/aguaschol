@@ -100,7 +100,7 @@ export default function FichaDrawer({ record, userId, api, apiFetch, config, onC
   const motivoDescarte = descartada ? history.find((item) => item.estado_nuevo === "discarded")?.motivo : "";
   const faltan = ["pending", "visit"].includes(paso.estado) ? datosPorVerificar(form) : [];
 
-  return createPortal(<><div className="cl-drawer-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}><aside ref={cajon} tabIndex={-1} className="cl-drawer" role="dialog" aria-modal="true" aria-labelledby="cl-drawer-title">
+  return createPortal(<><div className="cl-drawer-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}><aside ref={cajon} tabIndex={-1} className="cl-drawer cl-ficha" role="dialog" aria-modal="true" aria-labelledby="cl-drawer-title">
     <header><div><span className="cl-kicker">{form.id ? `Expediente #${form.id}` : "Nuevo expediente"}</span><h2 id="cl-drawer-title">{form.clave_catastral || "Ficha clandestina"}</h2><span className={`cl-status is-${form.estado_operativo || "draft"}`}><i />{form.id ? nombreEtapa(form.estado_operativo) : "Borrador"}</span></div><button type="button" className="cl-icon-button" onClick={onClose} aria-label="Cerrar ficha">×</button></header>
     {form.id && paso.numero ? <div className="cl-progress" role="list" aria-label="Recorrido de la ficha">{RECORRIDO.map((etapa, index) => <span key={etapa} role="listitem" aria-current={index + 1 === paso.numero ? "step" : undefined} className={index < paso.numero ? "is-done" : ""}>{index + 1}<small>{nombreEtapa(etapa)}</small></span>)}</div> : null}
     <form onSubmit={save}>
