@@ -4,6 +4,8 @@ import { SERVICE_COLUMNS } from "../requests/utils/serviceTable";
 import { createReportId } from "../../utils/printDocument";
 import { informeCuenta } from "./informeCuenta";
 import { estadoSaldo, llaveBusqueda, montoTexto, partesMonto, reparto, sePuedeBuscar, textoFactura } from "./cuentaTextos";
+import SelloLineal from "./SelloLineal";
+import GuiaDobleHoja from "./GuiaDobleHoja";
 import "./buscarCuenta.css";
 
 // La hoja de impresión solo se baja si alguien imprime.
@@ -196,6 +198,7 @@ export default function BuscarCuenta({ apiFetch, puedeImprimir, onNuevaInspeccio
   const [seleccion, seleccionar] = useState([]);
   const [generando, preparar] = useState(false);
   const [adjuntar, manual] = useState(false);
+  const [, redibujar] = useState(0);
   const input = useRef(null);
   const solicitud = useRef(null);
   const reloj = useRef(null);
@@ -270,6 +273,11 @@ export default function BuscarCuenta({ apiFetch, puedeImprimir, onNuevaInspeccio
   }
 
   function limpiar() { cambiar(""); input.current?.focus(); }
+  function limpiarRecientes() {
+    recientes.length = 0;
+    redibujar((n) => n + 1);
+    input.current?.focus();
+  }
 
   const resultados = datos?.resultados || [];
   const fila = resultados[indice] || null;
@@ -328,6 +336,7 @@ export default function BuscarCuenta({ apiFetch, puedeImprimir, onNuevaInspeccio
     <div className="bc">
       {hoja ? <Suspense fallback={null}><ImpresionEstado hoja={hoja} setHoja={setHoja} /></Suspense> : null}
       <div className="bc-buscador">
+        <SelloLineal />
         <h1>Buscar clave</h1>
         <form role="search" className={lento ? "is-buscando" : ""} onSubmit={(event) => { event.preventDefault(); buscar(texto); }}>
           <Search className="bc-lupa" aria-hidden="true" />
@@ -340,7 +349,7 @@ export default function BuscarCuenta({ apiFetch, puedeImprimir, onNuevaInspeccio
             enterKeyHint="search"
             aria-label="Clave catastral, abonado o nombre en Alcaldía"
             aria-controls={resultados.length > 1 ? "bc-coincidencias" : undefined}
-            placeholder="Clave, abonado o nombre"
+            placeholder="Buscar clave, abonado o nombre"
             value={texto}
             onChange={(event) => cambiar(event.target.value)}
             onKeyDown={(event) => {
@@ -351,7 +360,6 @@ export default function BuscarCuenta({ apiFetch, puedeImprimir, onNuevaInspeccio
             onFocus={(event) => event.target.select()}
           />
           {texto ? <button type="button" className="bc-limpiar" onClick={limpiar} title="Limpiar (Esc)" aria-label="Limpiar"><X aria-hidden="true" /></button> : null}
-          <button type="submit" className="bc-enviar" aria-label="Buscar"><span>Buscar</span><ArrowRight aria-hidden="true" /></button>
           <span className="bc-progreso" aria-hidden="true" />
         </form>
       </div>
@@ -371,7 +379,7 @@ export default function BuscarCuenta({ apiFetch, puedeImprimir, onNuevaInspeccio
                 aria-label={"Quitar " + nombreDe(cuenta, false)}><X size={17} /></button>
             </div>
           ))}
-          {seleccion.length === 1 ? <span>Buscá otra cuenta y elegí «Añadir segunda».</span> :
+          {seleccion.length === 1 ? <span>Busca la otra cuenta y toca «Añadir segunda».</span> :
             <div className="bc-acciones">
               <button type="button" disabled={generando} className="is-principal" onClick={() => salida("imprimir", true)}><Printer />Imprimir ambas</button>
               <button type="button" disabled={generando} onClick={() => salida("pdf", true)}><FileDown />PDF doble</button>
@@ -381,13 +389,17 @@ export default function BuscarCuenta({ apiFetch, puedeImprimir, onNuevaInspeccio
 
       {!datos && !texto && !mensaje ? (
         <div className="bc-inicio">
-          <p>Escribe una clave catastral (05-13-05-01), un número de abonado o el nombre del titular en Alcaldía. El resultado aparece mientras escribes.</p>
+          <p>Escribe una clave catastral (<span className="bc-ejemplo">05-13-05-01</span>), un número de abonado o el nombre del titular en Alcaldía.</p>
           {recientes.length ? (
             <div className="bc-recientes">
-              <h3>Búsquedas recientes</h3>
-              <ul>{recientes.map((item) => <li key={item.llave}><button type="button" onClick={() => { escribir(item.texto); buscar(item.texto); }}><b>{item.texto}</b><span>{item.nombre}</span></button></li>)}</ul>
+              <div className="bc-recientes-cabeza">
+                <h2>Búsquedas recientes</h2>
+                <button type="button" className="bc-enlace" onClick={limpiarRecientes} aria-label="Limpiar búsquedas recientes">Limpiar</button>
+              </div>
+              <ul>{recientes.map((item) => <li key={item.llave}><button type="button" onClick={() => { escribir(item.texto); buscar(item.texto); }}><b>{item.texto}</b><span>{item.nombre}</span><ArrowRight aria-hidden="true" /></button></li>)}</ul>
             </div>
           ) : null}
+          {puedeImprimir ? <GuiaDobleHoja /> : null}
         </div>
       ) : null}
 

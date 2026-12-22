@@ -762,3 +762,10 @@ Rules:
 - En el navegador, `cacheCortes` (de `App.jsx`, por sesión) guarda también avance, reclamos, procesos y comparación: al volver al Tablero se ve lo último al instante y se actualiza por detrás. La fecha del padrón, que llega después, ya no repite consultas.
 - El dibujo no era el problema: 6 ms por redibujo con 127 barrios (React en desarrollo). Por eso `DashboardWorkspace.jsx` no se partió.
 - Verificado con 19,000 cuentas ficticias: el bloqueo más largo del servidor baja de 174 a 23 ms; el reporte de servicios, de 50 a 0 ms al repetirlo. Contra MySQL local con dos lotes temporales (se borraron). Backend 451 pruebas, `test:dashboard` 39, `test:entregas` 104.
+
+## Nota para Claude: primera vista de Buscar clave (2026-12-22)
+
+- El usuario eligió entre tres maquetas la "barra redonda": `SelloLineal.jsx` (versión en línea del sello, sin letras) arriba en lugar del título, barra redonda de 680 px debajo, sin botón "Buscar" (Enter sigue buscando). Descartó el sello grande de fondo, las tarjetas de recientes y el buscador con título y botón azul.
+- Recientes en lista con "Limpiar" (vacía `recientes`, que solo vive en memoria de la pestaña). El logo oficial sigue en la barra y en los documentos.
+- Minitutorial `GuiaDobleHoja.jsx` para quien puede imprimir: explica "Dos por hoja" → "Añadir segunda" → "Imprimir ambas" / "PDF doble". Con "Entendido" queda como enlace (`localStorage`, `controlaguas.buscar.guiaDoble`). El máximo sigue siendo dos cuentas por hoja; si cambian esos botones, hay que cambiar la guía.
+- Verificado en `qa-buscar.html` a 1440 y 375 px (elegir dos cuentas, limpiar, cerrar y reabrir la guía), `npm run test:lookup` y `npm run build`. No se probó con sesión iniciada ni se abrió la impresión.
