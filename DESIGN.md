@@ -666,4 +666,4 @@ El puente es el protagonista: colgante, dibujado plano en blanco sobre cielo azu
 - Franja de siete problemas: cifra, nombre y nivel; al tocar uno se ve solo ese (no hay lista desplegable de problemas). En Resueltos dice cuánto tarda cada uno.
 - Cada barrio lleva una barra de tramos con icono, número y palabra; el largo es cuántos reclaman. Tocar un tramo abre los abonados con "Ya se resolvió para los N". En el teléfono la barra va debajo del nombre y la franja de cuatro en cuatro.
 - Sin "Por barrio / Uno por uno" ni pestaña Todos (al usuario le resultó confuso): lo pendiente sale por barrio; al buscar y en Resueltos, la lista de personas.
-- Anotar: buscar a la persona, tocar el problema, guardar. La ventana queda abierta para el siguiente y dice cuántos van en ese barrio.
+- Anotar va siempre arriba de la lista, sin ventana ni botón para abrirlo (al usuario le resultó tedioso): persona, problema y "Guardar reclamo". Al guardar queda libre para la siguiente llamada y dice cuántos van en ese barrio. Una acción que no se puede usar en la prueba de perfil se muestra apagada y se explica; no se esconde.

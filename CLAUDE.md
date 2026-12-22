@@ -800,3 +800,12 @@ Rules:
 - Las acciones `SERVICIO_*` quedan en Auditoría, no en la campana ni en Actividad del equipo (`ACCIONES_EXCLUIDAS`).
 - Banco: `frontend/qa-servicios.html` (`?rol=supervisor`, `&previa=1`, `?vacio=1`, `window.__fallar`).
 - Verificado: `npm test` del backend (457), integración de entregas contra MySQL local en base temporal, `test:reclamos` (12), `npm run build` y el banco a 1366 y 390 px con el PDF revisado como imagen. No se probó con sesión iniciada, con el padrón real ni con el diálogo de impresión.
+
+## Nota para Claude: Reclamos de servicio guarda, se anota directo y responde al instante (2026-12-22)
+
+- La primera versión publicada (`b0c76ba`) no podía guardar: los POST iban sin `Content-Type: application/json` y `express.json` los dejaba vacíos. `apiFetch` no lo agrega; cada llamada con cuerpo debe ponerlo. El banco no lo notó porque simula el servidor: un formulario nuevo se prueba también contra el backend real.
+- Anotar ya no es una ventana: `AnotarServicio.jsx` está siempre arriba de la lista (quién llama → qué problema → guardar). En la prueba de perfil se puede recorrer, con "Guardar" apagado y un aviso que lo explica. Sin ningún reclamo no salen filtros ni ceros.
+- Velocidad (`serviciosApi.js`): direcciones fijas con lo pedido en `X-Consulta` (`crearConsulta` en `lookup/consultaRapida.js`, compartido con Buscar clave; `consultaDe` en el backend), memoria de la pestaña por usuario que se muestra mientras se actualiza y se descarta con cada cambio, la otra pestaña y los paneles bajo el cursor se piden antes del clic, y `solo=lista` evita sumar toda la tabla.
+- Al guardar, el formulario queda libre y la cifra sube de una vez; "Reclamo anotado" sale solo cuando el servidor confirma. Si falla, sale "No se guardó el reclamo de…" con "Volver a intentarlo" y lo escrito.
+- Backend: los nombres del padrón se aplanan una vez por importación (de ~20 a ~2 ms por búsqueda) y los nombres de barrio se guardan 60 s.
+- Medido contra el backend real con MySQL local, 25,000 cuentas ficticias y 120 ms de red simulada: buscar 0.26–0.31 s, repetir 2 ms, guardar libera el formulario en 8 ms y confirma en 0.13 s con un solo viaje, cambiar de pestaña menos de 20 ms. Pruebas: backend 458, integración de entregas, `test:reclamos` 16, `test:lookup` 7, `test:role-preview` 27 y `npm run build`. No se probó en producción ni en un teléfono real.

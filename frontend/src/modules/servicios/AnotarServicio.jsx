@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
+import { anotarReclamo, buscarPersonas, personasGuardadas } from "./serviciosApi";
 import { ICONO } from "./serviciosDatos";
 import { fechaCorta, leerJson, nombrePropio, plural, textoError } from "../reclamos/reclamosFormato";
 
 const VACIO = { tipo: "", telefono: "", detalle: "", nombre: "", barrio: "" };
 
-// Anotar mientras la persona habla: primero quién es, luego qué pasa. Al guardar dice cuántos
-// van en ese barrio y queda listo para la siguiente llamada.
-export default function AnotarServicio({ apiFetch, tipos, onGuardado, onCerrar }) {
-  const dialogo = useRef(null);
+// Anotar mientras la persona habla, siempre a la vista arriba de la lista: quién es, qué pasa y
+// guardar. Al terminar dice cuántos van en ese barrio y queda listo para la siguiente llamada.
+// En la prueba de perfil (`previa`) se puede recorrer todo, pero no guarda.
+export default function AnotarServicio({ apiFetch, tipos, previa, showAlert, onAnotado, onGuardado }) {
   const buscador = useRef(null);
   const api = useRef(apiFetch);
   api.current = apiFetch;
@@ -20,29 +21,37 @@ export default function AnotarServicio({ apiFetch, tipos, onGuardado, onCerrar }
   const [barrios, setBarrios] = useState(null);
   const [datos, setDatos] = useState(VACIO);
   const [error, setError] = useState("");
-  const [guardando, setGuardando] = useState(false);
+  const [buscando, setBuscando] = useState(false);
+  const [fallidos, setFallidos] = useState([]); // lo que no se guardó, para volver a intentarlo
+  const alLlegar = useRef(false); // Enter antes de que lleguen los nombres
+  const montado = useRef(true);
+  useEffect(() => { montado.current = true; return () => { montado.current = false; }; }, []);
   const [hecho, setHecho] = useState(null);
   const poner = (campo) => (event) => setDatos((actual) => ({ ...actual, [campo]: event.target.value }));
 
-  useEffect(() => {
-    const elemento = dialogo.current;
-    elemento.showModal();
-    buscador.current?.focus();
-    return () => elemento.close();
-  }, []);
+  // En computadora se puede escribir de una vez; en el teléfono abriría el teclado sin pedirlo.
+  useEffect(() => { if (window.matchMedia("(pointer: fine)").matches) buscador.current?.focus({ preventScroll: true }); }, []);
 
+  // Lo anterior se queda, atenuado, hasta que llega lo nuevo: así la lista no parpadea.
   useEffect(() => {
     const limpio = texto.trim();
     setErrorBusqueda("");
-    if (limpio.length < 3) { setHallado(null); return undefined; }
-    let vigente = true;
+    alLlegar.current = false;
+    const numero = /\d/.test(limpio);
+    if (!limpio || (!numero && limpio.replace(/\s/g, "").length < 3)) { setHallado(null); setBuscando(false); return undefined; }
+    const guardado = personasGuardadas(limpio);
+    if (guardado) { setHallado(guardado); setBuscando(false); return undefined; }
+    const control = new AbortController();
+    setBuscando(true);
     const espera = window.setTimeout(async () => {
       try {
-        const cuerpo = await leerJson(await api.current(`/reclamos-servicio/buscar?${new URLSearchParams({ q: limpio })}`), "No se pudo buscar.");
-        if (vigente) setHallado(cuerpo);
-      } catch (reason) { if (vigente) { setHallado(null); setErrorBusqueda(textoError(reason, "Sin conexión: la búsqueda necesita señal.")); } }
-    }, 280);
-    return () => { vigente = false; window.clearTimeout(espera); };
+        const cuerpo = await buscarPersonas(api.current, limpio, control.signal);
+        if (control.signal.aborted) return;
+        setHallado(cuerpo); setBuscando(false);
+        if (alLlegar.current && cuerpo.coincidencias.length === 1) elegir(cuerpo.coincidencias[0]);
+      } catch (reason) { if (!control.signal.aborted) { setHallado(null); setBuscando(false); setErrorBusqueda(textoError(reason, "Sin conexión: la búsqueda necesita señal.")); } }
+    }, numero ? 90 : 160);
+    return () => { control.abort(); window.clearTimeout(espera); };
   }, [texto]);
 
   const usarBarrio = async () => {
@@ -57,89 +66,96 @@ export default function AnotarServicio({ apiFetch, tipos, onGuardado, onCerrar }
     window.requestAnimationFrame(() => buscador.current?.focus());
   };
 
+  // El formulario queda libre de una vez para la siguiente llamada; el servidor confirma por
+  // detrás. Si falla, el reclamo vuelve con lo escrito.
   const guardar = async (event) => {
     event.preventDefault();
-    if (!datos.tipo) { setError("Elige qué problema reporta."); return; }
+    if (previa || !datos.tipo) return;
     if (sinCuenta && !datos.barrio) { setError("Elige el barrio."); return; }
-    setGuardando(true); setError("");
+    const envio = { id: Date.now(), datos, cuenta, sinCuenta, abierto };
+    const persona = cuenta ? nombrePropio(cuenta.abonado_nombre) || cuenta.clave_catastral : datos.nombre || "Sin nombre";
+    const barrio = cuenta || { barrio_codigo: datos.barrio, barrio_nombre: barrios?.find((item) => item.codigo === datos.barrio)?.nombre || "" };
+    otraVez();
+    setHecho({ id: envio.id, guardando: true, persona });
+    if (!abierto && barrio.barrio_codigo) onAnotado({ barrio_codigo: barrio.barrio_codigo, barrio_nombre: barrio.barrio_nombre, tipo: datos.tipo });
     try {
-      const cuerpo = await leerJson(await apiFetch("/reclamos-servicio", {
-        method: "POST",
-        body: JSON.stringify({
-          tipo: datos.tipo, telefono: datos.telefono, detalle: datos.detalle,
-          ...(sinCuenta ? { barrio_codigo: datos.barrio, abonado_nombre: datos.nombre } : { clave_catastral: cuenta.clave_catastral, numero_abonado: cuenta.numero_abonado })
-        })
-      }), "No se pudo guardar el reclamo.");
-      setHecho(cuerpo);
-      otraVez();
-      onGuardado(cuerpo);
+      const cuerpo = await anotarReclamo(api.current, {
+        tipo: datos.tipo, telefono: datos.telefono, detalle: datos.detalle,
+        ...(sinCuenta ? { barrio_codigo: datos.barrio, abonado_nombre: datos.nombre } : { clave_catastral: cuenta.clave_catastral, numero_abonado: cuenta.numero_abonado })
+      });
+      setHecho((actual) => (actual?.id === envio.id ? { ...cuerpo, id: envio.id } : actual));
     } catch (reason) {
-      setError(textoError(reason, "Se cortó la conexión. Antes de guardar otra vez, revisa si ya aparece en la lista."));
-    } finally { setGuardando(false); }
+      const motivo = textoError(reason, "Se cortó la conexión. Revisa en la lista si ya aparece antes de guardarlo otra vez.");
+      if (!montado.current) { showAlert?.(`No se guardó el reclamo de ${persona}. ${motivo}`, "error"); return; }
+      setHecho((actual) => (actual?.id === envio.id ? null : actual));
+      setFallidos((lista) => [...lista, { ...envio, persona, motivo }]);
+    } finally { onGuardado(); }
+  };
+  const reintentar = (envio) => {
+    setFallidos((lista) => lista.filter((item) => item.id !== envio.id));
+    setHecho(null); setError(""); setDatos(envio.datos); setCuenta(envio.cuenta); setSinCuenta(envio.sinCuenta);
   };
 
   const abierto = cuenta?.abiertos.find((item) => item.tipo === datos.tipo);
   const conPersona = Boolean(cuenta || sinCuenta);
 
-  return <dialog ref={dialogo} className="rc rc-rep sv-anotar" aria-labelledby="sv-anotar-titulo" onCancel={(event) => { event.preventDefault(); if (!guardando) onCerrar(); }}>
-    <div className="rc-rep-hoja">
-      <header>
-        <h2 id="sv-anotar-titulo">Anotar reclamo de servicio</h2>
-        <button type="button" className="rc-icono-boton is-plano" onClick={onCerrar} disabled={guardando} aria-label="Cerrar"><Icon name="close" /></button>
-      </header>
+  const unico = hallado?.coincidencias.length === 1 ? hallado.coincidencias[0] : null;
 
-      {hecho ? <p className="sv-hecho" role="status"><Icon name="checkCircle" /><span>
-        <strong>{hecho.repetido ? "Ya estaba anotado; se sumó esta llamada" : "Reclamo anotado"}</strong>
-        {hecho.repetido ? ` Espera desde el ${fechaCorta(hecho.created_at)} y ha llamado ${hecho.llamadas} veces.` : ` ${hecho.tipo_etiqueta}: van ${hecho.van} sin resolver en ${hecho.barrio_nombre}.`}
-      </span></p> : null}
-
-      {!conPersona ? <div className="sv-quien">
-        <label className="rc-label" htmlFor="sv-buscar">¿Quién reclama?</label>
+  return <section className="sv-anotar" aria-labelledby="sv-anotar-titulo" onKeyDown={(event) => { if (event.key === "Escape" && conPersona) otraVez(); }}>
+    {fallidos.map((envio) => <p key={envio.id} className="rc-aviso is-error sv-fallido" role="alert"><span><strong>No se guardó el reclamo de {envio.persona}.</strong> {envio.motivo}</span><button type="button" className="rc-boton" onClick={() => reintentar(envio)}>Volver a intentarlo</button></p>)}
+    {!conPersona ? <>
+      <label className="sv-anotar-titulo" id="sv-anotar-titulo" htmlFor="sv-buscar">Anotar un reclamo: ¿quién llama?</label>
+      <div className="sv-quien-linea">
         <div className="rc-buscar-campo">
           <Icon name="search" />
-          <input id="sv-buscar" ref={buscador} value={texto} onChange={(event) => setTexto(event.target.value)} placeholder="Nombre, abonado o clave" autoComplete="off" spellCheck="false" />
+          <input id="sv-buscar" ref={buscador} value={texto} onChange={(event) => setTexto(event.target.value)} onKeyDown={(event) => { if (event.key !== "Enter") return; event.preventDefault(); if (buscando) alLlegar.current = true; else if (unico) elegir(unico); }} placeholder="Nombre, abonado o clave" autoComplete="off" spellCheck="false" />
           {texto ? <button type="button" className="rc-buscar-limpiar" onClick={() => { setTexto(""); buscador.current?.focus(); }} aria-label="Borrar búsqueda"><Icon name="close" /></button> : null}
         </div>
-        <div aria-live="polite">
-          {errorBusqueda ? <p className="rc-aviso is-error">{errorBusqueda}</p> : null}
-          {hallado?.coincidencias.length ? <ul className="sv-hallados">{hallado.coincidencias.map((item) => <li key={`${item.clave_catastral}-${item.numero_abonado}`}>
-            <button type="button" onClick={() => elegir(item)}>
-              <strong>{nombrePropio(item.abonado_nombre) || "Sin nombre en el padrón"}</strong>
-              <small>{[item.numero_abonado && `Abonado ${item.numero_abonado}`, item.clave_catastral, item.barrio_nombre].filter(Boolean).join(" · ")}</small>
-              {item.abiertos.length ? <em>{plural(item.abiertos.length, "reclamo abierto", "reclamos abiertos")}</em> : null}
-            </button>
-          </li>)}</ul> : null}
-          {hallado && hallado.total > hallado.coincidencias.length ? <p className="rc-nota">Hay {hallado.total}. Escribe algo más del nombre para acercarte.</p> : null}
-          {hallado && !hallado.total ? <p className="rc-nota">Nadie con ese dato en el padrón.</p> : null}
-        </div>
-        <button type="button" className="rc-enlace" onClick={usarBarrio}>No tiene cuenta o no la sabe: anotar solo con el barrio</button>
-      </div> : <form className="sv-datos" onSubmit={guardar}>
-        <div className="sv-persona">
-          {cuenta ? <p><strong>{nombrePropio(cuenta.abonado_nombre) || "Sin nombre en el padrón"}</strong><small>{[cuenta.numero_abonado && `Abonado ${cuenta.numero_abonado}`, cuenta.clave_catastral, cuenta.barrio_nombre].filter(Boolean).join(" · ")}</small></p>
-            : <div className="sv-dos">
-              <label><span className="rc-label">Barrio</span><select value={datos.barrio} onChange={poner("barrio")} autoFocus><option value="">{barrios ? "Elige el barrio" : "Cargando…"}</option>{(barrios || []).map((barrio) => <option key={barrio.codigo} value={barrio.codigo}>{barrio.nombre}</option>)}</select></label>
-              <label><span className="rc-label">Nombre (opcional)</span><input value={datos.nombre} onChange={poner("nombre")} maxLength={180} autoComplete="off" /></label>
-            </div>}
-          <button type="button" className="rc-enlace" onClick={otraVez} disabled={guardando}>Cambiar</button>
-        </div>
+        <button type="button" className="rc-boton" onClick={usarBarrio}>Solo sé el barrio</button>
+      </div>
+      {previa ? <p className="sv-previa"><strong>Estás probando este perfil: puedes ver cómo se anota, pero no se guarda.</strong> Para anotar de verdad, termina la prueba y entra a Operación, Reclamos de servicio.</p> : null}
+      {hecho ? <p className={`sv-hecho${hecho.guardando ? " is-guardando" : ""}`} role="status"><Icon name="checkCircle" />{hecho.guardando ? <span>Guardando el reclamo de {hecho.persona}…</span> : <span>
+        <strong>{hecho.repetido ? "Ya estaba anotado; se sumó esta llamada." : "Reclamo anotado."}</strong>
+        {hecho.repetido ? ` Espera desde el ${fechaCorta(hecho.created_at)} y ha llamado ${hecho.llamadas} veces.` : ` ${hecho.tipo_etiqueta}: ${hecho.van === 1 ? "va" : "van"} ${hecho.van} sin resolver en ${hecho.barrio_nombre}.`}
+      </span>}</p> : null}
+      <div aria-live="polite">
+        {errorBusqueda ? <p className="rc-aviso is-error">{errorBusqueda}</p> : null}
+        {hallado?.coincidencias.length ? <ul className={`sv-hallados${buscando ? " is-vieja" : ""}`}>{hallado.coincidencias.map((item) => <li key={`${item.clave_catastral}-${item.numero_abonado}`}>
+          <button type="button" onClick={() => elegir(item)}>
+            <strong>{nombrePropio(item.abonado_nombre) || "Sin nombre en el padrón"}</strong>
+            <small>{[item.numero_abonado && `Abonado ${item.numero_abonado}`, item.clave_catastral, item.barrio_nombre].filter(Boolean).join(" · ")}</small>
+            {item.abiertos.length ? <em>{plural(item.abiertos.length, "reclamo abierto", "reclamos abiertos")}</em> : null}
+          </button>
+        </li>)}</ul> : null}
+        {!buscando && hallado && hallado.total > hallado.coincidencias.length ? <p className="rc-nota">Hay {hallado.total}. Escribe algo más del nombre para acercarte.</p> : null}
+        {!buscando && hallado && !hallado.total ? <p className="rc-nota">Nadie con ese dato en el padrón. Revisa cómo está escrito o toca «Solo sé el barrio».</p> : null}
+      </div>
+    </> : <form className="sv-datos" onSubmit={guardar}>
+      <div className="sv-persona">
+        {cuenta ? <p><strong id="sv-anotar-titulo">{nombrePropio(cuenta.abonado_nombre) || "Sin nombre en el padrón"}</strong><small>{[cuenta.numero_abonado && `Abonado ${cuenta.numero_abonado}`, cuenta.clave_catastral, cuenta.barrio_nombre].filter(Boolean).join(" · ")}</small></p>
+          : <div className="sv-dos">
+            <label><span className="rc-label" id="sv-anotar-titulo">Barrio</span><select value={datos.barrio} onChange={poner("barrio")} autoFocus><option value="">{barrios ? "Elige el barrio" : "Cargando…"}</option>{(barrios || []).map((barrio) => <option key={barrio.codigo} value={barrio.codigo}>{barrio.nombre}</option>)}</select></label>
+            <label><span className="rc-label">Nombre (opcional)</span><input value={datos.nombre} onChange={poner("nombre")} maxLength={180} autoComplete="off" /></label>
+          </div>}
+        <button type="button" className="rc-boton" onClick={otraVez}>Cancelar</button>
+      </div>
 
-        <fieldset className="rc-campo"><legend>¿Qué pasa?</legend>
-          <div className="rc-chips sv-problemas">{tipos.map((tipo) => <label key={tipo.codigo} data-tipo={tipo.codigo} className={datos.tipo === tipo.codigo ? "is-activo" : ""}>
-            <input type="radio" name="sv-tipo" checked={datos.tipo === tipo.codigo} onChange={() => { setError(""); setDatos((actual) => ({ ...actual, tipo: tipo.codigo })); }} /><Icon name={ICONO[tipo.codigo]} />{tipo.etiqueta}
-          </label>)}</div>
-        </fieldset>
+      <fieldset><legend>¿Qué problema tiene?</legend>
+        <div className="rc-chips sv-problemas">{tipos.map((tipo) => <label key={tipo.codigo} data-tipo={tipo.codigo} className={datos.tipo === tipo.codigo ? "is-activo" : ""}>
+          <input type="radio" name="sv-tipo" checked={datos.tipo === tipo.codigo} onChange={() => { setError(""); setDatos((actual) => ({ ...actual, tipo: tipo.codigo })); }} /><Icon name={ICONO[tipo.codigo]} />{tipo.etiqueta}
+        </label>)}</div>
+      </fieldset>
+
+      {datos.tipo ? <>
         {abierto ? <p className="sv-ya">Ya lo reclamó el {fechaCorta(abierto.created_at)} y sigue abierto. Al guardar se suma esta llamada, sin contarlo dos veces.</p> : null}
-
-        <label><span className="rc-label">Detalle{datos.tipo === "OTRO" ? "" : " (opcional)"}</span><textarea value={datos.detalle} onChange={poner("detalle")} maxLength={1000} placeholder="Desde cuándo, en qué calle, una seña para llegar" /></label>
-        <label className="sv-telefono"><span className="rc-label">Teléfono (opcional)</span><input value={datos.telefono} onChange={poner("telefono")} maxLength={40} inputMode="tel" autoComplete="off" /></label>
-
-        {error ? <p className="rc-aviso is-error" role="alert">{error}</p> : null}
-        <footer>
-          <span />
-          <button type="button" className="rc-boton" onClick={onCerrar} disabled={guardando}>Cancelar</button>
-          <button type="submit" className="rc-boton is-primario" disabled={guardando}>{guardando ? "Guardando…" : abierto ? "Sumar la llamada" : "Guardar reclamo"}</button>
-        </footer>
-      </form>}
-    </div>
-  </dialog>;
+        <div className="sv-cierre">
+          <label><span className="rc-label">Detalle{datos.tipo === "OTRO" ? "" : " (opcional)"}</span><input value={datos.detalle} onChange={poner("detalle")} maxLength={1000} placeholder="Desde cuándo, en qué calle" autoComplete="off" /></label>
+          <label><span className="rc-label">Teléfono (opcional)</span><input value={datos.telefono} onChange={poner("telefono")} maxLength={40} inputMode="tel" autoComplete="off" /></label>
+          <button type="submit" className="rc-boton is-primario" disabled={previa}>{abierto ? "Sumar la llamada" : "Guardar reclamo"}</button>
+        </div>
+        {previa ? <p className="sv-previa"><strong>Aquí se guardaría.</strong> Estás probando el perfil, por eso el botón está apagado.</p> : null}
+      </> : null}
+      {error ? <p className="rc-aviso is-error" role="alert">{error}</p> : null}
+    </form>}
+  </section>;
 }

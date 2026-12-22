@@ -68,7 +68,7 @@
 .sv-panel-head > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .sv-resolver { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin: 4px 0 12px; }
 .sv-resolver label { display: grid; flex: 1 1 240px; gap: 6px; }
-.rc .sv-resolver input, .rc .sv-datos input:not([type="radio"]), .rc .sv-datos select { width: 100%; height: 42px; min-height: 42px; padding: 0 12px; color: var(--rc-ink); background: #fff; border: 1px solid #c8d8e4; border-radius: 8px; font: inherit; font-size: 14px; }
+.rc .sv-resolver input, .rc .sv-datos input:not([type="radio"]), .rc .sv-datos select { width: 100%; height: 48px; min-height: 48px; padding: 0 12px; color: var(--rc-ink); background: #fff; border: 1px solid #c8d8e4; border-radius: 8px; font: inherit; font-size: 14px; }
 .sv-resolver .rc-boton { min-height: 42px; }
 .sv-lista { margin: 0; padding: 0; list-style: none; }
 .rc-bandeja > .sv-lista { padding: 0 16px; }
@@ -105,25 +105,48 @@
 .rc .sv-otras { min-height: 44px; padding: 0 8px; }
 .sv-resolver .rc-label { font-size: 15px; }
 
-/* ---------- Anotar ---------- */
-.sv-anotar .rc-rep-hoja { gap: 16px; }
-.sv-anotar .rc-label, .sv-anotar legend { font-size: 16px; }
-.rc.sv-anotar .rc-buscar-campo input { height: 54px; font-size: 18px; }
-.rc.sv-anotar .rc-boton { min-height: 48px; font-size: 16px; }
-.sv-problemas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.rc-rep .sv-problemas label { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 14px; border-radius: 10px; font-size: 15px; line-height: 1.25; }
-.sv-problemas .app-icon { flex: none; width: 21px; height: 21px; margin: 0; color: var(--t); }
-.rc-rep .sv-problemas label:hover { border-color: var(--t); }
-.rc-rep .sv-problemas label.is-activo { color: var(--rc-ink); background: color-mix(in srgb, var(--t) 13%, #fff); border-color: var(--t); box-shadow: inset 0 0 0 1px var(--t); }
-dialog.sv-anotar fieldset { display: block; }
+/* ---------- Anotar: siempre arriba ---------- */
+.sv-anotar { display: grid; gap: 12px; min-width: 0; padding: 18px 20px 20px; background: #fff; border-radius: 14px; box-shadow: var(--rc-sombra); container-type: inline-size; }
+.sv-anotar-titulo { font-size: 18px; font-weight: 700; }
+.sv-anotar > [aria-live]:empty { position: absolute; }
+.sv-quien-linea { display: flex; gap: 10px; }
+.rc .sv-anotar .rc-buscar-campo input { height: 56px; font-size: 18px; }
+.rc.sv .sv-anotar .rc-boton { min-height: 48px; padding: 0 18px; font-size: 16px; white-space: nowrap; }
+.rc.sv .sv-quien-linea .rc-boton { min-height: 56px; }
+.rc .sv-previa { padding: 11px 14px; color: var(--rc-ocre-ink); background: var(--rc-ocre-wash); border-radius: 8px; font-size: 15px; line-height: 1.45; }
+.sv-anotar .rc-nota { font-size: 15px; }
+.sv-hallados.is-vieja { opacity: .55; }
+.sv-hecho.is-guardando { color: var(--rc-muted); background: var(--rc-soft); }
+.rc .sv-fallido { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 0; }
+.sv-anotar fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.sv-anotar legend { margin-bottom: 8px; padding: 0; font-size: 16px; font-weight: 650; }
+.sv-anotar .rc-label { font-size: 15px; }
+.sv-problemas { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.rc .sv-problemas label { display: grid; align-content: start; justify-items: start; gap: 9px; min-height: 96px; padding: 13px 12px; border-radius: 10px; font-size: 15px; font-weight: 600; line-height: 1.25; }
+.sv-problemas .app-icon { width: 26px; height: 26px; margin: 0; color: var(--t); }
+.rc .sv-problemas label:hover { background: color-mix(in srgb, var(--t) 7%, #fff); border-color: var(--t); }
+.rc .sv-problemas label.is-activo { color: var(--rc-ink); background: color-mix(in srgb, var(--t) 13%, #fff); border-color: var(--t); box-shadow: inset 0 0 0 1px var(--t); }
+.sv-cierre { display: grid; grid-template-columns: minmax(0, 1fr) 210px auto; gap: 12px; align-items: end; animation: rc-aparecer 200ms cubic-bezier(0.16, 1, 0.3, 1); }
+.sv-cierre label { display: grid; gap: 6px; min-width: 0; }
+@container (max-width: 860px) {
+  .sv-problemas { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .sv-cierre { grid-template-columns: minmax(0, 1fr) 180px; }
+  .sv-cierre .rc-boton { grid-column: 1 / -1; }
+}
+@container (max-width: 560px) {
+  .sv-problemas { grid-template-columns: 1fr 1fr; }
+  .rc .sv-problemas label { grid-template-columns: auto minmax(0, 1fr); align-content: center; align-items: center; min-height: 60px; padding: 8px 10px; }
+  .sv-problemas .app-icon { width: 21px; height: 21px; }
+  .sv-cierre { grid-template-columns: minmax(0, 1fr); }
+  .sv-quien-linea { flex-direction: column; }
+  .rc.sv .sv-quien-linea .rc-boton { min-height: 46px; }
+}
 
 /* ---------- Informe ---------- */
 .rc.sv-informe .rc-fecha { flex-wrap: wrap; }
 .rc.sv-informe .rc-fecha :is(select, input) { width: auto; height: 44px; min-height: 44px; padding: 0 10px; background: #fff; border: 1px solid #c8d8e4; border-radius: 8px; font: inherit; font-size: 15px; }
 .rc.sv-informe .rc-label, .rc.sv-informe .rc-chips label, .rc.sv-informe .rc-rep-separar { font-size: 15px; }
-.sv-quien, .sv-datos { display: grid; gap: 14px; min-width: 0; }
-.sv-quien { gap: 8px; }
-.rc .sv-quien > .rc-enlace { justify-self: start; min-height: 40px; }
+.sv-datos { display: grid; gap: 16px; min-width: 0; }
 .sv-hallados { max-height: 300px; margin: 4px 0 0; padding: 0; overflow-y: auto; list-style: none; }
 .sv-hallados li { border-bottom: 1px solid var(--rc-soft); }
 .rc .sv-hallados button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; justify-content: stretch; width: 100%; min-height: 60px; padding: 8px 10px; color: var(--rc-ink); text-align: left; background: none; border: 0; border-radius: 8px; box-shadow: none; font: inherit; cursor: pointer; }
@@ -138,8 +161,6 @@ dialog.sv-anotar fieldset { display: block; }
 .sv-persona p small { color: var(--rc-muted); font-size: 14px; font-variant-numeric: tabular-nums; }
 .sv-dos { display: grid; flex: 1; grid-template-columns: 1fr 1fr; gap: 10px; min-width: 0; }
 .sv-dos label, .sv-datos > label { display: grid; gap: 6px; min-width: 0; }
-.sv-telefono { max-width: 240px; }
-.rc .sv-datos textarea { width: 100%; min-height: 72px; padding: 10px 12px; color: var(--rc-ink); background: #fff; border: 1px solid #c8d8e4; border-radius: 8px; font: inherit; font-size: 14px; line-height: 1.45; resize: vertical; }
 .rc .sv-datos :is(input, select, textarea):focus, .rc .sv-resolver input:focus { outline: none; border-color: var(--rc-blue); box-shadow: 0 0 0 3px rgba(20, 101, 217, .16); }
 .rc .sv-ya { padding: 10px 14px; color: var(--rc-ocre-ink); background: var(--rc-ocre-wash); border-radius: 8px; font-size: 15px; line-height: 1.45; }
 .rc .sv-hecho { display: flex; gap: 10px; padding: 11px 14px; color: #0d5a4b; background: #e9f7f3; border-radius: 8px; font-size: 15px; line-height: 1.45; animation: rc-aparecer 220ms cubic-bezier(0.16, 1, 0.3, 1); }
@@ -172,14 +193,9 @@ dialog.sv-anotar fieldset { display: block; }
 }
 @media (max-width: 640px) {
   .rc.sv .rc-head-acciones .rc-boton { font-size: 0; }
-  .rc.sv .rc-head-acciones .sv-boton-anotar { width: auto; min-height: 50px; padding: 0 14px; font-size: 17px; gap: 6px; }
-  .sv-boton-anotar .app-icon { width: 15px; height: 15px; }
-  .sv > .rc-head { flex-direction: column; align-items: stretch; }
-  .sv .rc-head-acciones .sv-boton-anotar { flex: 1; order: -1; }
   .sv-item-acciones .rc-boton, .rc .sv-otras { min-height: 44px; }
   .sv-panel-head > div, .sv-panel-head .rc-boton, .sv-resolver .rc-boton { flex: 1 1 auto; min-height: 44px; }
   .sv-dos { grid-template-columns: 1fr; }
-  .rc-rep .sv-problemas label { gap: 9px; padding: 8px 10px; }
   .rc .sv-datos :is(input:not([type="radio"]), select, textarea), .rc .sv-resolver input { font-size: 16px; }
   .rc-chips label { min-height: 44px; }
 }

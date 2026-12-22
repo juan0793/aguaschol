@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buscarPorNombre, llaveAbierta, normalizarCambio, normalizarServicio } from "./serviciosReclamosRules.js";
+import { buscarPorNombre, consultaDe, llaveAbierta, normalizarCambio, normalizarServicio } from "./serviciosReclamosRules.js";
 
 test("un reclamo necesita el problema y un abonado o un barrio", () => {
   assert.throws(() => normalizarServicio({ barrio_codigo: "05" }), /problema/);
@@ -31,4 +31,9 @@ test("la búsqueda por nombre no mira acentos ni orden y dice cuántos hay", () 
   assert.equal(total, 2);
   assert.equal(hallados.length, 1);
   assert.throws(() => buscarPorNombre(registros, "ma"));
+});
+
+test("los filtros llegan en el encabezado o en la dirección", () => {
+  assert.deepEqual(consultaDe({ headers: { "x-consulta": "estado=RESUELTO&q=mu%C3%B1oz+lopez" }, query: { q: "otra" } }), { estado: "RESUELTO", q: "muñoz lopez" });
+  assert.deepEqual(consultaDe({ headers: {}, query: { q: "a" } }), { q: "a" });
 });

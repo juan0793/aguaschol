@@ -65,16 +65,28 @@ export const normalizarCambio = (payload = {}) => {
 
 // Búsqueda por nombre: todas las palabras, en cualquier orden y sin importar acentos.
 const plano = (valor) => clean(valor).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+// El padrón se aplana una vez por importación (25,000 nombres): si no, cada letra costaba ~20 ms.
+const planos = new WeakMap();
+const nombresPlanos = (registros) => {
+  if (!planos.has(registros)) planos.set(registros, registros.map((registro) => plano(registro?.inquilino || registro?.nombre)));
+  return planos.get(registros);
+};
 export const buscarPorNombre = (registros = [], consulta = "", maximo = 8) => {
   const palabras = plano(consulta).split(/\s+/).filter(Boolean);
   if (palabras.join("").length < 3) throw fail("Escribe al menos 3 letras del nombre.");
   const hallados = [];
   let total = 0;
-  for (const registro of registros) {
-    const nombre = plano(registro?.inquilino || registro?.nombre);
-    if (!nombre || !palabras.every((palabra) => nombre.includes(palabra))) continue;
+  nombresPlanos(registros).forEach((nombre, indice) => {
+    if (!nombre || !palabras.every((palabra) => nombre.includes(palabra))) return;
     total += 1;
-    if (hallados.length < maximo) hallados.push(registro);
-  }
+    if (hallados.length < maximo) hallados.push(registros[indice]);
+  });
   return { total, hallados };
+};
+
+// Lo pedido puede venir en el encabezado X-Consulta ("estado=ABIERTOS&q=…") en vez de en la
+// dirección: así es siempre la misma y el navegador no repite el permiso (OPTIONS).
+export const consultaDe = (req) => {
+  const cabecera = req.headers?.["x-consulta"];
+  return cabecera === undefined ? req.query : Object.fromEntries(new URLSearchParams(cabecera));
 };

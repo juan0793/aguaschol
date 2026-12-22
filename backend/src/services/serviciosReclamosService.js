@@ -89,13 +89,18 @@ export const listServicios = async (query = {}, user) => {
   const persona = "COALESCE(NULLIF(numero_abonado, ''), NULLIF(clave_catastral, ''), CONCAT('#', id))";
 
   const pool = getPool();
+  const orden = estado === "RESUELTO" ? "resuelto_en DESC, id DESC" : "estado = 'RESUELTO', created_at, id";
+  const leerLista = () => [
+    pool.query(`SELECT * FROM servicio_reclamos ${donde(deLista)} ORDER BY ${orden} LIMIT ? OFFSET ?`, [...params, POR_PAGINA, (pagina - 1) * POR_PAGINA]),
+    pool.query(`SELECT COUNT(*) AS total FROM servicio_reclamos ${donde(deLista)}`, params)
+  ];
+  // Las personas de un barrio: sin volver a sumar toda la tabla.
+  if (clean(query.solo) === "lista") {
+    const [[filas], [[{ total }]]] = await Promise.all(leerLista());
+    return { items: filas.map(mapServicio), total: toEntero(total), pagina, por_pagina: POR_PAGINA, estado };
+  }
   const [[filas], [[{ total }]], [tabla], [conteos], [tiempos], [[{ personas }]], [[{ primero }]]] = await Promise.all([
-    pool.query(
-      `SELECT * FROM servicio_reclamos ${donde(deLista)}
-       ORDER BY ${estado === "RESUELTO" ? "resuelto_en DESC, id DESC" : "estado = 'RESUELTO', created_at, id"} LIMIT ? OFFSET ?`,
-      [...params, POR_PAGINA, (pagina - 1) * POR_PAGINA]
-    ),
-    pool.query(`SELECT COUNT(*) AS total FROM servicio_reclamos ${donde(deLista)}`, params),
+    ...leerLista(),
     pool.query(
       `SELECT barrio_codigo, tipo, MAX(barrio_nombre) AS barrio_nombre, COUNT(*) AS total,
          SUM(estado <> 'RESUELTO') AS abiertos, SUM(estado = 'EN_ATENCION') AS en_atencion,
@@ -137,7 +142,23 @@ export const listServicios = async (query = {}, user) => {
   };
 };
 
-const nombresDeBarrio = async () => new Map((await leerRepartoBarrios()).barrios.map((barrio) => [barrio.codigo, barrio.nombre]));
+// Los nombres de los barrios casi no cambian: se guardan un minuto para no releerlos en cada letra.
+let barriosGuardados = { hasta: 0, nombres: null };
+const nombresDeBarrio = () => {
+  if (Date.now() > barriosGuardados.hasta) {
+    const nombres = leerRepartoBarrios().then(({ barrios }) => new Map(barrios.map((barrio) => [barrio.codigo, barrio.nombre])));
+    barriosGuardados = { hasta: Date.now() + 60_000, nombres };
+    nombres.catch(() => { barriosGuardados = { hasta: 0, nombres: null }; });
+  }
+  return barriosGuardados.nombres;
+};
+
+// Deja listos los nombres y los barrios antes de la primera búsqueda.
+export const prepararBusqueda = async (user) => {
+  assertVer(user);
+  buscarPorNombre(getMasterRecords(), "preparar", 1);
+  await nombresDeBarrio();
+};
 
 export const barriosServicios = async (user) => {
   assertVer(user);

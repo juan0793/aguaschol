@@ -1,51 +1,62 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
 import FiltroFecha from "../reclamos/FiltroFecha";
-import { fechaBreve, fechaHora, leerJson, nombrePropio, plural, textoError, textoLegible } from "../reclamos/reclamosFormato";
+import { fechaBreve, fechaHora, nombrePropio, plural, textoError, textoLegible } from "../reclamos/reclamosFormato";
 import AnotarServicio from "./AnotarServicio";
 import InformeServicios from "./InformeServicios";
-import { DIAS_LARGO, ICONO, armarTabla, diasEntre, personaDe, promedio, tardo, textoDias } from "./serviciosDatos";
+import { adelantarLista, borrarReclamo, cambiarReclamos, listaGuardada, prepararServicios, traerLista, usarMemoriaDe } from "./serviciosApi";
+import { DIAS_LARGO, ICONO, armarTabla, diasEntre, personaDe, promedio, restarResueltos, sumarReclamo, tardo, textoDias } from "./serviciosDatos";
 import "../reclamos/reclamos.css";
 import "./servicios.css";
 
-const consultaDe = (filtros, extra = {}) => {
-  const params = new URLSearchParams();
-  Object.entries({ ...filtros, ...extra }).forEach(([campo, valor]) => { if (String(valor ?? "").trim()) params.set(campo, String(valor).trim()); });
-  return `/reclamos-servicio?${params}`;
-};
+const INICIO = { estado: "ABIERTOS", fecha: "", q: "" };
+// Las personas de un barrio, tal como las pide el panel.
+const personasDe = ({ estado, fecha, q, tipo }, barrio = "", pagina = 1) => ({ estado, fecha, q, tipo, barrio, pagina, solo: "lista" });
 
 // Reclamos de servicio (agua, alcantarillado, basura…): los atiende otro departamento y aquí se
 // lleva el control. Van aparte de los reclamos de entrega y los técnicos no los ven.
 export default function ServiciosWorkspace({ apiFetch, session, showAlert }) {
   const api = useRef(apiFetch);
   api.current = apiFetch;
-  const [filtros, setFiltros] = useState({ estado: "ABIERTOS", fecha: "", q: "", tipo: "" });
+  usarMemoriaDe(session?.user);
+  const [filtros, setFiltros] = useState({ ...INICIO, tipo: "" });
   const [busqueda, setBusqueda] = useState("");
   const [abierto, setAbierto] = useState(null);
-  const [data, setData] = useState(null);
+  const [data, setData] = useState(() => listaGuardada(INICIO));
   const [error, setError] = useState("");
   const [cargando, setCargando] = useState(false);
   const [version, setVersion] = useState(0);
-  const [anotando, setAnotando] = useState(false);
   const [informe, setInforme] = useState(false);
   const turno = useRef(0);
 
   const cambiar = (nuevos) => { setAbierto(null); setFiltros((actual) => ({ ...actual, ...nuevos })); };
   useEffect(() => {
     if (busqueda === filtros.q) return undefined;
-    const espera = window.setTimeout(() => cambiar({ q: busqueda }), 300);
+    const espera = window.setTimeout(() => cambiar({ q: busqueda }), 120);
     return () => window.clearTimeout(espera);
   }, [busqueda, filtros.q]);
+
+  // Permiso y conexión listos antes de escribir, y otra vez al volver a la ventana.
+  useEffect(() => {
+    const preparar = () => prepararServicios(api.current);
+    preparar();
+    window.addEventListener("focus", preparar);
+    return () => window.removeEventListener("focus", preparar);
+  }, []);
 
   // Las cifras y la tabla; las listas de abonados las pide cada panel.
   useEffect(() => {
     const mio = ++turno.current;
     const { tipo, ...sinTipo } = filtros;
+    const guardada = listaGuardada(sinTipo);
+    if (guardada) { setData(guardada); setError(""); }
     setCargando(true);
     (async () => {
       try {
-        const cuerpo = await leerJson(await api.current(consultaDe(sinTipo)), "No se pudieron cargar los reclamos.");
+        const cuerpo = await traerLista(api.current, sinTipo);
         if (mio === turno.current) { setData(cuerpo); setError(""); }
+        // La otra pestaña queda lista: cambiar no espera.
+        if (mio === turno.current && !sinTipo.q) adelantarLista(api.current, { ...sinTipo, estado: sinTipo.estado === "ABIERTOS" ? "RESUELTO" : "ABIERTOS" });
       } catch (reason) { if (mio === turno.current) setError(textoError(reason)); }
       finally { if (mio === turno.current) setCargando(false); }
     })();
@@ -54,20 +65,23 @@ export default function ServiciosWorkspace({ apiFetch, session, showAlert }) {
   }, [filtros.estado, filtros.fecha, filtros.q, version]);
 
   const recargar = useCallback(() => setVersion((n) => n + 1), []);
-  const cambiarEstado = async (cuerpo, mensaje) => {
+  // Las cifras cambian de una vez; la recarga que sigue trae las del servidor, también si falló.
+  const enVista = (cambio) => { turno.current += 1; setData((actual) => (actual && !conFiltro && abiertosAhora ? cambio(actual) : actual)); };
+  const cambiarEstado = async (cuerpo, mensaje, item) => {
+    if (cuerpo.estado === "RESUELTO") enVista((actual) => restarResueltos(actual, cuerpo.grupo || item));
     try {
-      const { cambiados } = await leerJson(await api.current("/reclamos-servicio/estado", { method: "POST", body: JSON.stringify(cuerpo) }), "No se pudo guardar el cambio.");
+      const { cambiados } = await cambiarReclamos(api.current, cuerpo);
       showAlert?.(cambiados ? mensaje(cambiados) : "Ya estaba así: otra persona lo cambió antes.");
-      recargar();
       return true;
     } catch (reason) { showAlert?.(textoError(reason, "Sin conexión: no se guardó el cambio."), "error"); return false; }
+    finally { recargar(); }
   };
   const borrar = async (item) => {
     try {
-      await leerJson(await api.current(`/reclamos-servicio/${item.id}`, { method: "DELETE" }), "No se pudo borrar.");
+      await borrarReclamo(api.current, item.id);
       showAlert?.("Reclamo borrado.");
-      recargar();
     } catch (reason) { showAlert?.(textoError(reason, "Sin conexión: no se borró."), "error"); }
+    finally { recargar(); }
   };
 
   const tipos = data?.tipos || [];
@@ -80,6 +94,8 @@ export default function ServiciosWorkspace({ apiFetch, session, showAlert }) {
   const conFiltro = Boolean(filtros.fecha || filtros.q || filtros.tipo);
   // Lo pendiente se ve por barrio; al buscar a alguien o en lo resuelto, la lista de personas.
   const porBarrio = abiertosAhora && !filtros.q;
+  // Sin ningún reclamo todavía: ni filtros ni ceros, solo cómo empezar.
+  const estrenando = listo && !conFiltro && !sinResolver && !conteos.RESUELTO;
   const puede = Boolean(data?.permisos?.anotar);
   const tiempos = Object.fromEntries((data?.tiempos || []).map((fila) => [fila.tipo, fila]));
   const pestanas = [["ABIERTOS", "Sin resolver", sinResolver], ["RESUELTO", "Resueltos", conteos.RESUELTO || 0]];
@@ -102,23 +118,24 @@ export default function ServiciosWorkspace({ apiFetch, session, showAlert }) {
       <div className="rc-head-acciones">
         <button type="button" className="rc-icono-boton" onClick={recargar} disabled={cargando} aria-label="Actualizar" title="Actualizar"><Icon name="refresh" /></button>
         <button type="button" className="rc-boton" disabled={!data} onClick={() => setInforme(true)} aria-label="Imprimir o PDF"><Icon name="print" />Imprimir o PDF</button>
-        {puede ? <button type="button" className="rc-boton is-primario sv-boton-anotar" onClick={() => setAnotando(true)}><Icon name="plus" />Anotar reclamo</button> : null}
       </div>
     </header>
 
+    {tipos.length ? <AnotarServicio apiFetch={apiFetch} tipos={tipos} previa={!puede} showAlert={showAlert} onAnotado={(item) => enVista((actual) => sumarReclamo(actual, item))} onGuardado={recargar} /> : null}
+
     <div className="rc-mesa"><div className="rc-bandeja">
-      <div className="sv-cima">
+      {!estrenando ? <div className="sv-cima">
         <div className="rc-pestanas" role="group" aria-label="Estado">
           {pestanas.map(([valor, rotulo, cantidad]) => <button type="button" key={valor} className={filtros.estado === valor ? "is-activo" : ""} aria-pressed={filtros.estado === valor} onClick={() => cambiar({ estado: valor })}>{rotulo}<span>{data ? cantidad : "–"}</span></button>)}
         </div>
       <div className="rc-filtros sv-filtros"><div className="rc-filtros-campos">
-        <label className="rc-filtro-texto"><span className="rc-sr">Buscar</span><Icon name="search" /><input value={busqueda} onChange={(event) => setBusqueda(event.target.value)} placeholder="Persona o barrio" /></label>
+        <label className="rc-filtro-texto"><span className="rc-sr">Buscar</span><Icon name="search" /><input value={busqueda} onChange={(event) => setBusqueda(event.target.value)} placeholder="Buscar en la lista" /></label>
         <FiltroFecha valor={filtros.fecha} primero={data?.primero} onCambiar={(fecha) => cambiar({ fecha })} />
       </div></div>
-      </div>
+      </div> : null}
 
       {/* Los problemas: cuántos hay de cada uno y, al tocarlo, solo ese. */}
-      {tipos.length ? <div className={`sv-franja${filtros.tipo ? " is-filtrada" : ""}`} role="group" aria-label="Ver un solo problema">
+      {tipos.length && !estrenando ? <div className={`sv-franja${filtros.tipo ? " is-filtrada" : ""}`} role="group" aria-label="Ver un solo problema">
         {tipos.map((tipo) => {
           const total = tabla.totales[tipo.codigo] || 0;
           const elegido = filtros.tipo === tipo.codigo;
@@ -132,8 +149,8 @@ export default function ServiciosWorkspace({ apiFetch, session, showAlert }) {
       {error ? <p className="rc-aviso is-error" role="alert">{error} <button type="button" className="rc-enlace" onClick={recargar}>Reintentar</button></p> : null}
       {!listo && !error ? <ol className="rc-lista is-cargando" aria-hidden="true">{[0, 1, 2, 3].map((n) => <li key={n}><span /><span /><span /></li>)}</ol> : null}
       {listo && !tabla.filas.length ? <div className="rc-vacio">
-        <strong>{filtros.q ? `Nadie coincide con “${filtros.q}”` : conFiltro ? "Nada con estos filtros" : filtros.estado === "RESUELTO" ? "Todavía no hay reclamos resueltos" : "Nadie ha reclamado"}</strong>
-        <span>{filtros.q ? `Revisa cómo está escrito o mira en ${abiertosAhora ? "Resueltos" : "Sin resolver"}.` : conFiltro ? "Prueba con otra fecha u otro problema, o toca «Ver todo otra vez»." : filtros.estado === "RESUELTO" ? "Cuando marques uno como resuelto, aquí verás cuánto tardó." : "Cuando alguien reclame por agua, alcantarillado, basura o calles, anótalo y se suma a su barrio. Los técnicos de entregas no ven esta pantalla."}</span>
+        <strong>{filtros.q ? `Nadie coincide con “${filtros.q}”` : conFiltro ? "Nada con estos filtros" : filtros.estado === "RESUELTO" ? "Todavía no hay reclamos resueltos" : estrenando ? "Todavía no hay reclamos" : "Nada pendiente"}</strong>
+        <span>{filtros.q ? `Revisa cómo está escrito o mira en ${abiertosAhora ? "Resueltos" : "Sin resolver"}.` : conFiltro ? "Prueba con otra fecha u otro problema, o toca «Ver todo otra vez»." : filtros.estado === "RESUELTO" ? "Cuando marques uno como resuelto, aquí verás cuánto tardó." : estrenando ? "Cuando alguien llame, escribe arriba su nombre, abonado o clave. Aquí verás en qué barrios reclaman más." : "Todos los reclamos están resueltos."}</span>
         {conFiltro ? <button type="button" className="rc-boton" onClick={quitar}>Ver todo otra vez</button> : null}
       </div> : null}
 
@@ -144,12 +161,12 @@ export default function ServiciosWorkspace({ apiFetch, session, showAlert }) {
           const activo = abierto?.barrio === fila.codigo;
           return <div key={fila.codigo} className={`sv-barrio${activo ? " is-abierto" : ""}`}>
             <div className="sv-fila" style={{ "--orden": Math.min(indice, 12) }}>
-              <button type="button" className="sv-nombre" aria-expanded={activo && abierto.tipo === filtros.tipo} onClick={() => abrir(fila.codigo, filtros.tipo)}><Icon name="chevronRight" /><strong>{fila.nombre}</strong></button>
+              <button type="button" className="sv-nombre" onPointerEnter={() => adelantarLista(api.current, personasDe(filtros, fila.codigo))} aria-expanded={activo && abierto.tipo === filtros.tipo} onClick={() => abrir(fila.codigo, filtros.tipo)}><Icon name="chevronRight" /><strong>{fila.nombre}</strong></button>
               <div className="sv-barra">{tipos.filter((tipo) => fila.celdas[tipo.codigo] && (!filtros.tipo || filtros.tipo === tipo.codigo)).map((tipo) => {
                 const celda = fila.celdas[tipo.codigo];
                 const marcada = activo && abierto.tipo === tipo.codigo;
                 return <button type="button" key={tipo.codigo} data-tipo={tipo.codigo} className="sv-tramo" style={{ "--parte": celda.total / mayorBarrio }} aria-expanded={marcada}
-                  aria-label={`${fila.nombre}, ${tipo.etiqueta}: ${celda.total}`} title={`${tipo.etiqueta}: ${celda.total}${celda.en_atencion ? `, ${celda.en_atencion} en atención` : ""}`} onClick={() => abrir(fila.codigo, tipo.codigo)}>
+                  onPointerEnter={() => adelantarLista(api.current, personasDe({ ...filtros, tipo: tipo.codigo }, fila.codigo))} aria-label={`${fila.nombre}, ${tipo.etiqueta}: ${celda.total}`} title={`${tipo.etiqueta}: ${celda.total}${celda.en_atencion ? `, ${celda.en_atencion} en atención` : ""}`} onClick={() => abrir(fila.codigo, tipo.codigo)}>
                   <Icon name={ICONO[tipo.codigo]} /><b>{celda.total}</b><span>{tipo.corto}</span>
                 </button>;
               })}</div>
@@ -163,7 +180,6 @@ export default function ServiciosWorkspace({ apiFetch, session, showAlert }) {
       {tabla.filas.length && !porBarrio ? <Reclamos {...lista} filtros={filtros} conBarrio /> : null}
     </div></div>
 
-    {anotando ? <AnotarServicio apiFetch={apiFetch} tipos={tipos} onGuardado={recargar} onCerrar={() => setAnotando(false)} /> : null}
     {informe ? <InformeServicios apiFetch={apiFetch} filtros={filtros} primero={data?.primero} impresoPor={session?.user?.full_name || session?.user?.username || ""} onCerrar={() => setInforme(false)} /> : null}
   </section>;
 }
@@ -180,12 +196,13 @@ function Panel({ filtros, fila, tipo, onCerrar, ...lista }) {
   const enGrupo = lista.puede && celda && filtros.estado === "ABIERTOS" && !filtros.fecha && !filtros.q && celda.abiertos > 1;
   const aplicar = async (estado) => {
     setGuardando(true);
+    if (estado === "RESUELTO") onCerrar();
     const listo = await lista.onEstado(
       { grupo: { tipo, barrio_codigo: fila.codigo, hasta_id: celda.hasta_id }, estado, nota },
       (n) => `${plural(n, "reclamo", "reclamos")} de ${fila.nombre}: ${estado === "RESUELTO" ? (n === 1 ? "resuelto" : "resueltos") : "en atención"}.`
     );
     setGuardando(false);
-    if (listo) { setResolviendo(false); if (estado === "RESUELTO") onCerrar(); }
+    if (listo) setResolviendo(false);
   };
   return <div className="sv-panel">
     {nombreTipo ? <div className="sv-panel-head">
@@ -205,27 +222,32 @@ function Panel({ filtros, fila, tipo, onCerrar, ...lista }) {
 }
 
 function Reclamos({ api, version, filtros, barrio = "", conBarrio = false, conTipo = conBarrio, puede, onEstado, onBorrar }) {
-  const [paginas, setPaginas] = useState(1);
-  const [cuerpo, setCuerpo] = useState(null);
-  const [error, setError] = useState("");
   const { estado, fecha, q, tipo } = filtros;
-  useEffect(() => setPaginas(1), [estado, fecha, q, tipo, barrio]);
+  const llave = [estado, fecha, q, tipo, barrio].join("|");
+  const unir = (partes) => ({ llave, total: partes[0].total, items: [...new Map(partes.flatMap((parte) => parte.items).map((item) => [item.id, item])).values()] });
+  const [pagina, setPagina] = useState({ llave, hasta: 1 });
+  const paginas = pagina.llave === llave ? pagina.hasta : 1;
+  const [leido, setLeido] = useState(null);
+  const [error, setError] = useState("");
+  const pedidas = Array.from({ length: paginas }, (_, i) => personasDe(filtros, barrio, i + 1));
+  const guardadas = pedidas.map(listaGuardada);
   useEffect(() => {
     let vigente = true;
-    (async () => {
-      try {
-        const partes = await Promise.all(Array.from({ length: paginas }, async (_, i) => leerJson(await api.current(consultaDe({ estado, fecha, q, tipo, barrio }, { pagina: i + 1 })), "No se pudo cargar la lista.")));
-        if (vigente) { setCuerpo({ total: partes[0].total, items: [...new Map(partes.flatMap((parte) => parte.items).map((item) => [item.id, item])).values()] }); setError(""); }
-      } catch (reason) { if (vigente) setError(textoError(reason)); }
-    })();
+    Promise.all(pedidas.map((filtro) => traerLista(api.current, filtro)))
+      .then((partes) => { if (vigente) { setLeido(unir(partes)); setError(""); } })
+      .catch((reason) => { if (vigente) setError(textoError(reason)); });
     return () => { vigente = false; };
-  }, [api, version, estado, fecha, q, tipo, barrio, paginas]);
+  // `pedidas` y `unir` salen de la llave y las páginas.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api, version, llave, paginas]);
+  // Lo último leído de esta misma lista, o lo que ya estaba en memoria.
+  const cuerpo = guardadas.every(Boolean) ? unir(guardadas) : leido?.llave === llave ? leido : null;
   if (error) return <p className="rc-aviso is-error" role="alert">{error}</p>;
   if (!cuerpo) return <p className="rc-nota sv-cargando">Cargando…</p>;
   const faltan = cuerpo.total - cuerpo.items.length;
   return <>
     <ul className="sv-lista">{cuerpo.items.map((item) => <Reclamo key={item.id} item={item} conBarrio={conBarrio} conTipo={conTipo} puede={puede} onEstado={onEstado} onBorrar={onBorrar} />)}</ul>
-    {faltan > 0 ? <button type="button" className="rc-enlace sv-mas" onClick={() => setPaginas((n) => n + 1)}>Ver más ({faltan})</button> : null}
+    {faltan > 0 ? <button type="button" className="rc-enlace sv-mas" onClick={() => setPagina({ llave, hasta: paginas + 1 })}>Ver más ({faltan})</button> : null}
   </>;
 }
 
@@ -233,10 +255,17 @@ function Reclamo({ item, conBarrio, conTipo, puede, onEstado, onBorrar }) {
   const [ocupado, setOcupado] = useState(false);
   const [borrando, setBorrando] = useState(false);
   const [mas, setMas] = useState(false);
+  const [ido, setIdo] = useState(false); // resuelto: sale de la lista sin esperar
   const resuelto = item.estado === "RESUELTO";
   const dias = diasEntre(item.created_at);
   const persona = nombrePropio(personaDe(item));
-  const pasar = async (estado, texto) => { setOcupado(true); await onEstado({ id: item.id, estado }, () => `${persona}: ${texto}.`); setOcupado(false); };
+  const pasar = async (estado, texto) => {
+    setOcupado(true);
+    if (estado === "RESUELTO") setIdo(true);
+    if (!await onEstado({ id: item.id, estado }, () => `${persona}: ${texto}.`, item)) setIdo(false);
+    setOcupado(false);
+  };
+  if (ido) return null;
   return <li className={`sv-item${resuelto ? " is-resuelto" : ""}`}>
     <span className={`sv-dias${!resuelto && dias > DIAS_LARGO ? " is-larga" : ""}`}>{resuelto ? <Icon name="checkCircle" /> : <><strong>{dias || "Hoy"}</strong>{dias ? <small>{dias === 1 ? "día" : "días"}</small> : null}</>}</span>
     <div className="sv-item-datos">

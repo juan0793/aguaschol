@@ -47,3 +47,34 @@ export const filtrosEnPalabras = ({ estado = "ABIERTOS", fecha = "", q = "", tip
   tipo ? tipos.find((item) => item.codigo === tipo)?.etiqueta : "",
   q.trim() ? `«${q.trim()}»` : ""
 ].filter(Boolean).join(" · ");
+
+/* ---------- Al instante, mientras el servidor confirma ---------- */
+const plano = (valor) => String(valor ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+// Solo si la lista anterior llegó completa y lo escrito son letras; si no, hay que preguntar.
+export const acotarNombres = (datos, texto) => {
+  if (/\d/.test(texto) || datos.total > datos.coincidencias.length) return null;
+  const palabras = plano(texto).split(/\s+/).filter(Boolean);
+  const coincidencias = datos.coincidencias.filter((item) => { const nombre = plano(item.abonado_nombre); return palabras.every((palabra) => nombre.includes(palabra)); });
+  return { total: coincidencias.length, coincidencias };
+};
+
+// Suma un reclamo nuevo a las cifras (vista sin filtros de lo que está sin resolver).
+export const sumarReclamo = (data, { barrio_codigo, barrio_nombre, tipo }, ahora = new Date().toISOString()) => {
+  const celda = data.por_barrio.find((fila) => fila.barrio_codigo === barrio_codigo && fila.tipo === tipo);
+  const nueva = celda ? { ...celda, total: celda.total + 1, abiertos: celda.abiertos + 1 }
+    : { barrio_codigo, barrio_nombre, tipo, total: 1, abiertos: 1, en_atencion: 0, mas_antiguo: ahora, hasta_id: 0 };
+  return { ...data, por_barrio: celda ? data.por_barrio.map((fila) => (fila === celda ? nueva : fila)) : [...data.por_barrio, nueva], conteos: { ...data.conteos, PENDIENTE: (data.conteos.PENDIENTE || 0) + 1 } };
+};
+
+// Quita los que se acaban de resolver: uno (`estado` es el que tenía) o la celda entera.
+export const restarResueltos = (data, { barrio_codigo, tipo, estado = "" }) => {
+  const celda = data.por_barrio.find((fila) => fila.barrio_codigo === barrio_codigo && fila.tipo === tipo);
+  if (!celda) return data;
+  const n = estado ? 1 : celda.abiertos;
+  const enAtencion = estado ? Number(estado === "EN_ATENCION") : celda.en_atencion;
+  return {
+    ...data,
+    por_barrio: data.por_barrio.map((fila) => (fila === celda ? { ...fila, total: fila.total - n, abiertos: fila.abiertos - n, en_atencion: fila.en_atencion - enAtencion } : fila)).filter((fila) => fila.total > 0),
+    conteos: { ...data.conteos, PENDIENTE: (data.conteos.PENDIENTE || 0) - (n - enAtencion), EN_ATENCION: (data.conteos.EN_ATENCION || 0) - enAtencion, RESUELTO: (data.conteos.RESUELTO || 0) + n }
+  };
+};
