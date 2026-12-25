@@ -33,11 +33,12 @@ export const normalizarConstancia = (payload = {}, ahora = new Date()) => {
   return { clave, tipo, nombre, barrio, fecha };
 };
 
-// Las cuentas de Aguas que desmienten la constancia: con algún servicio activo o con saldo.
-export const cuentasEnContra = (resultados = []) => resultados
+// Los abonados de Aguas en la clave. `impide`: tiene algún servicio activo o saldo, y desmiente la constancia.
+export const abonadosDeClave = (resultados = []) => resultados
   .map((fila) => fila.aguas)
-  .filter((cuenta) => cuenta && (cuenta.servicios.length > 0 || Number(cuenta.total) > 0))
-  .map(({ abonado, clave, nombre, total, servicios }) => ({ abonado, clave, nombre, total, servicios }));
+  .filter(Boolean)
+  .map(({ abonado, clave, nombre, total, servicios }) => ({ abonado, clave, nombre, total, servicios, impide: servicios.length > 0 || Number(total) > 0 }));
+export const cuentasEnContra = (resultados) => abonadosDeClave(resultados).filter((cuenta) => cuenta.impide);
 
 // Los nombres que se conocen de la clave, el más confiable primero: el de su última constancia
 // (alguien ya lo revisó), el de la Alcaldía y el de Aguas. Se llena el primero y se ofrecen los demás.
@@ -51,4 +52,36 @@ export const nombresDeClave = (resultados = [], anterior = null, deLote = false)
   for (const fila of resultados) if (!fila.soloLote) for (const { nombre } of fila.alcaldia) agregar(nombre, deLote ? "lote" : "alcaldia");
   for (const fila of resultados) agregar(fila.aguas?.nombre, deLote ? "lote" : "aguas");
   return [...vistos.values()].slice(0, 4);
+};
+
+// Lo escrito en la búsqueda: una fecha ("25/12/2026", "25-12-2026", "12/2026"), un número de
+// abonado, una clave entera o palabras del nombre, del barrio o parte de la clave.
+export const leerBusqueda = (valor) => {
+  const texto = String(valor ?? "").trim().slice(0, 80);
+  const dos = (parte) => parte.padStart(2, "0");
+  const [, dia, mes, anio] = /^(\d{1,2})[/.-](\d{1,2})[/.-](20\d{2})$/.exec(texto) || /^(\d{1,2})\/(\d{1,2})\/(\d{2})$/.exec(texto) || [];
+  if (anio) return { fecha: `${anio.padStart(4, "20")}-${dos(mes)}-${dos(dia)}` };
+  const [, soloMes, suAnio] = /^(\d{1,2})[/.-](20\d{2})$/.exec(texto) || [];
+  if (suAnio) return { fecha: `${suAnio}-${dos(soloMes)}` };
+  if (/^\d{1,5}$/.test(texto)) return { numero: texto };
+  const clave = leerClave(texto);
+  return clave ? { clave } : { palabras: texto.split(/\s+/).filter(Boolean) };
+};
+
+// El WHERE de la lista. `claves`: las del abonado escrito, según el padrón.
+export const filtroConstancias = ({ q, fecha, claves = [] } = {}) => {
+  const busqueda = leerBusqueda(q);
+  const partes = [], params = [];
+  const agregar = (sql, ...valores) => { partes.push(sql); params.push(...valores); };
+  for (const periodo of [busqueda.fecha, /^20\d{2}(-\d{2}){0,2}$/.test(fecha) ? fecha : ""]) {
+    if (periodo) agregar("DATE_FORMAT(fecha, '%Y-%m-%d') LIKE ?", `${periodo}%`);
+  }
+  if (busqueda.clave) agregar("(clave_catastral = ? OR clave_catastral LIKE ?)", busqueda.clave, `${busqueda.clave}-%`);
+  if (busqueda.numero) {
+    // Un número corto también puede ser un bloque de la clave: "113" encuentra 113-101-19.
+    const bloque = `%-${busqueda.numero.padStart(2, "0")}-%`;
+    agregar(`(CONCAT('-', clave_catastral, '-') LIKE ?${claves.length ? " OR clave_catastral IN (?)" : ""})`, bloque, ...(claves.length ? [claves] : []));
+  }
+  for (const palabra of busqueda.palabras || []) agregar("CONCAT_WS(' ', clave_catastral, nombre, barrio) LIKE ?", `%${palabra.replace(/[\\%_]/g, "\\$&")}%`);
+  return { donde: partes.length ? `WHERE ${partes.join(" AND ")}` : "", params };
 };

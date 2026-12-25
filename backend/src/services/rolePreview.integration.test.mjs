@@ -118,13 +118,28 @@ test("MySQL real: perfiles de prueba, permisos, vencimiento, concurrencia, audit
     assert.deepEqual([guardada.data.nombre, guardada.data.fecha, guardada.data.creada_por], ["JOSÉ FICTICIO ÑUÑEZ", "2026-11-30", "QA comercial_qa"]);
     assert.equal((await api("POST", "/api/constancias", real.comercializacion, { ...constancia, confirmada: true })).data.id, guardada.data.id);
     const revisada = await api("GET", "/api/constancias/revisar?q=999%20101%2020", real.comercializacion);
-    assert.deepEqual([revisada.data.clave, revisada.data.barrio, revisada.data.en_padron, revisada.data.anterior], ["999-101-20", "RESIDENCIAL FICTICIA", false, null]);
+    assert.deepEqual([revisada.data.clave, revisada.data.barrio, revisada.data.en_padron, revisada.data.anterior, revisada.data.abonados], ["999-101-20", "RESIDENCIAL FICTICIA", false, null, []]);
     assert.equal((await api("GET", "/api/constancias/revisar?q=999-101-19", real.comercializacion)).data.anterior.id, guardada.data.id);
     // El nombre escrito a mano queda ligado a la clave.
     assert.deepEqual((await api("GET", "/api/constancias/revisar?q=999-101-19", real.comercializacion)).data.nombres, [{ nombre: "JOSÉ FICTICIO ÑUÑEZ", origen: "constancia" }]);
     assert.equal((await api("GET", "/api/constancias/revisar?q=22351", real.comercializacion)).status, 400);
     assert.equal((await api("GET", "/api/constancias?q=ficticia%20999", real.comercializacion)).data.total, 1);
     assert.equal((await api("GET", "/api/constancias?q=100%25", real.comercializacion)).data.total, 0);
+    // Lista por fecha (la última extendida va aparte), búsqueda por fecha y borrado con rastro.
+    const vieja = await api("POST", "/api/constancias", real.comercializacion, { ...constancia, clave: "999-101-21-01", fecha: "2026-10-05", confirmada: true });
+    const todas = (await api("GET", "/api/constancias", real.comercializacion)).data;
+    assert.deepEqual([todas.items.map((item) => item.id), todas.ultima.id, todas.primero, todas.paginas], [[guardada.data.id, vieja.data.id], vieja.data.id, "2026-10-05", 1]);
+    assert.equal((await api("GET", "/api/constancias?orden=ANTIGUAS", real.comercializacion)).data.items[0].id, vieja.data.id);
+    for (const q of ["q=5%2F10%2F2026", "q=10%2F2026", "fecha=2026-10", "q=999-101-21", "q=21", "q=ficticia&fecha=2026-10-05"]) {
+      assert.deepEqual((await api("GET", `/api/constancias?${q}`, real.comercializacion)).data.items.map((item) => item.id), [vieja.data.id], q);
+    }
+    assert.equal((await api("DELETE", `/api/constancias/${vieja.data.id}`, real.operator)).status, 403);
+    assert.equal((await api("DELETE", `/api/constancias/${vieja.data.id}`, real.reclamos)).status, 403);
+    assert.equal((await api("DELETE", `/api/constancias/${vieja.data.id}`, real.comercializacion)).status, 200);
+    assert.equal((await api("DELETE", `/api/constancias/${vieja.data.id}`, real.comercializacion)).status, 404);
+    assert.equal((await api("GET", "/api/constancias", real.comercializacion)).data.ultima.id, guardada.data.id);
+    const [[rastro]] = await pool.query("SELECT details_json FROM audit_logs WHERE action = 'constancia.eliminada'");
+    assert.equal(JSON.parse(rastro.details_json).clave, "999-101-21-01");
     for (const role of ["reclamos", "gerente", "operator", "validadora_campo", "transport"]) {
       assert.equal((await api("GET", "/api/constancias", real[role])).status, 403, `${role} no ve constancias`);
       assert.equal((await api("POST", "/api/constancias", real[role], { ...constancia, confirmada: true })).status, 403, `${role} no extiende constancias`);

@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import "../styles.css";
 import ConsultaCuentas from "../modules/lookup/ConsultaCuentas";
+import { configurarImpresion } from "../modules/impresion/ajustes";
 
 // Banco de "Buscar clave" (marco de consulta). Cuentas, nombres y claves ficticios (99-…).
 // Abre `qa-buscar.html`. ?rol=reclamos para el supervisor. ?lento=1 tarda 600 ms en responder.
@@ -37,22 +38,41 @@ const CUENTAS = [
     [muni("99-06-01", "Inversiones Prueba", "Barrio Ficticio Seis", "2023", 15200), muni("99-06-01", "Otro Titular Prueba", "Barrio Ficticio Seis", null, null)], true),
   fila(cuenta("1300", "99-08-01-01", "Sin Reparto Prueba", "Barrio Ficticio Ocho", 500, 50, [], undefined))
 ];
+// 99-09-01: lote con siete abonados, dos de ellos sin servicios ni saldo. El 999 no trae clave.
+["Rosa", "Julio", "Elena", "Marvin", "Teresa", "Óscar", "Inmobiliaria y Bienes Raíces del Sur"].forEach((quien, i) => CUENTAS.push(
+  fila(cuenta(String(5001 + i), `99-09-01-0${i + 1}`, `${quien} Prueba Ficticia`, "Barrio Ficticio Nueve", i > 4 ? 0 : 150 * (i + 1), 0, i > 4 ? [] : ["agua", "alcantarillado", "barrido", "recoleccion"].slice(0, i + 1), undefined))));
+CUENTAS.push(fila(cuenta("999", "", "Sin Clave Prueba", "Barrio Ficticio", 0, 0, [], undefined)));
 const SOLO_ALCALDIA = fila(null, [muni("99-07-01", "Predio Prueba sin Aguas", "Aldea Ficticia", "2022", 880)]);
 
 const responder = (cuerpo, estado = 200) => new Promise((ok) => setTimeout(() => ok({ ok: estado < 400, status: estado, json: async () => cuerpo }), lento ? 600 : 40));
-const constancias = [{ id: 1, tipo: "PERMISO", clave: "99-07-02", nombre: "PROPIETARIO DE PRUEBA", barrio: "RESIDENCIAL FICTICIA", fecha: "2026-11-30", creada_por: "Encargada de prueba" }];
+// 40 constancias ficticias, una cada tres días; ?constancias=0 para la primera vez.
+const constancias = Array.from({ length: Number(parametros.get("constancias") ?? 40) }, (_, i, n = Number(parametros.get("constancias") ?? 40)) => ({
+  id: n - i, tipo: ["PERMISO", "DOMINIO_PLENO", "SIN_AGUA"][i % 3], clave: i % 7 === 3 ? "99-01-01-01" : `99-07-${String(n - i + 1).padStart(2, "0")}`,
+  nombre: i % 5 === 2 ? "INMOBILIARIA Y BIENES RAÍCES DE PRUEBA DEL SUR S. DE R.L." : `PROPIETARIO DE PRUEBA ${n - i}`, barrio: "RESIDENCIAL FICTICIA",
+  fecha: new Date(Date.UTC(2026, 11, 24 - i * 3)).toISOString().slice(0, 10), creada_por: "Encargada de prueba" }));
 const apiConstancias = (url, opciones, q) => {
   if (window.__fallar) return Promise.reject(new Error("Sin conexión (prueba)."));
   if (opciones.method === "POST") {
     const datos = JSON.parse(opciones.body);
     window.__constancia = datos;
-    const nueva = { id: constancias.length + 1, ...datos, nombre: datos.nombre.toUpperCase(), barrio: datos.barrio.toUpperCase(), creada_por: "Usuario de prueba" };
+    const nueva = { id: Math.max(0, ...constancias.map((item) => item.id)) + 1, ...datos, nombre: datos.nombre.toUpperCase(), barrio: datos.barrio.toUpperCase(), creada_por: "Usuario de prueba" };
     constancias.unshift(nueva);
     return responder(nueva, 201);
   }
+  if (opciones.method === "DELETE") {
+    const donde = constancias.findIndex((item) => item.id === Number(url.pathname.split("/").pop()));
+    return donde < 0 ? responder({ message: "Esta constancia ya no está en la lista." }, 404) : responder({ id: constancias.splice(donde, 1)[0].id });
+  }
   if (url.pathname === "/constancias") {
-    const items = constancias.filter((item) => `${item.clave} ${item.nombre} ${item.barrio}`.toLowerCase().includes((url.searchParams.get("q") || "").toLowerCase()));
-    return responder({ items, total: items.length, pagina: 1, paginas: 1 });
+    const pedido = new URLSearchParams(opciones.headers["X-Consulta"]);
+    const texto = (pedido.get("q") || "").toLowerCase(), pagina = Number(pedido.get("pagina") || 1);
+    const [, d, m, a] = /^(\d+)[/-](\d+)[/-](\d{4})$/.exec(texto) || [];
+    const delAbonado = CUENTAS.find((f) => f.aguas.abonado === texto)?.aguas.clave;
+    const items = constancias.filter((item) => item.fecha.startsWith(pedido.get("fecha") || "") && (a ? item.fecha === `${a}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`
+      : delAbonado ? item.clave === delAbonado : `${item.clave} ${item.nombre} ${item.barrio}`.toLowerCase().includes(texto)))
+      .sort((x, y) => (y.fecha.localeCompare(x.fecha) || y.id - x.id) * (pedido.get("orden") === "ANTIGUAS" ? -1 : 1));
+    return responder({ items: items.slice((pagina - 1) * 15, pagina * 15), total: items.length, pagina, por_pagina: 15, paginas: Math.max(Math.ceil(items.length / 15), 1),
+      ultima: [...constancias].sort((x, y) => y.id - x.id)[0] || null, primero: constancias.map((item) => item.fecha).sort()[0] || null });
   }
   const clave = q.trim().split(/\D+/).map((parte) => parte.padStart(2, "0")).join("-");
   const filas = CUENTAS.filter((f) => f.aguas.clave.startsWith(clave));
@@ -61,6 +81,7 @@ const apiConstancias = (url, opciones, q) => {
   const nombres = [anterior && { nombre: anterior.nombre, origen: "constancia" }, solo && { nombre: "PREDIO PRUEBA SIN AGUAS", origen: "alcaldia" }, filas[0] && { nombre: filas[0].aguas.nombre.toUpperCase(), origen: "aguas" }]
     .filter(Boolean).filter((item, i, todos) => todos.findIndex((otro) => otro.nombre === item.nombre) === i);
   return responder({ clave, nombre: nombres[0]?.nombre || "", nombres, lote: "", barrio: anterior?.barrio ? anterior.barrio : solo || filas.length ? "RESIDENCIAL FICTICIA" : "", en_padron: solo || filas.length > 0, padron_disponible: true,
+    abonados: filas.map(({ aguas }) => ({ ...aguas, impide: aguas.servicios.length > 0 || aguas.total > 0 })),
     cuentas: filas.map((f) => f.aguas).filter((c) => c.servicios.length || c.total > 0), anterior });
 };
 const apiFetch = (ruta, opciones = {}) => {
@@ -68,7 +89,9 @@ const apiFetch = (ruta, opciones = {}) => {
   window.__registro.push(cabecera ? `${ruta} [${cabecera}]` : ruta);
   const url = new URL(ruta, "http://qa");
   if (url.pathname === "/profile/avisos") return responder([]);
-  if (url.pathname.startsWith("/constancias")) return cabecera === "preparar" ? responder(null, 204) : apiConstancias(url, opciones, cabecera ? decodeURIComponent(cabecera.slice(2)) : url.searchParams.get("q") || "");
+  // ?firma=1: administración cambió a quien firma.
+  if (url.pathname === "/impresion/ajustes") return responder({ ajustes: parametros.get("firma") ? { firma: { nombre: "Lic. Persona Ficticia", cargo: "ENCARGADA DE FACTURACION" } } : {} });
+  if (url.pathname.startsWith("/constancias")) return cabecera === "preparar" ? responder(null, 204) : apiConstancias(url, opciones, cabecera?.startsWith("q=") ? decodeURIComponent(cabecera.slice(2)) : url.searchParams.get("q") || "");
   if (url.pathname !== "/claves/consulta") return responder({ items: [], total_pages: 1 });
   if (cabecera === "preparar") return responder(null, 204);
   const q = (cabecera ? decodeURIComponent(cabecera.slice(2)) : url.searchParams.get("q") || "").trim();
@@ -82,6 +105,7 @@ const apiFetch = (ruta, opciones = {}) => {
 };
 
 const user = { id: 9, role: rol, username: "qa", full_name: "Usuario de prueba", preview: parametros.get("previa") ? { role: rol } : undefined };
+configurarImpresion({ rol: user.role, apiFetch });
 ReactDOM.createRoot(document.getElementById("root")).render(
   <ConsultaCuentas user={user} session={{ user }} apiFetch={apiFetch} showAlert={() => {}} onPassword={() => {}} onLogout={() => {}} />
 );

@@ -61,7 +61,7 @@ export const requireManagerAccess = (req, res, next) => {
       (leer && req.path === "/push") || (["POST", "DELETE"].includes(req.method) && req.path === "/push/subscription"));
     const facturas = leer && req.baseUrl === "/api/entregas" && req.path === "/facturas-diarias";
     const constancias = req.baseUrl === "/api/constancias" && (
-      (leer && ["/", "/revisar"].includes(req.path)) || (!req.authUser.preview && req.method === "POST" && req.path === "/"));
+      (leer && ["/", "/revisar"].includes(req.path)) || (!req.authUser.preview && ((req.method === "POST" && req.path === "/") || (req.method === "DELETE" && /^\/\d+$/.test(req.path)))));
     // Perfil "Reclamos" = supervisor de entregas: todo Control de entregas, Reclamos
     // de entrega y Reclamos de servicio
     // (cada ruta y servicio vuelve a validar el perfil) y los avisos de su campana.

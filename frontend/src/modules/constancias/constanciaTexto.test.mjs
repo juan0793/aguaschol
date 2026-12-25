@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { jsPDF } from "jspdf";
-import { TIPOS, claveCompleta, fechaEnLetras, parrafosDe } from "./constanciaTexto.js";
+import { TIPOS, claveCompleta, esAbonado, fechaEnLetras, ordenarAbonados, parrafosDe } from "./constanciaTexto.js";
 import { crearConstanciaPdf } from "./constanciaPdf.js";
 
 const datos = { clave: "99-101-19", nombre: "Juan Ficticio", barrio: "Residencial Ficticia", tipo: "PERMISO", fecha: "2026-11-30" };
@@ -25,6 +25,17 @@ test("cambian el trámite, el barrio y el primer día del mes", () => {
 test("reconoce una clave entera y no un abonado", () => {
   for (const si of ["113-101-19", "113 101 19", "14-08-02-07", "051305", "ID-99-26", "jc 41-01-0Z"]) assert.ok(claveCompleta(si), si);
   for (const no of ["", "113-101", "22351", "113-101-", "juan 99", "ID-99"]) assert.ok(!claveCompleta(no), no);
+});
+
+test("un número de hasta cinco cifras es un abonado, nunca una clave", () => {
+  for (const si of ["7", "880", "22351", " 4096 "]) { assert.ok(esAbonado(si), si); assert.ok(!claveCompleta(si), si); }
+  for (const no of ["", "051305", "113-101", "22351-", "juan"]) assert.ok(!esAbonado(no), no);
+});
+
+test("los abonados salen con el buscado primero y luego el que más debe", () => {
+  const abonados = [["1", false, 0], ["2", true, 10], ["3", true, 900], ["4", true, null]].map(([abonado, impide, total]) => ({ abonado, impide, total }));
+  assert.deepEqual(ordenarAbonados(abonados).map((item) => item.abonado), ["3", "2", "4", "1"]);
+  assert.equal(ordenarAbonados(abonados, "1")[0].abonado, "1");
 });
 
 test("cada tipo cabe en una sola hoja aunque el nombre sea largo", () => {

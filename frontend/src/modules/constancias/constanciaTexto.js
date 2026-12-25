@@ -1,5 +1,6 @@
 // El texto de la constancia, igual para la vista previa, la impresión y el PDF.
-// Para cambiar lo que dice la hoja, el teléfono o quién firma, se cambia solo aquí.
+// Para cambiar lo que dice la hoja o el teléfono, se cambia solo aquí. Quién firma lo pone
+// administración en Sistema › Estilos de impresión; FIRMA vale mientras no lo cambien.
 export const MEMBRETE = {
   empresa: "AGUAS DE CHOLUTECA S.A DE C.V",
   lineas: ["Ave. La Rosa, Bº El Centro, Edif. Antigua Cooperativa La Guadalupe,", "Choluteca, Honduras, Tel. 2782-50-75; 2780-50-79, Fax 2780-39-85"]
@@ -41,5 +42,10 @@ export function parrafosDe({ clave, nombre, barrio, tipo, fecha }) {
 
 // ¿Ya se escribió la clave entera? Un número de abonado no cuenta como clave.
 export const claveCompleta = (texto) => /^\s*(\d{1,3}(\D+\d{1,3}){2,3}|(\d{2}){3,4}|[a-z]{2}[\s.-]+\d{2,3}[\s.-]+\d{2,3}([\s.-]+[a-z\d]{1,3})?)\s*$/i.test(texto);
+// Los números de abonado llevan hasta cinco cifras; con seis ya es una clave seguida ("051305").
+export const esAbonado = (texto) => /^\s*\d{1,5}\s*$/.test(texto);
+// Primero el que se buscó, luego los que tienen servicios o saldo, y entre ellos el que más debe.
+export const ordenarAbonados = (abonados = [], buscado = "") => [...abonados].sort((a, b) =>
+  (b.abonado === buscado) - (a.abonado === buscado) || b.impide - a.impide || Number(b.total || 0) - Number(a.total || 0));
 export const hoyHonduras = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Tegucigalpa", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 export const fechaCorta = (fecha) => String(fecha).split("-").reverse().join("/");

@@ -8,7 +8,7 @@ const TECLAS = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
 // Fecha en que entró el reclamo: un calendario donde se toca el día, o el mes o año completo.
 // `valor` es "2026-10-15", "2026-10", "2026" o vacío. `porDia` ({ "2026-10-15": 3 }) escribe
 // en cada día cuántos hay.
-export default function FiltroFecha({ valor, primero, porDia, onCambiar }) {
+export default function FiltroFecha({ valor, primero, porDia, onCambiar, etiqueta = "Fecha en que entró" }) {
   const boton = useRef(null);
   const [abierto, setAbierto] = useState(false);
   const ahora = new Date().toISOString();
@@ -18,7 +18,7 @@ export default function FiltroFecha({ valor, primero, porDia, onCambiar }) {
   const nombre = { dia: "Día", mes: "Mes", anio: "Año" }[modo];
   const cerrar = () => { setAbierto(false); boton.current?.focus({ preventScroll: true }); };
   const elegir = (fecha) => { onCambiar(fecha); cerrar(); };
-  return <div className={`rc-fecha${valor ? " is-puesta" : ""}`} role="group" aria-label="Fecha en que entró">
+  return <div className={`rc-fecha${valor ? " is-puesta" : ""}`} role="group" aria-label={etiqueta}>
     {valor ? <button type="button" className="rc-icono-boton" disabled={valor <= inicio.slice(0, valor.length)} onClick={() => onCambiar(moverFecha(valor, -1))} aria-label={`${nombre} anterior`} title={`${nombre} anterior`}><Icon name="arrowLeft" /></button> : null}
     <button ref={boton} type="button" className="rc-fecha-boton" aria-haspopup="dialog" aria-expanded={abierto} onClick={() => setAbierto(!abierto)} title="Abrir el calendario"><Icon name="calendar" />{tituloFiltro(valor, hoy)}</button>
     {valor ? <>

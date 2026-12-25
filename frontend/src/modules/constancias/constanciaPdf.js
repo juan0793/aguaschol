@@ -3,7 +3,7 @@ import { FIRMA, MEMBRETE, parrafosDe } from "./constanciaTexto.js";
 
 const X = 32, RENGLON = 9.4, CUERPO = 12;
 
-export function crearConstanciaPdf(pdf, { datos, logo = null }) {
+export function crearConstanciaPdf(pdf, { datos, logo = null, firma = FIRMA }) {
   const ancho = pdf.internal.pageSize.getWidth(), centro = ancho / 2, util = ancho - X * 2;
   const letra = (negrita, tam) => pdf.setFont("times", negrita ? "bold" : "normal").setFontSize(tam);
   // Letra por letra: jsPDF mide con ajuste entre pares ("TA") pero dibuja sin él.
@@ -48,9 +48,9 @@ export function crearConstanciaPdf(pdf, { datos, logo = null }) {
     y += 3.4;
   }
 
-  const firma = Math.max(y + 24, 190);
-  pdf.setDrawColor("#1f2328").setLineWidth(0.3).line(centro - 24, firma, centro + 24, firma);
-  centrado(FIRMA.nombre, firma + 10, false, 12);
-  centrado(FIRMA.cargo, firma + 19, true, 12);
+  const raya = Math.max(y + 24, 190);
+  pdf.setDrawColor("#1f2328").setLineWidth(0.3).line(centro - 24, raya, centro + 24, raya);
+  centrado(firma.nombre, raya + 10, false, 12);
+  centrado(firma.cargo, raya + 19, true, 12);
   return pdf;
 }

@@ -1,28 +1,44 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { CircleAlert, CircleCheck, FileDown, FilePlus2, Info, LoaderCircle, Printer, RefreshCw, Search } from "lucide-react";
 import logoAguas from "../../assets/logo-aguas-choluteca.png";
 import { urlToDataUrl } from "../../utils/imageUtils";
 import { SERVICE_COLUMNS } from "../requests/utils/serviceTable";
-import { montoTexto } from "../lookup/cuentaTextos";
+import { Icon } from "../../components/Icon";
+import { estadoSaldo, montoTexto } from "../lookup/cuentaTextos";
 import { consultar as consultarPadron, crearConsulta, prepararConsulta } from "../lookup/consultaRapida";
 import { leerJson } from "../reclamos/reclamosFormato";
-import { FIRMA, MEMBRETE, TIPOS, claveCompleta, fechaCorta, hoyHonduras, parrafosDe, tipoDe } from "./constanciaTexto";
+import { FIRMA, MEMBRETE, TIPOS, claveCompleta, esAbonado, fechaCorta, hoyHonduras, ordenarAbonados, parrafosDe, tipoDe } from "./constanciaTexto";
+import { ajustesAlDia } from "../impresion/ajustes";
+import FilaConstancia from "./FilaConstancia";
+import { eliminar, listaGuardada, olvidar, traerLista, usarMemoriaDe } from "./constanciasApi";
 import "./constancias.css";
 
-// Constancias de Comercialización: con la clave se llenan el nombre y el barrio (o con el
-// nombre se encuentra la clave), se revisa
-// que no tenga cuenta en Aguas y la hoja sale lista para firmar.
+// Constancias de Comercialización: con la clave se llenan el nombre y el barrio (el número de
+// abonado o el nombre encuentran la clave), se ven sus abonados en Aguas y la hoja sale lista para firmar.
 const { preparar, consultar } = crearConsulta("/constancias/revisar");
 
 async function entregar(datos, modo) {
-  const [{ entregarPdf }, { medidas }, { jsPDF }, { crearConstanciaPdf }, logo] = await Promise.all([
-    import("../impresion/salida"), import("../impresion/papeles"), import("jspdf"), import("./constanciaPdf"), urlToDataUrl(logoAguas).catch(() => null)
+  const [{ entregarPdf }, { medidas }, { jsPDF }, { crearConstanciaPdf }, logo, ajustes] = await Promise.all([
+    import("../impresion/salida"), import("../impresion/papeles"), import("jspdf"), import("./constanciaPdf"), urlToDataUrl(logoAguas).catch(() => null), ajustesAlDia()
   ]);
-  const hacer = async ({ papel }) => crearConstanciaPdf(new jsPDF({ unit: "mm", format: medidas(papel), compress: true }), { datos, logo });
+  const hacer = async ({ papel }) => crearConstanciaPdf(new jsPDF({ unit: "mm", format: medidas(papel), compress: true }), { datos, logo, firma: ajustes.firma });
   return entregarPdf(hacer, { titulo: `Constancia ${datos.clave}`, reportType: "constancia", fija: true }, modo);
 }
 
+// Se lee al entrar y al volver a la ventana, por si administración cambió a quien firma.
+function useFirma() {
+  const [firma, poner] = useState(FIRMA);
+  useEffect(() => {
+    const leer = () => ajustesAlDia().then((ajustes) => poner(ajustes.firma || FIRMA));
+    leer();
+    window.addEventListener("focus", leer);
+    return () => window.removeEventListener("focus", leer);
+  }, []);
+  return firma;
+}
+
 function Hoja({ datos }) {
+  const firma = useFirma();
   return (
     <article className="cst-hoja" aria-label="Así saldrá la constancia">
       <header>
@@ -31,45 +47,80 @@ function Hoja({ datos }) {
       </header>
       <h2>CONSTANCIA</h2>
       {parrafosDe(datos).map((parrafo, i) => <p key={i}>{parrafo.map(({ t, b }, n) => b ? <b key={n}>{t} </b> : <span key={n}>{t} </span>)}</p>)}
-      <footer><span>{FIRMA.nombre}</span><b>{FIRMA.cargo}</b></footer>
+      <footer><span>{firma.nombre}</span><b>{firma.cargo}</b></footer>
     </article>
   );
 }
 
 const igualar = (texto) => texto.replace(/\s+/g, " ").trim().toLocaleUpperCase("es");
 const ORIGENES = { constancia: "el de su última constancia", alcaldia: "el de la Alcaldía", aguas: "el del padrón de Aguas", lote: "el del lote" };
+const SALDOS = { deuda: "Debe", "al-dia": "Al día", "a-favor": "A favor", "sin-dato": "Saldo" };
 
 // De dónde salió el nombre y los otros que se conocen de la clave. Siempre se puede cambiar.
-function NombresDeClave({ nombres, nombre, usar }) {
+// Los de Aguas ya salen en la lista de abonados, con su botón.
+function NombresDeClave({ nombres, abonados, nombre, usar }) {
   const actual = nombres.find((item) => item.nombre === igualar(nombre));
-  const otros = nombres.filter((item) => item !== actual);
+  const enLista = new Set(abonados.map((item) => igualar(item.nombre || "")));
+  const otros = nombres.filter((item) => item !== actual && !enLista.has(item.nombre));
   return (
     <div className="cst-nombres">
-      <p>{actual ? `Es ${ORIGENES[actual.origen]}. Puedes cambiarlo.` : nombres.length ? "Lo escribiste tú. También puedes usar:" : "Esta clave no trae nombre. Escríbelo y quedará guardado para la próxima vez."}</p>
+      <p>{actual ? `Es ${ORIGENES[actual.origen]}. Puedes cambiarlo.` : !nombres.length ? "Esta clave no trae nombre. Escríbelo y quedará guardado para la próxima vez." : otros.length ? "Lo escribiste tú. También puedes usar:" : "Lo escribiste tú."}</p>
       {otros.map((item) => <button key={item.nombre} type="button" onClick={() => usar(item.nombre)}><b>{item.nombre}</b><small>Usar {ORIGENES[item.origen]}</small></button>)}
     </div>
   );
 }
 
-// Sin clave escrita, el nombre busca los predios de esa persona en la Alcaldía.
-function PrediosDe({ api, nombre, elegir }) {
+// Busca en el padrón mientras se escribe un número de abonado o un nombre, sin clave todavía.
+function useHallados(api, texto, activo, espera, intento) {
   const [hallado, mostrar] = useState(null);
-  const texto = nombre.trim();
   useEffect(() => {
-    if (texto.replace(/[^\p{L}]/gu, "").length < 3) { mostrar(null); return undefined; }
+    if (!activo) { mostrar(null); return undefined; }
     const control = new AbortController();
-    const espera = setTimeout(async () => {
+    const reloj = setTimeout(async () => {
       try {
-        const data = await leerJson(await consultarPadron(api, texto, control.signal), "No se pudo buscar el nombre.");
-        const predios = new Map();
-        for (const fila of data.resultados) for (const predio of fila.alcaldia) if (claveCompleta(predio.clave)) predios.set(predio.clave, predio);
-        if (!control.signal.aborted) mostrar({ predios: [...predios.values()], hayMas: data.hayMas });
-      } catch (fallo) { if (!control.signal.aborted) mostrar({ predios: [], error: fallo.message }); }
-    }, 220);
-    return () => { clearTimeout(espera); control.abort(); };
-  }, [api, texto]);
-  if (!hallado) return null;
-  const { predios, hayMas, error } = hallado;
+        const { resultados, hayMas } = await leerJson(await consultarPadron(api, texto, control.signal), "No se pudo buscar.");
+        if (!control.signal.aborted) mostrar({ texto, resultados, hayMas });
+      } catch (fallo) { if (!control.signal.aborted) mostrar({ texto, resultados: [], error: fallo.message }); }
+    }, espera);
+    return () => { clearTimeout(reloj); control.abort(); };
+  }, [api, texto, activo, espera, intento]);
+  return hallado;
+}
+
+function DatosAbonado({ cuenta }) {
+  const servicios = SERVICE_COLUMNS.filter(([codigo]) => cuenta.servicios.includes(codigo));
+  const saldo = estadoSaldo(cuenta.total);
+  return (
+    <>
+      <span className="cst-numero"><small>Abonado</small><b>{cuenta.abonado}</b></span>
+      <span className="cst-titular"><b>{cuenta.nombre || "Sin titular"}</b><small>{cuenta.clave || "Sin clave"}</small></span>
+      <span className={`cst-saldo is-${saldo}`}><small>{SALDOS[saldo]}</small><b>{montoTexto(saldo === "a-favor" ? Math.abs(cuenta.total) : cuenta.total)}</b></span>
+      <span className="cst-servicios">{servicios.length ? servicios.map(([codigo, etiqueta, icono]) => <span key={codigo}><Icon name={icono} />{etiqueta}</span>) : "Sin servicios activos"}</span>
+    </>
+  );
+}
+
+// Con un número se ve de quién es y se toca (o Enter) para pasar a su clave.
+function AbonadoHallado({ hallado, elegir, reintentar }) {
+  const { texto, error } = hallado;
+  const cuentas = hallado.resultados.map((fila) => fila.aguas).filter(Boolean);
+  if (error) return <p className="cst-error" role="alert">{error} <button type="button" onClick={reintentar}><RefreshCw aria-hidden="true" />Reintentar</button></p>;
+  if (!cuentas.length) return <p className="cst-anterior" role="status">No hay abonado {texto}. Si es una clave, escríbela completa.</p>;
+  return (
+    <div className="cst-abonados is-elegir" role="status">
+      {cuentas.map((cuenta) => claveCompleta(cuenta.clave || "")
+        ? <button key={cuenta.abonado} type="button" className="cst-abonado" onClick={() => elegir(cuenta)}><DatosAbonado cuenta={cuenta} /><span className="cst-usar">Usar este abonado</span></button>
+        : <div key={cuenta.abonado} className="cst-abonado"><DatosAbonado cuenta={cuenta} /><span className="cst-nota">Su clave no está completa en el padrón. Escribe la clave a mano.</span></div>)}
+    </div>
+  );
+}
+
+// Sin clave escrita, el nombre busca los predios de esa persona en la Alcaldía.
+function PrediosDe({ hallado, elegir }) {
+  const { error, hayMas } = hallado;
+  const porClave = new Map();
+  for (const fila of hallado.resultados) for (const predio of fila.alcaldia) if (claveCompleta(predio.clave)) porClave.set(predio.clave, predio);
+  const predios = [...porClave.values()];
   return (
     <div className="cst-nombres" role="status">
       <p>{error || (predios.length ? "Elige el predio para llenar la clave:" : "Nadie con ese nombre en la Alcaldía. Escribe la clave.")}</p>
@@ -79,88 +130,71 @@ function PrediosDe({ api, nombre, elegir }) {
   );
 }
 
-function Revision({ revision, confirmada, confirmar }) {
-  const { cuentas, anterior } = revision;
-  const enContra = cuentas.length > 0 || !revision.padron_disponible;
+// Qué dice Aguas de la clave: primero la conclusión y debajo sus abonados, uno por renglón.
+const A_LA_VISTA = 3;
+function Revision({ revision, buscado, nombre, usar, confirmada, confirmar }) {
+  const [abierta, abrir] = useState(false);
+  const { cuentas, anterior, lote, padron_disponible: disponible } = revision;
+  const abonados = ordenarAbonados(revision.abonados, buscado);
+  const donde = lote ? `del lote ${lote}` : "de esta clave";
+  const enContra = cuentas.length > 0 || !disponible;
+  const [tono, Icono, titulo] = !disponible ? ["rojo", CircleAlert, "El padrón de Aguas no está disponible. No se pudo comprobar si la clave tiene cuenta."]
+    : cuentas.length ? ["rojo", CircleAlert, abonados.length > 1 ? `${cuentas.length} de los ${abonados.length} abonados ${donde} ${cuentas.length > 1 ? "tienen" : "tiene"} servicios o saldo` : `El abonado ${donde} tiene servicios o saldo`]
+    : lote ? ["ocre", Info, `Esta clave no está en los padrones, pero sí su lote ${lote}, sin servicios ni saldo en Aguas.`]
+    : revision.en_padron ? ["verde", CircleCheck, "Sin servicios ni saldo en Aguas de Choluteca."]
+    : ["ocre", Info, "Esta clave no está en ningún padrón. Revisa que esté bien escrita."];
   return (
     <div className="cst-revision" role="status">
-      {enContra ? (
-        <div className="cst-aviso is-rojo">
-          <CircleAlert aria-hidden="true" />
-          <div>
-            <strong>{cuentas.length ? revision.lote ? `El lote ${revision.lote} sí tiene cuenta en Aguas` : "Esta clave sí tiene cuenta en Aguas" : "El padrón de Aguas no está disponible"}</strong>
-            {cuentas.length ? <ul>{cuentas.slice(0, 4).map((cuenta) => {
-              const servicios = SERVICE_COLUMNS.filter(([codigo]) => cuenta.servicios.includes(codigo)).map(([, etiqueta]) => etiqueta);
-              return <li key={`${cuenta.abonado}-${cuenta.clave}`}>Abonado {cuenta.abonado}, {cuenta.nombre || "sin titular"}. Saldo {montoTexto(cuenta.total)}. {servicios.length ? `Servicios: ${servicios.join(", ")}.` : "Sin servicios activos."}</li>;
-            })}</ul> : <p>No se pudo comprobar si la clave tiene cuenta.</p>}
-            {cuentas.length > 4 ? <p>Y {cuentas.length - 4} cuentas más.</p> : null}
-            <label><input type="checkbox" checked={confirmada} onChange={(event) => confirmar(event.target.checked)} />Ya lo revisé, extender de todos modos</label>
-          </div>
-        </div>
-      ) : revision.lote ? (
-        <p className="cst-aviso is-ocre"><Info aria-hidden="true" />Esta clave no está en los padrones, pero sí su lote {revision.lote}, sin servicios ni saldo en Aguas.</p>
-      ) : revision.en_padron ? (
-        <p className="cst-aviso is-verde"><CircleCheck aria-hidden="true" />Sin servicios ni saldo en Aguas de Choluteca.</p>
-      ) : (
-        <p className="cst-aviso is-ocre"><Info aria-hidden="true" />Esta clave no está en ningún padrón. Revisa que esté bien escrita.</p>
-      )}
+      <div className={`cst-abonados is-${tono}`}>
+        <p className="cst-conclusion"><Icono aria-hidden="true" />{titulo}</p>
+        {abonados.length ? <ul>{abonados.slice(0, abierta ? undefined : A_LA_VISTA).map((cuenta) => (
+          <li key={`${cuenta.abonado}-${cuenta.clave}`} className="cst-abonado">
+            <DatosAbonado cuenta={cuenta} />
+            {!cuenta.nombre ? null : igualar(cuenta.nombre) === igualar(nombre) ? <span className="cst-nota">En la constancia</span>
+              : <button type="button" className="cst-usar" onClick={() => usar(igualar(cuenta.nombre))}>Usar nombre</button>}
+          </li>
+        ))}</ul> : null}
+        {abonados.length > A_LA_VISTA ? <button type="button" className="cst-mas" aria-expanded={abierta} onClick={() => abrir(!abierta)}>{abierta ? "Ver menos" : `Ver los ${abonados.length} abonados`}</button> : null}
+        {enContra ? <label><input type="checkbox" checked={confirmada} onChange={(event) => confirmar(event.target.checked)} />Ya lo revisé, extender de todos modos</label> : null}
+      </div>
       {anterior ? <p className="cst-anterior">Ya se extendió una el {fechaCorta(anterior.fecha)} para {tipoDe(anterior.tipo).etiqueta.toLowerCase()}, a nombre de {anterior.nombre}.</p> : null}
     </div>
   );
 }
 
-function Extendidas({ apiFetch, version }) {
-  const [texto, escribir] = useState("");
-  const [pedido, pedir] = useState({ q: "", pagina: 1, intento: 0 });
-  const [lista, mostrar] = useState(null);
-  const [error, avisar] = useState("");
-  const [saliendo, marcar] = useState(false);
+// La ventana de búsqueda se baja aparte, en cuanto la pantalla queda quieta.
+const traerVentana = () => import("./BuscarConstancias");
+const BuscarConstancias = lazy(traerVentana);
+
+// Siempre a la vista: la última constancia extendida y la puerta a las demás.
+function Ultima({ apiFetch, nueva, preview }) {
+  const [lista, mostrar] = useState(() => listaGuardada({}));
+  const [abierta, abrir] = useState(false);
+  const turno = useRef(0);
+  const cargar = useCallback(async () => {
+    const mio = ++turno.current;
+    try { const datos = await traerLista(apiFetch, {}); if (mio === turno.current) mostrar(datos); } catch { /* la ventana de búsqueda dice qué pasó */ }
+  }, [apiFetch]);
   useEffect(() => {
-    const espera = setTimeout(() => pedir((actual) => actual.q === texto.trim() ? actual : { ...actual, q: texto.trim(), pagina: 1 }), 220);
-    return () => clearTimeout(espera);
-  }, [texto]);
-  useEffect(() => {
-    const control = new AbortController();
-    apiFetch(`/constancias?${new URLSearchParams({ q: pedido.q, pagina: pedido.pagina })}`, { signal: control.signal })
-      .then((respuesta) => leerJson(respuesta, "No se pudieron cargar las constancias."))
-      .then((data) => { if (!control.signal.aborted) { mostrar(data); avisar(""); } })
-      .catch((fallo) => { if (!control.signal.aborted) avisar(fallo.message); });
-    return () => control.abort();
-  }, [apiFetch, pedido, version]);
-  const sacar = async (item, modo) => {
-    marcar(true);
-    try { await entregar(item, modo); } catch { avisar("No se pudo preparar la hoja. Intenta de nuevo."); } finally { marcar(false); }
-  };
-  if (lista && !lista.total && !pedido.q && !error) return null;
+    // La recién hecha sale al momento, sin esperar la lista.
+    if (nueva) mostrar((actual) => (actual?.ultima?.id >= nueva.id ? actual : { ...actual, ultima: nueva }));
+    cargar();
+  }, [cargar, nueva]);
+  useEffect(() => { const reloj = setTimeout(() => traerVentana().catch(() => {}), 1200); return () => clearTimeout(reloj); }, []);
+  const quitar = async (item) => { await eliminar(apiFetch, item.id); await cargar(); };
+  const item = lista?.ultima;
+  if (lista && !item) return null;
   return (
-    <section className="cst-lista" aria-labelledby="cst-lista-titulo">
-      <header>
-        <h2 id="cst-lista-titulo">Constancias extendidas</h2>
-        <label className="cst-buscar"><Search aria-hidden="true" /><input type="search" aria-label="Buscar constancia" placeholder="Clave, nombre o barrio" value={texto} maxLength={80} onChange={(event) => escribir(event.target.value)} /></label>
-      </header>
-      {error ? <p className="cst-error" role="alert">{error} <button type="button" onClick={() => pedir((actual) => ({ ...actual, intento: actual.intento + 1 }))}><RefreshCw aria-hidden="true" />Reintentar</button></p> : null}
-      {lista && !lista.total && pedido.q ? <p className="cst-vacia">Ninguna constancia coincide con «{pedido.q}».</p> : null}
-      <ul>{lista?.items.map((item) => (
-        <li key={item.id}>
-          <span className="cst-cuando">{fechaCorta(item.fecha)}<small>{item.creada_por}</small></span>
-          <span className="cst-quien"><b>{item.nombre}</b><small>{item.clave} · {item.barrio}</small></span>
-          <span className="cst-para">{tipoDe(item.tipo).etiqueta}</span>
-          <span className="cst-botones">
-            <button type="button" disabled={saliendo} onClick={() => sacar(item, "imprimir")} title="Volver a imprimir" aria-label={`Volver a imprimir la constancia de ${item.nombre}`}><Printer aria-hidden="true" /></button>
-            <button type="button" disabled={saliendo} onClick={() => sacar(item, "pdf")} title="Guardar PDF" aria-label={`Guardar en PDF la constancia de ${item.nombre}`}><FileDown aria-hidden="true" /></button>
-          </span>
-        </li>
-      ))}</ul>
-      {lista?.paginas > 1 ? <nav aria-label="Páginas de constancias">
-        <button type="button" disabled={lista.pagina <= 1} onClick={() => pedir({ ...pedido, pagina: lista.pagina - 1 })}>Anterior</button>
-        <span>{lista.pagina} de {lista.paginas}</span>
-        <button type="button" disabled={lista.pagina >= lista.paginas} onClick={() => pedir({ ...pedido, pagina: lista.pagina + 1 })}>Siguiente</button>
-      </nav> : null}
+    <section className="cst-ultima" aria-label="Última constancia extendida">
+      {item ? <FilaConstancia key={item.id} item={item} etiqueta="Última" preview={preview} sacar={entregar} eliminar={quitar} /> : null}
+      <button type="button" className="cst-abrir" aria-label="Buscar constancias" onPointerEnter={traerVentana} onClick={() => abrir(true)}><Search aria-hidden="true" />Buscar</button>
+      {abierta ? <Suspense fallback={null}><BuscarConstancias apiFetch={apiFetch} preview={preview} sacar={entregar} eliminar={quitar} cerrar={() => abrir(false)} /></Suspense> : null}
     </section>
   );
 }
 
-export default function Constancias({ apiFetch, claveInicial = "", preview = false }) {
+export default function Constancias({ apiFetch, user, claveInicial = "", preview = false }) {
+  usarMemoriaDe(`${user?.id} ${user?.role} ${preview}`);
   const [clave, escribirClave] = useState(claveInicial);
   const [nombre, escribirNombre] = useState("");
   const [barrio, escribirBarrio] = useState("");
@@ -171,8 +205,10 @@ export default function Constancias({ apiFetch, claveInicial = "", preview = fal
   const [error, avisar] = useState("");
   const [intento, reintentar] = useState(0);
   const [ocupado, ocupar] = useState("");
+  const [buscado, marcarBuscado] = useState(""); // el abonado con que se llegó a la clave
+  const [apurado, apurar] = useState("");
   const [lista, marcarLista] = useState(""); // aviso de que ya salió
-  const [version, renovar] = useState(0);
+  const [nueva, renovar] = useState(null); // la que se acaba de extender
   const entrada = useRef(null);
   const llenada = useRef(false); // el nombre y el barrio de la pantalla son de otra clave
   const escrito = useRef({}); // lo que ya estaba escrito a mano antes de la clave no se pisa
@@ -185,6 +221,10 @@ export default function Constancias({ apiFetch, claveInicial = "", preview = fal
 
   const completa = claveCompleta(clave);
   const vigente = revision?.texto === clave ? revision : null;
+  const buscaNumero = esAbonado(clave);
+  const buscaNombre = !clave.trim() && nombre.replace(/[^\p{L}]/gu, "").length >= 3;
+  const hallado = useHallados(api, buscaNumero ? clave.trim() : nombre.trim(), buscaNumero || buscaNombre, buscaNumero ? 300 : 220, intento);
+  const deNumero = buscaNumero && hallado?.texto === clave.trim() ? hallado : null;
   useEffect(() => {
     if (!completa) return undefined;
     const control = new AbortController();
@@ -203,10 +243,24 @@ export default function Constancias({ apiFetch, claveInicial = "", preview = fal
     return () => { clearTimeout(espera); control.abort(); };
   }, [api, clave, completa, intento]);
 
-  const datos = { clave: vigente?.clave || clave, nombre, barrio, tipo, fecha };
+  // Enter con un número escrito usa ese abonado, aunque la respuesta todavía venga en camino.
+  useEffect(() => {
+    if (!apurado || deNumero?.texto !== apurado) return;
+    apurar("");
+    const cuentas = deNumero.resultados.map((fila) => fila.aguas).filter(Boolean);
+    if (cuentas.length === 1 && claveCompleta(cuentas[0].clave || "")) elegirAbonado(cuentas[0]);
+  }, [apurado, deNumero]);
+
+  const datos = { clave: vigente?.clave || (buscaNumero ? "" : clave), nombre, barrio, tipo, fecha };
   const enContra = Boolean(vigente) && (vigente.cuentas.length > 0 || !vigente.padron_disponible);
   const puede = !preview && !ocupado && vigente && nombre.trim().length > 2 && barrio.trim().length > 2 && fecha && (!enContra || confirmada);
   const cambiar = (poner) => (event) => { poner(event.target.value); marcarLista(""); };
+
+  function elegirAbonado(cuenta) {
+    marcarBuscado(cuenta.abonado);
+    escribirClave(cuenta.clave);
+    entrada.current?.focus();
+  }
 
   function elegirPredio(predio) {
     llenada.current = true; // lo escrito era la búsqueda: lo reemplaza el nombre completo
@@ -221,32 +275,36 @@ export default function Constancias({ apiFetch, claveInicial = "", preview = fal
       const guardada = await leerJson(await api("/constancias", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...datos, confirmada })
       }), "No se pudo guardar la constancia.");
-      renovar((n) => n + 1);
+      olvidar(); renovar(guardada);
       try { await entregar(guardada, modo); marcarLista(modo === "pdf" ? "PDF guardado." : "Constancia guardada."); }
-      catch { avisar("La constancia quedó guardada, pero no se pudo preparar la hoja. Sácala de la lista de abajo."); }
+      catch { avisar("La constancia quedó guardada, pero no se pudo preparar la hoja. Sácala de «Última»."); }
     } catch (fallo) { avisar(fallo.message); } finally { ocupar(""); }
   }
 
   function otra() {
     escribirClave(""); escribirNombre(""); escribirBarrio(""); elegirFecha(hoyHonduras());
-    guardarRevision(null); confirmar(false); avisar(""); marcarLista(""); llenada.current = false;
+    guardarRevision(null); marcarBuscado(""); confirmar(false); avisar(""); marcarLista(""); llenada.current = false;
     entrada.current?.focus();
   }
 
   return (
     <div className="cst">
       <h1>Constancias</h1>
+      <Ultima apiFetch={api} nueva={nueva} preview={preview} />
       <div className="cst-mesa">
-        <form onSubmit={(event) => { event.preventDefault(); extender("imprimir"); }}>
-          <label className="cst-campo is-clave">Clave catastral
-            <span><input ref={entrada} autoFocus autoComplete="off" spellCheck={false} maxLength={20} placeholder="113-101-19" value={clave} onChange={cambiar(escribirClave)} />
-              {completa && !vigente && !error ? <LoaderCircle className="cst-gira" aria-label="Revisando la clave" /> : null}</span>
+        <form id="cst-datos" onSubmit={(event) => { event.preventDefault(); extender("imprimir"); }}>
+          <label className="cst-campo is-clave">Clave catastral o número de abonado
+            <span><input ref={entrada} autoFocus autoComplete="off" spellCheck={false} maxLength={20} placeholder="113-101-19 o 22351" value={clave} onFocus={() => prepararConsulta(api)} onChange={cambiar(escribirClave)}
+              onKeyDown={(event) => { if (event.key === "Enter" && buscaNumero) { event.preventDefault(); apurar(clave.trim()); } }} />
+              {(completa && !vigente && !error) || (buscaNumero && !deNumero) ? <LoaderCircle className="cst-gira" aria-label="Buscando" /> : null}</span>
           </label>
-          {vigente ? <Revision revision={vigente} confirmada={confirmada} confirmar={confirmar} /> : null}
+          {error && !vigente ? <p className="cst-error" role="alert">{error}{completa ? <> <button type="button" onClick={() => { avisar(""); reintentar((n) => n + 1); }}><RefreshCw aria-hidden="true" />Reintentar</button></> : null}</p> : null}
+          {deNumero ? <AbonadoHallado hallado={deNumero} elegir={elegirAbonado} reintentar={() => reintentar((n) => n + 1)} /> : null}
+          {vigente ? <Revision key={vigente.clave} revision={vigente} buscado={buscado} nombre={nombre} usar={(valor) => { escribirNombre(valor); marcarLista(""); }} confirmada={confirmada} confirmar={confirmar} /> : null}
           <div className="cst-grupo">
             <label className="cst-campo">Nombre<input autoComplete="off" spellCheck={false} maxLength={180} placeholder={clave ? "" : "También puedes buscar por nombre"} value={nombre} onFocus={() => { if (!clave.trim()) prepararConsulta(api); }} onChange={cambiar(escribirNombre)} /></label>
-            {vigente?.nombres ? <NombresDeClave nombres={vigente.nombres} nombre={nombre} usar={(valor) => { escribirNombre(valor); marcarLista(""); }} /> : null}
-            {clave.trim() ? null : <PrediosDe api={api} nombre={nombre} elegir={elegirPredio} />}
+            {vigente?.nombres ? <NombresDeClave nombres={vigente.nombres} abonados={vigente.abonados || []} nombre={nombre} usar={(valor) => { escribirNombre(valor); marcarLista(""); }} /> : null}
+            {buscaNombre && hallado && !esAbonado(hallado.texto) ? <PrediosDe hallado={hallado} elegir={elegirPredio} /> : null}
           </div>
           <label className="cst-campo">Barrio<input autoComplete="off" spellCheck={false} maxLength={180} value={barrio} onChange={cambiar(escribirBarrio)} /></label>
           <fieldset>
@@ -254,18 +312,20 @@ export default function Constancias({ apiFetch, claveInicial = "", preview = fal
             {TIPOS.map(({ codigo, etiqueta }) => <label key={codigo}><input type="radio" name="tipo" value={codigo} checked={tipo === codigo} onChange={cambiar(elegirTipo)} />{etiqueta}</label>)}
           </fieldset>
           <label className="cst-campo is-fecha">Fecha<input type="date" required max={hoyHonduras()} value={fecha} onChange={cambiar(elegirFecha)} /></label>
-          {error ? <p className="cst-error" role="alert">{error}{completa && !vigente ? <> <button type="button" onClick={() => { avisar(""); reintentar((n) => n + 1); }}><RefreshCw aria-hidden="true" />Reintentar</button></> : null}</p> : null}
-          {preview ? <p className="cst-anterior">En la prueba de perfil se puede ver la hoja, pero no extenderla.</p> : null}
+        </form>
+        <section className="cst-salida" aria-label="La constancia">
           <div className="cst-acciones">
-            <button type="submit" className="is-principal" disabled={!puede}><Printer aria-hidden="true" />{ocupado === "imprimir" ? "Preparando…" : "Imprimir"}</button>
+            <button type="submit" form="cst-datos" className="is-principal" disabled={!puede}><Printer aria-hidden="true" />{ocupado === "imprimir" ? "Preparando…" : "Imprimir"}</button>
             <button type="button" disabled={!puede} onClick={() => extender("pdf")}><FileDown aria-hidden="true" />Guardar PDF</button>
             {clave || nombre ? <button type="button" onClick={otra}><FilePlus2 aria-hidden="true" />Nueva</button> : null}
           </div>
+          {error && vigente ? <p className="cst-error" role="alert">{error}</p> : null}
+          {preview ? <p className="cst-anterior">En la prueba de perfil se puede ver la hoja, pero no extenderla.</p> : null}
+          {enContra && !confirmada && !preview ? <p className="cst-anterior">Para sacarla, marca «Ya lo revisé» debajo de la clave.</p> : null}
           <p className="cst-listo" role="status">{lista}</p>
-        </form>
-        <Hoja datos={datos} />
+          <Hoja datos={datos} />
+        </section>
       </div>
-      <Extendidas apiFetch={api} version={version} />
     </div>
   );
 }

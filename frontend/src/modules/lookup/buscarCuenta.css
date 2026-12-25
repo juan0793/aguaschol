@@ -17,8 +17,8 @@
    busca; sin botón, porque el resultado sale mientras se escribe. */
 .bc .bc-buscador { display: grid; justify-items: center; gap: 18px; max-width: 680px; margin: 0 auto; }
 .bc .bc-sello { width: 84px; height: 84px; overflow: visible; color: var(--bc-azul); }
+.bc .bc-sello .is-veloz { opacity: 0; stroke: var(--bc-naranja); stroke-width: 11; stroke-dasharray: 0 100; transform-origin: 100px 100px; }
 /* Naranja = velocidad: el tramo que corre por el aro, la línea de espera y el tiempo. */
-.bc .bc-sello .is-veloz { stroke: var(--bc-naranja); stroke-width: 9; stroke-dasharray: 17 83; transform-origin: 100px 100px; }
 .bc .bc-buscador h1 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .bc .bc-buscador form[role=search] {
   position: relative; display: flex; align-items: center; gap: 6px; width: 100%; min-height: 60px; margin: 0; padding: 0 10px 0 24px; overflow: hidden;
@@ -197,7 +197,9 @@
   .bc .bc-sello .is-ola { animation: bc-aparece .5s .6s backwards, bc-ola 3.4s ease-in-out infinite alternate; }
   .bc .bc-sello .is-segunda { animation-direction: normal, alternate-reverse; }
   .bc .bc-sello .is-gota { transform-origin: 100px 86px; animation: bc-aparece .5s .6s backwards, bc-gota 3.4s ease-in-out infinite; }
-  .bc .bc-sello .is-veloz { transition: transform .75s cubic-bezier(.3, .1, .2, 1); animation: bc-aparece .3s .9s backwards; }
+  /* El tramo crece al arrancar y se apaga al terminar la vuelta. */
+  .bc .bc-sello .is-veloz { transition: transform 1s cubic-bezier(.3, .35, .35, 1), stroke-dasharray .35s ease-out, opacity .35s; }
+  .bc .bc-sello .is-veloz.is-corriendo { opacity: 1; stroke-dasharray: 30 70; }
   .bc .bc-rapidez svg { animation: bc-rayo .4s cubic-bezier(.16, 1, .3, 1) both; }
   .bc .bc-barra i { animation: bc-crecer .52s cubic-bezier(.16, 1, .3, 1) both; }
   .bc .bc-barra i + i { animation-delay: .06s; }

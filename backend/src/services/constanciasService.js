@@ -7,7 +7,7 @@ import { resolveBarrioNameFromClave } from "./barrioCodeService.js";
 import { loteDeClave } from "../utils/claveCanonica.js";
 import { getAlcaldiaRecords, getMasterRecords } from "./claveLookupService.js";
 import { buscarEnPadrones } from "./consultaCuentas.js";
-import { cuentasEnContra, leerClave, nombresDeClave, normalizarConstancia } from "./constanciasRules.js";
+import { abonadosDeClave, cuentasEnContra, filtroConstancias, leerBusqueda, leerClave, nombresDeClave, normalizarConstancia } from "./constanciasRules.js";
 import { codigoBarrioDeClave } from "./entregasRepartoRules.js";
 
 const POR_PAGINA = 15;
@@ -80,6 +80,7 @@ export const revisarClave = async (texto, user) => {
     lote,
     en_padron: resultados.length > 0,
     padron_disponible: disponible,
+    abonados: abonadosDeClave(resultados),
     cuentas: cuentasEnContra(resultados),
     anterior
   };
@@ -113,15 +114,45 @@ export const crearConstancia = async (payload, user) => {
   return mapConstancia(fila);
 };
 
+// Las claves de un número de abonado (con su lote), para encontrar sus constancias.
+const clavesDeAbonado = (q) => {
+  const { numero } = leerBusqueda(q);
+  if (!numero) return [];
+  const claves = buscarEnPadrones(numero).resultados.map((fila) => leerClave(fila.aguas?.clave)).filter(Boolean);
+  return [...new Set(claves.flatMap((clave) => [clave, loteDeClave(clave)]).filter(Boolean))];
+};
+
+// La lista va por la fecha de la constancia. `ultima` es la que se extendió al final, aunque
+// lleve otra fecha, y `primero` la fecha más vieja (de ahí arranca el calendario).
 export const listConstancias = async (query = {}, user) => {
   assertPerfil(user);
   const pagina = Math.max(Math.trunc(Number(query.pagina)) || 1, 1);
-  const palabras = String(query.q ?? "").trim().slice(0, 80).split(/\s+/).filter(Boolean);
-  const donde = palabras.length ? `WHERE ${palabras.map(() => "CONCAT_WS(' ', clave_catastral, nombre, barrio) LIKE ?").join(" AND ")}` : "";
-  const params = palabras.map((palabra) => `%${palabra.replace(/[\\%_]/g, "\\$&")}%`);
-  const [[filas], [[{ total }]]] = await Promise.all([
-    getPool().query(`SELECT ${COLUMNAS} FROM constancias ${donde} ORDER BY id DESC LIMIT ? OFFSET ?`, [...params, POR_PAGINA, (pagina - 1) * POR_PAGINA]),
-    getPool().query(`SELECT COUNT(*) AS total FROM constancias ${donde}`, params)
+  const { donde, params } = filtroConstancias({ q: query.q, fecha: query.fecha, claves: clavesDeAbonado(query.q) });
+  const sentido = query.orden === "ANTIGUAS" ? "ASC" : "DESC";
+  const [[filas], [[{ total }]], [ultimas], [[{ primero }]]] = await Promise.all([
+    getPool().query(`SELECT ${COLUMNAS} FROM constancias ${donde} ORDER BY constancias.fecha ${sentido}, id ${sentido} LIMIT ? OFFSET ?`, [...params, POR_PAGINA, (pagina - 1) * POR_PAGINA]),
+    getPool().query(`SELECT COUNT(*) AS total FROM constancias ${donde}`, params),
+    getPool().query(`SELECT ${COLUMNAS} FROM constancias ORDER BY id DESC LIMIT 1`),
+    getPool().query("SELECT DATE_FORMAT(MIN(fecha), '%Y-%m-%d') AS primero FROM constancias")
   ]);
-  return { items: filas.map(mapConstancia), total: Number(total), pagina, paginas: Math.max(Math.ceil(total / POR_PAGINA), 1) };
+  return { items: filas.map(mapConstancia), total: Number(total), pagina, por_pagina: POR_PAGINA, paginas: Math.max(Math.ceil(total / POR_PAGINA), 1),
+    ultima: ultimas[0] ? mapConstancia(ultimas[0]) : null, primero };
+};
+
+// Sale de la lista; en Auditoría queda qué decía y quién la eliminó.
+export const eliminarConstancia = async (id, user) => {
+  assertPerfil(user);
+  assertOperationalWrite(user);
+  const [[fila]] = await getPool().query(`SELECT ${COLUMNAS} FROM constancias WHERE id = ?`, [Number(id) || 0]);
+  if (!fila) throw fail("Esta constancia ya no está en la lista.", 404);
+  const autor = String(user.full_name || user.username || "").slice(0, 180);
+  const conexion = await getPool().getConnection();
+  try {
+    await conexion.beginTransaction();
+    await conexion.query("DELETE FROM constancias WHERE id = ?", [fila.id]);
+    await createAuditLog({ actorUserId: user.id, actorName: autor, action: "constancia.eliminada", entityType: "constancia", entityId: fila.id,
+      summary: `Constancia eliminada de la clave ${fila.clave_catastral}`, details: mapConstancia(fila), executor: conexion });
+    await conexion.commit();
+  } catch (error) { await conexion.rollback(); throw error; } finally { conexion.release(); }
+  return { id: Number(fila.id) };
 };

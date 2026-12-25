@@ -29,6 +29,13 @@ export async function leerAjustes() {
   return actuales || {};
 }
 
+// Para lo que no puede salir viejo, como quién firma: espera la copia al día, pero no más de 3 s.
+export async function ajustesAlDia() {
+  await leerAjustes();
+  if (enCurso) await Promise.race([enCurso, new Promise((listo) => setTimeout(listo, 3000))]);
+  return actuales || {};
+}
+
 // El diseño de fábrica con lo que se haya cambiado, sin aceptar valores que rompan la hoja.
 export const areaCon = (clave, ajustes = {}, letras = null) => {
   const fabrica = AREAS[clave], cambio = ajustes.areas?.[clave] || {};

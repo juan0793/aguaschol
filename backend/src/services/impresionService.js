@@ -20,6 +20,15 @@ const imagen = (valor, nombre) => {
   return valor;
 };
 
+// Quién firma las constancias. Sin cambios vale el de frontend/src/modules/constancias/constanciaTexto.js.
+const firmaDe = (dato) => {
+  if (!dato) return null;
+  const [nombre, cargo] = [dato.nombre, dato.cargo].map((valor) => String(valor ?? "").replace(/\s+/g, " ").trim());
+  if (nombre.length < 3 || cargo.length < 3) throw fail("Escribe el nombre y el cargo de quien firma.");
+  if (nombre.length > 60 || cargo.length > 60) throw fail("El nombre y el cargo de quien firma llevan hasta 60 letras.");
+  return { nombre, cargo };
+};
+
 export const normalizarAjustes = (cuerpo = {}) => {
   const salida = {};
   const logo = imagen(cuerpo.logo, "El logo"), fondo = imagen(cuerpo.fondo, "El fondo");
@@ -27,6 +36,8 @@ export const normalizarAjustes = (cuerpo = {}) => {
   if (fondo) salida.fondo = fondo;
   if (PAPELES.includes(cuerpo.papel)) salida.papel = cuerpo.papel;
   if (cuerpo.confidencial === "todas") salida.confidencial = "todas";
+  const firma = firmaDe(cuerpo.firma);
+  if (firma) salida.firma = firma;
   const areas = {};
   for (const clave of AREAS) {
     const dato = cuerpo.areas?.[clave] || {}, area = {};
@@ -54,13 +65,14 @@ export const leerAjustesImpresion = async () => {
 export const guardarAjustesImpresion = async (cuerpo, user) => {
   if (user?.role !== "admin") throw fail("Solo administración cambia los estilos de impresión.", 403);
   assertOperationalWrite(user);
-  const ajustes = normalizarAjustes(cuerpo);
+  // Una pantalla abierta desde antes no manda la firma: se conserva la que hay.
+  const ajustes = normalizarAjustes(cuerpo && "firma" in cuerpo ? cuerpo : { ...cuerpo, firma: (await leerAjustesImpresion()).firma });
   if (!env.useMemoryDb) {
     await getPool().query("INSERT INTO impresion_ajustes (id, datos, updated_by) VALUES (1, ?, ?) ON DUPLICATE KEY UPDATE datos = VALUES(datos), updated_by = VALUES(updated_by)", [JSON.stringify(ajustes), user.id]);
     try {
       await createAuditLog({
         actorUserId: user.id, actorName: user.full_name || user.username, action: "impresion.estilos", entityType: "impresion", entityId: 1, summary: "Cambió los estilos de impresión",
-        details: { logo: Boolean(ajustes.logo), fondo: Boolean(ajustes.fondo), papel: ajustes.papel, confidencial: ajustes.confidencial, areas: ajustes.areas }
+        details: { logo: Boolean(ajustes.logo), fondo: Boolean(ajustes.fondo), papel: ajustes.papel, confidencial: ajustes.confidencial, firma: ajustes.firma, areas: ajustes.areas }
       });
     } catch (error) { console.error("Auditoría de estilos de impresión fallida:", error.message); }
   }

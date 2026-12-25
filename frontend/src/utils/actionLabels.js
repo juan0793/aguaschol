@@ -70,6 +70,7 @@ export const ACTION_LABELS = {
   "technical_report.evidence_added": "Evidencia agregada a reporte técnico",
   "technical_report.state_changed": "Estado de reporte técnico cambiado",
   "constancia.emitida": "Constancia extendida",
+  "constancia.eliminada": "Constancia eliminada",
   "barrio_code.created": "Barrio agregado",
   "barrio_code.updated": "Barrio actualizado",
   "barrio_code.deleted": "Barrio eliminado",

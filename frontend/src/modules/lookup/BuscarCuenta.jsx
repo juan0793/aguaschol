@@ -197,7 +197,7 @@ export default function BuscarCuenta({ apiFetch, puedeImprimir, onNuevaInspeccio
   const [generando, preparar] = useState(false);
   const [adjuntar, manual] = useState(false);
   const [, redibujar] = useState(0);
-  const [vueltas, girar] = useState(0); // el tramo naranja del sello: una vuelta por búsqueda
+  const [busquedas, contar] = useState(0); // cada una da una vuelta naranja al sello
   const [demora, medir] = useState(null); // milisegundos de la última respuesta; 0 = ya estaba en memoria
   const input = useRef(null);
   const solicitud = useRef(null);
@@ -221,12 +221,6 @@ export default function BuscarCuenta({ apiFetch, puedeImprimir, onNuevaInspeccio
     const espera = setTimeout(() => marcarLento(true), 160);
     return () => clearTimeout(espera);
   }, [buscando]);
-  // Si la respuesta tarda, el sello sigue dando vueltas hasta que llega.
-  useEffect(() => {
-    if (!lento) return undefined;
-    const giro = setInterval(() => girar((n) => n + 1), 600);
-    return () => clearInterval(giro);
-  }, [lento]);
 
   const aplicar = (data, valor) => {
     elegir(0);
@@ -249,7 +243,7 @@ export default function BuscarCuenta({ apiFetch, puedeImprimir, onNuevaInspeccio
     solicitud.current?.abort();
     const q = valor.trim();
     if (!q) { input.current?.focus(); return; }
-    girar((n) => n + 1);
+    contar((n) => n + 1);
     const enMemoria = guardado(q);
     if (enMemoria) { marcarBuscando(false); medir(0); aplicar(enMemoria, q); return; }
     const control = new AbortController();
@@ -357,7 +351,7 @@ export default function BuscarCuenta({ apiFetch, puedeImprimir, onNuevaInspeccio
     <div className="bc">
       <div className="bc-fondo"><SelloLineal className="bc-fondo-sello" /></div>
       <div className="bc-buscador">
-        <SelloLineal vueltas={vueltas} />
+        <SelloLineal busquedas={busquedas} esperando={lento} />
         <h1>Buscar clave</h1>
         <form role="search" className={lento ? "is-buscando" : ""} onSubmit={(event) => { event.preventDefault(); buscar(texto); }}>
           <Search className="bc-lupa" aria-hidden="true" />

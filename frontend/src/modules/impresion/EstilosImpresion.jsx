@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Icon } from "../../components/Icon";
 import HojaEnPantalla from "./HojaEnPantalla";
+import { FIRMA } from "../constancias/constanciaTexto";
 import { areaCon, fijarAjustes } from "./ajustes";
 import { AREAS, legible } from "./areas";
 import { DIBUJOS, dibujoSvg } from "./dibujos";
@@ -31,8 +32,9 @@ const reducir = (archivo) => new Promise((listo, falla) => {
 });
 
 const limpiar = (ajustes) => {
+  const firma = ajustes.firma && (ajustes.firma.nombre !== FIRMA.nombre || ajustes.firma.cargo !== FIRMA.cargo) ? { nombre: ajustes.firma.nombre, cargo: ajustes.firma.cargo } : "";
   const areas = Object.fromEntries(Object.entries(ajustes.areas || {}).map(([clave, cambio]) => [clave, Object.fromEntries(Object.entries(cambio).filter(([campo, valor]) => valor !== undefined && valor !== AREAS[clave][campo]))]).filter(([, cambio]) => Object.keys(cambio).length));
-  return Object.fromEntries(Object.entries({ logo: ajustes.logo, fondo: ajustes.fondo, papel: ajustes.papel === "carta" ? "" : ajustes.papel, confidencial: ajustes.confidencial, areas: Object.keys(areas).length ? areas : "" }).filter(([, valor]) => valor));
+  return Object.fromEntries(Object.entries({ logo: ajustes.logo, fondo: ajustes.fondo, papel: ajustes.papel === "carta" ? "" : ajustes.papel, confidencial: ajustes.confidencial, firma, areas: Object.keys(areas).length ? areas : "" }).filter(([, valor]) => valor));
 };
 
 function Imagen({ titulo, ayuda, valor, original, cambiar, avisar, bloqueado }) {
@@ -68,17 +70,18 @@ export default function EstilosImpresion({ apiFetch, soloLectura = false, notify
   const listo = useMemo(() => limpiar(borrador), [borrador]);
   const cambiado = guardado && JSON.stringify(listo) !== JSON.stringify(limpiar(guardado));
   const area = areaCon(clave, listo, LETRAS), muestra = useMemo(() => hojaDeMuestra(clave), [clave]);
+  const firma = { ...FIRMA, ...borrador.firma }, sinFirma = Object.values(firma).some((valor) => valor.trim().length < 3);
   const general = (cambio) => setBorrador((actual) => ({ ...actual, ...cambio }));
   const propio = (cambio) => setBorrador((actual) => ({ ...actual, areas: { ...actual.areas, [clave]: { ...actual.areas?.[clave], ...cambio } } }));
 
   const guardar = async () => {
     setGuardando(true);
     try {
-      const respuesta = await apiFetch("/impresion/ajustes", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(listo) });
+      const respuesta = await apiFetch("/impresion/ajustes", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...listo, firma: listo.firma || null }) });
       const cuerpo = await respuesta.json();
       if (!respuesta.ok) throw new Error(cuerpo.message || "No se pudieron guardar los estilos.");
       setGuardado(cuerpo.ajustes); setBorrador(cuerpo.ajustes); fijarAjustes(cuerpo.ajustes);
-      notify?.("Estilos guardados. Las hojas nuevas ya salen así.");
+      notify?.("Cambios guardados. Las hojas nuevas ya salen así.");
     } catch (fallo) { notify?.(fallo.message); } finally { setGuardando(false); }
   };
 
@@ -89,8 +92,8 @@ export default function EstilosImpresion({ apiFetch, soloLectura = false, notify
       <header className="ei-cabeza">
         <div><h1>Estilos de impresión</h1><p>{soloLectura ? "Estás probando otro perfil: aquí solo puedes mirar." : "Cada departamento tiene su propia hoja. Los cambios valen para todos después de guardar."}</p></div>
         <div className="ei-acciones">
-          <button type="button" disabled={soloLectura || !Object.keys(listo).length} onClick={() => setBorrador({})}>Volver al diseño original</button>
-          <button type="button" className="is-principal" disabled={soloLectura || !cambiado || guardando} onClick={guardar}>{guardando ? "Guardando…" : "Guardar cambios"}</button>
+          <button type="button" disabled={soloLectura || !Object.keys(listo).some((campo) => campo !== "firma")} onClick={() => setBorrador(borrador.firma ? { firma: borrador.firma } : {})}>Volver al diseño original</button>
+          <button type="button" className="is-principal" disabled={soloLectura || !cambiado || sinFirma || guardando} onClick={guardar}>{guardando ? "Guardando…" : "Guardar cambios"}</button>
         </div>
       </header>
       <div className="ei-cuerpo">
@@ -103,6 +106,12 @@ export default function EstilosImpresion({ apiFetch, soloLectura = false, notify
               <select value={borrador.papel || "carta"} disabled={soloLectura} onChange={(e) => general({ papel: e.target.value })}>{Object.entries(PAPELES).map(([id, { nombre, medida }]) => <option key={id} value={id}>{nombre} ({medida})</option>)}</select></label>
             <label className="ei-casilla"><input type="checkbox" checked={borrador.confidencial === "todas"} disabled={soloLectura} onChange={(e) => general({ confidencial: e.target.checked ? "todas" : "" })} />
               <span>Poner «Confidencial» en todas<small>Comercialización nunca lo lleva, porque sus hojas se entregan al abonado.</small></span></label>
+          </section>
+          <section aria-labelledby="ei-firma">
+            <h2 id="ei-firma">Quién firma las constancias</h2>
+            <label className="ei-campo is-texto"><span>Nombre</span><input type="text" value={firma.nombre} maxLength={60} autoComplete="off" disabled={soloLectura} onChange={(e) => general({ firma: { ...firma, nombre: e.target.value } })} /></label>
+            <label className="ei-campo is-texto"><span>Cargo</span><input type="text" value={firma.cargo} maxLength={60} autoComplete="off" disabled={soloLectura} onChange={(e) => general({ firma: { ...firma, cargo: e.target.value } })} /></label>
+            {sinFirma ? <p className="ei-falta" role="alert">Escribe el nombre y el cargo.</p> : <p className="ei-firma" aria-label="Así sale la firma"><span>{firma.nombre}</span><b>{firma.cargo}</b></p>}
           </section>
           <section aria-labelledby="ei-depto">
             <h2 id="ei-depto">Por departamento</h2>

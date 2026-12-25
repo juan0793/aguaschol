@@ -4,6 +4,8 @@
   font-family:"Geist Variable",system-ui,sans-serif; font-size:16px;
   font-variant-numeric:tabular-nums; line-height:1.5;
 }
+/* Comercialización lleva su propia letra; el perfil Reclamos conserva la de la app. */
+.cc.is-comercial { font-family:"Figtree Variable",system-ui,sans-serif; }
 .cc .cc-barra { background:white; border-bottom:1px solid var(--rule); }
 .cc-barra>div { display:flex; align-items:center; gap:10px; max-width:1920px; padding:12px 2%; margin:auto; }
 .cc-barra img { width:58px; height:48px; object-fit:contain; }

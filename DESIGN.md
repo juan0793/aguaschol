@@ -642,7 +642,7 @@ Prompt interno sugerido:
 
 Comercialización y el supervisor de entregas. Una sola hoja de cuenta que se lee de arriba abajo: quién, cuánto debe, si se le entregó la factura del ciclo. Estilos en `modules/lookup/buscarCuenta.css`, todo bajo `.bc`.
 
-- Letra Geist del marco, tinta `#102f4d`, fondo `#f6f9fc`. Hoja blanca, filete `#dce6ee`, radio 14, sombra suave con desplazamiento. Sin encabezados pintados ni tarjetas dentro de la hoja.
+- Letra: Figtree en el perfil Comercialización (`.cc.is-comercial` y la ventana de Constancias), pesos 400–600; Geist en el perfil Reclamos. Tinta `#102f4d`, fondo `#f6f9fc`. Hoja blanca, filete `#dce6ee`, radio 14, sombra suave con desplazamiento. Sin encabezados pintados ni tarjetas dentro de la hoja.
 - Saldo: "L" (26 px), entero (62 px, 700) y centavos (28 px) en cifras tabulares, azul hondo `#0b3f73`; al día o a favor en verde `#0f7a63`. Barra capital (`#115db3`) / intereses (`#c07c13`) de 10 px y desglose con %.
 - Factura del ciclo: panel derecho de la hoja a toda la altura (debajo en pantallas angostas), fondo tenue según el estado: verde entregada, rojo no entregada, azul en reparto, gris sin repartir u otro departamento. Cada estado tiene su icono propio (nunca uno que parezca "cargando").
 - Alcaldía: franja compacta debajo de la hoja; dentro de la hoja si la clave no tiene cuenta en Aguas, con el saldo municipal en grande.
@@ -651,7 +651,7 @@ Comercialización y el supervisor de entregas. Una sola hoja de cuenta que se le
 - Movimiento: la barra crece y el monto aparece (≈0.3–0.5 s, salida exponencial), solo sin `prefers-reduced-motion`. Mientras llega otra búsqueda lo anterior queda al 50 % y una línea de 2 px corre bajo el buscador si tarda más de 160 ms.
 - Buscador centrado, columna de 680 px, igual con o sin resultado (no salta al escribir): el sello en una sola línea (`SelloLineal.jsx`: puente, gota y río, sin letras; 84 px, 68 en el teléfono, azul `#115db3`) hace de título y debajo va una barra redonda de 60 px, blanca, con filete `#cddbe8` que pasa a azul al enfocar. Sin botón "Buscar": el resultado sale al escribir y Enter también busca. El `h1` queda solo para lectores de pantalla.
 - Primera vista: "Búsquedas recientes" es una lista de filetes (clave, nombre, flecha al pasar), sin tarjetas, con "Limpiar" a la derecha. Debajo, el minitutorial "Imprime dos abonados en una hoja": tres pasos con una hoja carta que se va llenando.
-- Naranja `#f0701a` = velocidad, y solo eso: un tramo del aro que da una vuelta por búsqueda (y sigue girando si la respuesta tarda), la línea de espera de la barra y el tiempo de respuesta ("0.04 s", "al instante") dentro de la barra, con texto `#a8480a`. No confundir con el ocre `#c07c13` de los intereses.
+- Naranja `#f0701a` = velocidad, y solo eso: un tramo que aparece en el aro del sello al buscar, da una vuelta (1 s) y se va, o sigue girando mientras se espera; en reposo el sello es todo azul. También la línea de espera de la barra y el tiempo de respuesta ("0.04 s", "al instante") dentro de la barra, con texto `#a8480a`. No confundir con el ocre `#c07c13` de los intereses.
 - Al entrar, el sello se dibuja (1 s); después el río y la gota se mecen despacio. Sin movimiento con `prefers-reduced-motion`.
 - De fondo, el mismo sello grande y quieto, azul al 10 %, fijo debajo del buscador y siempre completo.
 - El sello de líneas es solo de esta pantalla: la barra y los documentos llevan el logo oficial.
@@ -660,6 +660,10 @@ Comercialización y el supervisor de entregas. Una sola hoja de cuenta que se le
 ### Constancias (2026-12-22)
 
 En el marco de consulta, junto a Buscar clave y con sus mismos colores. Datos a la izquierda (clave de 22 px primero) y a la derecha la hoja carta tal como se imprime, con medidas en `cqw`; debajo de 1100 px la hoja va después de los datos. La hoja impresa imita la de Word: Times, texto justificado a doble espacio, sello recortado en círculo. Verde: sin servicios ni saldo; ocre: la clave no está en ningún padrón; rojo: tiene cuenta, y hay que marcar "Ya lo revisé" para extenderla.
+
+Los abonados van en una sola caja (2026-12-25): la conclusión arriba, en color; debajo, renglones blancos separados por un filete, con el número a la izquierda, titular y clave al centro, saldo a la derecha (rojo si debe) y los servicios con su icono. Nunca en frases corridas. Al buscar por número, la misma ficha sale con borde azul y se toca entera. Los botones van encima de la hoja y esa columna queda fija al bajar; el ancho de la hoja sale del alto de la ventana (460 a 580 px) para que quepa entera. Bajo 1100 px, los botones van después de los datos y la hoja al final. Un botón apagado dice qué falta.
+
+De lo ya extendido se ve solo la última, en una franja blanca de 62 px bajo el título, con "Buscar" al final tras un filete. La ventana de búsqueda tiene alto fijo (nada salta al escribir ni al pasar de página), un buscador, el calendario y el orden; los renglones van con la fecha primero y sin tarjetas. Eliminar es gris hasta pasar el cursor y pregunta en el mismo renglón: "Sí, eliminar" en rojo y "No".
 
 ## Ingreso líquido (2026-12-21)
 

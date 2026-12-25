@@ -7,6 +7,7 @@ import { ModuleSkeleton } from "../../components/ds/Skeleton";
 import { Archive, Droplets, FileCheck2, MessageSquareWarning, Scale, ClipboardList, ClipboardCheck, Receipt, Search, LogOut, KeyRound } from "lucide-react";
 import { roleLabel } from "../../utils/formatting";
 import logo from "../../assets/logo-aguas-choluteca.png";
+import "@fontsource-variable/figtree";
 import "./consultaCuentas.css";
 
 // El perfil "Reclamos" es el supervisor de entregas: además de buscar cuentas abre
@@ -70,7 +71,7 @@ export default function ConsultaCuentas({user, session, apiFetch, showAlert, onP
   const [aviso,notificar]=useState("");
   const [cuenta,asignarCuenta]=useState(null);
   const [claveConstancia,llenarConstancia]=useState("");
-  return <div className="cc">
+  return <div className={comercial?"cc is-comercial":"cc"}>
     <header className="cc-barra"><div>
       <img src={logo} alt="Aguas de Choluteca"/>
       <b>{roleLabel(user.role)}</b>
@@ -107,7 +108,7 @@ export default function ConsultaCuentas({user, session, apiFetch, showAlert, onP
     </main> :
     <main key={vista}>
     {vista==="constancias"?<Suspense fallback={<ModuleSkeleton title="las constancias" toolbar={false} rows={5}/>}>
-      <Constancias apiFetch={apiFetch} claveInicial={claveConstancia} preview={Boolean(user.preview)}/>
+      <Constancias apiFetch={apiFetch} user={user} claveInicial={claveConstancia} preview={Boolean(user.preview)}/>
     </Suspense>:vista==="facturas"?<Facturas api={apiFetch}/>:vista==="asignar"?<Asignar api={apiFetch} cuenta={cuenta} preview={user.preview} cancelar={()=>ver("buscar")} creada={n=>{notificar(n);ver("pendientes");}}/>:
     vista!=="buscar"?<Inspecciones api={apiFetch} finalizadas={vista==="hechas"} aviso={aviso} nueva={()=>{ver("buscar");notificar("Elegí una cuenta y pulsá Nueva inspección.");}}/>:<>
       {aviso && <p className="cc-aviso" role="status">{aviso}</p>}
