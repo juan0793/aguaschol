@@ -111,6 +111,26 @@ const limiteDia = (dia, tz, fin = false) => {
 };
 const diaLocal = (instante, tz) => new Date(instante.getTime() - tz * 60000).toISOString().slice(0, 10);
 
+// El tablero de la pantalla: acciones y trabajos cerrados de cada persona por día (por hora si es
+// un solo día) y por área, sin los filtros de persona ni de área: esos los aplica el navegador.
+export const crearTablero = ({ por, tz }) => {
+  const celdas = new Map();
+  return {
+    sumar(row) {
+      const instante = new Date(row.created_at);
+      const local = new Date(instante.getTime() - (tz ?? instante.getTimezoneOffset()) * 60000).toISOString();
+      const t = por === "hora" ? String(Number(local.slice(11, 13))) : local.slice(0, 10);
+      const area = categoriaDe(row.action, row.entity_type);
+      const llave = `${row.actor_user_id}|${t}|${area}`;
+      const celda = celdas.get(llave) || { id: Number(row.actor_user_id), t, area, n: 0, cerrados: 0 };
+      celda.n += 1;
+      if (esFinal(row.action, parseDetails(row.details_json))) celda.cerrados += 1;
+      celdas.set(llave, celda);
+    },
+    salida: () => ({ por, celdas: [...celdas.values()] })
+  };
+};
+
 const filtroCategoria = (categoria) => {
   if (categoria === "otros") {
     const todas = Object.values(CATEGORIAS);
@@ -134,7 +154,7 @@ const filtroCategoria = (categoria) => {
 export const listTeamActivity = async (filtros = {}, user) => {
   if (!["admin", "gerente"].includes(user?.role)) throw fail("Solo administración ve la actividad del equipo.", 403);
   const limit = Math.min(Math.max(Number(filtros.limit) || 50, 1), 200);
-  if (env.useMemoryDb) return { items: [], tecnicos: [], total: 0, dias: [], pagina: 1, por_pagina: limit, unread: 0, seen_at: null, categorias: Object.fromEntries(Object.entries(CATEGORIAS).map(([key, { label }]) => [key, label])), has_more: false };
+  if (env.useMemoryDb) return { items: [], tecnicos: [], total: 0, dias: [], tablero: { por: "dia", celdas: [] }, pagina: 1, por_pagina: limit, unread: 0, seen_at: null, categorias: Object.fromEntries(Object.entries(CATEGORIAS).map(([key, { label }]) => [key, label])), has_more: false };
 
   const where = ["audit_logs.actor_user_id IS NOT NULL", "app_users.role <> 'admin'", "audit_logs.action NOT IN (?)"];
   const params = [ACCIONES_EXCLUIDAS];
@@ -168,7 +188,9 @@ export const listTeamActivity = async (filtros = {}, user) => {
       [...listaParams, limit + 1, offset]
     ),
     conResumen ? pool.query(
-      `SELECT audit_logs.actor_user_id, COALESCE(app_users.full_name, app_users.username) AS nombre, audit_logs.action, audit_logs.details_json,
+      // El detalle pesa varios KB por fila y solo decide si un cambio de etapa cerró el trabajo.
+      `SELECT audit_logs.actor_user_id, COALESCE(app_users.full_name, app_users.username) AS nombre, app_users.role AS rol, audit_logs.action, audit_logs.entity_type,
+         IF(audit_logs.action = 'inmueble.state_changed', audit_logs.details_json, NULL) AS details_json,
          audit_logs.created_at >= CURRENT_DATE AS es_hoy, audit_logs.created_at
        ${base} WHERE ${periodoWhere.join(" AND ")} ORDER BY audit_logs.id DESC LIMIT 5000`,
       periodoParams
@@ -192,9 +214,11 @@ export const listTeamActivity = async (filtros = {}, user) => {
   // Resumen por persona del periodo (sin el filtro de persona ni de área).
   const hoyLocal = tz == null ? "" : diaLocal(new Date(), tz);
   const porPersona = new Map();
+  const tablero = crearTablero({ por: desde && desde === hasta ? "hora" : "dia", tz });
   for (const row of personas) {
     const id = Number(row.actor_user_id);
-    const entry = porPersona.get(id) || { id, nombre: row.nombre, total: 0, hoy: 0, finalizados: 0, ultima: null };
+    tablero.sumar(row);
+    const entry = porPersona.get(id) || { id, nombre: row.nombre, rol: row.rol, total: 0, hoy: 0, finalizados: 0, ultima: null };
     entry.total += 1;
     if (tz == null ? Number(row.es_hoy) : diaLocal(new Date(row.created_at), tz) === hoyLocal) entry.hoy += 1;
     if (esFinal(row.action, parseDetails(row.details_json))) entry.finalizados += 1;
@@ -214,7 +238,7 @@ export const listTeamActivity = async (filtros = {}, user) => {
   return {
     items: rows.slice(0, limit).map(mapActividad),
     has_more: rows.length > limit,
-    ...(conResumen ? { total: dias.reduce((sum, item) => sum + item.acciones, 0), dias, pagina, por_pagina: limit } : {}),
+    ...(conResumen ? { total: dias.reduce((sum, item) => sum + item.acciones, 0), dias, tablero: tablero.salida(), pagina, por_pagina: limit } : {}),
     tecnicos: [...porPersona.values()].sort((a, b) => b.total - a.total || a.nombre.localeCompare(b.nombre, "es")),
     unread: Number(unread || 0),
     seen_at: seenAt instanceof Date ? seenAt.toISOString() : seenAt,

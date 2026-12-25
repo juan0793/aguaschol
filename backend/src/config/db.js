@@ -688,6 +688,32 @@ const ensureSchema = async () => {
         CONSTRAINT fk_impresion_ajustes_usuario FOREIGN KEY (updated_by) REFERENCES app_users(id) ON DELETE SET NULL
       )
     `);
+    // Consumo de la app en totales por hora, persona y pantalla (user_id 0 = sin sesión) y por consulta;
+    // se borra a los 90 días. Sin llave foránea: un usuario eliminado no debe impedir guardar.
+    await admin.query(`
+      CREATE TABLE IF NOT EXISTS consumo_uso (
+        dia DATE NOT NULL,
+        hora TINYINT UNSIGNED NOT NULL,
+        user_id INT UNSIGNED NOT NULL DEFAULT 0,
+        pantalla VARCHAR(20) CHARACTER SET ascii NOT NULL,
+        rol VARCHAR(20) CHARACTER SET ascii NOT NULL DEFAULT '',
+        peticiones INT UNSIGNED NOT NULL DEFAULT 0,
+        ms INT UNSIGNED NOT NULL DEFAULT 0,
+        bytes BIGINT UNSIGNED NOT NULL DEFAULT 0,
+        PRIMARY KEY (dia, hora, user_id, pantalla)
+      )
+    `);
+    await admin.query(`
+      CREATE TABLE IF NOT EXISTS consumo_consultas (
+        dia DATE NOT NULL,
+        consulta VARCHAR(90) NOT NULL,
+        peticiones INT UNSIGNED NOT NULL DEFAULT 0,
+        ms INT UNSIGNED NOT NULL DEFAULT 0,
+        bytes BIGINT UNSIGNED NOT NULL DEFAULT 0,
+        max_ms INT UNSIGNED NOT NULL DEFAULT 0,
+        PRIMARY KEY (dia, consulta)
+      )
+    `);
     // La alerta diaria de reclamos de servicio atrasados: una por persona y día.
     await admin.query(`
       CREATE TABLE IF NOT EXISTS servicio_alertas (

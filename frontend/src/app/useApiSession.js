@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { API_URL } from "../config/api";
 import { getAlertDetails } from "../utils/appShell";
 import { toast } from "sonner";
+import { vistaActual } from "../utils/vistaActual";
 import { anotarFallaSinSenal, enviarFallasPendientes, fallasPendientes } from "../utils/fallasPendientes";
 
 export function useApiSession({ clearSession, intentionalLogoutRef, session, sessionInvalidatingRef, setCargandoDatos }) {
@@ -83,6 +84,8 @@ export function useApiSession({ clearSession, intentionalLogoutRef, session, ses
     if (session?.token) {
       headers.set("Authorization", `Bearer ${session.token}`);
     }
+    // Siempre va, aunque no haya vista: el permiso que recuerda el navegador depende de los encabezados.
+    headers.set("X-Vista", vistaActual());
 
     // `sinAnotarFalla`: quien llama ya guarda lo enviado y lo reintenta solo (cola de puntos
     // GPS), así que un intento sin señal no es una falla que alguien deba revisar.

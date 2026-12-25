@@ -122,6 +122,7 @@ import { useMapDiaryData } from "./modules/campo/useMapDiaryData";
 import { useAuditView } from "./modules/audit/useAuditView";
 import { useDashboardRefresh } from "./modules/dashboard/useDashboardRefresh";
 import { useApiSession } from "./app/useApiSession";
+import { fijarVista } from "./utils/vistaActual";
 import ConfirmDeleteRecordModal from "./modules/clandestinos/dialogs/ConfirmDeleteRecordModal";
 
 function App() {
@@ -656,6 +657,9 @@ function App() {
     );
   }
 
+  // Antes de dibujar la pantalla: sus primeras consultas, las más pesadas, salen al montarse.
+  // Los perfiles de consulta la fijan en ConsultaCuentas.
+  if (!soloConsulta) fijarVista(workspaceView === "requests" && cobranza && consultaTab === "cobranza" ? "cobranza" : workspaceView);
   if (isManager && !canOpenWorkspace("gerente", workspaceView)) return <ModuleSkeleton title="Gerencia" />;
   if (session.user.preview?.expired) return <><RolePreviewBar session={session} /><section className="role-preview-expired"><h1>La prueba de perfil venció</h1><p>Vuelve a administrador para seguir trabajando. Tu cuenta nunca dejó de ser administradora.</p></section></>;
 

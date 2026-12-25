@@ -6,6 +6,7 @@ import { Constancias, EntregasPage, ReclamosWorkspace, ServiciosWorkspace } from
 import { ModuleSkeleton } from "../../components/ds/Skeleton";
 import { Archive, Droplets, FileCheck2, MessageSquareWarning, Scale, ClipboardList, ClipboardCheck, Receipt, Search, LogOut, KeyRound } from "lucide-react";
 import { roleLabel } from "../../utils/formatting";
+import { fijarVista } from "../../utils/vistaActual";
 import logo from "../../assets/logo-aguas-choluteca.png";
 import "@fontsource-variable/figtree";
 import "./consultaCuentas.css";
@@ -18,12 +19,15 @@ const NAV_COMERCIAL = [["buscar","Buscar clave",Search],["constancias","Constanc
 // Entra directo a los reclamos, que es su trabajo; un aviso puede abrir uno en particular.
 const vistaInicial = supervisor => !supervisor ? "buscar" : /^#entregas\//.test(window.location.hash) ? "entregas" : window.location.hash==="#atrasados" ? "servicios" : "reclamos";
 const reclamoDe = url => /^\/reclamos\/?$/.test(url.pathname) ? Number(url.searchParams.get("reclamo")) || null : null;
+// Nombre de cada vista para medir el consumo (ver utils/vistaActual.js).
+const PANTALLA = {buscar:"lookup",asignar:"inspecciones",pendientes:"inspecciones",hechas:"inspecciones",facturas:"entregas"};
 const enCuadre = () => /^#entregas\/cuadre\b/.test(window.location.hash);
 
 export default function ConsultaCuentas({user, session, apiFetch, showAlert, onPassword, onLogout}) {
   const comercial = user.role==="comercializacion";
   const supervisor = user.role==="reclamos";
   const [vista,ver]=useState(()=>vistaInicial(supervisor));
+  fijarVista(PANTALLA[vista] || vista);
   const [cuadre,marcarCuadre]=useState(enCuadre);
   const [foco,enfocar]=useState(()=>{ const id = supervisor && reclamoDe(new URL(window.location.href)); return id ? {reclamoId:id} : null; });
   useEffect(()=>{

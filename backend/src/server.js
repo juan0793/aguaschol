@@ -10,6 +10,7 @@ import { startTelegramBot } from "./services/telegramBotService.js";
 import { startEntregasReminders } from "./services/entregasReminderService.js";
 import { startServiciosAlerta } from "./services/serviciosAlertaService.js";
 import { startNotesPurge } from "./services/notesService.js";
+import { iniciarConsumo } from "./services/consumoService.js";
 import { prepararCobranza } from "./controllers/cobranzaController.js";
 import { prepararTablero } from "./services/prepararTablero.js";
 import { prepararConsulta } from "./services/consultaCuentas.js";
@@ -49,6 +50,7 @@ try {
   startEntregasReminders();
   startServiciosAlerta();
   startNotesPurge();
+  iniciarConsumo();
   server.listen(env.port, () => {
     console.log(`Backend ejecutandose en puerto ${env.port}`);
     prepararCobranza().catch((error) => console.error("No se pudo preparar Cobranza:", error.message))

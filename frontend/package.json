@@ -27,7 +27,8 @@
     "test:requests": "node --test src/modules/requests/utils/serviceTable.test.mjs src/modules/requests/utils/alcaldiaClaves.test.mjs src/modules/requests/utils/rangoSaldo.test.mjs src/modules/requests/estadoCuenta/estadoCuentaDatos.test.mjs src/modules/requests/cartera.test.mjs",
     "test:lookup": "node --test src/modules/lookup/informeCuenta.test.mjs src/modules/lookup/cuentaTextos.test.mjs src/modules/lookup/consultaRapida.test.mjs src/modules/constancias/constanciaTexto.test.mjs src/modules/constancias/constanciasApi.test.mjs",
     "test:sidebar": "node --test src/components/sidebar/sidebarConfig.test.mjs src/components/sidebar/olaBorde.test.mjs",
-    "test:usuarios": "node --test src/components/users/usuariosDatos.test.mjs"
+    "test:usuarios": "node --test src/components/users/usuariosDatos.test.mjs",
+    "test:actividad": "node --test src/modules/actividad/agruparActividad.test.mjs src/modules/actividad/jornadas.test.mjs src/modules/actividad/consumoDatos.test.mjs"
   },
   "dependencies": {
     "@blossom-carousel/react": "^1.1.1",

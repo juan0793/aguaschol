@@ -110,6 +110,41 @@ test("MySQL real: perfiles de prueba, permisos, vencimiento, concurrencia, audit
     assert.equal((await api("GET", "/api/admin/team-activity?resumen=0&hitos=1&limit=10", real.gerente)).data.unread, 0);
     assert.equal((await api("POST", "/api/admin/team-activity/seen", real.operator)).status, 403);
 
+    // Consumo: cada petición queda a nombre de quien la hizo y con la pantalla que mandó la app.
+    const { guardarConsumo } = await import("./consumoService.js");
+    await guardarConsumo();
+    await pool.query("DELETE FROM consumo_uso");
+    await pool.query("DELETE FROM consumo_consultas");
+    const adminConsumo = await login("admin2");
+    const pedirConVista = (ruta, token, vista) => fetch(`${base}${ruta}`, { headers: { Authorization: `Bearer ${token}`, "X-Vista": vista } }).then((r) => r.text());
+    await pedirConVista("/api/entregas/config", real.operator, "dashboard");
+    await guardarConsumo();
+    await pedirConVista("/api/entregas/config", real.operator, "dashboard");
+    await pedirConVista("/api/entregas/lotes/987654", real.operator, "entregas");
+    await api("GET", "/api/constancias", real.comercializacion);
+    await api("GET", "/api/entregas/config", null);
+    await fetch(`${base}/api/health`).then((r) => r.text());
+    const consumo = (await api("GET", "/api/admin/team-activity/consumo", adminConsumo)).data;
+    const deOperador = consumo.pantallas.filter((fila) => fila.id === Number(operatorRow.id));
+    assert.deepEqual(deOperador.map((fila) => [fila.pantalla, fila.rol, fila.peticiones]).sort(), [["dashboard", "operator", 2], ["entregas", "operator", 1]]);
+    assert.ok(deOperador.every((fila) => fila.bytes > 200));
+    // La consulta de admin2 se cuenta al terminar de responder: todavía no sale en su propio resultado.
+    assert.deepEqual(consumo.personas.map((persona) => persona.nombre).sort(), ["QA comercial_qa", "QA operator_qa"]);
+    assert.ok(consumo.pantallas.some((fila) => fila.rol === "comercializacion" && fila.pantalla === "constancias"));
+    // Sin sesión: el ingreso de admin2 y la consulta rechazada; /api/health no se cuenta.
+    assert.equal(consumo.pantallas.filter((fila) => fila.id === 0).reduce((suma, fila) => suma + fila.peticiones, 0), 2);
+    const consultas = Object.fromEntries(consumo.consultas.map((fila) => [fila.consulta, fila.peticiones]));
+    assert.equal(consultas["GET /entregas/config"], 2);
+    assert.equal(consultas["GET /entregas/lotes/:id"], 1);
+    assert.ok(!Object.keys(consultas).some((consulta) => consulta.includes("987654")));
+    assert.equal(consumo.previo, null);
+    assert.equal(consumo.inicio, consumo.hasta);
+    const unDia = (await api("GET", `/api/admin/team-activity/consumo?desde=${consumo.hasta}&hasta=${consumo.hasta}`, adminConsumo)).data;
+    assert.equal(unDia.por, "hora");
+    for (const rol of ["gerente", "operator", "comercializacion"]) assert.equal((await api("GET", "/api/admin/team-activity/consumo", real[rol])).status, 403);
+    const tablero = (await api("GET", "/api/admin/team-activity?tz=360", adminConsumo)).data.tablero;
+    assert.deepEqual(tablero.celdas.map((celda) => [celda.area, celda.n, celda.cerrados]).sort(), [["entregas", 1, 1], ["inspecciones", 1, 0]]);
+
     // Constancias: Comercialización las guarda; repetir la misma no crea otra; los demás no entran.
     const constancia = { clave: "999-101-19", tipo: "PERMISO", nombre: "José Ficticio Ñuñez", barrio: "Residencial Ficticia", fecha: "2026-11-30" };
     assert.equal((await api("POST", "/api/constancias", real.comercializacion, { ...constancia, nombre: "" })).status, 400);

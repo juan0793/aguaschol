@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ACCIONES_EXCLUIDAS, categoriaDe, esFinal, listTeamActivity, mapActividad } from "./teamActivityService.js";
+import { ACCIONES_EXCLUIDAS, categoriaDe, crearTablero, esFinal, listTeamActivity, mapActividad } from "./teamActivityService.js";
 
 test("cerrar un trabajo es final; el resto solo llega a la campana", () => {
   assert.equal(esFinal("banco_clandestinos.sent_to_ficha"), true);
@@ -46,4 +46,24 @@ test("solo administración consulta la actividad", async () => {
   await assert.rejects(() => listTeamActivity({}, { id: 2, role: "operator" }), (error) => error.status === 403);
   const vacio = await listTeamActivity({}, { id: 1, role: "admin" });
   assert.deepEqual(vacio.items, []);
+});
+
+test("el tablero suma por persona, día y área en la hora de quien mira", () => {
+  const filas = [
+    { actor_user_id: 5, action: "inspeccion.finalized", entity_type: "inspeccion", created_at: "2026-12-24T03:30:00Z" },
+    { actor_user_id: 5, action: "inspeccion.created", entity_type: "inspeccion", created_at: "2026-12-23T15:00:00Z" },
+    { actor_user_id: 5, action: "inmueble.state_changed", entity_type: "inmueble", details_json: '{"next":"regularized"}', created_at: "2026-12-24T15:00:00Z" },
+    { actor_user_id: 8, action: "map_point.created", entity_type: "map_point", created_at: "2026-12-24T16:00:00Z" }
+  ];
+  const porDia = crearTablero({ por: "dia", tz: 360 });
+  filas.forEach(porDia.sumar);
+  // Las 3:30 UTC del 24 son las 9:30 p. m. del 23 en Honduras.
+  assert.deepEqual(porDia.salida(), { por: "dia", celdas: [
+    { id: 5, t: "2026-12-23", area: "inspecciones", n: 2, cerrados: 1 },
+    { id: 5, t: "2026-12-24", area: "fichas", n: 1, cerrados: 1 },
+    { id: 8, t: "2026-12-24", area: "campo", n: 1, cerrados: 0 }
+  ] });
+  const porHora = crearTablero({ por: "hora", tz: 360 });
+  porHora.sumar(filas[2]);
+  assert.equal(porHora.salida().celdas[0].t, "9");
 });

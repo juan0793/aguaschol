@@ -908,3 +908,17 @@ Rules:
 - Tres columnas en una sola superficie: qué se cambia (Todas las hojas, cada departamento, Quién firma), sus opciones y cómo queda. Una opción nueva va con `Opcion` (rótulo arriba, control a todo el ancho, ayuda debajo). "Volver al diseño original" solo toca la parte abierta. Quién firma muestra la constancia completa (`constancias/HojaConstancia.jsx`, la misma de Constancias).
 - Se eliminó "Uso en Railway": menú, pantalla, banco, pruebas y `GET /api/admin/railway/usage`. Queda `GET /api/railway/summary`, solo para el costo mensual del tablero de Gerencia.
 - Verificado en `qa-shell-preview.html?vista=/impresion` a 1600, 1366 y 375 px, pruebas de backend y frontend y `npm run build`. No se probó con sesión iniciada.
+
+## Nota para Claude: Actividad del equipo más visual y consumo de la aplicación (2026-12-25)
+
+- Pedido del usuario: conservar lo que hacía la pantalla, hacerla más visual y ver qué persona o departamento usa más recursos. Su prioridad es que no suba la factura de Railway. Detalle visual en DESIGN.md.
+- `TeamActivityWorkspace.jsx` es el marco (vista, periodo, Actualizar). `RegistroActividad.jsx` es lo de siempre y `ConsumoApp.jsx` lo nuevo (solo admin, nunca en vista previa). Comparten `TableroPersonas.jsx`; reglas puras en `jornadas.js` y `consumoDatos.js` (`npm run test:actividad`).
+- `GET /admin/team-activity` manda además `tablero` (persona × día u hora, por área) y el `rol` de cada persona.
+- Medición: `middleware/consumoCapture.js` suma en memoria cada respuesta de `/api`, `/uploads` y `/planos-pdf` (persona, perfil, pantalla, tiempo y bytes ya comprimidos). `consumoService.js` guarda los totales cada 10 minutos y al apagarse el servidor, y borra lo que pase de 90 días. Nunca guarda lo que alguien buscó: de la consulta queda el patrón de la ruta ("/entregas/lotes/:id").
+- La pantalla de origen llega en el encabezado `X-Vista` (`utils/vistaActual.js`; lo pone `apiFetch`). El servidor solo acepta nombres de su lista (`pantallaDe` en `consumoRules.js`): una pantalla nueva se agrega ahí y en `PANTALLAS` de `consumoDatos.js`, o sale como "Otras".
+- `GET /admin/team-activity/consumo` se pide solo al abrir la vista o al cambiar el periodo; no se refresca sola. No agregarle un sondeo.
+- No cuenta el JS y CSS que se baja al abrir la app, ni la memoria: esas dos cosas no son de una persona. "Sin persona" son los cuadros del mapa y el ingreso.
+- Tablas `consumo_uso` y `consumo_consultas` (`schema.sql`, `migrations/20261225_consumo_app.sql` y arranque de `db.js`). Costo medido: 2 microsegundos por petición, 1.3 ms cada guardado y 14 MB como máximo con 12 personas trabajando 10 horas todos los días.
+- Factura de Railway el 25 de diciembre (solo lectura): cerca del 98 % es memoria encendida las 24 horas (MySQL ~1 GB, backend 0.6–3 GB). CPU y datos enviados juntos cuestan unos 33 centavos de dólar al mes. Para bajarla hay que tocar la memoria, no el uso de las personas.
+- Bancos: `tests/actividad-equipo.html` (`?pocos`, `?empty`, `?nuevo`, `?falla`, `?rol=gerente`, `?vivo` con `window.__vivo()`).
+- Verificado: backend 482 pruebas e integración contra MySQL local en base temporal; pruebas del frontend, eslint y `npm run build`; la app completa con servidor real, base temporal y cuatro perfiles de prueba a 1366, 1100, 375 y 360 px; Buscar clave sigue pidiendo un solo permiso con el encabezado nuevo. No se probó en producción ni en un teléfono real.
