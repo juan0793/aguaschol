@@ -8,12 +8,17 @@ import {
   getMapReportPointClave,
   getMapReportTechniciansLabel
 } from "../../utils/mapReport";
-import logoAguasCholuteca from "../../assets/logo-aguas-choluteca.png";
 import { roleLabel } from "../../utils/formatting";
-import { saveReportPdf } from "../../utils/printDocument";
-import { urlToDataUrl } from "../../utils/imageUtils";
 import { dibujarMapaPuntos } from "./utils/reportMapImage";
 import { API_URL } from "../../config/api";
+
+// El mapa puede ser uno adjunto: su proporción se lee de la propia imagen.
+const medirImagen = (src) => new Promise((listo) => {
+  const imagen = new Image();
+  imagen.onload = () => listo({ src, ancho: imagen.naturalWidth, alto: imagen.naturalHeight });
+  imagen.onerror = () => listo(null);
+  imagen.src = src;
+});
 
 export function createRegulatorEvidencePdf({
   activeMapDiaryDateKey,
@@ -43,19 +48,10 @@ export function createRegulatorEvidencePdf({
     }
 
     setGeneratingRegulatorReport(true);
-    showAlert("Generando resumen de trabajo realizado...");
+    showAlert("Preparando el resumen de trabajo realizado…");
 
     try {
-      const [{ jsPDF }, autoTableModule] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
-      const autoTable = autoTableModule.default;
-      const document = new jsPDF({ orientation: "landscape", unit: "mm", format: "letter", compress: true });
       const generatedAtIso = new Date().toISOString();
-      const generatedAt = formatDateTime(generatedAtIso);
-      const reportTitle = "Resumen de trabajo realizado";
-      const reportSubtitle = mapReportSettings.subtitle.trim() || defaultMapReportSettings.subtitle;
-      const pageWidth = document.internal.pageSize.getWidth();
-      const pageHeight = document.internal.pageSize.getHeight();
-      const maxPages = 5;
       const journeyEntries = await Promise.all(
         selectedDateKeys.map(async (dateKey) => {
           const localPoints = safeMapPoints.filter((point) => getMapDiaryDateKey(point) === dateKey);
@@ -103,18 +99,14 @@ export function createRegulatorEvidencePdf({
       const getEvidenceContext = (point) => evidenceContexts[getMapPointContextKey(point)] ?? mapPointContexts[getMapPointContextKey(point)] ?? null;
       const recentPoints = evidencePoints.slice(0, 40);
       const latestPoint = recentPoints[0] || visibleMapPoints[0] || null;
-      const partialUserRows = recentPoints.slice(0, 28).map((point, index) => {
+      const partialPoints = recentPoints.slice(0, 28).map((point) => {
         const context = getEvidenceContext(point);
-        return [
-          String(index + 1),
-          getMapReportPointClave(point, context) || "--",
-          formatMapDiaryLabel(point.evidence_date_key || getMapDiaryDateKey(point)),
-          getMapReportBarrioZone(point, context, safeBarrioCodes),
-          getMapPointTypeLabel(point.point_type),
-          `${formatCoordinate(point.latitude)}, ${formatCoordinate(point.longitude)}`,
-          getMapPointReferenceNote(point) || point.suggested_reference || getMapPointTechnicalDescription(point) || "--",
-          formatDateTime(point.updated_at || point.created_at)
-        ];
+        return {
+          clave: getMapReportPointClave(point, context) || "—", jornada: formatMapDiaryLabel(point.evidence_date_key || getMapDiaryDateKey(point)),
+          zona: getMapReportBarrioZone(point, context, safeBarrioCodes), tipo: getMapPointTypeLabel(point.point_type),
+          coordenada: `${formatCoordinate(point.latitude)}, ${formatCoordinate(point.longitude)}`,
+          referencia: getMapPointReferenceNote(point) || point.suggested_reference || getMapPointTechnicalDescription(point) || "—"
+        };
       });
       const evidenceZoneMap = evidencePoints.reduce((accumulator, point) => {
         const context = getEvidenceContext(point);
@@ -163,7 +155,7 @@ export function createRegulatorEvidencePdf({
         }
         auditActors.set(actor, current);
       });
-      const appUserRows = (safeUsers.length ? safeUsers : [session?.user].filter(Boolean))
+      const appUsers = (safeUsers.length ? safeUsers : [session?.user].filter(Boolean))
         .map((user) => {
           const actorActivity = auditActors.get(user.full_name) || auditActors.get(user.email) || auditActors.get(user.username);
           return {
@@ -180,31 +172,8 @@ export function createRegulatorEvidencePdf({
           if (right.sessions !== left.sessions) return right.sessions - left.sessions;
           return new Date(right.latest || 0) - new Date(left.latest || 0);
         })
-        .slice(0, 12)
-        .map((user, index) => [
-          String(index + 1),
-          user.name,
-          user.role,
-          user.username,
-          user.isOnline ? "En linea" : "Fuera de linea",
-          user.latest ? formatDateTime(user.latest) : "--",
-          String(user.events)
-        ]);
-      const evidenceRows = [
-        ["Sistema fuente", "Aguas de Choluteca / modulo Reportes GPS"],
-        ["Jornadas revisadas", selectedDateKeys.map(formatMapDiaryLabel).join(" / ")],
-        ["Generado", generatedAt],
-        ["Ultima actualizacion visible", latestPoint ? formatDateTime(latestPoint.updated_at || latestPoint.created_at) : "Sin puntos registrados"],
-        ["Puntos incluidos", String(evidencePoints.length)],
-        ["Barrios / zonas", String(evidenceZoneMap.size)],
-        ["Horas estimadas de campo", formatWorkDuration(totalEstimatedMinutes)],
-        ["Usuarios registrados", String(safeUsers.length || appUserRows.length)],
-        ["Usuarios con eventos recientes", String(auditActors.size)],
-        ["Tecnicos", getMapReportTechniciansLabel(mapReportStaff)],
-        ["Responsable de datos", mapReportStaff.data_engineer || "--"]
-      ];
+        .slice(0, 12);
       const getJourneyEvidenceSummary = (entry) => {
-        const stats = journeyStatsByDate[entry.dateKey] ?? getJourneyStats(entry);
         const creators = Array.from(
           new Set(entry.points.map((point) => String(point.created_by_name || "").trim()).filter(Boolean))
         );
@@ -223,7 +192,6 @@ export function createRegulatorEvidencePdf({
           return accumulator;
         }, {});
         return {
-          stats,
           creators,
           zones: Array.from(zones).filter(Boolean),
           claves: Array.from(claves).filter(Boolean),
@@ -231,256 +199,18 @@ export function createRegulatorEvidencePdf({
           types
         };
       };
-      const journeyEvidenceRows = journeyEntries.slice(0, 5).map((entry, index) => {
-        const summary = getJourneyEvidenceSummary(entry);
-        return [
-          String(index + 1),
-          formatMapDiaryLabel(entry.dateKey),
-          `${entry.points.length} puntos\n${formatWorkDuration(summary.stats.estimatedMinutes)}`,
-          `${summary.zones.length} zonas\n${summary.creators.slice(0, 3).join(" / ") || getMapReportTechniciansLabel(mapReportStaff)}`,
-          Object.entries(summary.types).map(([label, total]) => `${label}: ${total}`).join("\n") || "--",
-          [
-            summary.claves.length ? `Claves: ${summary.claves.slice(0, 5).join(", ")}` : "",
-            summary.references.length ? `Refs: ${summary.references.slice(0, 3).join(" | ")}` : ""
-          ].filter(Boolean).join("\n") || "Referencias registradas en puntos GPS."
-        ];
-      });
-      const addFooter = () => {
-        const currentPage = document.getCurrentPageInfo().pageNumber;
-        document.setFont("helvetica", "normal");
-        document.setFontSize(8);
-        document.setTextColor(78, 101, 123);
-        document.text(`Pagina ${currentPage} de maximo ${maxPages}`, pageWidth - 14, pageHeight - 8, { align: "right" });
-        document.text("Resumen del trabajo realizado", 14, pageHeight - 8);
-      };
-      const addPage = () => {
-        if (document.getNumberOfPages() >= maxPages) return false;
-        document.addPage("letter", "landscape");
-        addFooter();
-        return true;
-      };
-
-      try {
-        const logoDataUrl = await urlToDataUrl(logoAguasCholuteca);
-        document.addImage(logoDataUrl, "PNG", 14, 10, 20, 20);
-      } catch {
-        // Logo optional in generated evidence.
-      }
-
-      document.setFont("helvetica", "bold");
-      document.setFontSize(17);
-      document.setTextColor(18, 59, 93);
-      document.text(reportTitle, 38, 16);
-      document.setFont("helvetica", "normal");
-      document.setFontSize(9.5);
-      document.setTextColor(71, 95, 118);
-      document.text(reportSubtitle, 38, 22);
-      document.text("Jornadas seleccionadas, capturas pequenas, puntos de mapa y pruebas generales de trabajo.", 38, 28);
-
-      autoTable(document, {
-        startY: 38,
-        head: [["Indicador", "Valor"]],
-        body: evidenceRows,
-        theme: "grid",
-        styles: { fontSize: 8.5, cellPadding: 2.4, overflow: "linebreak" },
-        headStyles: { fillColor: [21, 118, 209], textColor: [255, 255, 255], fontStyle: "bold" },
-        alternateRowStyles: { fillColor: [248, 251, 255] },
-        margin: { left: 14, right: 150 },
-        columnStyles: {
-          0: { cellWidth: 43, fontStyle: "bold" },
-          1: { cellWidth: 94 }
-        }
-      });
-      const distributionStartY = Math.min(Math.max((document.lastAutoTable?.finalY ?? 108) + 10, 116), 166);
-
-      document.setFillColor(237, 245, 252);
-      document.roundedRect(154, 38, 104, 62, 3, 3, "F");
-      if (mapImageDataUrl) {
-        const mapImageType = mapImageDataUrl.startsWith("data:image/jpeg") ? "JPEG" : "PNG";
-        document.addImage(mapImageDataUrl, mapImageType, 157, 41, 98, 56);
-      } else {
-        document.setFont("helvetica", "bold");
-        document.setFontSize(10);
-        document.setTextColor(81, 106, 128);
-        document.text("Mapa / captura no disponible", 206, 69, { align: "center" });
-      }
-
-      document.setFont("helvetica", "bold");
-      document.setFontSize(11);
-      document.setTextColor(18, 59, 93);
-      document.text("Distribucion del informe", 14, distributionStartY);
-      autoTable(document, {
-        startY: distributionStartY + 6,
-        head: [["Hoja", "Contenido"]],
-        body: [
-          ["1", "Resumen ejecutivo del trabajo realizado"],
-          ["2", "Usuarios que han trabajado en la aplicacion"],
-          ["3", "Jornadas de trabajo seleccionadas"],
-          ["4", "Listado parcial de puntos de mapa"],
-          ["5", "Mapa principal adjunto y constancia"]
-        ],
-        theme: "grid",
-        styles: { fontSize: 8.4, cellPadding: 2.3, overflow: "linebreak" },
-        headStyles: { fillColor: [21, 118, 209], textColor: [255, 255, 255], fontStyle: "bold" },
-        margin: { left: 14, right: 150 },
-        tableWidth: 150,
-        columnStyles: {
-          0: { cellWidth: 16, halign: "center", fontStyle: "bold" },
-          1: { cellWidth: 134 }
-        }
-      });
-      addFooter();
-
-      if (addPage()) {
-        document.setFont("helvetica", "bold");
-        document.setFontSize(14);
-        document.setTextColor(18, 59, 93);
-        document.text("Usuarios que han trabajado en la aplicacion", 14, 16);
-        document.setFont("helvetica", "normal");
-        document.setFontSize(8.5);
-        document.setTextColor(71, 95, 118);
-        document.text("Cuentas operativas con actividad, sesiones o eventos recientes dentro del sistema.", 14, 22);
-        autoTable(document, {
-          startY: 31,
-          head: [["#", "Usuario", "Rol", "Cuenta", "Estado", "Ultimo ingreso / evento", "Eventos"]],
-          body: appUserRows.length ? appUserRows : [["1", "Sin usuarios cargados", "--", "--", "--", "--", "0"]],
-          theme: "grid",
-          styles: { fontSize: 8.1, cellPadding: 2.2, overflow: "linebreak" },
-          headStyles: { fillColor: [21, 118, 209], textColor: [255, 255, 255], fontStyle: "bold" },
-          alternateRowStyles: { fillColor: [248, 251, 255] },
-          margin: { left: 14, right: 14 },
-          columnStyles: {
-            0: { cellWidth: 9, halign: "center" },
-            1: { cellWidth: 52 },
-            2: { cellWidth: 33 },
-            3: { cellWidth: 52 },
-            4: { cellWidth: 26 },
-            5: { cellWidth: 56 },
-            6: { cellWidth: 18, halign: "center" }
-          }
-        });
-      }
-
-      if (addPage()) {
-        document.setFont("helvetica", "bold");
-        document.setFontSize(14);
-        document.setTextColor(18, 59, 93);
-        document.text("Evidencia de jornadas de trabajo", 14, 16);
-        document.setFont("helvetica", "normal");
-        document.setFontSize(8.5);
-        document.setTextColor(71, 95, 118);
-        document.text("Resumen legible de las jornadas seleccionadas: trabajo levantado, personal, zonas, claves y referencias.", 14, 22);
-        autoTable(document, {
-          startY: 31,
-          head: [["#", "Jornada", "Puntos / horas", "Zonas / equipo", "Tipos de trabajo", "Evidencia"]],
-          body: journeyEvidenceRows.length
-            ? journeyEvidenceRows
-            : [["1", "Sin jornadas", "0 puntos", "--", "--", "--"]],
-          theme: "grid",
-          styles: { fontSize: 7.8, cellPadding: 2.4, overflow: "linebreak", valign: "top" },
-          headStyles: { fillColor: [21, 118, 209], textColor: [255, 255, 255], fontStyle: "bold" },
-          alternateRowStyles: { fillColor: [248, 251, 255] },
-          margin: { left: 14, right: 14 },
-          columnStyles: {
-            0: { cellWidth: 9, halign: "center" },
-            1: { cellWidth: 30 },
-            2: { cellWidth: 28 },
-            3: { cellWidth: 50 },
-            4: { cellWidth: 58 },
-            5: { cellWidth: 71 }
-          }
-        });
-      }
-
-      if (addPage()) {
-        document.setFont("helvetica", "bold");
-        document.setFontSize(14);
-        document.setTextColor(18, 59, 93);
-        document.text("Listado parcial de puntos de mapa", 14, 16);
-        document.setFont("helvetica", "normal");
-        document.setFontSize(8.5);
-        document.setTextColor(71, 95, 118);
-        document.text("Muestra limitada para evidencia documental; el sistema conserva el historial completo en base de datos.", 14, 22);
-        autoTable(document, {
-          startY: 30,
-          head: [["#", "Clave", "Jornada", "Barrio / zona", "Tipo", "Coordenada", "Referencia / evidencia", "Actualizado"]],
-          body: partialUserRows.length ? partialUserRows : [["1", "--", "--", "Sin puntos", "--", "--", "--", "--"]],
-          theme: "grid",
-          styles: { fontSize: 7.1, cellPadding: 1.8, overflow: "linebreak" },
-          headStyles: { fillColor: [21, 118, 209], textColor: [255, 255, 255], fontStyle: "bold" },
-          alternateRowStyles: { fillColor: [248, 251, 255] },
-          margin: { left: 14, right: 14 },
-          columnStyles: {
-            0: { cellWidth: 9, halign: "center" },
-            1: { cellWidth: 24 },
-            2: { cellWidth: 26 },
-            3: { cellWidth: 43 },
-            4: { cellWidth: 26 },
-            5: { cellWidth: 38 },
-            6: { cellWidth: 64 },
-            7: { cellWidth: 26 }
-          }
-        });
-      }
-
-      if (addPage()) {
-        document.setFont("helvetica", "bold");
-        document.setFontSize(14);
-        document.setTextColor(18, 59, 93);
-        document.text("Mapa principal adjunto y constancia", 14, 16);
-        document.setFont("helvetica", "normal");
-        document.setFontSize(8.5);
-        document.setTextColor(71, 95, 118);
-        document.text("Evidencia visual separada del resumen operativo para evitar mezclar actividades.", 14, 22);
-        document.setFillColor(237, 245, 252);
-        document.roundedRect(14, 28, 246, 92, 3, 3, "F");
-        if (mapImageDataUrl) {
-          const mapImageType = mapImageDataUrl.startsWith("data:image/jpeg") ? "JPEG" : "PNG";
-          document.addImage(mapImageDataUrl, mapImageType, 18, 32, 238, 84);
-        } else {
-          document.setFont("helvetica", "bold");
-          document.setFontSize(11);
-          document.setTextColor(81, 106, 128);
-          document.text("Adjunta una captura o deja visible el mapa para incluir evidencia grafica.", pageWidth / 2, 75, { align: "center" });
-        }
-        autoTable(document, {
-          startY: 128,
-          head: [["Elemento", "Detalle"]],
-          body: [
-            ["Alcance", "Reporte maximo de 5 paginas con evidencia visual, jornadas seleccionadas y muestra parcial del sistema."],
-            ["Base del reporte", `${selectedDateKeys.length} jornadas con ${evidencePoints.length} puntos y ${evidenceZoneMap.size} barrios / zonas.`],
-            ["Horas empleadas", `${formatWorkDuration(totalEstimatedMinutes)} estimadas a partir de la bitacora de puntos GPS.`],
-            ["Usuarios del sistema", `${safeUsers.length || appUserRows.length} usuarios registrados y ${auditActors.size} con eventos recientes.`],
-            ["Actualizacion reciente", latestPoint ? `Ultimo punto actualizado: ${formatDateTime(latestPoint.updated_at || latestPoint.created_at)}` : "Sin actualizacion registrada en la jornada."],
-            ["Responsables", `Tecnicos: ${getMapReportTechniciansLabel(mapReportStaff)}. Datos: ${mapReportStaff.data_engineer || "--"}.`],
-            ["Observaciones", mapReportSettings.report_notes.trim() || "Sin observaciones adicionales."]
-          ],
-          theme: "grid",
-          styles: { fontSize: 9, cellPadding: 3, overflow: "linebreak" },
-          headStyles: { fillColor: [21, 118, 209], textColor: [255, 255, 255], fontStyle: "bold" },
-          margin: { left: 14, right: 14 },
-          columnStyles: {
-            0: { cellWidth: 48, fontStyle: "bold" },
-            1: { cellWidth: 200 }
-          }
-        });
-        const signY = Math.min((document.lastAutoTable?.finalY ?? 85) + 20, pageHeight - 42);
-        document.setDrawColor(120, 151, 178);
-        document.line(154, signY, 244, signY);
-        document.setFont("helvetica", "normal");
-        document.setFontSize(9);
-        document.setTextColor(71, 95, 118);
-        document.text("Firma y sello", 199, signY + 7, { align: "center" });
-      }
-
-      while (document.getNumberOfPages() > maxPages) {
-        document.deletePage(document.getNumberOfPages());
-      }
-
-      saveReportPdf(document, `resumen-trabajo-realizado-${selectedDateKeys[0] || generatedAtIso.slice(0, 10)}.pdf`);
-      showAlert("Resumen de trabajo realizado descargado.");
+      const tecnicos = getMapReportTechniciansLabel(mapReportStaff);
+      const [{ salida }, { hojaEnteRegulador }] = await Promise.all([import("../impresion/salida"), import("./enteReguladorHoja")]);
+      await salida(hojaEnteRegulador({
+        subtitulo: mapReportSettings.subtitle.trim() || defaultMapReportSettings.subtitle,
+        jornadas: journeyEntries.map((entry) => ({ nombre: formatMapDiaryLabel(entry.dateKey), puntos: entry.points.length, tiempo: formatWorkDuration(journeyStatsByDate[entry.dateKey].estimatedMinutes), ...getJourneyEvidenceSummary(entry) })),
+        total: evidencePoints.length, zonas: evidenceZoneMap.size, tiempo: formatWorkDuration(totalEstimatedMinutes), tecnicos, responsable: mapReportStaff.data_engineer || "",
+        ultimo: latestPoint ? formatDateTime(latestPoint.updated_at || latestPoint.created_at) : "", observaciones: mapReportSettings.report_notes.trim(),
+        mapa: mapImageDataUrl ? await medirImagen(mapImageDataUrl) : null, puntos: partialPoints,
+        usuarios: appUsers.map((user) => ({ ...user, latest: user.latest ? formatDateTime(user.latest) : "—" })), archivo: `resumen-trabajo-realizado-${selectedDateKeys[0] || generatedAtIso.slice(0, 10)}`
+      }));
     } catch (error) {
-      showAlert(error.message || "No fue posible generar el PDF para ente regulador.");
+      showAlert(error.message || "No se pudo preparar el resumen para el ente regulador.");
     } finally {
       setGeneratingRegulatorReport(false);
     }

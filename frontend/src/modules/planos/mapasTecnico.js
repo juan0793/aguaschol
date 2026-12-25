@@ -58,9 +58,3 @@ export const FUENTE_MAPA = {
   base: "Plano base",
   sin_plano: "Sin plano en Planos y croquis"
 };
-
-// Las fuentes estándar de pdf-lib solo escriben WinAnsi: lo demás se cambia o se quita.
-export const textoPdf = (texto) => String(texto ?? "")
-  .replace(/[→←]/g, "-")
-  .replace(/[  ]/g, " ")
-  .replace(/[^\x20-\x7e¡-ÿ–—‘’“”•…]/g, "");

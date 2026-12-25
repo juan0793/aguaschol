@@ -60,8 +60,8 @@ button.ins-spell-undo:hover { text-decoration: underline; }
 .ins-print-toggles label { display: flex; align-items: center; gap: 6px; min-height: auto; }
 .ins-print-drawer { width: min(900px, 100%); }
 .ins-print-tabs { display: flex; gap: 4px; }
-.ins-print-preview { padding: 22px; background: #dce5ed; }
-.ins-print-preview .ins-print-page { box-shadow: 0 10px 30px rgba(16, 42, 67, 0.16); }
+.ins-print-preview { display: grid; gap: 16px; padding: 22px; overflow-x: auto; background: #dce5ed; }
+.ins-print-preview > iframe { box-shadow: 0 10px 30px rgba(16, 42, 67, 0.16); }
 .ins-print-editor { padding: 10px 12px; border: 1px solid #d4e2ed; border-radius: 10px; background: #f8fbfd; }
 .ins-print-editor summary { color: var(--navy); font-weight: 750; cursor: pointer; }
 .ins-print-editor > p { margin: 6px 0 10px; color: var(--muted); font-size: 12px; }

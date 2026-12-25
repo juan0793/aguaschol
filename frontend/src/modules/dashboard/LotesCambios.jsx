@@ -171,7 +171,7 @@ export const imprimirComparacionLotes = async (data, modo = "imprimir") => {
   const filaBarrio = (fila) => [fila.barrio, docMoney(fila.antes), docMoney(fila.ahora), celda(conSigno(fila.diferencia), { negrita: true }), fila.cuentas ? deltaCuentas(fila.cuentas) : "0"];
   const columnasBarrio = [{ titulo: "Barrio" }, { titulo: "Lote anterior", alinear: "num" }, { titulo: "Este lote", alinear: "num" }, { titulo: "Diferencia", alinear: "num" }, { titulo: "Cuentas", alinear: "num" }];
   return salidaPadron({
-    tipo: "Tablero · lotes del padrón",
+    reportType: "tablero-lotes",
     titulo: "Cambios entre lotes del padrón",
     subtitulo: `Lote ${data.actual.codigo}${fechaLote(data.actual) ? ` del ${fechaLote(data.actual)}` : ""} comparado con el lote ${data.anterior.codigo}${fechaLote(data.anterior) ? ` del ${fechaLote(data.anterior)}` : ""}.`,
     padronActualizado: data.actual.fecha_corte || "",

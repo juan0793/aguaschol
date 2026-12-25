@@ -19,29 +19,20 @@ import {
   textoRitmo,
   textoTecnicos
 } from "./supervisionDatos.js";
+import { rgb } from "../impresion/areas.js";
+import { GRIS as TENUE, LINEA, MARGEN, TINTA, TONOS, crearLienzo } from "../impresion/lienzo.js";
+import { alineada, temaTabla } from "../impresion/tablaAuto.js";
 
-const TINTA = [22, 40, 59];
-const TEXTO = [51, 80, 106];
-const TENUE = [91, 111, 132];
-const LINEA = [223, 229, 236];
-const LAVADO = [244, 247, 251];
-const AZUL = [20, 101, 217];
-const PROFUNDO = [11, 63, 115];
-const OCRE = [154, 90, 6];
+const TEXTO = TINTA;
+
+const LAVADO = [238, 242, 246];
+const OCRE = TONOS.ocre;
 const OCRE_FONDO = [255, 245, 220];
-const MARGEN = 12;
-const ALTO_ENCABEZADO = 24;
-const ALTO_PIE = 10;
+const ALTO_ENCABEZADO = 8;
+const ALTO_PIE = 1;
 // Una pausa de más de una hora sin marcar se resalta en ocre.
 export const PAUSA_LARGA_MIN = 60;
 
-export const CODIGO_INFORME = "PGPS-TEC";
-
-const rgb = (hex) => {
-  const limpio = String(hex || "#1465d9").replace("#", "");
-  const valor = parseInt(limpio.length === 3 ? limpio.split("").map((c) => c + c).join("") : limpio, 16);
-  return [(valor >> 16) & 255, (valor >> 8) & 255, valor & 255];
-};
 const mezclar = (color, fondo, peso) => color.map((canal, indice) => Math.round(canal * peso + fondo[indice] * (1 - peso)));
 
 // Las fuentes estándar de jsPDF no traen los espacios finos que usa Intl ("8:05 a. m.").
@@ -60,7 +51,7 @@ export const nombreArchivoTecnicos = (fechaClave, tecnicos = []) => {
 
 /**
  * @param {object} o
- * @param {Function} o.jsPDF
+ * @param {object} o.pdf        jsPDF horizontal en milímetros, con `letra`, `logo`, `familia` y `area` (crearPdf)
  * @param {Function} o.autoTable
  * @param {object[]} o.tecnicos      tecnicosDeJornada() de los puntos ya filtrados
  * @param {string} o.jornada         "02 de dic de 2026"
@@ -68,30 +59,33 @@ export const nombreArchivoTecnicos = (fechaClave, tecnicos = []) => {
  * @param {boolean} [o.todosLosTecnicos]  sin filtro de técnicos (para el subtítulo)
  * @param {(tipo) => { label: string, short: string, color: string }} o.tipoDe
  * @param {(punto) => { descripcion: string, referencia: string }} o.describir
- * @param {string} [o.logoDataUrl]
  * @param {string} [o.mapaGeneral]   JPEG con un color por técnico
  * @param {Map<string,string>} [o.mapas]  JPEG por clave de técnico
  * @param {boolean} [o.detalle=true] incluir la tabla de cada punto
- * @param {string} o.generadoEn
  * @param {string} [o.generadoPor]
  */
 export function crearInformeTecnicos({
-  jsPDF,
-  autoTable,
+  pdf: doc,
+  letra,
+  logo,
+  marca,
+  familia,
+  area,
+  autoTable: autoTableBase,
   tecnicos,
   jornada,
   rango,
   todosLosTecnicos = true,
   tipoDe,
   describir,
-  logoDataUrl = "",
   mapaGeneral = "",
   mapas = new Map(),
   detalle = true,
-  generadoEn,
   generadoPor = ""
 }) {
-  const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "letter" });
+  const lienzo = crearLienzo(doc, { letra, logo, marca, area });
+  const autoTable = alineada(autoTableBase);
+  const PROFUNDO = lienzo.acento, AZUL = lienzo.acento;
   const ancho = doc.internal.pageSize.getWidth();
   const alto = doc.internal.pageSize.getHeight();
   const util = ancho - MARGEN * 2;
@@ -101,33 +95,14 @@ export function crearInformeTecnicos({
   const inicioContenido = MARGEN + ALTO_ENCABEZADO;
 
   const texto = (valor, x, y, { tamano = 9, estilo = "normal", color = TINTA, alinear = "left", maxAncho } = {}) => {
-    doc.setFont("helvetica", estilo);
+    doc.setFont(familia, estilo);
     doc.setFontSize(tamano);
     doc.setTextColor(...color);
     const contenido = maxAncho ? doc.splitTextToSize(limpio(valor), maxAncho) : limpio(valor);
     doc.text(contenido, x, y, { align: alinear, baseline: "alphabetic" });
   };
 
-  const encabezado = () => {
-    if (logoDataUrl) {
-      try {
-        doc.addImage(logoDataUrl, "PNG", MARGEN, MARGEN - 1, 14, 14);
-      } catch {
-        // Sin logo: el encabezado sigue igual.
-      }
-    }
-    const x = MARGEN + (logoDataUrl ? 17 : 0);
-    texto("Informe de trabajo de campo por técnico", x, MARGEN + 5, { tamano: 13, estilo: "bold", color: PROFUNDO });
-    texto(subtitulo, x, MARGEN + 10.5, { tamano: 8.5, color: TEXTO });
-    texto("Aguas de Choluteca · Puntos GPS", ancho - MARGEN, MARGEN + 5, { tamano: 8, estilo: "bold", color: TEXTO, alinear: "right" });
-    texto(`Generado: ${generadoEn}${generadoPor ? ` · ${generadoPor}` : ""}`, ancho - MARGEN, MARGEN + 10.5, { tamano: 7.5, color: TENUE, alinear: "right" });
-    doc.setDrawColor(...AZUL);
-    doc.setLineWidth(0.6);
-    doc.line(MARGEN, MARGEN + 14.5, ancho - MARGEN, MARGEN + 14.5);
-    doc.setDrawColor(...LINEA);
-    doc.setLineWidth(0.2);
-    doc.line(MARGEN, MARGEN + 15.6, ancho - MARGEN, MARGEN + 15.6);
-  };
+  const encabezado = () => lienzo.continuacion("Trabajo de campo por técnico", subtitulo);
 
   const nuevaHoja = () => {
     doc.addPage();
@@ -141,27 +116,7 @@ export function crearInformeTecnicos({
     return y + 3.5;
   };
 
-  const cifras = (items, y, { altoCaja = 16 } = {}) => {
-    const separacion = 3;
-    const anchoCaja = (util - separacion * (items.length - 1)) / items.length;
-    items.forEach((item, indice) => {
-      const x = MARGEN + indice * (anchoCaja + separacion);
-      doc.setFillColor(...LAVADO);
-      doc.setDrawColor(...LINEA);
-      doc.roundedRect(x, y, anchoCaja, altoCaja, 2, 2, "FD");
-      texto(item.etiqueta, x + 3.5, y + 5.2, { tamano: 7, color: TENUE });
-      if (item.nota) texto(item.nota, x + anchoCaja - 3.5, y + 5.2, { tamano: 7, color: TENUE, alinear: "right" });
-      doc.setFont("helvetica", "bold");
-      let tamano = 12.5;
-      doc.setFontSize(tamano);
-      while (tamano > 8 && doc.getTextWidth(limpio(item.valor)) > anchoCaja - 7) {
-        tamano -= 0.5;
-        doc.setFontSize(tamano);
-      }
-      texto(item.valor, x + 3.5, y + altoCaja - 4, { tamano, estilo: "bold", color: item.color || TINTA });
-    });
-    return y + altoCaja;
-  };
+  const cifras = (items, y) => lienzo.cifras(y, items.map(({ valor, etiqueta, nota }) => [limpio(valor), etiqueta, limpio(nota)]));
 
   const puntoColor = (x, y, color, radio = 1.5) => {
     doc.setFillColor(...rgb(color));
@@ -169,26 +124,21 @@ export function crearInformeTecnicos({
   };
 
   const estiloTabla = {
-    theme: "grid",
-    margin: { left: MARGEN, right: MARGEN, top: inicioContenido, bottom: MARGEN + ALTO_PIE },
-    styles: { font: "helvetica", fontSize: 7.6, cellPadding: { top: 1.4, bottom: 1.4, left: 1.6, right: 1.6 }, textColor: TINTA, lineColor: LINEA, lineWidth: 0.15, valign: "middle", overflow: "linebreak" },
-    headStyles: { fillColor: PROFUNDO, textColor: [255, 255, 255], fontStyle: "bold", fontSize: 7.2, halign: "center" },
-    alternateRowStyles: { fillColor: [250, 251, 253] },
-    rowPageBreak: "avoid",
+    ...temaTabla(familia, 8.6, lienzo),
+    margin: { left: MARGEN, right: MARGEN, top: inicioContenido, bottom: 13 },
     willDrawPage: (data) => {
       if (data.pageNumber > 1) encabezado();
     }
   };
 
   // ── Hoja 1: equipo ──────────────────────────────────────────────────────
-  encabezado();
-  let y = inicioContenido;
+  let y = lienzo.membrete(11.2, { titulo: "Trabajo de campo por técnico", detalle: subtitulo });
   y = cifras([
     { etiqueta: "Puntos marcados", valor: resumen.total.toLocaleString("es-HN"), nota: `${resumen.viviendas.toLocaleString("es-HN")} viviendas` },
     { etiqueta: "Técnicos con puntos", valor: String(resumen.tecnicos), nota: resumen.tecnicos ? `${textoRitmo(resumen.promedioPorTecnico)} por técnico` : "" },
     { etiqueta: "Horario del equipo", valor: limpio(horario(resumen)), nota: resumen.duracionMin ? textoDuracion(resumen.duracionMin) : "" },
     { etiqueta: "Hora con más puntos", valor: resumen.horaPico === null ? "-" : limpio(`${textoHoraRedonda(resumen.horaPico)} a ${textoHoraRedonda(resumen.horaPico + 1)}`), nota: resumen.horaPico === null ? "" : textoPuntos(Math.max(0, ...matrizPorHora(tecnicos).totales)) },
-    { etiqueta: "Más puntos", valor: resumen.masPuntos ? limpio(resumen.masPuntos.nombre) : "-", nota: resumen.masPuntos ? String(resumen.masPuntos.total) : "", color: resumen.masPuntos ? rgb(resumen.masPuntos.color) : TINTA }
+    { etiqueta: "Más puntos", valor: resumen.masPuntos ? limpio(resumen.masPuntos.nombre) : "-", nota: resumen.masPuntos ? String(resumen.masPuntos.total) : "" }
   ], y);
 
   y = tituloSeccion("Rendimiento por técnico", y + 9, "Prom./hora = puntos ÷ horas del reloj en que marcó. Precisión = error medio del GPS.");
@@ -218,18 +168,17 @@ export function crearInformeTecnicos({
       limpio(horario(resumen)), textoDuracion(resumen.duracionMin),
       String(resumen.horasActivas), textoRitmo(resumen.ritmo), "", precision(resumen.precisionMedia)
     ]],
-    footStyles: { fillColor: [234, 242, 253], textColor: PROFUNDO, fontStyle: "bold", fontSize: 7.4 },
-    headStyles: { ...estiloTabla.headStyles, fontSize: 6.6, cellPadding: { top: 1.6, bottom: 1.6, left: 0.8, right: 0.8 } },
+    headStyles: { ...estiloTabla.headStyles, fontSize: 8, cellPadding: { top: 1.6, bottom: 1.6, left: 0.8, right: 0.8 } },
     columnStyles: {
       0: { cellWidth: 6, halign: "center", textColor: TENUE },
-      1: { cellWidth: 38, cellPadding: { top: 1.4, bottom: 1.4, left: 5.4, right: 1.6 }, fontStyle: "bold" },
+      1: { cellWidth: 36, cellPadding: { top: 1.4, bottom: 1.4, left: 5.4, right: 1.6 }, fontStyle: "bold" },
       2: { cellWidth: 13, halign: "right", fontStyle: "bold" },
       3: { cellWidth: 11, halign: "right" },
       ...Object.fromEntries(TIPOS_PUNTO.map((_, indice) => [4 + indice, { halign: "center", cellWidth: 13 }])),
-      10: { cellWidth: 35, halign: "center", fontSize: 7.2 },
+      10: { cellWidth: 35, halign: "center" },
       11: { cellWidth: 18, halign: "center" },
       12: { cellWidth: 11, halign: "center" },
-      13: { cellWidth: 14, halign: "right", fontStyle: "bold" },
+      13: { cellWidth: 17, halign: "right", fontStyle: "bold" },
       14: { cellWidth: 16, halign: "center" },
       15: { halign: "right" }
     },
@@ -333,7 +282,7 @@ export function crearInformeTecnicos({
       head: [["Técnico", ...matriz.horas.map((hora) => limpio(textoHoraRedonda(hora))), "Total"]],
       body: matriz.filas.map((fila) => [fila.tecnico.nombre, ...fila.conteos.map((valor) => (valor ? String(valor) : "")), String(fila.tecnico.total)]),
       foot: [["Equipo", ...matriz.totales.map((valor) => (valor ? String(valor) : "")), String(resumen.total)]],
-      footStyles: { fillColor: [234, 242, 253], textColor: PROFUNDO, fontStyle: "bold", halign: "center" },
+      footStyles: { ...estiloTabla.footStyles, halign: "center" },
       columnStyles: { 0: { cellWidth: 44, fontStyle: "bold", cellPadding: { top: 1.4, bottom: 1.4, left: 5.4, right: 1.6 } } },
       didParseCell: (data) => {
         if (data.column.index > 0) data.cell.styles.halign = "center";
@@ -365,9 +314,9 @@ export function crearInformeTecnicos({
       { etiqueta: "Puntos", valor: String(tecnico.total), nota: resumen.total ? `${Math.round((tecnico.total / resumen.total) * 100)} % del equipo` : "" },
       { etiqueta: "Tiempo en campo", valor: textoDuracion(tecnico.duracionMin), nota: `${tecnico.horasActivas} h con puntos` },
       { etiqueta: "Promedio por hora", valor: textoRitmo(tecnico.ritmo), nota: resumen.ritmo ? `equipo ${textoRitmo(resumen.ritmo)}` : "" },
-      { etiqueta: "Mayor pausa", valor: tecnico.total > 1 ? textoDuracion(tecnico.mayorPausaMin) : "-", nota: tecnico.pausaDesde && tecnico.total > 1 ? limpio(`desde ${textoHora(tecnico.pausaDesde)}`) : "", color: tecnico.total > 1 && tecnico.mayorPausaMin > PAUSA_LARGA_MIN ? OCRE : TINTA },
+      { etiqueta: "Mayor pausa", valor: tecnico.total > 1 ? textoDuracion(tecnico.mayorPausaMin) : "-", nota: tecnico.pausaDesde && tecnico.total > 1 ? limpio(`desde ${textoHora(tecnico.pausaDesde)}`) : "" },
       { etiqueta: "Precisión media", valor: precision(tecnico.precisionMedia), nota: tecnico.aMano ? `${tecnico.aMano} a mano` : "todos con GPS" }
-    ], y + 6, { altoCaja: 15 });
+    ], y + 4);
 
     const mapa = mapas.get(tecnico.clave);
     const bloqueY = y + 5;
@@ -481,15 +430,6 @@ export function crearInformeTecnicos({
     });
   });
 
-  // ── Pie de página ──────────────────────────────────────────────────────
-  const hojas = doc.getNumberOfPages();
-  for (let hoja = 1; hoja <= hojas; hoja += 1) {
-    doc.setPage(hoja);
-    doc.setDrawColor(...LINEA);
-    doc.setLineWidth(0.2);
-    doc.line(MARGEN, alto - MARGEN - 3.5, ancho - MARGEN, alto - MARGEN - 3.5);
-    texto(`${CODIGO_INFORME} · ${subtitulo}`, MARGEN, alto - MARGEN, { tamano: 7, color: TENUE });
-    texto(`Página ${hoja} de ${hojas}`, ancho - MARGEN, alto - MARGEN, { tamano: 7, color: TENUE, alinear: "right" });
-  }
+  lienzo.pie(limpio(generadoPor));
   return doc;
 }

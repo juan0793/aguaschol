@@ -77,7 +77,7 @@ export const describeAvisoPlazo = (record = {}, formatDate = (value) => value) =
   // Avisos de antes de guardar el plazo.
   if (record.fecha_limite_aviso) return `a más tardar el ${formatDate(String(record.fecha_limite_aviso).slice(0, 10))}`;
   const dias = Math.max(1, Math.min(90, Number(record.aviso_plazo_dias) || 7));
-  return `en un plazo máximo de ${dias} (${dias}) días calendario a partir de la recepción del presente aviso`;
+  return `en un plazo máximo de ${numeroEnLetras(dias)} (${dias}) ${dias === 1 ? "día" : "días"} calendario a partir de la recepción del presente aviso`;
 };
 
 // Texto corto para listas y diálogos: "24 horas", "2 días hábiles", "hasta el 9 de octubre".

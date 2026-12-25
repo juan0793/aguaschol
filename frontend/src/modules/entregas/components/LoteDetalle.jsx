@@ -1,11 +1,10 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Trash2, Undo2, X, Printer, Search, CircleCheck, Clock3 } from "lucide-react";
-import { createPortal } from "react-dom";
 import "../styles/loteDetalle.css";
 import AvisoTecnico from "./AvisoTecnico";
 import LoteComentarios from "./LoteComentarios";
 import EntregasDrawer from "./EntregasDrawer";
-import LoteSobrantesPrint from "../print/LoteSobrantesPrint";
+import { useSalida } from "../../impresion/useSalida";
 import { estadoDocumentoLabel, estadoLoteLabel, formatCount, formatDate, formatLempiras, formatNumber, tipoDocumentoLabel } from "../utils/entregasFormatters";
 
 const ACCIONES = {
@@ -33,10 +32,7 @@ export default function LoteDetalle({ lote, usuarioId, permissions, motivos = []
   // Documento con el formulario de aviso abierto y los que ya recibieron uno aqui.
   const [avisando, setAvisando] = useState(null);
   const [avisados, setAvisados] = useState(() => new Set());
-  // El acta se monta fuera de pantalla en cuanto el lote tiene sobrantes, para
-  // que el logo ya este cargado cuando se dispare la impresion. `intento` solo
-  // existe para volver a imprimir sin cambiar nada mas.
-  const [impresion, setImpresion] = useState({ en: "", intento: 0 });
+  const { salir, ocupado } = useSalida(notify);
   const abierto = lote.estado === "ABIERTO";
   const sobrantes = lote.no_entregadas || [];
   const saldo = lote.saldo_sobrantes;
@@ -54,33 +50,7 @@ export default function LoteDetalle({ lote, usuarioId, permissions, motivos = []
   });
   const puedeAvisar = permissions.can_send_aviso && plantillas.length > 0;
 
-  useEffect(() => {
-    if (!impresion.intento) return undefined;
-    const temporizador = setTimeout(() => window.print(), 60);
-    return () => clearTimeout(temporizador);
-  }, [impresion]);
-
-  // La marca en <body> es la que saca la aplicacion del flujo al imprimir. Va
-  // por eventos para que Ctrl+P con el cajon abierto se comporte igual que el
-  // boton, y se limpia siempre al desmontar.
-  useEffect(() => {
-    if (!sobrantes.length) return undefined;
-    const marcar = () => document.body.classList.add("ent-imprimiendo-acta");
-    const limpiar = () => document.body.classList.remove("ent-imprimiendo-acta");
-    window.addEventListener("beforeprint", marcar);
-    window.addEventListener("afterprint", limpiar);
-    return () => {
-      window.removeEventListener("beforeprint", marcar);
-      window.removeEventListener("afterprint", limpiar);
-      limpiar();
-    };
-  }, [sobrantes.length]);
-
-  const imprimirSobrantes = () => {
-    // beforeprint no es universal; marcar aqui tambien es idempotente.
-    document.body.classList.add("ent-imprimiendo-acta");
-    setImpresion((actual) => ({ en: new Date().toISOString(), intento: actual.intento + 1 }));
-  };
+  const imprimirSobrantes = () => salir("imprimir", async () => (await import("../hojas/actas")).hojaSobrantesLote({ lote, motivos }));
   const dialogo = ACCIONES[accion];
   const guardarNota = async () => {
     if (!nota.trim()) return;
@@ -188,19 +158,7 @@ export default function LoteDetalle({ lote, usuarioId, permissions, motivos = []
         {avisando === item.id ? <AvisoTecnico api={api} documento={{ id: item.id, responsable_nombre: lote.responsable_nombre }} plantillas={plantillas} notify={notify} onCancel={() => setAvisando(null)} onEnviado={() => { setAvisados((actual) => new Set(actual).add(item.id)); setAvisando(null); }} /> : null}
       </li>)}</ul> : <p>{sobrantes.length ? "Sin coincidencias. Revisa la búsqueda o el estado." : "No hay documentos para seguimiento."}</p>}</section>
     </div>
-    <footer className="ent-drawer-footer ent-lote-pie">{sobrantes.length ? <button type="button" className="cl-secondary" onClick={imprimirSobrantes}><Printer size={16} /> Imprimir acta completa</button> : null}{permissions.can_edit_lote && (abierto || permissions.can_force_close) ? <button type="button" className="cl-secondary" onClick={() => onEdit(lote)}>Editar lote</button> : null}{abierto && permissions.can_close_own_lote ? <button type="button" className="cl-primary" onClick={() => onCerrar(lote)}>Cerrar lote</button> : null}</footer>
+    <footer className="ent-drawer-footer ent-lote-pie">{sobrantes.length ? <button type="button" className="cl-secondary" onClick={imprimirSobrantes} disabled={Boolean(ocupado)}><Printer size={16} /> Imprimir acta completa</button> : null}{permissions.can_edit_lote && (abierto || permissions.can_force_close) ? <button type="button" className="cl-secondary" onClick={() => onEdit(lote)}>Editar lote</button> : null}{abierto && permissions.can_close_own_lote ? <button type="button" className="cl-primary" onClick={() => onCerrar(lote)}>Cerrar lote</button> : null}</footer>
   </EntregasDrawer>
-  {/* Hija directa de <body> a proposito. Al imprimir se oculta #root con
-      display:none y el acta queda como unico contenido en el flujo: si se
-      dejara dentro del arbol de la app, el alto de la pagina completa se
-      seguiria paginando como hojas en blanco. */}
-  {sobrantes.length
-    ? createPortal(
-        <div className="ent-acta-portal">
-          <LoteSobrantesPrint lote={lote} motivos={motivos} generadoEn={impresion.en} />
-        </div>,
-        document.body
-      )
-    : null}
   </>;
 }

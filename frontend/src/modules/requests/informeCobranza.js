@@ -1,105 +1,68 @@
-import { dibujarFicha, dibujarResumen } from "./fichaCobranzaPdf";
-import logoAguasCholuteca from "../../assets/logo-aguas-choluteca.png";
-import { urlToDataUrl } from "../../utils/imageUtils";
-import { imprimirPdf } from "../../utils/imprimirPdf";
-import { saveReportPdf } from "../../utils/printDocument";
-import { cargarFuentesPdf, nombreArchivo, prepararLetra } from "./padronDocumento";
+import { celda, num } from "../impresion/documento";
+import { crearLienzo, GRIS } from "../impresion/lienzo";
+import { crearPdf, entregarPdf, salida } from "../impresion/salida";
 import { abonosDe, analizar, balance, dia, fechaCorta, fechaVigente, periodo, porCobrar, porMonto, porciento, sumar } from "./cartera";
-import { L, cantidad, crearHojas, monto, redondo } from "./cobranzaHojas";
 
+const decimales=new Intl.NumberFormat("es-HN",{minimumFractionDigits:2,maximumFractionDigits:2});
+const entero=new Intl.NumberFormat("es-HN",{maximumFractionDigits:0});
+const monto=n=>n==null?"—":(n<0?"−":"")+decimales.format(Math.abs(n)/100);
+const L=n=>n==null?"Sin dato":(n<0?"−":"")+"L "+decimales.format(Math.abs(n)/100);
+const redondo=n=>"L "+entero.format(Math.round(n/100));
+const cantidad=n=>entero.format(n);
 const mayuscula=s=>s.charAt(0).toUpperCase()+s.slice(1);
 const corto=barrio=>String(barrio||"—").replace(/^(BO|COL|RES)\. /,"");
+const NOTA="Una baja del saldo no confirma un pago.";
 
-async function documento() {
-  const [{jsPDF},logo,fuentes]=await Promise.all([import("jspdf"),urlToDataUrl(logoAguasCholuteca).catch(()=>null),cargarFuentesPdf()]);
-  const pdf=new jsPDF({unit:"mm",format:"letter",compress:true});
-  return {pdf,logo,letra:prepararLetra(pdf,fuentes)};
-}
-
-async function abrir({titulo,fecha,nota}) {
-  const {pdf,logo,letra}=await documento();
-  return {pdf,hojas:crearHojas(pdf,{letra,logo,titulo,fecha:dia(fecha,true),nota})};
-}
-
-async function sacar(pdf,titulo,modo) {
-  const nombre=nombreArchivo(titulo)+"-"+new Date().toISOString().slice(0,10)+".pdf";
-  const guardar=()=>saveReportPdf(pdf,nombre,{title:titulo,reportType:"cobranza"});
-  if(modo==="whatsapp") {
-    const files=[new File([pdf.output("blob")],nombre,{type:"application/pdf"})];
-    if(navigator.share && navigator.canShare?.({files})) {
-      try { await navigator.share({files}); return; }
-      catch(error) { if(error.name==="AbortError") return; }
-    }
-    guardar();
-    return "adjuntar";
-  }
-  if(modo==="pdf") { guardar(); return; }
-  pdf.setProperties?.({title:titulo});
-  await imprimirPdf(pdf,guardar);
-}
-
-const N={titulo:"N.º",ancho:7.6,tipo:"gris"}, ID={titulo:"Abonado",ancho:14,tipo:"id",fuerte:true}, QUIEN={titulo:"Titular",ancho:0,tipo:"nombre"},
-  CLAVE={titulo:"Clave",ancho:20,tipo:"clave"}, BARRIO={titulo:"Barrio",ancho:25,tipo:"gris"};
-const num=(titulo,ancho,otros)=>({titulo,ancho,tipo:"num",...otros});
-const base=(f,i)=>[cantidad(i+1),f.id||"—",f.nombre||"Sin titular",f.clave||"—",corto(f.barrio)];
+const sacar=(doc,modo)=>salida({reportType:"cobranza",archivo:"Cobranza "+doc.titulo,...doc},modo);
+const fuerte=titulo=>({...num(titulo),fuerte:true});
+const BASE=[{titulo:"#",alinear:"suave",ancho:9},{titulo:"Abonado",alinear:"mono",fuerte:true},{titulo:"Titular"},{titulo:"Clave",alinear:"mono"},{titulo:"Barrio",alinear:"suave"}];
+const base=(f,i,nota="")=>[cantidad(i+1),f.id||"—",celda(f.nombre||"Sin titular",{detalle:nota}),f.clave||"—",corto(f.barrio)];
+const saldosAl=(datos)=>"Saldos al "+dia(fechaVigente(datos),true);
 
 function tablasFinancieras(a,formato) {
-  const barrios={titulo:"Por barrio",columnas:[{titulo:"N.º",ancho:9,tipo:"gris"},{titulo:"Barrio",ancho:0,tipo:"nombre"},num("Cuentas",24),num("Promedio",32),num("Saldo",36,{fuerte:true}),num("%",18,{gris:true})],
-    filas:a.barrios.map((b,i)=>[cantidad(i+1),b.nombre||"Sin barrio",cantidad(b.n),monto(Math.round(b.saldo/b.n)),monto(b.saldo),porciento(b.saldo,a.total)]),
-    total:["","Total en lempiras",cantidad(a.barrios.reduce((n,b)=>n+b.n,0)),monto(a.media),monto(a.total),""]};
-  if(formato==="barrios") return [{...barrios,titulo:""}];
-  return [{titulo:"Si se recupera una parte",columnas:[{titulo:"Parte",ancho:0,tipo:"nombre"},num("Lempiras",40,{fuerte:true})],
+  const barrios={titulo:formato==="barrios"?"":"Por barrio",columnas:[{titulo:"#",alinear:"suave",ancho:9},{titulo:"Barrio"},num("Cuentas"),num("Promedio"),fuerte("Saldo"),num("Parte")],
+    filas:a.barrios.map((b,i)=>[cantidad(i+1),b.nombre||"Sin barrio",cantidad(b.n),monto(Math.round(b.saldo/b.n)),monto(b.saldo),celda(porciento(b.saldo,a.total),{barra:a.barrios[0].saldo?b.saldo/a.barrios[0].saldo:0})]),
+    pie:["","Total en lempiras",cantidad(a.barrios.reduce((n,b)=>n+b.n,0)),monto(a.media),monto(a.total),""]};
+  if(formato==="barrios") return [barrios];
+  return [{lado:[{titulo:"Si se recupera una parte",columnas:[{titulo:"Parte"},fuerte("Lempiras")],
       filas:[10,25,50].map(t=>["El "+t+" % de lo que se debe",monto(Math.round(a.total*t/100))])},
-    {titulo:"Las mismas cuentas en cada corte",columnas:[{titulo:"Corte",ancho:0,tipo:"nombre"},num("Cuentas",30),num("Saldo",40,{fuerte:true})],
-      filas:a.serie.map(p=>[fechaCorta(p.fecha),cantidad(p.cuentas),monto(p.saldo)]),vacio:"Historial no disponible."},barrios];
+    {titulo:"Las mismas cuentas en cada corte",columnas:[{titulo:"Corte"},num("Cuentas"),fuerte("Saldo")],
+      filas:a.serie.map(p=>[fechaCorta(p.fecha),cantidad(p.cuentas),monto(p.saldo)]),vacio:"Historial no disponible."}]},barrios];
 }
 
 export async function informeCobranza({filas,titulo,corte,fecha,seguimiento,inconsistencias,analisis,formato,reporte,filtros=[]},modo) {
-  const nota=seguimiento?undefined:"Uso interno. Documento de revisión; no autoriza suspensiones.";
-  const {pdf,hojas}=await abrir({titulo,fecha:fechaVigente({corte,fecha}),nota});
-  const detalle=mayuscula([reporte&&"reporte "+reporte,...filtros].filter(Boolean).join(" · "))||"Todas las cuentas";
-  let y=hojas.encabezado(hojas.inicio,titulo,detalle);
-  if(analisis) {
-    y=hojas.cifras(y,[["Por cobrar · "+cantidad(filas.length),L(analisis.total)],...(analisis.completo?[["Capital",L(analisis.capital)],["Intereses",L(analisis.intereses)]]:[]),
-      ["Desde el corte anterior",analisis.cambio==null?"—":(analisis.cambio>0?"+":"")+L(analisis.cambio)]]);
-    for(const t of tablasFinancieras(analisis,formato)) y=hojas.tabla(y+1.5,t);
-  } else if(seguimiento) {
+  const doc={titulo,detalle:saldosAl({corte,fecha}),filtro:[["",mayuscula([reporte&&"reporte "+reporte,...filtros].filter(Boolean).join(" · "))]],
+    nota:seguimiento?NOTA:"Documento de revisión; no autoriza suspensiones."};
+  if(analisis) return sacar({...doc,cifras:[[L(analisis.total),"Por cobrar"],[cantidad(filas.length),"Cuentas"],...(analisis.completo?[[L(analisis.capital),"Capital"],[L(analisis.intereses),"Intereses"]]:[]),
+    [analisis.cambio==null?"—":(analisis.cambio>0?"+":"")+L(analisis.cambio),"Desde el corte anterior"]],secciones:tablasFinancieras(analisis,formato)},modo);
+  if(seguimiento) {
     const b=balance(filas);
-    y=hojas.cifras(y,[["Cambio del reporte",(b.cambio>0?"+":"")+L(b.cambio)],["Debían",L(b.inicial)],["Deben",L(b.actual)],["Cuentas",cantidad(filas.length)]]);
-    hojas.tabla(y+1.5,{columnas:[N,ID,QUIEN,{...CLAVE,ancho:19},{...BARRIO,ancho:23},num("Debía",22),num("Debe",22),num("Cambio",20,{fuerte:true}),{titulo:"Estado",ancho:18,tipo:"gris"}],
-      filas:filas.map((f,i)=>[...base(f,i),monto(f.antes),monto(f.saldo),f.saldo==null?"—":monto(f.saldo-f.antes),f.saldo==null&&f.estado!=="Ausente"?"Verificar":f.estado]),
-      total:["","Total en lempiras","","","",monto(b.inicial),monto(b.actual),monto(b.cambio),""]});
-  } else if(inconsistencias) {
-    y=hojas.cifras(y,[["Saldo",L(sumar(filas,"saldo"))],["Cuentas",cantidad(filas.length)]]);
-    hojas.tabla(y+1.5,{columnas:[N,ID,QUIEN,CLAVE,BARRIO,{titulo:"Qué corregir",ancho:46,tipo:"nombre"},num("Saldo",22,{fuerte:true})],
-      filas:filas.map((f,i)=>[...base(f,i).map((v,j)=>j===2?f.nombre||"—":v),f.motivo,monto(f.saldo)]),total:["","Total en lempiras","","","","",monto(sumar(filas,"saldo"))]});
-  } else {
-    const suma=campo=>filas.every(f=>f[campo]!=null)?monto(sumar(filas,campo)):"—";
-    const completas=filas.every(f=>f.capital!=null&&f.intereses!=null);
-    y=hojas.cifras(y,[[reporte?"Por cobrar":"Saldo",L(sumar(filas,"saldo"))],...(completas?[["Capital",L(sumar(filas,"capital"))],["Intereses",L(sumar(filas,"intereses"))]]:[]),["Cuentas",cantidad(filas.length)]]);
-    hojas.tabla(y+1.5,{columnas:[N,ID,QUIEN,CLAVE,BARRIO,num("Capital",22),num("Intereses",22),num("Saldo",22,{fuerte:true})],
-      filas:filas.map((f,i)=>({celdas:[...base(f,i),monto(f.capital),monto(f.intereses),monto(f.saldo)],nota:[f.motivo,f.nota].filter(Boolean).join(" · ")})),
-      total:["","Total en lempiras","","","",suma("capital"),suma("intereses"),monto(sumar(filas,"saldo"))]});
+    return sacar({...doc,cifras:[[(b.cambio>0?"+":"")+L(b.cambio),"De cambio"],[L(b.inicial),"Debían"],[L(b.actual),"Deben"],[cantidad(filas.length),"Cuentas"]],
+      secciones:[{columnas:[...BASE,num("Debía"),num("Debe"),fuerte("Cambio"),{titulo:"Estado",alinear:"suave"}],
+        filas:filas.map((f,i)=>[...base(f,i),monto(f.antes),monto(f.saldo),f.saldo==null?"—":monto(f.saldo-f.antes),f.saldo==null&&f.estado!=="Ausente"?"Verificar":f.estado]),
+        pie:["","","Total en lempiras","","",monto(b.inicial),monto(b.actual),monto(b.cambio),""]}]},modo);
   }
-  hojas.pie();
-  return sacar(pdf,"Cobranza "+titulo,modo);
+  if(inconsistencias) return sacar({...doc,cifras:[[L(sumar(filas,"saldo")),"Saldo"],[cantidad(filas.length),"Cuentas"]],
+    secciones:[{columnas:[...BASE,{titulo:"Qué corregir"},fuerte("Saldo")],filas:filas.map((f,i)=>[...base(f,i),f.motivo,monto(f.saldo)]),pie:["","","Total en lempiras","","","",monto(sumar(filas,"saldo"))]}]},modo);
+  const suma=campo=>filas.every(f=>f[campo]!=null)?monto(sumar(filas,campo)):"—";
+  const completas=filas.every(f=>f.capital!=null&&f.intereses!=null);
+  return sacar({...doc,cifras:[[L(sumar(filas,"saldo")),reporte?"Por cobrar":"Saldo"],[cantidad(filas.length),"Cuentas"],...(completas?[[L(sumar(filas,"capital")),"Capital"],[L(sumar(filas,"intereses")),"Intereses"]]:[])],
+    secciones:[{columnas:[...BASE,num("Capital"),num("Intereses"),fuerte("Saldo")],
+      filas:filas.map((f,i)=>[...base(f,i,[f.motivo,f.nota].filter(Boolean).join(" · ")),monto(f.capital),monto(f.intereses),monto(f.saldo)]),
+      pie:["","","Total en lempiras","","",suma("capital"),suma("intereses"),monto(sumar(filas,"saldo"))]}]},modo);
 }
 
 export async function informeAbonos(filas,{corte,fecha,titulo,grupo,filtros=[]},modo) {
-  const {pdf,hojas}=await abrir({titulo,fecha:fechaVigente({corte,fecha})});
   const origenes=new Set(filas.map(f=>dia(f.origen)));
   const cuando=origenes.size===1?periodo(filas[0].origen,fechaVigente({corte,fecha})):"cada impresa, desde el día en que se imprimió";
-  const total=sumar(filas,"abono"), debian=sumar(filas,"antes"), marcadas=filas.filter(f=>f.marcada);
-  let y=hojas.encabezado(hojas.inicio,titulo,mayuscula([cuando,...filtros].join(" · ")));
-  y=hojas.cifras(y,grupo==="igual"?[["Deben",L(sumar(filas,"saldo"))],["Cuentas",cantidad(filas.length)]]:
-    [["Abonaron",L(total)],["Cuentas",cantidad(filas.length)],...(grupo==="todo"?[["Impresas · "+cantidad(marcadas.length),L(sumar(marcadas,"abono"))],
-      ["Sin marcar · "+cantidad(filas.length-marcadas.length),L(total-sumar(marcadas,"abono"))]]:[["Quedaron al día",cantidad(filas.filter(f=>f.saldo<=0).length)]])]);
-  const mixta=grupo==="todo";
-  hojas.tabla(y+1.5,{columnas:[N,ID,QUIEN,{...CLAVE,ancho:19.6},{...BARRIO,ancho:23},num("Debía",22),num("Debe",20.5),num("Abonó",19,{fuerte:true}),num("%",11.5,{gris:true}),...(mixta?[num("Impr.",8.5)]:[])],
-    filas:filas.map((f,i)=>[...base(f,i),monto(f.antes),monto(f.saldo),f.abono?monto(f.abono):"—",f.abono?(100*f.abono/f.antes).toFixed(1)+"%":"",...(mixta?[f.marcada?"Sí":""]:[])]),
-    total:["","Total en lempiras","","","",monto(debian),monto(sumar(filas,"saldo")),monto(total),debian?(100*total/debian).toFixed(1)+"%":"",""]});
-  hojas.pie();
-  return sacar(pdf,"Cobranza "+titulo,modo);
+  const total=sumar(filas,"abono"), debian=sumar(filas,"antes"), marcadas=filas.filter(f=>f.marcada), mixta=grupo==="todo";
+  return sacar({titulo,detalle:mayuscula(cuando),filtro:[["",mayuscula(filtros.join(" · "))]],nota:NOTA,
+    cifras:grupo==="igual"?[[L(sumar(filas,"saldo")),"Deben"],[cantidad(filas.length),"Cuentas"]]:
+      [[L(total),"Abonaron"],[cantidad(filas.length),"Cuentas"],...(mixta?[[L(sumar(marcadas,"abono")),"De "+cantidad(marcadas.length)+" impresas"],
+        [L(total-sumar(marcadas,"abono")),"De "+cantidad(filas.length-marcadas.length)+" sin marcar"]]:[[cantidad(filas.filter(f=>f.saldo<=0).length),"Quedaron al día"]])],
+    secciones:[{columnas:[...BASE,num("Debía"),num("Debe"),fuerte("Abonó"),num("%"),...(mixta?[num("Impr.")]:[])],
+      filas:filas.map((f,i)=>[...base(f,i),monto(f.antes),monto(f.saldo),f.abono?monto(f.abono):"—",f.abono?(100*f.abono/f.antes).toFixed(1):"",...(mixta?[f.marcada?"Sí":""]:[])]),
+      pie:["","","Total en lempiras","","",monto(debian),monto(sumar(filas,"saldo")),monto(total),debian?(100*total/debian).toFixed(1):"",""]}]},modo);
 }
 
 export function cuentaIndividual(f,hasta) {
@@ -113,34 +76,54 @@ export function cuentaIndividual(f,hasta) {
     cierre:f.abono?"Abonó el "+(100*f.abono/f.antes).toFixed(1)+"% de lo que debía.":f.saldo>f.antes?"El saldo aumentó.":"El saldo no ha bajado."};
 }
 
+// Un informe de cuenta ocupa un tercio de la hoja; entre dos hay una línea para cortar.
+export function dibujarIndividuales(pdf,{filas,...piezas}) {
+  const lienzo=crearLienzo(pdf,piezas), {X,util,alto,texto,raya,acento,tenue}=lienzo, tercio=(alto-12)/3;
+  const der=[X+util*.53,X+util*.765,X+util];
+  filas.forEach((f,i)=>{
+    const lugar=i%3;
+    if(i && !lugar) pdf.addPage();
+    if(lugar) { pdf.setLineDashPattern([1.2,1],0); raya(4+lugar*tercio,GRIS,.2); pdf.setLineDashPattern([],0); }
+    let y=lienzo.membrete(4+lugar*tercio+5,{titulo:"Informe de abono",detalle:f.periodo,compacto:true});
+    texto(f.nombre,X,y+8,{peso:"titulo",tam:14,cabe:util});
+    texto(["Abonado "+f.id,f.clave&&"Clave "+f.clave,f.barrio].filter(Boolean).join(" · "),X,y+12.8,{tam:9.6,color:GRIS,cabe:util});
+    y+=16.5;
+    ["Debía, "+f.desde,"Debe, "+f.hasta,"Abonó"].forEach((s,j)=>texto(s,der[j],y+3.6,{peso:"semi",tam:9.2,color:acento,alinear:"right"}));
+    y+=5.4; raya(y,acento,.35);
+    f.filas.forEach(([nombre,...v])=>{ texto(nombre,X,y+5.1,{tam:10.4}); v.forEach((s,j)=>texto(s,der[j],y+5.1,{tam:10.4,alinear:"right"})); y+=7.4; raya(y,tenue,.2); });
+    texto("Total",X,y+6.4,{peso:"bold",tam:12,color:acento}); f.total.forEach((s,j)=>texto(s,der[j],y+6.4,{peso:"bold",tam:12,color:acento,alinear:"right"}));
+    texto(f.cierre+" "+NOTA,X,y+13.2,{tam:8.6,color:GRIS,cabe:util});
+  });
+  lienzo.pie();
+  return pdf;
+}
+
 export async function informeIndividual(filas,{corte,fecha},modo) {
-  const titulo="Informe de abono", hasta=fechaVigente({corte,fecha});
-  const {pdf,hojas}=await abrir({titulo,fecha:hasta});
-  hojas.individuales(filas.map(f=>cuentaIndividual(f,hasta)));
-  return sacar(pdf,filas.length===1?"Informe de abono "+filas[0].id:"Informes de abono",modo);
+  const cuentas=filas.map(f=>cuentaIndividual(f,fechaVigente({corte,fecha})));
+  const hacer=async({papel,orientacion})=>{ const {pdf,...piezas}=await crearPdf({reportType:"cobranza",papel,orientacion}); return dibujarIndividuales(pdf,{...piezas,filas:cuentas}); };
+  return entregarPdf(hacer,{titulo:filas.length===1?"Informe de abono "+filas[0].id:"Informes de abono",archivo:"Cobranza informe de abono "+(filas.length===1?filas[0].id:""),reportType:"cobranza"},modo);
 }
 
 export async function informeResumen(datos,cambios,modo) {
-  const titulo="Resumen de cobranza", hasta=fechaVigente(datos);
-  const filas=porCobrar(datos.filas), a=analizar(filas,null), abonos=abonosDe(cambios);
-  const {pdf,logo,letra}=await documento();
-  const fecha=dia(hasta,true);
-  const hojas=crearHojas(pdf,{letra,logo,titulo,fecha});
-  const detalle="Cuentas con agua desde L 1,000"+(abonos.desde?"  ·  Abonos "+periodo(abonos.desde,hasta):"");
-  const cifras=[["Por cobrar · "+cantidad(filas.length),L(a.total)],...(a.completo?[["Capital",L(a.capital)],["Intereses",L(a.intereses)]]:[]),["Abonaron · "+cantidad(abonos.todo.length),L(sumar(abonos.todo,"abono"))]];
-  const columnas=[
-    [{titulo:"Quién abonó",filas:abonos.todo.slice(0,60).map(f=>[f.nombre,redondo(f.abono)]),vacio:"Nadie desde el corte anterior"}],
-    [{titulo:"Quién debe más",filas:filas.slice(0,60).map(f=>[f.nombre,redondo(f.saldo)])}],
-    [{titulo:"Barrios que más deben",filas:a.barrios.map(b=>[b.nombre||"Sin barrio",redondo(b.saldo)])},
-      {titulo:"Cuánto deben",filas:porMonto(filas).map(t=>[t.nombre+" · "+cantidad(t.n),redondo(t.saldo)])},
-      {titulo:"Pendiente",filas:[["Cuentas sin imprimir",cantidad(filas.filter(f=>!f.impreso).length)],["Impresas sin abonar",cantidad(abonos.igual.length)],["Por corregir",cantidad(datos.inconsistencias)]]}]
-  ];
-  dibujarResumen(pdf,{letra,logo,titulo,fecha,hojas,detalle,cifras,columnas});
-  return sacar(pdf,titulo,modo);
+  const hasta=fechaVigente(datos), filas=porCobrar(datos.filas), a=analizar(filas,null), abonos=abonosDe(cambios);
+  const lista=(titulo,nombre,items,vacio)=>({titulo,vacio,columnas:[{titulo:nombre},fuerte("Monto")],filas:items});
+  return sacar({titulo:"Resumen de cobranza",detalle:saldosAl(datos),filtro:[["","Cuentas con agua desde L 1,000"+(abonos.desde?"  ·  Abonos "+periodo(abonos.desde,hasta):"")]],
+    cifras:[[L(a.total),"Por cobrar"],[cantidad(filas.length),"Cuentas"],...(a.completo?[[L(a.capital),"Capital"],[L(a.intereses),"Intereses"]]:[]),[L(sumar(abonos.todo,"abono")),"Abonaron "+cantidad(abonos.todo.length)]],
+    secciones:[
+      {lado:[lista("Quién debe más","Titular",filas.slice(0,20).map(f=>[f.nombre,redondo(f.saldo)])),lista("Quién abonó","Titular",abonos.todo.slice(0,20).map(f=>[f.nombre,redondo(f.abono)]),"Nadie desde el corte anterior.")]},
+      {lado:[lista("Barrios que más deben","Barrio",a.barrios.slice(0,10).map(b=>[b.nombre||"Sin barrio",redondo(b.saldo)])),lista("Cuánto deben","Rango",porMonto(filas).map(t=>[celda(t.nombre,{nota:cantidad(t.n)+" cuentas"}),redondo(t.saldo)])),
+        {titulo:"Pendiente",columnas:[{titulo:"Qué falta"},fuerte("Cuentas")],filas:[["Sin imprimir",cantidad(filas.filter(f=>!f.impreso).length)],["Impresas sin abonar",cantidad(abonos.igual.length)],["Por corregir",cantidad(datos.inconsistencias)]]}]}
+    ],nota:"Los montos de las listas están redondeados. Una baja del saldo también puede ser un ajuste."},modo);
 }
 
+// La ficha de una cuenta o de un barrio: cuánto debe, de qué se compone y cómo cambió.
 export async function fichaCobranza(ficha,modo) {
-  const {pdf,logo,letra}=await documento();
-  dibujarFicha(pdf,{...ficha,fecha:dia(ficha.fecha,true),logo,letra});
-  return sacar(pdf,ficha.titulo+" "+ficha.identificacion[0][1],modo);
+  const [capital,intereses,saldo]=ficha.saldos, barrio=ficha.identificacion.length===1;
+  return sacar({titulo:ficha.nombre,archivo:ficha.titulo+" "+ficha.identificacion[0][1],detalle:ficha.titulo+" · saldos al "+dia(ficha.fecha,true),
+    filtro:[["",[ficha.impresion,ficha.reporte&&"Reporte #"+ficha.reporte].filter(Boolean).join(" · ")]],
+    cifras:[[saldo[1],saldo[0]],[capital[1],capital[0]],[intereses[1],intereses[0]]],
+    secciones:[{columnas:barrio?1:3,datos:barrio?[["Cuentas desde L 1,000",ficha.identificacion[0][1]]]:ficha.identificacion},
+      ficha.cambios.length>0&&{titulo:"Movimiento entre cortes",columnas:2,datos:ficha.cambios},
+      ficha.nota&&{titulo:"Nota de cobranza",texto:ficha.nota}],
+    nota:[ficha.cambios.length>0&&"Una reducción del saldo puede deberse a un pago o a un ajuste.",ficha.reporte?"Documento de revisión. No autoriza suspensiones.":"No es un comprobante de pago."].filter(Boolean)},modo);
 }

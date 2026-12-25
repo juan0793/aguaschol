@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
 import { getMapPointTypeLabel } from "../../utils/mapField";
 import LoteTerritorialDrawer from "./components/LoteTerritorialDrawer";
+import { useSalida } from "../impresion/useSalida";
 import { createSigApi } from "./services/sigApi";
 import CruceLoteClave from "./components/CruceLoteClave";
 import { emptyFeatureCollection, geometryBounds } from "./utils/sigGeojson";
@@ -143,6 +144,7 @@ function SigMap({ api, selected, onSelect, focusRequest, onFocusConsumed, showAl
   const loteCacheRef = useRef(new Map());
   const loteRequestRef = useRef(0);
   const [zoom, setZoom] = useState(12);
+  const { salir, ocupado } = useSalida();
   const [ready, setReady] = useState(false);
   const [layersOpen, setLayersOpen] = useState(false);
   const [layers, setLayers] = useState({ barrios: true, lotes: true, abonados: true, levantamientos: false });
@@ -360,24 +362,16 @@ function SigMap({ api, selected, onSelect, focusRequest, onFocusConsumed, showAl
     })();
   }, [focusRequest, ready]);
 
-  const printMap = async () => {
-    const cleanup = () => document.body.classList.remove("sig-printing");
-    const waitForIdle = () => new Promise((resolve) => {
-      const map = mapRef.current;
-      const timer = window.setTimeout(resolve, 900);
-      map?.once?.("idle", () => {
-        window.clearTimeout(timer);
-        resolve();
-      });
-    });
-    document.body.classList.add("sig-printing");
-    window.addEventListener("afterprint", cleanup, { once: true });
-    await new Promise((resolve) => window.requestAnimationFrame(resolve));
-    mapRef.current?.resize();
-    await waitForIdle();
-    window.print();
-    window.setTimeout(cleanup, 2000);
-  };
+  // La imagen se toma dentro del cuadro en que el mapa se dibuja: después el lienzo queda vacío.
+  const printMap = () => salir("imprimir", async () => {
+    const map = mapRef.current;
+    if (!map) throw new Error("El mapa todavía no está listo.");
+    const { hojaMapa } = await import("./loteHoja");
+    const src = await new Promise((listo) => { map.once("render", () => listo(map.getCanvas().toDataURL("image/jpeg", 0.92))); map.triggerRepaint(); });
+    const { width, height } = map.getCanvas(), { lat, lng } = map.getCenter();
+    const capas = LAYER_GROUPS.flatMap(([, items]) => items).filter(([key, , minZoom]) => layers[key] && zoom >= minZoom).map(([, label]) => label);
+    return hojaMapa({ imagen: { src, ancho: width, alto: height }, capas, centro: `${lat.toFixed(5)}, ${lng.toFixed(5)}` });
+  });
 
   return (
     <section className={`sig-map-shell ${layersOpen ? "is-layers-open" : ""}`}>
@@ -415,7 +409,7 @@ function SigMap({ api, selected, onSelect, focusRequest, onFocusConsumed, showAl
             }
           }} />
           <button type="button" title="Volver a la vista de Choluteca" onClick={() => mapRef.current?.flyTo({ center: initialCenter, zoom: 12 })}><Icon name="map" /> <span>Vista inicial</span></button>
-          <button type="button" onClick={printMap}><Icon name="print" /> Imprimir</button>
+          <button type="button" onClick={printMap} disabled={Boolean(ocupado)}><Icon name="print" /> Imprimir</button>
         </div>
         <div ref={containerRef} className="sig-map" />
         <div className="sig-map-legend" aria-label="Leyenda del mapa">

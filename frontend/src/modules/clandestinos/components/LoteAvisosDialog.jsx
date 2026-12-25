@@ -9,8 +9,8 @@ import { radioKeys, radioTabIndex } from "./radioKeys";
 
 const DOCUMENTOS = [
   { key: "ambos", label: "Aviso y ficha técnica", detail: "Intercalados por inmueble" },
-  { key: "avisos", label: "Solo avisos", detail: "Carta vertical" },
-  { key: "fichas", label: "Solo fichas técnicas", detail: "Carta horizontal" }
+  { key: "avisos", label: "Solo avisos", detail: "La carta para el abonado" },
+  { key: "fichas", label: "Solo fichas técnicas", detail: "Con foto y datos de Alcaldía" }
 ];
 const FIRMANTE = "Jefatura de Comercialización";
 const CARGO = "Aguas de Choluteca";
@@ -108,7 +108,7 @@ export default function LoteAvisosDialog({ records, api, onPrint, onClose, onDon
   const estado = {
     guardando: avisos ? "Guardando fecha y plazo en las fichas…" : "Actualizando las fichas…",
     preparando: `Preparando fichas técnicas ${avance.done} de ${avance.total}…`,
-    imprimiendo: "Vista previa abierta: revisa y pulsa «Imprimir ahora»."
+    imprimiendo: "Vista previa abierta: revisa y toca Imprimir."
   }[fase];
 
   return createPortal(

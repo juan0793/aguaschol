@@ -678,6 +678,16 @@ const ensureSchema = async () => {
         CONSTRAINT fk_constancias_creador FOREIGN KEY (created_by) REFERENCES app_users(id) ON DELETE SET NULL
       )
     `);
+    // Sistema > Estilos de impresión: una sola fila.
+    await admin.query(`
+      CREATE TABLE IF NOT EXISTS impresion_ajustes (
+        id TINYINT UNSIGNED PRIMARY KEY,
+        datos MEDIUMTEXT NOT NULL,
+        updated_by INT UNSIGNED NULL,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        CONSTRAINT fk_impresion_ajustes_usuario FOREIGN KEY (updated_by) REFERENCES app_users(id) ON DELETE SET NULL
+      )
+    `);
     // La alerta diaria de reclamos de servicio atrasados: una por persona y día.
     await admin.query(`
       CREATE TABLE IF NOT EXISTS servicio_alertas (

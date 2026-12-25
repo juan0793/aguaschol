@@ -25,7 +25,7 @@ export default function FichaResumen({ seleccion, datos, cerrar }) {
     try {
       const { fichaCobranza } = await import("../informeCobranza");
       const resultado = await fichaCobranza(ficha, modo);
-      if (resultado === "adjuntar") avisar("Se descargó la ficha. Adjuntala en WhatsApp.");
+      if (resultado === "adjuntar") avisar("Se descargó la ficha. Adjúntala en WhatsApp.");
     } catch (error) { avisar(error.message); }
     finally { esperar(false); }
   }

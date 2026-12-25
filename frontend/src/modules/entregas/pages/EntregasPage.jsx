@@ -636,7 +636,7 @@ export default function EntregasPage({ apiFetch, session, showAlert, navigate })
                   <Icon name="refresh" className={cargandoResumen ? "ent-refresh-icon is-spinning" : "ent-refresh-icon"} />
                 </button>
                 {oficina ? (
-                  <MenuImprimir
+                  <MenuImprimir notify={notify}
                     mes={avance.mes}
                     onPrioridad={() => ir("prioridad")}
                     onReportes={config.permissions.can_generate_report ? () => ir("reportes") : null}

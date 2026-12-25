@@ -37,8 +37,8 @@ test("la frase del aviso depende del tipo, no de que haya fecha límite", () => 
 
 test("los avisos de antes conservan su texto", () => {
   assert.equal(describeAvisoPlazo({ fecha_limite_aviso: "2026-08-20" }, (v) => v), "a más tardar el 2026-08-20");
-  assert.match(describeAvisoPlazo({}), /7 \(7\) días calendario/);
-  assert.match(describeAvisoPlazo({ aviso_plazo_dias: 3 }), /3 \(3\) días calendario/);
+  assert.match(describeAvisoPlazo({}), /siete \(7\) días calendario/);
+  assert.match(describeAvisoPlazo({ aviso_plazo_dias: 3 }), /tres \(3\) días calendario/);
 });
 
 test("números en letras y etiqueta corta", () => {

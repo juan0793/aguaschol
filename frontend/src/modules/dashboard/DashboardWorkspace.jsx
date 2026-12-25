@@ -4,11 +4,8 @@ import AccionesTablero from "./AccionesTablero";
 import LiveNumber from "../../components/micro/LiveNumber";
 import { formatCurrency } from "../../utils/currency.js";
 import { formatSpanishDate } from "../../utils/datesAndBusiness";
-import { escapeHtml } from "../../utils/html";
-import { printDocument } from "../../utils/printDocument";
+import { useSalida } from "../impresion/useSalida";
 import { claveAviso, clampSplit, debtRankingAll, diasDesde, escalaRedonda, severidadAviso, filterBarriosByQuery, formatCompactCurrency, interestPerCapital, ofEachTen, SPLIT_DEFAULT, selectedRankedRows, sumSelectedDebt, sumSelectedServices } from "./dashboardSelectors";
-import { buildDebtRankingPrintMarkup } from "./debtRankingPrint";
-import { buildCarteraMoraMarkup, carteraMoraEstilos } from "./carteraMoraPrint";
 import ServiceDotPlot from "./ServiceDotPlot";
 import EntregasAvance from "./EntregasAvance";
 import Depositos, { MenusTablero } from "./Depositos";
@@ -19,7 +16,6 @@ import { resumenEntregas } from "./avanceEntregasResumen.js";
 import { useMapaOperaciones } from "../operaciones/useMapaOperaciones";
 import { DIAS_INSPECCION } from "../operaciones/flujoOperaciones";
 import { CambiosDelLote, deltaCuentas, deltaMonto, fechaLote, imprimirComparacionLotes, nivelesPrevios, useLotesComparacion } from "./LotesCambios";
-import logoAguasCholuteca from "../../assets/logo-aguas-choluteca.png";
 import "@fontsource-variable/archivo/wdth.css";
 import "./dashboard.css";
 import "./dashboardSala.css";
@@ -191,24 +187,6 @@ function LiveWhole({ value, flash = "", as = "strong", className = "dw-figure" }
 const percent = (part, total) => (total ? (Number(part || 0) / total) * 100 : 0);
 const oneDecimal = (value) => `${value.toFixed(1)}%`;
 
-const reportIcon = (name = "file") => {
-  const paths = {
-    file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/>',
-    water: '<path d="M12 2.69 5.5 10a4.5 4.5 0 1 0 13 0L12 2.69Z"/><path d="M8 16.5c.7.7 1.4 1 2.3 1"/>',
-    chart: '<path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
-    users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
-    alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.46 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>'
-  };
-  return `<svg class="print-report-icon" viewBox="0 0 24 24" aria-hidden="true">${paths[name] || paths.file}</svg>`;
-};
-
-const reportSectionTitle = (icon, title) => `<h3>${reportIcon(icon)}<span>${escapeHtml(title)}</span></h3>`;
-const dashboardReportHeader = (title, subtitle, serviceBadge = "") => `<header class="print-header"><div class="print-report-brand"><img src="${escapeHtml(logoAguasCholuteca)}" alt="Logo Aguas de Choluteca" class="print-report-logo" /><div><h1>${escapeHtml(title)}</h1><span class="print-report-kicker">Aguas de Choluteca · Reporte de control</span>${serviceBadge}${subtitle ? `<p>${escapeHtml(subtitle)}</p>` : ""}</div></div><div class="print-report-meta"><span>${escapeHtml(formatSpanishDate(new Date()))}</span><strong>REPORTE OPERATIVO</strong></div></header>`;
-const serviceReportBadge = (service) => {
-  const isHazardous = service.field === "desechos_peligrosos";
-  return `<div class="print-report-service-flag${isHazardous ? " is-hazardous" : ""}">${reportIcon(isHazardous ? "alert" : "water")}<span><small>${isHazardous ? "Servicio prioritario" : "Servicio reportado"}</small><strong>${escapeHtml(service.label)}</strong></span></div>`;
-};
-
 // Últimos días de un indicador de campo: una columna por día con su inicial
 // debajo y el máximo como escala. Hoy en azul.
 function SerieDias({ series = [], unidad = "" }) {
@@ -252,6 +230,7 @@ function Amount({ value, className = "", compact = false, flash = "" }) {
 }
 
 export default function DashboardWorkspace({ model }) {
+  const { salir } = useSalida(model.notify);
   const buscadorRef = useRef(null);
   const gridRef = useRef(null);
   const frameRef = useRef(0);
@@ -500,28 +479,11 @@ export default function DashboardWorkspace({ model }) {
     model.navigate(view);
   };
 
-  const printSelection = () => model.canExport !== false &&
-    printDocument(
-      "Sumatoria de barrios",
-      `${dashboardReportHeader("Sumatoria de barrios seleccionados", selectedBarrios.join(" · "))}<section class="print-section">${reportSectionTitle("chart", "Resumen de mora")}<div class="print-grid print-grid-five"><div class="print-field"><strong>Abonados</strong><span>${whole(selectedDebt.records)}</span></div>${[["Capital", selectedDebt.capital], ["Intereses", selectedDebt.intereses], ["Mora total", selectedDebt.total]].map(([label, value]) => `<div class="print-field"><strong>${label}</strong><span>${escapeHtml(formatCurrency(value))}</span></div>`).join("")}<div class="print-field"><strong>Cuentas con mora</strong><span>${whole(selectedDebt.deudores)}</span></div><div class="print-field"><strong>Cuentas con mora alta</strong><span>${whole(selectedDebt.criticos)}</span></div></div></section><section class="print-section">${reportSectionTitle("records", "Detalle por barrio")}<table class="field-report-table data-report-table"><thead><tr><th>Barrio</th><th>Abonados</th><th>Cuentas con mora</th><th>Mora alta</th><th>Capital</th><th>Intereses</th><th>Mora total</th></tr></thead><tbody>${selectedRows.map((row) => `<tr><td>${escapeHtml(row.name)}</td><td>${whole(row.records)}</td><td>${whole(row.debt?.deudores)}</td><td>${whole(row.debt?.criticos)}</td><td>${escapeHtml(formatCurrency(row.debt?.capital))}</td><td>${escapeHtml(formatCurrency(row.debt?.intereses))}</td><td>${escapeHtml(formatCurrency(row.debt?.total))}</td></tr>`).join("")}</tbody><tfoot><tr><th>Total</th><th>${whole(selectedDebt.records)}</th><th>${whole(selectedDebt.deudores)}</th><th>${whole(selectedDebt.criticos)}</th><th>${escapeHtml(formatCurrency(selectedDebt.capital))}</th><th>${escapeHtml(formatCurrency(selectedDebt.intereses))}</th><th>${escapeHtml(formatCurrency(selectedDebt.total))}</th></tr></tfoot></table></section><section class="print-section">${reportSectionTitle("water", "Servicios consolidados")}<table class="field-report-table data-report-table"><thead><tr><th>Servicio</th><th>Activos</th><th>Inactivos</th><th>Sin dato</th><th>Mora asociada</th></tr></thead><tbody>${selectedServices.map((service) => `<tr><td>${escapeHtml(service.label)}</td><td>${whole(service.active)}</td><td>${whole(service.inactive)}</td><td>${whole(service.unknown)}</td><td>${escapeHtml(formatCurrency(service.debt))}</td></tr>`).join("")}</tbody><tfoot><tr><th>Total</th><th>${whole(selectedServices.reduce((sum, item) => sum + item.active, 0))}</th><th>${whole(selectedServices.reduce((sum, item) => sum + item.inactive, 0))}</th><th>${whole(selectedServices.reduce((sum, item) => sum + item.unknown, 0))}</th><th>${escapeHtml(formatCurrency(selectedDebt.total))}</th></tr></tfoot></table></section>`,
-      { pageSize: "Letter portrait", bodyClassName: "dashboard-report-body", showPageFooter: true }
-    );
-
+  const conHoja = (armar) => model.canExport !== false && salir("imprimir", async () => armar(await import("./tableroHojas")));
+  const printSelection = () => conHoja(({ hojaSumaBarrios }) => hojaSumaBarrios({ filas: selectedRows, suma: selectedDebt, servicios: selectedServices, fecha: padronDate }));
   const printDebtRanking = () => {
-    if (model.canExport === false) return;
     const rows = debtRankingAll(model.debtBarrios, debtMetric);
-    if (!rows.length) return;
-    printDocument(
-      "Mora por barrio",
-      buildDebtRankingPrintMarkup({
-        rows,
-        metric: debtMetric,
-        selectedBarrios,
-        logoSrc: logoAguasCholuteca,
-        generatedAt: formatSpanishDate(new Date())
-      }),
-      { pageSize: "Letter portrait", pageMargin: "10mm", bodyClassName: "field-report-body dashboard-report-body", showPageFooter: true }
-    );
+    return rows.length > 0 && conHoja(({ hojaRanking }) => hojaRanking({ rows, metric: debtMetric, selectedBarrios, fecha: padronDate }));
   };
 
   const cargarCuentasServicio = (field, limit = 25) => {
@@ -533,46 +495,16 @@ export default function DashboardWorkspace({ model }) {
       .catch((error) => setCuentasPorServicio((actuales) => ({ ...actuales, [field]: { error: error.message } })));
   };
 
-  // Una sola hoja carta, sin tarjetas: informe de empresa (ver carteraMoraPrint.js).
-  const printDebtSummary = () => {
-    if (model.canExport === false) return;
-    printDocument(
-      "Cartera en mora",
-      buildCarteraMoraMarkup({
-        debt,
-        padron: model.padronTotals,
-        servicios: serviceDebt,
-        barrios: barriosCompletos,
-        previos,
-        logoSrc: logoAguasCholuteca,
-        padronFecha: padronDate,
-        loteCodigo: lotes.data?.actual?.codigo || "",
-        generadoEn: new Date().toLocaleString("es-HN", { day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" })
-      }),
-      { pageSize: "Letter portrait", pageMargin: "12mm 13mm", bodyClassName: "cartera-mora-body", extraStyles: carteraMoraEstilos() }
-    );
-  };
+  const printDebtSummary = () => conHoja(({ hojaCartera }) => hojaCartera({
+    debt, padron: model.padronTotals, servicios: serviceDebt, barrios: barriosCompletos, previos, fecha: padronDate, lote: lotes.data?.actual?.codigo || ""
+  }));
 
-  const printServiceDebt = async (service) => {
-    if (model.canExport === false) return;
-    const rows = barriosDeServicio(model.debtBarrios, service.field);
-    const accountRows = cuentasPorServicio[service.field]?.datos?.cuentas || [];
-    let detailedAccounts = accountRows;
-    if (model.fetchServiceAccounts) {
-      try {
-        const result = await model.fetchServiceAccounts(service.field, "all");
-        detailedAccounts = result?.cuentas || accountRows;
-      } catch {
-        // La vista previa todavía puede abrirse con las cuentas ya cargadas.
-      }
-    }
-    detailedAccounts = detailedAccounts.filter((account) => Number(account.deuda || 0) > 0);
-    printDocument(
-      `Mora asociada por servicio: ${service.label}`,
-      `${dashboardReportHeader("Mora asociada por servicio", "", serviceReportBadge(service))}<section class="print-section">${reportSectionTitle("water", "Resumen")}<div class="print-grid print-grid-four"><div class="print-field"><strong>Mora asociada</strong><span>${escapeHtml(formatCurrency(service.debt))}</span></div><div class="print-field"><strong>Activos</strong><span>${whole(service.active)}</span></div><div class="print-field"><strong>Inactivos</strong><span>${whole(service.inactive)}</span></div><div class="print-field"><strong>Sin dato</strong><span>${whole(service.unknown)}</span></div></div></section><section class="print-section">${reportSectionTitle("chart", "Mora por barrio")}<table class="field-report-table data-report-table"><thead><tr><th>Barrio</th><th>Cuentas</th><th>Mora alta</th><th>Mora</th></tr></thead><tbody>${rows.map((row) => `<tr><td>${escapeHtml(row.barrio)}</td><td>${whole(row.cuentas)}</td><td>${whole(row.criticos)}</td><td>${escapeHtml(formatCurrency(row.deuda))}</td></tr>`).join("")}</tbody></table></section>${detailedAccounts.length ? `<section class="print-section print-account-section">${reportSectionTitle("users", `Cuentas con mora (${whole(detailedAccounts.length)})`)}<table class="field-report-table data-report-table"><thead><tr><th>Nombre</th><th>Barrio</th><th>Clave / abonado</th><th>Mora</th></tr></thead><tbody>${detailedAccounts.map((account) => `<tr><td>${escapeHtml(account.nombre)}</td><td>${escapeHtml(account.barrio_colonia)}</td><td>${escapeHtml(account.clave_catastral || account.abonado)}</td><td>${escapeHtml(formatCurrency(account.deuda))}</td></tr>`).join("")}</tbody></table></section>` : ""}`,
-      { pageSize: "Letter portrait", pageMargin: "10mm", bodyClassName: "field-report-body dashboard-report-body", showPageFooter: true }
-    );
-  };
+  const printServiceDebt = (service) => conHoja(async ({ hojaServicio }) => {
+    const cargadas = cuentasPorServicio[service.field]?.datos?.cuentas || [];
+    // Si no llegan todas las cuentas, la hoja sale con las que ya se ven en la pantalla.
+    const cuentas = model.fetchServiceAccounts ? await model.fetchServiceAccounts(service.field, "all").then((datos) => datos?.cuentas || cargadas).catch(() => cargadas) : cargadas;
+    return hojaServicio({ servicio: service, barrios: barriosDeServicio(model.debtBarrios, service.field), cuentas: cuentas.filter((cuenta) => Number(cuenta.deuda || 0) > 0), fecha: padronDate });
+  });
 
   // Avisos marcados como vistos hoy (se olvidan al día siguiente).
   const [vistos, setVistos] = useState(leerVistos);

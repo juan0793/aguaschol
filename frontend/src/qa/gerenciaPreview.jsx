@@ -60,9 +60,11 @@ const data = {
   "/railway/summary": { period: { start: "2026-10-09T06:00:00Z", end: "2026-11-09T06:00:00Z", updatedAt: new Date().toISOString() }, currentUsage: 2.36, estimatedUsage: 18.4 },
   "/barrios": [], "/claves/services/accounts": { cuentas: [], total_cuentas: 0 }
 };
+const fetchReal = window.fetch.bind(window);
 window.fetch = async (url, options = {}) => {
   if (options.signal?.aborted) throw new DOMException("Cancelado", "AbortError");
   const path = new URL(String(url), location.origin).pathname.replace(/^\/api/, "");
+  if (/\.(ttf|png)$/.test(path)) return fetchReal(url, options); // letras y logo de las hojas
   if (failReads && path !== "/auth/me") return new Response(JSON.stringify({ message: "Fallo de lectura simulado en QA." }), { status: 503, headers: { "Content-Type": "application/json" } });
   if (path === "/admin/team-activity" && String(url).includes("hitos=1")) {
     qaHitosPolls += 1;

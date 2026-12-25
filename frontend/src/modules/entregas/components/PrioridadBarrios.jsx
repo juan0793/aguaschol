@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
 import { Icon } from "../../../components/Icon";
-import PrioridadPrint from "../print/PrioridadPrint";
-import { useImprimirHoja } from "../hooks/useImprimirHoja";
+import { useSalida } from "../../impresion/useSalida";
 import "../styles/resumenPrioridad.css";
 import { formatDate, formatLempiras, formatNumber } from "../utils/entregasFormatters";
 import {
@@ -55,8 +53,7 @@ export default function PrioridadBarrios({ api, config, notify }) {
   const [agrupar, setAgrupar] = useState(false);
   const [sinAbiertos, setSinAbiertos] = useState(false);
   const [verMora, setVerMora] = useState(true);
-  const [hoja, setHoja] = useImprimirHoja();
-  const [generandoPdf, setGenerandoPdf] = useState(false);
+  const { salir, ocupado } = useSalida(notify);
 
   useEffect(() => {
     let vivo = true;
@@ -80,19 +77,7 @@ export default function PrioridadBarrios({ api, config, notify }) {
   const grupos = agrupar ? agruparPorTecnico(barrios) : [{ id: "todos", nombre: "", barrios, documentos: resumen.documentos }];
   const conTecnico = !tecnicoId && alcance !== "propios" && !agrupar;
   const opciones = { criterio: datos?.criterio || criterio, tecnicoNombre: alcance === "propios" ? (datos?.tecnicos[0]?.nombre || "") : tecnicoNombre, agrupar, sinAbiertos, conMora };
-  const armarHoja = () => ({ barrios, opciones, datos, generadoEn: new Date().toISOString() });
-
-  const guardarPdf = async () => {
-    setGenerandoPdf(true);
-    try {
-      const { descargarPrioridadPdf } = await import("../print/prioridadPdf");
-      await descargarPrioridadPdf(armarHoja());
-    } catch (problema) {
-      notify?.(problema?.message || "No se pudo generar el PDF.");
-    } finally {
-      setGenerandoPdf(false);
-    }
-  };
+  const sacar = (modo) => salir(modo, async () => (await import("../hojas/barrios")).hojaPrioridad({ barrios, opciones, datos }));
 
   const vence = config.permissions.prioridad_vence;
   const sinPermisoTotal = !config.permissions.can_view_all;
@@ -109,13 +94,13 @@ export default function PrioridadBarrios({ api, config, notify }) {
           </p>
         </div>
         <div className="ent-prio-acciones">
-          <button type="button" className="cl-secondary" onClick={() => setHoja(armarHoja())} disabled={!barrios.length || Boolean(hoja)}>
+          <button type="button" className="cl-secondary" onClick={() => sacar("imprimir")} disabled={!barrios.length || Boolean(ocupado)}>
             <Icon name="print" />
             Imprimir
           </button>
-          <button type="button" className="cl-secondary" onClick={guardarPdf} disabled={!barrios.length || generandoPdf}>
+          <button type="button" className="cl-secondary" onClick={() => sacar("pdf")} disabled={!barrios.length || Boolean(ocupado)}>
             <Icon name="download" />
-            {generandoPdf ? "Generando…" : "Guardar PDF"}
+            {ocupado === "pdf" ? "Generando…" : "Guardar PDF"}
           </button>
         </div>
       </div>
@@ -195,7 +180,6 @@ export default function PrioridadBarrios({ api, config, notify }) {
         Alta: lote abierto, anotado para la próxima jornada, sin entregas registradas o 31 días o más desde la última. Media: de 27 a 30 días. Baja: el resto.
       </p>
 
-      {hoja ? createPortal(<div className="ent-acta-portal"><PrioridadPrint hoja={hoja} /></div>, document.body) : null}
     </section>
   );
 }

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Icon } from "../../../components/Icon";
-import { printDocument } from "../../../utils/printDocument";
-import { PRINT_STYLES, buildOrdenBody, buildReporteBody, opcionesIniciales } from "../utils/inspeccionPrintDocs";
+import HojaEnPantalla from "../../impresion/HojaEnPantalla";
+import { useSalida } from "../../impresion/useSalida";
+import { hojaOrden, hojaReporte } from "../utils/inspeccionHojas";
 import { estadoClass, estadoLabel } from "../utils/inspeccionesFormatters";
 import InspeccionPrintMapCapture from "./InspeccionPrintMapCapture";
 
@@ -12,14 +13,12 @@ function MapaDelLote({ id, puntos, onCapture }) {
   return <InspeccionPrintMapCapture points={puntos} onCapture={capturar} />;
 }
 
-const TITULOS = { orden: "Órdenes de inspección", reporte: "Reportes técnicos de inspección" };
-
 // Imprime varias inspecciones seguidas, una por hoja, con los mismos documentos de la vista
 // previa individual. Los textos salen corregidos para imprimir; para retocar uno a mano se usa
 // la impresión individual desde el detalle.
 export default function InspeccionesLotePrint({ api, seleccion, tipoInicial = "orden", onClose, onPrinted, notify }) {
   const [tipo, setTipo] = useState(tipoInicial);
-  const [pageSize, setPageSize] = useState("Letter portrait");
+  const { salir } = useSalida(notify);
   const [conMapa, setConMapa] = useState(true);
   const [docs, setDocs] = useState(null);
   const [fallidas, setFallidas] = useState([]);
@@ -45,17 +44,15 @@ export default function InspeccionesLotePrint({ api, seleccion, tipoInicial = "o
   const mapasPendientes = usaMapas ? conPuntos.filter((doc) => mapas[doc.inspeccion.id] === undefined).length : 0;
   const sinFinalizar = tipo === "reporte" ? (docs || []).filter((doc) => doc.inspeccion.estado !== "FINALIZADA").length : 0;
 
-  const bodyHtml = useMemo(() => (docs || []).map(({ inspeccion, gps }) => (
-    tipo === "orden"
-      ? buildOrdenBody(inspeccion, opcionesIniciales(inspeccion))
-      : buildReporteBody(inspeccion, gps, opcionesIniciales(inspeccion, { mostrarGps: conMapa, mapImage: mapas[inspeccion.id] || "" }))
-  )).join(""), [docs, tipo, conMapa, mapas]);
+  const hojas = useMemo(() => (docs || []).map(({ inspeccion, gps }) => (
+    tipo === "orden" ? hojaOrden(inspeccion) : hojaReporte(inspeccion, gps, { conMapa, mapa: mapas[inspeccion.id] || "" })
+  )), [docs, tipo, conMapa, mapas]);
 
   const imprimir = async () => {
     if (!docs?.length || imprimiendo) return;
     setImprimiendo(true);
     try {
-      const result = await printDocument(TITULOS[tipo], `${PRINT_STYLES}${bodyHtml}`, { pageSize, pageMargin: "8mm" });
+      const result = await salir("imprimir", () => hojas);
       if (!result?.printed) return;
       const registros = await Promise.allSettled(docs.map(({ inspeccion }) => api.printEvent(inspeccion.id, tipo, "IMPRESO")));
       const sinRegistro = registros.filter((r) => r.status === "rejected").length;
@@ -84,8 +81,6 @@ export default function InspeccionesLotePrint({ api, seleccion, tipoInicial = "o
               <button type="button" aria-pressed={tipo === "reporte"} className={tipo === "reporte" ? "is-active" : ""} onClick={() => setTipo("reporte")}>Reportes técnicos</button>
             </div>
             <div className="ins-print-toggles">
-              <label><input type="radio" name="lotePageSize" checked={pageSize === "Letter portrait"} onChange={() => setPageSize("Letter portrait")} /> Carta</label>
-              <label><input type="radio" name="lotePageSize" checked={pageSize === "A4 portrait"} onChange={() => setPageSize("A4 portrait")} /> A4</label>
               {tipo === "reporte" ? <label><input type="checkbox" checked={conMapa} onChange={(event) => setConMapa(event.target.checked)} /> Mapa y GPS</label> : null}
             </div>
             <ul className="ins-lote-list" aria-label="Inspecciones del lote">
@@ -103,7 +98,7 @@ export default function InspeccionesLotePrint({ api, seleccion, tipoInicial = "o
             {sinFinalizar ? <p className="ins-lote-aviso"><Icon name="warning" />{sinFinalizar === 1 ? "1 inspección aún no está finalizada" : `${sinFinalizar} inspecciones aún no están finalizadas`}: su reporte saldrá sin cierre.</p> : null}
             {!docs ? <p className="ins-muted">Cargando inspecciones…</p> : mapasPendientes ? <p className="ins-muted">Preparando mapas ({conPuntos.length - mapasPendientes} de {conPuntos.length})…</p> : null}
           </div>
-          {docs?.length ? <div className="cl-print-pages ins-print-preview" dangerouslySetInnerHTML={{ __html: `${PRINT_STYLES}${bodyHtml}` }} /> : null}
+          {hojas.length ? <div className="ins-print-preview">{hojas.map((hoja) => <HojaEnPantalla key={hoja.detalle} doc={hoja} />)}</div> : null}
         </div>
         <footer>
           <div className="cl-drawer-main-actions">

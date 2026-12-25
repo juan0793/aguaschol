@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
 import { Icon } from "../../../components/Icon";
 import LatticeLoader from "../../../components/micro/LatticeLoader";
-import ExclusionesPrint from "../print/ExclusionesPrint";
+import { useSalida } from "../../impresion/useSalida";
 import { formatDate, formatLempiras, formatNumber } from "../utils/entregasFormatters";
 import { llaveExclusion } from "../utils/cierreLoteUtils";
 import { ESTADOS_ENTREGA, cuentaTexto, entregaTexto, filtrarExclusiones, totalesExclusiones } from "../utils/exclusiones";
@@ -32,8 +31,7 @@ export default function ExclusionesEntrega({ api, config, notify, onCambio }) {
   const [quitando, setQuitando] = useState(null);
   const [buscar, setBuscar] = useState("");
   const [estado, setEstado] = useState("");
-  const [hoja, setHoja] = useState(null);
-  const [generandoPdf, setGenerandoPdf] = useState(false);
+  const { salir, ocupado: preparando } = useSalida(notify);
 
   const aplicar = (respuesta) => {
     setLista(respuesta.exclusiones || []);
@@ -105,50 +103,12 @@ export default function ExclusionesEntrega({ api, config, notify, onCambio }) {
     verSaldo,
     lista: visibles,
     totales,
-    generadoEn: new Date().toISOString(),
     filtros: [
       estado ? { rotulo: "Este ciclo", valor: ESTADOS_ENTREGA.find((item) => item.codigo === estado)?.etiqueta || estado } : null,
       buscar.trim() ? { rotulo: "Búsqueda", valor: buscar.trim() } : null
     ].filter(Boolean)
   });
-  const descargarPdf = async () => {
-    setGenerandoPdf(true);
-    try {
-      const { descargarExclusionesPdf } = await import("../print/exclusionesPdf");
-      await descargarExclusionesPdf(armarHoja());
-    } catch (problema) {
-      notify?.(problema.message || "No se pudo generar el PDF.");
-    } finally {
-      setGenerandoPdf(false);
-    }
-  };
-
-  // La hoja espera en un portal fuera de la vista y se imprime cuando el logo está listo,
-  // como la lista de Descartes.
-  useEffect(() => {
-    if (!hoja) return undefined;
-    let vivo = true;
-    const limpiarImpresion = () => {
-      document.body.classList.remove("ent-imprimiendo-acta");
-      if (vivo) setHoja(null);
-    };
-    const modoImpresion = window.matchMedia?.("print");
-    const alSalir = (evento) => { if (!evento.matches) limpiarImpresion(); };
-    const imagenes = [...document.querySelectorAll(".ent-acta-portal img")];
-    Promise.all(imagenes.map((imagen) => imagen.decode?.().catch(() => {}))).then(() => {
-      if (!vivo) return;
-      document.body.classList.add("ent-imprimiendo-acta");
-      window.addEventListener("afterprint", limpiarImpresion, { once: true });
-      modoImpresion?.addEventListener?.("change", alSalir);
-      window.print();
-    });
-    return () => {
-      vivo = false;
-      window.removeEventListener("afterprint", limpiarImpresion);
-      modoImpresion?.removeEventListener?.("change", alSalir);
-      document.body.classList.remove("ent-imprimiendo-acta");
-    };
-  }, [hoja]);
+  const sacar = (modo) => salir(modo, async () => (await import("../hojas/exclusiones")).hojaExclusiones(armarHoja()));
 
   return <section className="cl-inbox ent-operational-inbox ent-exclusiones">
     <div className="ent-exc-head">
@@ -190,8 +150,8 @@ export default function ExclusionesEntrega({ api, config, notify, onCambio }) {
         <h3 id="ent-exc-lista-titulo">En la lista</h3>
         <span>{plural(cuentas.claves, "clave", "claves")} · {plural(cuentas.abonados, "abonado", "abonados")}{ciclo ? ` · ciclo desde el ${formatDate(ciclo.desde)}` : ""}</span>
         {lista.length ? <div className="ent-exc-salidas">
-          <button type="button" className="cl-secondary" onClick={() => setHoja(armarHoja())} disabled={!visibles.length || Boolean(hoja)}><Icon name="print" />Imprimir</button>
-          <button type="button" className="cl-secondary" onClick={descargarPdf} disabled={!visibles.length || generandoPdf}><Icon name="download" />{generandoPdf ? "Generando…" : "PDF"}</button>
+          <button type="button" className="cl-secondary" onClick={() => sacar("imprimir")} disabled={!visibles.length || Boolean(preparando)}><Icon name="print" />Imprimir</button>
+          <button type="button" className="cl-secondary" onClick={() => sacar("pdf")} disabled={!visibles.length || Boolean(preparando)}><Icon name="download" />{preparando === "pdf" ? "Generando…" : "PDF"}</button>
         </div> : null}
       </div>
 
@@ -241,6 +201,5 @@ export default function ExclusionesEntrega({ api, config, notify, onCambio }) {
       </table> : <p className="cl-empty">{lista.length ? "Nada coincide con la búsqueda." : "Todavía no hay claves ni abonados excluidos. Lo que agregues aquí le saldrá al técnico como aviso al anotarlo de sobrante."}</p>}
     </section> : null}
 
-    {hoja ? createPortal(<div className="ent-acta-portal"><ExclusionesPrint hoja={hoja} /></div>, document.body) : null}
   </section>;
 }

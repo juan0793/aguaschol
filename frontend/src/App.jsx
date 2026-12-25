@@ -43,6 +43,7 @@ import {
   MyProfileWorkspace,
   RailwayUsageWorkspace,
   TeamActivityWorkspace,
+  EstilosImpresion,
   FallasWorkspace,
   BarriosSinAguasWorkspace,
   PlanosWorkspace,
@@ -74,21 +75,13 @@ import RolePreviewBar, { RolePreviewPicker } from "./app/RolePreviewControls";
 import UpdateNotice from "./app/UpdateNotice";
 import AuditReportViewerDialog from "./modules/audit/AuditReportViewerDialog";
 import DashboardAlertsDialog from "./modules/dashboard/DashboardAlertsDialog";
-import PrintComparisonDialog from "./modules/clandestinos/dialogs/PrintComparisonDialog";
-import PrintBatchDialog from "./modules/clandestinos/dialogs/PrintBatchDialog";
 import MapDiaryArchiveDialog from "./modules/campo/MapDiaryArchiveDialog";
-import FieldDebtDialog from "./modules/campo/FieldDebtDialog";
+import DialogosImpresion from "./app/DialogosImpresion";
 import PasswordChangeModal from "./components/PasswordChangeModal";
 import GotaMarca from "./app/ingreso/GotaMarca";
 import LoginScreen from "./app/LoginScreen";
 import { useLookupState } from "./modules/lookup/useLookupState";
 import { useLookupActions } from "./modules/lookup/useLookupActions";
-import { createExecutiveReportPdf } from "./modules/reports/createExecutiveReportPdf";
-import { createRegulatorEvidencePdf } from "./modules/reports/createRegulatorEvidencePdf";
-import { createMapReportPrinters } from "./modules/reports/createMapReportPrinters";
-import { createFieldDebtReports } from "./modules/campo/createFieldDebtReports";
-import { createPadronReportPrinters } from "./modules/requests/createPadronReportPrinters";
-import { createFichaPrinting } from "./modules/clandestinos/printing/createFichaPrinting";
 import { createUserAdminActions } from "./modules/users/createUserAdminActions";
 import { createPadronAdminActions } from "./modules/padron/createPadronAdminActions";
 import { createAuditActions } from "./modules/audit/createAuditActions";
@@ -102,7 +95,7 @@ import { usePadronReportData } from "./modules/requests/usePadronReportData";
 import { useExecutiveReportData } from "./modules/reports/useExecutiveReportData";
 import { useDashboardData } from "./modules/dashboard/useDashboardData";
 import { useAppNavigation } from "./app/useAppNavigation";
-import { usePrintBatchSelection } from "./modules/clandestinos/usePrintBatchSelection";
+import { useImpresionApp } from "./app/useImpresionApp";
 import { createRecordLoaders } from "./modules/clandestinos/createRecordLoaders";
 import { createUserLoaders } from "./modules/users/createUserLoaders";
 import { createAuditLoaders } from "./modules/audit/createAuditLoaders";
@@ -423,14 +416,6 @@ function App() {
     return URL.createObjectURL(selectedFile);
   }, [selectedFile]);
 
-  const fieldDebtReports = createFieldDebtReports({
-    ...mapDiaryData,
-    ...apiSession,
-    ...mapReportModel,
-    ...fieldMapState,
-    ...padronState,
-    ...fieldMapPoints
-  });
   const dashboardData = useDashboardData({
     ...mapDiaryData,
     ...padronState,
@@ -465,16 +450,6 @@ function App() {
     safeRecords,
     safeUsers
   });
-  const { handleDownloadExecutiveReportPdf } = createExecutiveReportPdf({
-    ...mapDiaryData,
-    ...apiSession,
-    ...recordFilterModel,
-    executiveReportData,
-    safeAuditLogs,
-    safeMapPoints,
-    safeRecords,
-    safeUsers
-  });
   const reportMapActions = useReportMapActions({
     ...apiSession,
     ...mapDiaryData,
@@ -485,40 +460,8 @@ function App() {
     safeBarrioCodes,
     safeMapPoints
   });
-  const { handleDownloadRegulatorEvidencePdf } = createRegulatorEvidencePdf({
-    ...mapDiaryData,
-    ...apiSession,
-    ...reportMapActions,
-    ...fieldMapState,
-    ...sessionState,
-    ...fieldMapPoints,
-    isAdmin,
-    safeAuditLogs,
-    safeBarrioCodes,
-    safeMapPoints,
-    safeUsers
-  });
-  const mapReportPrinters = createMapReportPrinters({
-    ...mapDiaryData,
-    ...apiSession,
-    ...fieldDebtReports,
-    ...reportMapActions,
-    ...mapReportModel,
-    ...fieldMapState,
-    safeBarrioCodes
-  });
-  const printBatchSelection = usePrintBatchSelection({ ...recordsState, ...recordFilterModel, getRecordBarrioName, safeRecords });
   const recordLoaders = createRecordLoaders({ ...apiSession, ...recordsState, clearSession, isAdmin, isAuthenticated });
   const { loadRecordSummary } = recordLoaders;
-  const fichaPrinting = createFichaPrinting({
-    ...apiSession,
-    ...printBatchSelection,
-    ...recordsState,
-    ...recordLoaders,
-    getRecordBarrioName,
-    selectedPhotoUrl
-  });
-  const { handlePrintFicha, handlePrintAviso, printLote } = fichaPrinting;
   const cobranza = useCobranza({ apiFetch, habilitada: isAdmin && isAuthenticated && !session?.user?.preview,
     usuario: session?.user?.id, fecha: padronServiceReport?.source?.updated_at, setWorkspaceView });
   const regularizaciones=useRegularizaciones(apiFetch,isAdmin && isAuthenticated && !session?.user?.preview ? session.user.id : null,
@@ -541,17 +484,11 @@ function App() {
     isAdmin,
     isAuthenticated
   });
-  const padronReportPrinters = createPadronReportPrinters({
-    ...apiSession,
-    ...padronReportData,
-    ...padronState,
-    ...dashboardData,
-    ...padronDataActions,
-    ...fichaPrinting,
-    ...padronRequestState,
-    ...recordsState,
-    getRecordBarrioName,
-    safeBarrioCodes
+  const impresion = useImpresionApp({
+    rol: session?.user?.role,
+    apiSession, sessionState, recordsState, recordLoaders, recordFilterModel, mapDiaryData, mapReportModel, fieldMapState, fieldMapPoints, reportMapActions,
+    padronState, padronRequestState, padronReportData, padronDataActions, dashboardData, executiveReportData,
+    getRecordBarrioName, selectedPhotoUrl, isAdmin, safeAuditLogs, safeBarrioCodes, safeMapPoints, safeRecords, safeUsers
   });
 
   const { loadUsers } = createUserLoaders({ ...apiSession, ...usersState, clearSession, isAdmin, isAuthenticated });
@@ -760,9 +697,7 @@ function App() {
           model={{ handleDeleteArchivedRecord, pendingDeleteRecord, setPendingDeleteRecord }}
         />
       ) : null}
-      <FieldDebtDialog
-        model={{ ...mapDiaryData, ...fieldMapState, ...mapReportModel, ...fieldDebtReports }}
-      />
+      <DialogosImpresion impresion={impresion} estados={{ recordsState, recordFormActions, dashboardData, mapDiaryData, fieldMapState, mapReportModel, getRecordBarrioName }} />
       <MapDiaryArchiveDialog
         model={{
           ...mapDiaryData,
@@ -772,26 +707,14 @@ function App() {
           sidebarCollapsed
         }}
       />
-      <PrintBatchDialog
-        model={{
-          ...fichaPrinting,
-          ...recordsState,
-          ...printBatchSelection,
-          ...recordFormActions,
-          getRecordBarrioName
-        }}
-      />
-      <PrintComparisonDialog
-        model={{ ...dashboardData, ...padronReportPrinters, ...recordsState, getRecordBarrioName }}
-      />
       <DashboardAlertsDialog
         model={{
           ...recordsState,
           ...dashboardData,
           ...dashboardState,
-          ...fichaPrinting,
+          ...impresion.fichas,
           ...recordFormActions,
-          ...printBatchSelection,
+          ...impresion.printBatchSelection,
           ...appShellState
         }}
       />
@@ -811,10 +734,10 @@ function App() {
           ...dashboardData,
           ...appNavigation,
           ...appShellState,
-          ...mapReportPrinters,
+          ...impresion.levantamiento,
           ...fieldMapActions,
           ...authActions,
-          ...fieldDebtReports,
+          ...impresion.deudaGps,
           ...auditLoaders,
           ...mapDataLoaders,
           ...padronDataActions,
@@ -828,7 +751,7 @@ function App() {
           ...padronState,
           ...fieldMapPoints,
           executiveReportData,
-          handleDownloadExecutiveReportPdf,
+          ...impresion.informes,
           isAdmin,
           isDirty,
           onlineUsers,
@@ -971,6 +894,10 @@ function App() {
             <FallasWorkspace apiFetch={apiFetch} session={session} />
           </Suspense>
         </main>
+      ) : workspaceView === "estilosImpresion" && isAdmin ? (
+        <Suspense fallback={<ModuleSkeleton title="los estilos de impresión" toolbar={false} rows={5} />}>
+          <EstilosImpresion apiFetch={apiFetch} soloLectura={Boolean(session?.user?.preview)} notify={showAlert} />
+        </Suspense>
       ) : workspaceView === "railwayUsage" ? (
         <main className="railway-usage-layout">
           <Suspense fallback={<ModuleSkeleton title="uso en Railway" toolbar={false} rows={4} />}>
@@ -979,7 +906,7 @@ function App() {
         </main>
       ) : workspaceView === "executiveReport" ? (
       <main className="operaciones-layout">
-        <MapaOperaciones apiFetch={apiFetch} onGo={setWorkspaceView} onDownloadMemoria={handleDownloadExecutiveReportPdf} />
+        <MapaOperaciones apiFetch={apiFetch} onGo={setWorkspaceView} onDownloadMemoria={impresion.informes.handleDownloadExecutiveReportPdf} />
       </main>
       ) : workspaceView === "transport" ? (
       <main className="layout transport-layout-page">
@@ -1073,9 +1000,10 @@ function App() {
           navigate={setWorkspaceView}
           focusRequest={crossModuleFocus?.view === "records" ? crossModuleFocus : null}
           onFocusConsumed={() => setCrossModuleFocus(null)}
-          onPrintFicha={handlePrintFicha}
-          onPrintAviso={handlePrintAviso}
-          onPrintLote={printLote}
+          onPrintFicha={impresion.fichas.handlePrintFicha}
+          onPrintAviso={impresion.fichas.handlePrintAviso}
+          onPrintLote={impresion.fichas.printLote}
+          onPrintFormato={impresion.fichas.printFormato}
           command={clandestinosCommand}
           onStatusChange={setClandestinosStatus}
         />
@@ -1111,7 +1039,7 @@ function App() {
               ...mapDiaryData,
               ...fieldMapActions,
               ...fieldMapState,
-              ...mapReportPrinters,
+              ...impresion.levantamiento,
               ...fieldMapPoints,
               ...mapDataLoaders,
               ...appShellState,
@@ -1158,9 +1086,9 @@ function App() {
               ...auditActions,
               ...barrioCodeActions,
               ...userAdminActions,
-              ...padronReportPrinters,
-              ...fieldDebtReports,
-              ...mapReportPrinters,
+              ...impresion.padron,
+              ...impresion.deudaGps,
+              ...impresion.levantamiento,
               ...auditLoaders,
               ...padronDataActions,
               ...fieldMapActions,
@@ -1169,7 +1097,7 @@ function App() {
               ...sessionState,
               ...appShellState,
               ...fieldMapPoints,
-              handleDownloadRegulatorEvidencePdf,
+              ...impresion.informes,
               loadUsers,
               safeAuditLogs,
               safeBarrioCodes,

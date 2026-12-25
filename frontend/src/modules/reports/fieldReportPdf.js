@@ -7,11 +7,7 @@
 //   láminas: cada lámina es un mapa a todo el ancho con los puntos numerados y, debajo, la
 //   tabla de esos puntos. El folio del mapa es el "#" de la tabla y el día es una columna.
 import {
-  REPORT_POINT_ALERT_BORDER_RGB,
-  REPORT_POINT_ALERT_FILL_RGB,
   REPORT_POINT_ALERT_RGB,
-  REPORT_POINT_DANGER_BORDER_RGB,
-  REPORT_POINT_DANGER_FILL_RGB,
   REPORT_POINT_DANGER_RGB,
   getMapPointPadronNames,
   getMapPointReferenceNote,
@@ -24,17 +20,13 @@ import {
 import { getMapPointTypeLabel } from "../../utils/mapField";
 import { fechaConDia, fechaLarga, textoJornadas } from "./utils/informeJornadas";
 import { getPointTypeStyle } from "../campo/pointTypes";
+import { rgb } from "../impresion/areas";
+import { limpio } from "../impresion/documento";
+import { GRIS as TENUE, GUIA, LINEA as BORDE, MARGEN, TINTA, crearLienzo } from "../impresion/lienzo";
+import { alineada, temaTabla } from "../impresion/tablaAuto";
 
 const ZONA = "America/Tegucigalpa";
-const AZUL_PROFUNDO = [11, 63, 115];
-const AZUL = [20, 101, 217];
-const TINTA = [22, 36, 47];
-const TENUE = [91, 107, 122];
-const BANDA = [238, 244, 251];
-const BORDE = [201, 213, 224];
-const FILETE = [223, 229, 236];
-const MARGEN = 14;
-const PIE = 14;
+const PIE = 9;
 // Proporción de la imagen de cada lámina (1800 × 800 px).
 const PROPORCION_LAMINA = 800 / 1800;
 
@@ -44,11 +36,6 @@ const fechaHora = (punto) => {
   const fecha = punto.created_at ? new Date(punto.created_at) : null;
   if (!fecha || Number.isNaN(fecha.getTime())) return punto.__dia ? fechaCorta.format(new Date(`${punto.__dia}T12:00:00`)).replace(".", "") : "--";
   return `${fechaCorta.format(fecha).replace(".", "")} ${horaCorta.format(fecha)}`;
-};
-
-const rgb = (hex) => {
-  const limpio = String(hex || "#1465d9").replace("#", "");
-  return [0, 2, 4].map((inicio) => parseInt(limpio.slice(inicio, inicio + 2), 16) || 0);
 };
 
 const plural = (n, uno, varios) => `${n.toLocaleString("es-HN")} ${n === 1 ? uno : varios}`;
@@ -91,27 +78,10 @@ const esCaja = (punto) => punto.point_type === "caja_registro";
 const cajasDe = (data) => data.zones.reduce((total, zone) => total + zone.items.filter(esCaja).length, 0);
 
 const estiloPunto = (data) => {
-  if (data.section !== "body") return;
-  const punto = data.row.raw?.rawPoint;
+  const punto = data.section === "body" && data.row.raw?.rawPoint;
   if (!punto) return;
-  if (isAlertReportPoint(punto)) {
-    data.cell.styles.textColor = REPORT_POINT_ALERT_RGB;
-    data.cell.styles.fillColor = REPORT_POINT_ALERT_FILL_RGB;
-    data.cell.styles.lineColor = REPORT_POINT_ALERT_BORDER_RGB;
-  } else if (isRedReportPoint(punto)) {
-    data.cell.styles.textColor = REPORT_POINT_DANGER_RGB;
-    data.cell.styles.fillColor = REPORT_POINT_DANGER_FILL_RGB;
-    data.cell.styles.lineColor = REPORT_POINT_DANGER_BORDER_RGB;
-  }
-};
-
-const tablaBase = {
-  theme: "grid",
-  showHead: "everyPage",
-  rowPageBreak: "avoid",
-  styles: { font: "helvetica", fontSize: 7.2, cellPadding: { top: 1.2, bottom: 1.2, left: 1.4, right: 1.4 }, textColor: TINTA, lineColor: FILETE, lineWidth: 0.2, overflow: "linebreak", valign: "top" },
-  headStyles: { fillColor: AZUL_PROFUNDO, textColor: [255, 255, 255], fontStyle: "bold", fontSize: 7.2 },
-  alternateRowStyles: { fillColor: [248, 251, 255] }
+  if (isAlertReportPoint(punto)) data.cell.styles.textColor = REPORT_POINT_ALERT_RGB;
+  else if (isRedReportPoint(punto)) data.cell.styles.textColor = REPORT_POINT_DANGER_RGB;
 };
 
 /**
@@ -122,10 +92,12 @@ const tablaBase = {
  * @param {object[]} opciones.laminas  láminas con `imagen` (puede faltar si no hay mapa)
  * @param {Map} opciones.folios  folio de cada punto
  */
-export function crearInformeCampoPdf({ jsPDF, autoTable, tipo = "technical", jornadas = [], barrios = [], laminas = [], folios = new Map(), settings = {}, staff = {}, padronNames = {}, logoDataUrl = "", mapaGeneral = "", leyendaGeneral = null, generadoEn = "" }) {
+export function crearInformeCampoPdf({ pdf: doc, letra, logo, marca, familia, area, autoTable: autoTableBase, tipo = "technical", jornadas = [], barrios = [], laminas = [], folios = new Map(), settings = {}, staff = {}, padronNames = {}, mapaGeneral = "", leyendaGeneral = null }) {
   const tecnico = tipo !== "census";
-  const orientacion = tecnico ? "landscape" : "portrait";
-  const doc = new jsPDF({ orientation: orientacion, unit: "mm", format: "letter", compress: true });
+  const lienzo = crearLienzo(doc, { letra, logo, marca, area });
+  const AZUL_PROFUNDO = lienzo.acento;
+  const autoTable = alineada(autoTableBase);
+  const tablaBase = temaTabla(familia, tecnico ? 8.2 : 8.4, lienzo);
   const ancho = doc.internal.pageSize.getWidth();
   const alto = doc.internal.pageSize.getHeight();
   const util = ancho - MARGEN * 2;
@@ -134,15 +106,14 @@ export function crearInformeCampoPdf({ jsPDF, autoTable, tipo = "technical", jor
   const claves = jornadas.map((jornada) => jornada.dateKey);
   const jornadasTexto = textoJornadas(claves);
   const titulo = String(settings.title || "").trim() || "Reporte de levantamiento de campo";
-  const subtitulo = String(settings.subtitle || "").trim() || "Aguas de Choluteca, S.A. de C.V.";
   const notas = String(settings.report_notes || "").trim();
   const totalPuntos = jornadas.reduce((total, jornada) => total + jornada.data.totalPoints, 0);
   const totalCajas = jornadas.reduce((total, jornada) => total + cajasDe(jornada.data), 0);
   const imagenDe = new Map(laminas.filter((lamina) => lamina.imagen).map((lamina) => [lamina.numero, lamina.imagen]));
   const conLaminas = imagenDe.size > 0;
-  const nuevaHoja = () => { doc.addPage("letter", orientacion); return 16; };
+  const nuevaHoja = () => { doc.addPage(); return 14; };
   const titulito = (texto, x, yTexto) => {
-    doc.setFont("helvetica", "bold");
+    doc.setFont(familia, "bold");
     doc.setFontSize(10);
     doc.setTextColor(...AZUL_PROFUNDO);
     doc.text(texto, x, yTexto);
@@ -150,7 +121,7 @@ export function crearInformeCampoPdf({ jsPDF, autoTable, tipo = "technical", jor
 
   // Leyenda: un punto de color y su nombre, en renglones que no pasan del ancho dado.
   const dibujarLeyenda = (items, x, yInicio, anchoMax, { alinearDerecha = false } = {}) => {
-    doc.setFont("helvetica", "normal");
+    doc.setFont(familia, "normal");
     doc.setFontSize(7.6);
     const medidas = items.map((item) => doc.getTextWidth(item.label) + 5.5);
     let cx = alinearDerecha ? x + anchoMax - Math.min(anchoMax, medidas.reduce((t, m) => t + m + 3.5, -3.5)) : x;
@@ -168,64 +139,28 @@ export function crearInformeCampoPdf({ jsPDF, autoTable, tipo = "technical", jor
   const ponerMapa = (imagen, x, yMapa, anchoMapa, altoMapa) => {
     doc.addImage(imagen, imagen.startsWith("data:image/jpeg") ? "JPEG" : "PNG", x, yMapa, anchoMapa, altoMapa);
     doc.setDrawColor(...BORDE);
-    doc.setLineWidth(0.3);
+    doc.setLineWidth(0.2);
     doc.rect(x, yMapa, anchoMapa, altoMapa);
   };
 
   // ---------- Encabezado ----------
-  if (logoDataUrl) {
-    try { doc.addImage(logoDataUrl, "PNG", MARGEN, 10, 17, 17); } catch { /* el informe sigue sin logo */ }
+  let y = lienzo.membrete(11.2, {
+    titulo,
+    detalle: `${tecnico ? "Informe técnico con coordenadas" : "Censo sin coordenadas"} · ${varias ? "Jornadas" : "Jornada"}: ${jornadasTexto}`
+  });
+  y = lienzo.cifras(y, [
+    [totalPuntos.toLocaleString("es-HN"), "Puntos"],
+    ...(varias ? [[jornadas.length, "Jornadas"]] : []),
+    [barrios.length, "Barrios"],
+    ...(conLaminas ? [[laminas.length, "Láminas"]] : []),
+    [totalCajas.toLocaleString("es-HN"), "Cajas de registro"]
+  ]);
+  const personas = [["Técnicos", getMapReportTechniciansLabel(staff)], ["Ingeniero de datos", staff.data_engineer]].filter(([, valor]) => valor && valor !== "--");
+  if (personas.length) {
+    lienzo.texto(personas.map(([etiqueta, valor]) => `${etiqueta}: ${valor}`).join("   ·   "), MARGEN, y + 4.4, { tam: 7.6, color: TENUE, cabe: util });
+    y += 5;
   }
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(15);
-  doc.setTextColor(...AZUL_PROFUNDO);
-  doc.text(titulo, MARGEN + 21, 16);
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
-  doc.setTextColor(...TENUE);
-  doc.text(subtitulo, MARGEN + 21, 21.5);
-  doc.setFontSize(8);
-  doc.setFont("helvetica", "bold");
-  doc.text(tecnico ? "INFORME TÉCNICO CON COORDENADAS" : "CENSO SIN COORDENADAS", ancho - MARGEN, 14, { align: "right" });
-  doc.setFontSize(10);
-  doc.setTextColor(...AZUL_PROFUNDO);
-  const jornadaLineas = doc.splitTextToSize(`${varias ? "Jornadas" : "Jornada"}: ${jornadasTexto}`, util * 0.45);
-  doc.text(jornadaLineas, ancho - MARGEN, 19.5, { align: "right" });
-  const finCabeza = Math.max(28, 19.5 + jornadaLineas.length * 4.2);
-  doc.setDrawColor(...AZUL_PROFUNDO);
-  doc.setLineWidth(0.6);
-  doc.line(MARGEN, finCabeza, ancho - MARGEN, finCabeza);
-
-  // Ficha de datos: etiqueta tenue arriba, valor en tinta.
-  const ficha = [
-    [varias ? "Jornadas" : "Jornada", varias ? `${jornadas.length} jornadas` : fechaLarga(claves[0] || "")],
-    ["Puntos", totalPuntos.toLocaleString("es-HN")],
-    ["Barrios", String(barrios.length)],
-    ...(conLaminas ? [["Láminas", String(laminas.length)]] : []),
-    ["Cajas de registro", totalCajas.toLocaleString("es-HN")],
-    ["Técnicos", getMapReportTechniciansLabel(staff) || "--"],
-    ["Ingeniero de datos", staff.data_engineer || "--"],
-    ["Generado", generadoEn || "--"]
-  ];
-  // En la hoja vertical (censo) la ficha va en dos filas para que nada se parta.
-  const personas = ["Técnicos", "Ingeniero de datos"];
-  const grupos = tecnico ? [ficha] : [ficha.filter(([etiqueta]) => !personas.includes(etiqueta)), ficha.filter(([etiqueta]) => personas.includes(etiqueta))];
-  let y = finCabeza + 3;
-  for (const grupo of grupos) {
-    autoTable(doc, {
-      startY: y,
-      body: [grupo.map(([etiqueta]) => etiqueta), grupo.map(([, valor]) => valor)],
-      theme: "plain",
-      styles: { font: "helvetica", fontSize: 8.4, cellPadding: { top: 0.6, bottom: 0.6, left: 1.5, right: 1.5 }, textColor: TINTA, overflow: "linebreak" },
-      didParseCell: (data) => {
-        if (data.row.index === 0) { data.cell.styles.fontSize = 7; data.cell.styles.textColor = TENUE; data.cell.styles.fontStyle = "bold"; }
-        else data.cell.styles.fontStyle = "bold";
-      },
-      margin: { left: MARGEN, right: MARGEN }
-    });
-    y = (doc.lastAutoTable?.finalY ?? y + 10) + 1.5;
-  }
-  y += 3.5;
+  y += 6;
 
   // ---------- Resumen e índice de láminas ----------
   // En horizontal (técnico) el mapa va a la derecha; en vertical (censo), debajo.
@@ -237,8 +172,8 @@ export function crearInformeCampoPdf({ jsPDF, autoTable, tipo = "technical", jor
       startY: y + 2,
       head: [cabeza],
       body: filas,
-      styles: { ...tablaBase.styles, fontSize: 7.8 },
-      headStyles: { ...tablaBase.headStyles, fontSize: 7.8 },
+      styles: { ...tablaBase.styles, fontSize: 8.6 },
+      headStyles: { ...tablaBase.headStyles, fontSize: 8.6 },
       tableWidth: anchoResumen,
       margin: { left: MARGEN, right: ancho - MARGEN - anchoResumen },
       ...opciones
@@ -285,7 +220,6 @@ export function crearInformeCampoPdf({ jsPDF, autoTable, tipo = "technical", jor
       cajasDe(jornada.data).toLocaleString("es-HN")
     ]), {
       foot: [["", "Total", totalPuntos.toLocaleString("es-HN"), totalCajas.toLocaleString("es-HN")]],
-      footStyles: { fillColor: BANDA, textColor: AZUL_PROFUNDO, fontStyle: "bold", fontSize: 7.8 },
       didParseCell: (data) => { if (data.section === "foot" && data.column.index >= 2) data.cell.styles.halign = "right"; },
       columnStyles: { 0: { cellWidth: 9, halign: "center" }, 2: { halign: "right", cellWidth: 15 }, 3: { halign: "right", cellWidth: 13 } }
     });
@@ -310,7 +244,7 @@ export function crearInformeCampoPdf({ jsPDF, autoTable, tipo = "technical", jor
     const lineas = doc.splitTextToSize(notas, anchoResumen);
     if (y + lineas.length * 4 + 8 > limiteInferior) y = nuevaHoja();
     titulito("Observaciones", MARGEN, y);
-    doc.setFont("helvetica", "normal");
+    doc.setFont(familia, "normal");
     doc.setFontSize(8.6);
     doc.setTextColor(...TINTA);
     doc.text(lineas, MARGEN, y + 5);
@@ -330,7 +264,7 @@ export function crearInformeCampoPdf({ jsPDF, autoTable, tipo = "technical", jor
         Number(punto.accuracy_meters) > 0 ? Number(punto.accuracy_meters).toLocaleString("es-HN", { maximumFractionDigits: 1 }) : "--",
         fechaHora(punto)
       ],
-      estilos: { 0: { cellWidth: 10, halign: "center", fontStyle: "bold" }, 1: { cellWidth: 22, fontStyle: "bold" }, 2: { cellWidth: 20 }, 4: { cellWidth: 34, fontSize: 6.8 }, 5: { cellWidth: 9, halign: "right", fontSize: 6.8 }, 6: { cellWidth: 18, fontSize: 6.8 } }
+      estilos: { 0: { cellWidth: 10, halign: "center", fontStyle: "bold" }, 1: { cellWidth: 22, fontStyle: "bold" }, 2: { cellWidth: 20 }, 4: { cellWidth: 34, fontSize: 7.6 }, 5: { cellWidth: 9, halign: "right", fontSize: 7.6 }, 6: { cellWidth: 18, fontSize: 7.6 } }
     }
     : {
       head: [["#", "Clave / abonado", "Nombre en padrón", "Tipo", "Descripción", "Fecha"]],
@@ -342,7 +276,7 @@ export function crearInformeCampoPdf({ jsPDF, autoTable, tipo = "technical", jor
         descripcionDe(punto),
         fechaHora(punto)
       ],
-      estilos: { 0: { cellWidth: 10, halign: "center", fontStyle: "bold" }, 1: { cellWidth: 26, fontStyle: "bold" }, 2: { cellWidth: 36 }, 3: { cellWidth: 19 }, 5: { cellWidth: 18, fontSize: 6.8 } }
+      estilos: { 0: { cellWidth: 10, halign: "center", fontStyle: "bold" }, 1: { cellWidth: 26, fontStyle: "bold" }, 2: { cellWidth: 36 }, 3: { cellWidth: 19 }, 5: { cellWidth: 18, fontSize: 7.6 } }
     };
   const columnaTipo = tecnico ? 2 : 3;
   const tablaDePuntos = (puntos, startY) => {
@@ -364,7 +298,7 @@ export function crearInformeCampoPdf({ jsPDF, autoTable, tipo = "technical", jor
         doc.circle(data.cell.x + 2.2, data.cell.y + 2.75, 1.05, "F");
       },
       columnStyles: columnas.estilos,
-      margin: { left: MARGEN, right: MARGEN, top: 16, bottom: PIE + 4 }
+      margin: { left: MARGEN, right: MARGEN, top: 14, bottom: PIE + 4 }
     });
     return (doc.lastAutoTable?.finalY ?? startY + 20) + 6;
   };
@@ -393,23 +327,14 @@ export function crearInformeCampoPdf({ jsPDF, autoTable, tipo = "technical", jor
     if (y > 16 && y + altoBanda + primerBloque + 18 > limiteInferior) y = nuevaHoja();
 
     // Encabezado del barrio: nombre y láminas arriba, cifras debajo.
-    doc.setFillColor(...BANDA);
-    doc.rect(MARGEN, y, util, altoBanda, "F");
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(11);
-    doc.setTextColor(...AZUL_PROFUNDO);
-    doc.text(barrio.displayName || barrio.zone, MARGEN + 3.5, y + 5.6);
-    if (propias.length) {
-      doc.setFontSize(8.5);
-      const rango = propias.length === 1 ? `Lámina L${propias[0].numero}` : `Láminas L${propias[0].numero} a L${propias[propias.length - 1].numero}`;
-      doc.text(rango, ancho - MARGEN - 3.5, y + 5.6, { align: "right" });
-    }
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
-    doc.setTextColor(...TENUE);
-    doc.text(datos, MARGEN + 3.5, y + 9.6);
-    if (lineaRef) doc.text(lineaRef, MARGEN + 3.5, y + 13.4);
-    y += altoBanda + 4;
+    const rango = !propias.length ? "" : propias.length === 1 ? `Lámina L${propias[0].numero}` : `Láminas L${propias[0].numero} a L${propias[propias.length - 1].numero}`;
+    lienzo.texto(barrio.displayName || barrio.zone, MARGEN, y + 4.6, { peso: "bold", tam: 11.5, color: AZUL_PROFUNDO, cabe: util - 45 });
+    lienzo.texto(rango, ancho - MARGEN, y + 4.6, { peso: "semi", tam: 8.4, alinear: "right" });
+    lienzo.texto(datos, MARGEN, y + 8.6, { tam: 7.8, color: TENUE });
+    if (lineaRef) lienzo.texto(lineaRef, MARGEN, y + 12.2, { tam: 7.8, color: TENUE });
+    y += altoBanda - 1;
+    lienzo.raya(y, GUIA, 0.22);
+    y += 3.5;
 
     if (!propias.length) {
       y = tablaDePuntos(barrio.items, y);
@@ -422,12 +347,12 @@ export function crearInformeCampoPdf({ jsPDF, autoTable, tipo = "technical", jor
       if (!escala) y = nuevaHoja();
       const factor = escala || 1;
       // Rótulo de la lámina a la izquierda y los tipos presentes a la derecha.
-      doc.setFont("helvetica", "bold");
+      doc.setFont(familia, "bold");
       doc.setFontSize(9.5);
       doc.setTextColor(...AZUL_PROFUNDO);
       const rotulo = `Lámina L${lamina.numero}`;
       doc.text(rotulo, MARGEN, y + 3);
-      doc.setFont("helvetica", "normal");
+      doc.setFont(familia, "normal");
       doc.setFontSize(8);
       doc.setTextColor(...TENUE);
       const detalle = ` · folios ${lamina.desde === lamina.hasta ? lamina.desde : `${lamina.desde} al ${lamina.hasta}`} · ${plural(lamina.puntos.length, "punto", "puntos")}`;
@@ -446,19 +371,6 @@ export function crearInformeCampoPdf({ jsPDF, autoTable, tipo = "technical", jor
     });
   });
 
-  // ---------- Pie en todas las hojas ----------
-  const paginas = doc.getNumberOfPages();
-  for (let pagina = 1; pagina <= paginas; pagina += 1) {
-    doc.setPage(pagina);
-    doc.setDrawColor(...BORDE);
-    doc.setLineWidth(0.3);
-    doc.line(MARGEN, alto - PIE + 2, ancho - MARGEN, alto - PIE + 2);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
-    doc.setTextColor(...TENUE);
-    doc.text(`${titulo} · ${varias ? "Jornadas" : "Jornada"}: ${jornadasTexto}`, MARGEN, alto - PIE + 6.5, { maxWidth: util - 40 });
-    doc.text(`Página ${pagina} de ${paginas}`, ancho - MARGEN, alto - PIE + 6.5, { align: "right" });
-  }
-
+  lienzo.pie(limpio(`${varias ? "Jornadas" : "Jornada"}: ${jornadasTexto}`));
   return doc;
 }

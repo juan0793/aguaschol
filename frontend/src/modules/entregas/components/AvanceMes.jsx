@@ -1,12 +1,11 @@
 import { BadgeCheck, ChartNoAxesColumn, ChevronDown, ChevronRight, ChevronUp, CircleCheck, Clock3, Download, MapPin, Printer, Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import TarjetaTiempos from "../../midia/TarjetaTiempos";
 import { filaDeTecnico } from "../../midia/miDiaDatos.js";
 import FichaTecnico from "./FichaTecnico";
 import TotalBarrioDialog, { BotonTotal } from "./TotalBarrioDialog";
 import { totalDesdeAvance } from "../utils/totalBarrio.js";
-import BarriosEntregaPrint from "../print/BarriosEntregaPrint";
+import { useSalida } from "../../impresion/useSalida";
 import { formatCount, formatNumber, formatPercent } from "../utils/entregasFormatters";
 import { textoFechaPlan } from "../utils/planBarrios.js";
 import { anotadosPara, cargaDe, cargaMaxima, cargaPendiente, diaTermino, gruposPorTecnico, jornadasNecesarias, listaAvance, ritmoPorTecnico, textoJornadas, textoLugar } from "../utils/avanceMes.js";
@@ -90,36 +89,8 @@ export default function AvanceMes({ mes, api, onAbrirLote, onDocumento, onPlan, 
   const [activo, setActivo] = useState(null);
   const [verTiempos, setVerTiempos] = useState(false);
   const [corrigiendo, setCorrigiendo] = useState(null);
-  // Hoja de barrios por técnico: espera en un portal fuera de la vista, se imprime
-  // cuando el logo ya cargó y se quita al cerrar el diálogo (como Descartes).
-  const [hoja, setHoja] = useState(null);
-  const [generandoPdf, setGenerandoPdf] = useState(false);
   const [errorPdf, setErrorPdf] = useState("");
-
-  useEffect(() => {
-    if (!hoja) return undefined;
-    let vivo = true;
-    const limpiarImpresion = () => {
-      document.body.classList.remove("ent-imprimiendo-acta");
-      if (vivo) setHoja(null);
-    };
-    const modoImpresion = window.matchMedia?.("print");
-    const alSalir = (evento) => { if (!evento.matches) limpiarImpresion(); };
-    const imagenes = [...document.querySelectorAll(".ent-acta-portal img")];
-    Promise.all(imagenes.map((imagen) => imagen.decode?.().catch(() => {}))).then(() => {
-      if (!vivo) return;
-      document.body.classList.add("ent-imprimiendo-acta");
-      window.addEventListener("afterprint", limpiarImpresion, { once: true });
-      modoImpresion?.addEventListener?.("change", alSalir);
-      window.print();
-    });
-    return () => {
-      vivo = false;
-      window.removeEventListener("afterprint", limpiarImpresion);
-      modoImpresion?.removeEventListener?.("change", alSalir);
-      document.body.classList.remove("ent-imprimiendo-acta");
-    };
-  }, [hoja]);
+  const { salir, ocupado: preparando } = useSalida(setErrorPdf);
 
   if (!mes || !mes.total) return null;
   const barrioActual = detalle && mes.barrios.find(b => b.codigo === detalle.codigo);
@@ -151,19 +122,9 @@ export default function AvanceMes({ mes, api, onAbrirLote, onDocumento, onPlan, 
   };
   // Con la lista abierta y un técnico elegido, la hoja lleva solo sus barrios.
   const alcance = abierto && elegido ? `barrios de ${elegido.nombre}` : "barrios del equipo";
-  const armarHoja = () => ({ mes, tecnicoId: abierto ? tecnico : null, generadoEn: new Date().toISOString() });
-  const imprimir = () => setHoja(armarHoja());
-  const guardarPdf = async () => {
-    setGenerandoPdf(true);
+  const sacar = (modo) => {
     setErrorPdf("");
-    try {
-      const { descargarBarriosEntregaPdf } = await import("../print/barriosEntregaPdf");
-      await descargarBarriosEntregaPdf(armarHoja());
-    } catch (problema) {
-      setErrorPdf(problema?.message || "No se pudo generar el PDF.");
-    } finally {
-      setGenerandoPdf(false);
-    }
+    salir(modo, async () => (await import("../hojas/barrios")).hojaBarriosEntrega({ mes, tecnicoId: abierto ? tecnico : null }));
   };
   const lectura = activo
     ? `${activo.nombre} · ${activo.responsable_nombre} · ${ESTADOS[activo.estado]}${activo.estado !== "pendiente" ? ` · ${formatNumber(activo.entregadas)} entregadas` : ""}${activo.plan ? ` · ${planDe(activo)}` : ""}`
@@ -285,13 +246,13 @@ export default function AvanceMes({ mes, api, onAbrirLote, onDocumento, onPlan, 
       <div className="ent-mes-pie">
         <small aria-live="polite">{errorPdf || lectura}</small>
         <span className="ent-mes-acciones" role="group" aria-label={`Acciones de ${alcance}`}>
-          <button type="button" className="cl-quiet" onClick={imprimir} disabled={Boolean(hoja)}
+          <button type="button" className="cl-quiet" onClick={() => sacar("imprimir")} disabled={Boolean(preparando)}
             title={`Imprimir ${alcance}`} aria-label={`Imprimir ${alcance}`}>
             <Printer size={16} aria-hidden="true" />
           </button>
-          <button type="button" className="cl-quiet" onClick={guardarPdf} disabled={generandoPdf}
-            title={`Guardar PDF de ${alcance}`} aria-label={generandoPdf ? "Generando PDF" : `Guardar PDF de ${alcance}`}>
-            <Download size={16} aria-hidden="true" />{generandoPdf ? "Generando…" : "PDF"}
+          <button type="button" className="cl-quiet" onClick={() => sacar("pdf")} disabled={Boolean(preparando)}
+            title={`Guardar PDF de ${alcance}`} aria-label={preparando === "pdf" ? "Generando PDF" : `Guardar PDF de ${alcance}`}>
+            <Download size={16} aria-hidden="true" />{preparando === "pdf" ? "Generando…" : "PDF"}
           </button>
           <button type="button" className="cl-quiet" aria-expanded={abierto} onClick={() => setAbierto(!abierto)}>
             {abierto ? "Ocultar lista" : "Ver lista"}
@@ -325,7 +286,6 @@ export default function AvanceMes({ mes, api, onAbrirLote, onDocumento, onPlan, 
       {barrioActual && <DetalleBarrio barrio={barrioActual} fechas={detalle.fechas} mes={mes}
         onCerrar={() => setDetalle(null)} onAbrirLote={onAbrirLote} total={totalDe(barrioActual)} onCorregir={setCorrigiendo} />}
       {corrigiendo ? <TotalBarrioDialog api={api} barrio={corrigiendo} notify={notify} onCerrar={() => setCorrigiendo(null)} onGuardado={onTotal} /> : null}
-      {hoja ? createPortal(<div className="ent-acta-portal"><BarriosEntregaPrint hoja={hoja} /></div>, document.body) : null}
     </div>
   );
 }

@@ -9,13 +9,11 @@ import {
   DialogHeader,
   DialogTitle
 } from "@/components/ui/dialog";
-import { escapeHtml } from "../utils/html";
 import { isValidMapPointCoordinate } from "../utils/mapField";
 import { captureLeafletMap, waitForMapTiles } from "../utils/leafletPrint";
-import { printDocument } from "../utils/printDocument";
 
 const MAP_LAYERS = {
-  imagery: { label: "Satelite", attribution: "Esri, Maxar, Earthstar Geographics" },
+  imagery: { label: "Satélite", attribution: "Esri, Maxar, Earthstar Geographics" },
   streets: { label: "Calles", attribution: "OpenStreetMap contributors" },
   relief: { label: "Relieve", attribution: "Esri, USGS, NOAA" }
 };
@@ -130,25 +128,16 @@ function MapPrintDialog({ apiUrl, dateLabel, open, onOpenChange, points }) {
       map.invalidateSize(false);
       await waitForMapTiles(mapNode, [baseLayerRef.current, labelLayerRef.current]);
       const image = captureLeafletMap(mapNode);
-      void printDocument(title || "Mapa de puntos GPS", `
-        <section style="display:grid;gap:10px;">
-          <header style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px;border-bottom:2px solid #0d4d86;padding-bottom:8px;">
-            <div>
-              <p style="margin:0 0 4px;color:#1576d1;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;">Levantamiento GPS</p>
-              <h1 style="margin:0;color:#123b5d;font-size:20px;">${escapeHtml(title || "Mapa de puntos GPS")}</h1>
-            </div>
-            <div style="text-align:right;color:#45607a;font-size:10px;">
-              <strong style="display:block;color:#123b5d;">${printablePoints.length} puntos</strong>
-              <span>${escapeHtml(dateLabel)}</span>
-            </div>
-          </header>
-          <img src="${image}" alt="Mapa de puntos GPS" style="display:block;width:100%;aspect-ratio:267/178;object-fit:cover;border:1px solid #bfd5e7;border-radius:10px;" />
-          <p style="margin:0;color:#587087;font-size:9px;">Capa: ${escapeHtml(MAP_LAYERS[layer].label)}. Cartografia: ${escapeHtml(MAP_LAYERS[layer].attribution)}.</p>
-        </section>
-      `, { pageSize: "Letter landscape", pageMargin: "6mm", bodyClassName: "map-print-document", showPageFooter: false })
-        .catch(() => window.alert("No fue posible abrir la impresion del mapa."));
+      const { salida } = await import("../modules/impresion/salida");
+      mapNode.style.height = previousHeight;
+      setPrinting(false);
+      await salida({
+        titulo: title || "Mapa de puntos GPS", detalle: dateLabel, orientacion: "landscape", reportType: "puntos-gps-mapa",
+        cifras: [[String(printablePoints.length), printablePoints.length === 1 ? "Punto" : "Puntos"]],
+        secciones: [{ imagen: { src: image, ancho: PRINT_MAP_RATIO, alto: 1, maximo: 142, leyenda: `${MAP_LAYERS[layer].label}. Cartografía: ${MAP_LAYERS[layer].attribution}.` } }]
+      });
     } catch {
-      window.alert("No fue posible abrir la impresion del mapa.");
+      window.alert("No se pudo preparar el mapa para imprimir.");
     } finally {
       mapNode.style.height = previousHeight;
       mapRef.current?.invalidateSize(false);
@@ -161,16 +150,16 @@ function MapPrintDialog({ apiUrl, dateLabel, open, onOpenChange, points }) {
       <DialogContent className="map-print-dialog shadcn-print-dialog sm:max-w-none" showCloseButton={!printing}>
         <DialogHeader className="map-print-dialog-header">
           <div>
-            <DialogTitle>Mapa e impresion</DialogTitle>
-            <DialogDescription>Edita la presentacion, encuadra los puntos y revisa el resultado antes de imprimir.</DialogDescription>
+            <DialogTitle>Mapa e impresión</DialogTitle>
+            <DialogDescription>Edita la presentación, encuadra los puntos y revisa el resultado antes de imprimir.</DialogDescription>
           </div>
           <span className="panel-pill">{printablePoints.length} puntos</span>
         </DialogHeader>
 
         <div className="map-print-layout">
-          <aside className="map-print-settings" aria-label="Opciones de impresion del mapa">
+          <aside className="map-print-settings" aria-label="Opciones de impresión del mapa">
             <label>
-              <span>Titulo</span>
+              <span>Título</span>
               <input value={title} onChange={(event) => setTitle(event.target.value)} maxLength="100" />
             </label>
 
@@ -192,7 +181,7 @@ function MapPrintDialog({ apiUrl, dateLabel, open, onOpenChange, points }) {
             </fieldset>
 
             <label>
-              <span>Tamano de puntos <strong>{markerSize}px</strong></span>
+              <span>Tamaño de puntos <strong>{markerSize}px</strong></span>
               <input type="range" min="12" max="30" value={markerSize} onChange={(event) => setMarkerSize(Number(event.target.value))} />
             </label>
 
@@ -211,7 +200,7 @@ function MapPrintDialog({ apiUrl, dateLabel, open, onOpenChange, points }) {
               <span>Numerar los puntos</span>
             </label>
 
-            <p className="map-print-help">Puedes mover y acercar el mapa directamente para definir el encuadre. En el cuadro de impresion desactiva Encabezados y pies de pagina para ocultar la fecha, URL y numeracion.</p>
+            <p className="map-print-help">Puedes mover y acercar el mapa directamente para definir el encuadre. El papel se elige en la vista previa.</p>
           </aside>
 
           <section ref={printAreaRef} className="map-print-sheet">
@@ -228,7 +217,7 @@ function MapPrintDialog({ apiUrl, dateLabel, open, onOpenChange, points }) {
             <div ref={setMapNode} className="map-print-canvas" />
             <footer>
               <span>Capa: {MAP_LAYERS[layer].label}</span>
-              <span>Mapa preparado para impresion</span>
+              <span>Mapa listo para imprimir</span>
             </footer>
           </section>
         </div>

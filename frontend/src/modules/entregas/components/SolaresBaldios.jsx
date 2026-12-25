@@ -1,12 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { Icon } from "../../../components/Icon";
-import SolaresPrint from "../print/SolaresPrint";
-import SolarFichaPrint from "../print/SolarFichaPrint";
-import SolaresElegidosPrint from "../print/SolaresElegidosPrint";
-import SolaresFacturasPrint from "../print/SolaresFacturasPrint";
+import { useSalida } from "../../impresion/useSalida";
 import { ESTADOS_DOCUMENTO, facturasDeSolares, motivoTexto, resumenFacturas, totalesElegidos } from "../utils/solaresFicha";
-import { useImprimirHoja } from "../hooks/useImprimirHoja";
 import { useCifraViva } from "../hooks/useCifraViva";
 import { formatDate, formatLempiras, formatNumber } from "../utils/entregasFormatters";
 import { indicePaginas, paginar } from "../utils/descartes";
@@ -121,14 +116,12 @@ export default function SolaresBaldios({ api, config, notify, onOpenDocumento, o
   const [valores, setValores] = useState("");
   const [nota, setNota] = useState("");
   const [resultado, setResultado] = useState(null);
-  const [generandoPdf, setGenerandoPdf] = useState(false);
   const [elegidos, setElegidos] = useState(() => new Set());
-  const [preparando, setPreparando] = useState(null);
   // Decisiones recientes: la fila se queda en su lugar unos segundos con "Deshacer".
   const [retenidos, setRetenidos] = useState(() => new Map());
   const temporizadores = useRef(new Map());
   const filasRef = useRef([]);
-  const [hoja, imprimir] = useImprimirHoja();
+  const { salir, ocupado: preparando } = useSalida(notify);
 
   const setFiltros = (cambio) => { setFiltrosEstado((previo) => ({ ...previo, ...cambio })); setPagina(1); setAbierto(null); };
   const setPestana = (codigo) => { setPestanaEstado(codigo); setPagina(1); setAbierto(null); if (codigo === "descartados") setVer("solares"); };
@@ -309,26 +302,12 @@ export default function SolaresBaldios({ api, config, notify, onOpenDocumento, o
     filtros.fuente ? { rotulo: "Identificado por", valor: FUENTES.find((item) => item.codigo === filtros.fuente)?.etiqueta } : null,
     filtros.rango ? { rotulo: "Saldo", valor: RANGOS.find((item) => item.codigo === filtros.rango)?.etiqueta } : null
   ].filter(Boolean);
-  const armarHoja = () => (verFacturas
-    ? { tipo: "facturas", filas: filasFacturas, barrio: filtros.barrio, motivos: config.motivos || [], generadoEn: new Date().toISOString() }
-    : { verSaldo, lista: visibles, totales, filtros: filtrosEnPalabras(), orden: ORDENES.find((item) => item.codigo === orden)?.etiqueta, generadoEn: new Date().toISOString() });
   const hayQueSalir = !enDescartados && (verFacturas ? filasFacturas.length > 0 : visibles.length > 0);
-  const descargarPdf = async () => {
-    setGenerandoPdf(true);
-    try {
-      if (verFacturas) {
-        const { descargarFacturasPdf } = await import("../print/solarFichaPdf");
-        await descargarFacturasPdf(armarHoja());
-      } else {
-        const { descargarSolaresPdf } = await import("../print/solaresPdf");
-        await descargarSolaresPdf(armarHoja());
-      }
-    } catch (problema) {
-      notify?.(problema.message || "No se pudo generar el PDF.");
-    } finally {
-      setGenerandoPdf(false);
-    }
-  };
+  const sacar = (modo) => salir(modo, async () => {
+    const { hojaSolares, hojaSolaresFacturas } = await import("../hojas/solares");
+    return verFacturas ? hojaSolaresFacturas({ filas: filasFacturas, barrio: filtros.barrio, motivos: config.motivos })
+      : hojaSolares({ verSaldo, lista: visibles, totales, filtros: filtrosEnPalabras(), orden: ORDENES.find((item) => item.codigo === orden)?.etiqueta });
+  });
 
   // Elegidos: se conservan al cambiar de página, pestaña o filtro.
   const listaElegidos = useMemo(() => ordenarSolares(lista.filter((solar) => elegidos.has(solar.llave)), orden), [elegidos, lista, orden]);
@@ -346,38 +325,14 @@ export default function SolaresBaldios({ api, config, notify, onOpenDocumento, o
     filasSolar.forEach((solar) => (paginaElegida ? nuevo.delete(solar.llave) : nuevo.add(solar.llave)));
     return nuevo;
   });
-  const hojaElegidos = () => ({ tipo: "elegidos", verSaldo, lista: listaElegidos, generadoEn: new Date().toISOString() });
-  const pdfElegidos = async () => {
-    setPreparando("elegidos");
-    try {
-      const { descargarElegidosPdf } = await import("../print/solarFichaPdf");
-      await descargarElegidosPdf(hojaElegidos());
-    } catch (problema) {
-      notify?.(problema.message || "No se pudo generar el PDF.");
-    } finally {
-      setPreparando(null);
-    }
-  };
+  const sacarElegidos = (modo) => salir(modo, async () => (await import("../hojas/solares")).hojaSolaresElegidos({ verSaldo, lista: listaElegidos }), `elegidos-${modo}`);
 
   // Ficha de un solar en una hoja: ciclo por ciclo con la deuda del padrón de cada ciclo.
   // La primera puede tardar: el servidor baja las copias anteriores del padrón.
-  const ficha = async (solar, salida) => {
-    setPreparando(`${salida}-${solar.llave}`);
-    try {
-      const datosFicha = await api.fichaSolar(solar.llave);
-      const hojaFicha = { tipo: "ficha", ficha: datosFicha, motivos: config.motivos || [], verSaldo, generadoEn: new Date().toISOString() };
-      if (salida === "pdf") {
-        const { descargarFichaSolarPdf } = await import("../print/solarFichaPdf");
-        await descargarFichaSolarPdf(hojaFicha);
-      } else {
-        imprimir(hojaFicha);
-      }
-    } catch (problema) {
-      notify?.(problema.message || "No se pudo preparar la ficha.");
-    } finally {
-      setPreparando(null);
-    }
-  };
+  const ficha = (solar, modo) => salir(modo, async () => {
+    const [datos, { hojaSolarFicha }] = await Promise.all([api.fichaSolar(solar.llave), import("../hojas/solares")]);
+    return hojaSolarFicha({ ficha: datos, motivos: config.motivos, verSaldo });
+  }, `${modo}-${solar.llave}`);
 
   // --- Teclado: flechas para moverse, S / N para decidir, Enter para el detalle ------
   const enfocar = (indice) => {
@@ -427,8 +382,8 @@ export default function SolaresBaldios({ api, config, notify, onOpenDocumento, o
       <div className="ent-sol-salidas">
         {puedeEditar ? <button type="button" className="cl-secondary" aria-expanded={formAbierto} onClick={() => setFormAbierto((previo) => !previo)}><Icon name="plus" />Agregar claves</button> : null}
         {lista.length ? <>
-          <button type="button" className="cl-secondary" onClick={() => imprimir(armarHoja())} disabled={!hayQueSalir || Boolean(hoja)}><Icon name="print" />{verFacturas ? "Imprimir facturas" : "Imprimir"}</button>
-          <button type="button" className="cl-secondary" onClick={descargarPdf} disabled={!hayQueSalir || generandoPdf}><Icon name="download" />{generandoPdf ? "Generando…" : "PDF"}</button>
+          <button type="button" className="cl-secondary" onClick={() => sacar("imprimir")} disabled={!hayQueSalir || Boolean(preparando)}><Icon name="print" />{verFacturas ? "Imprimir facturas" : "Imprimir"}</button>
+          <button type="button" className="cl-secondary" onClick={() => sacar("pdf")} disabled={!hayQueSalir || Boolean(preparando)}><Icon name="download" />{preparando === "pdf" ? "Generando…" : "PDF"}</button>
         </> : null}
       </div>
     </header>
@@ -677,7 +632,7 @@ export default function SolaresBaldios({ api, config, notify, onOpenDocumento, o
                             <button type="button" className="ent-sol-btn" onClick={() => decidir(solar, "no")} disabled={Boolean(ocupado)}>No es solar</button>
                           </> : null}
                           {puedeInspeccionar(solar) && !solar.inspeccion?.abierta && (!modoInspeccion || solar.inspeccion) ? <button type="button" className="cl-secondary" onClick={() => inspeccionar(solar)}><Icon name="clipboard" />{solar.inspeccion ? "Inspeccionar otra vez" : "Mandar a inspección"}</button> : null}
-                          <button type="button" className="cl-secondary" onClick={() => ficha(solar, "imprimir")} disabled={Boolean(preparando) || Boolean(hoja)}><Icon name="print" />{preparando === `imprimir-${solar.llave}` ? "Preparando…" : "Imprimir ficha"}</button>
+                          <button type="button" className="cl-secondary" onClick={() => ficha(solar, "imprimir")} disabled={Boolean(preparando)}><Icon name="print" />{preparando === `imprimir-${solar.llave}` ? "Preparando…" : "Imprimir ficha"}</button>
                           <button type="button" className="cl-secondary" onClick={() => ficha(solar, "pdf")} disabled={Boolean(preparando)}><Icon name="download" />{preparando === `pdf-${solar.llave}` ? "Preparando…" : "PDF"}</button>
                         </div>
                       </section>
@@ -711,14 +666,11 @@ export default function SolaresBaldios({ api, config, notify, onOpenDocumento, o
     {listaElegidos.length ? <div className="ent-sol-elegidos" role="region" aria-label="Solares elegidos">
       <p><strong>{plural(listaElegidos.length, "solar elegido", "solares elegidos")}</strong>{verSaldo ? <span><Cifra valor={totalElegidos.total} formato={formatLempiras} /></span> : null}</p>
       <div>
-        <button type="button" className="ent-sol-elegidos-prim" onClick={() => imprimir(hojaElegidos())} disabled={Boolean(hoja)}><Icon name="print" />Imprimir elegidos</button>
-        <button type="button" onClick={pdfElegidos} disabled={Boolean(preparando)}><Icon name="download" />{preparando === "elegidos" ? "Generando…" : "PDF"}</button>
+        <button type="button" className="ent-sol-elegidos-prim" onClick={() => sacarElegidos("imprimir")} disabled={Boolean(preparando)}><Icon name="print" />Imprimir elegidos</button>
+        <button type="button" onClick={() => sacarElegidos("pdf")} disabled={Boolean(preparando)}><Icon name="download" />{preparando === "elegidos-pdf" ? "Generando…" : "PDF"}</button>
         <button type="button" className="is-quitar" onClick={() => setElegidos(new Set())}>Quitar</button>
       </div>
     </div> : null}
 
-    {hoja ? createPortal(<div className="ent-acta-portal">
-      {hoja.tipo === "ficha" ? <SolarFichaPrint hoja={hoja} /> : hoja.tipo === "facturas" ? <SolaresFacturasPrint hoja={hoja} /> : hoja.tipo === "elegidos" ? <SolaresElegidosPrint hoja={hoja} /> : <SolaresPrint hoja={hoja} />}
-    </div>, document.body) : null}
   </section>;
 }

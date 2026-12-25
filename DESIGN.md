@@ -677,3 +677,17 @@ El puente es el protagonista: colgante, dibujado plano en blanco sobre cielo azu
 - El recorrido del reclamo es una línea de puntos (azul lo hecho, verde Resuelto, hueco lo que falta), vertical en la ventana y horizontal en la hoja impresa.
 - La lista va por páginas (8 barrios, 12 fichas; 6 dentro de un barrio), nunca "Ver más". Pie de una línea, pegado abajo de la ventana: "1–8 de 46 barrios" y el índice sin bordes, con la página actual en azul; en el teléfono, dos renglones con botones de 44 px de alto. Lo que se actualiza solo no mueve la pantalla ni muestra carga.
 - Fecha: botón "Calendario" con icono, nunca una lista desplegable. Dentro, el mes con casillas de 44 px, el número azul de reclamos por día, hoy con borde azul y los accesos Hoy, Ayer, todo el mes, todo el año y Todas las fechas. Con fecha puesta, flechas para pasar al periodo vecino y × para quitarla. Vale también para Reclamos de entrega.
+
+## Hojas impresas por departamento (2026-12-24)
+
+- Cinco estilos, para saber de dónde viene una hoja sin leerla. Cambian el color, el dibujo del encabezado, la letra del título y la altura de la pestaña en el borde derecho; lo demás es igual.
+  - Administración: azul, puente, Figtree.
+  - Comercialización: verde agua, olas a todo el ancho, Nunito.
+  - Reclamos: naranja, gota con ondas, Barlow Semi Condensed.
+  - Gerencia: morado, tanques, Source Serif 4.
+  - Trabajo de campo: verde, terreno con regla arriba, Barlow Condensed.
+- Texto y tablas en Source Sans 3. Tablas con filetes, sin fondos ni tarjetas; cifras en una línea; las claves nunca se parten.
+- Pie de una línea: empresa, departamento, fecha de impresión y número de hoja.
+- Firma solo en ficha técnica, aviso y constancia: línea, nombre y cargo.
+- "Confidencial" es una pestaña con candado bajo la del departamento, no un sello encima del texto. Nunca en Comercialización.
+- Logo de la empresa como marca de agua en Comercialización y Reclamos.

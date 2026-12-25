@@ -1,13 +1,13 @@
 import { buildPhotoUrl } from "../../../utils/formatting";
 import { clampPrintCopies } from "../../../utils/recordLabels";
 import { emptyForm } from "../../../constants/formsAndUi";
-import { escapeHtml } from "../../../utils/html";
-import { fileToDataUrl, urlToDataUrl, urlToResizedDataUrl } from "../../../utils/imageUtils";
+import { fileToDataUrl, fotoParaHoja, urlToDataUrl } from "../../../utils/imageUtils";
 import { formatSpanishDate, normalizeRecord } from "../../../utils/datesAndBusiness";
-import logoAguasCholuteca from "../../../assets/logo-aguas-choluteca.png";
-import { announceReportGenerated, createReportId, printDocument } from "../../../utils/printDocument";
-import { describeAvisoPlazo, etiquetaPlazo } from "../avisoPlazo";
-import { ESTILOS_LOTE, armarPaginasLote, mapEnOrden, resumenLoteHtml, tituloLote } from "./loteImpresion";
+import { etiquetaPlazo } from "../avisoPlazo";
+import { hojaAviso, hojaDeFormato, hojaListado } from "./fichaHojas";
+import { mapEnOrden, tituloLote } from "./loteImpresion";
+
+const sinAcentos = (valor) => String(valor ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 
 export function createFichaPrinting({
   apiFetch,
@@ -326,47 +326,22 @@ export function createFichaPrinting({
 
     try {
       let movedCount = 0;
-      const fichaPages = [];
-      for (const item of batchPrintSelection.entries) {
-        for (let copy = 0; copy < item.ficha; copy += 1) {
-          const fichaDocument = await buildFichaPrintDocument(item.record);
-          fichaPages.push(`<section class="print-batch-page">${fichaDocument.body}</section>`);
-        }
-      }
-
-      if (fichaPages.length) {
-        const printResult = await printDocument(`Lote de fichas (${fichaPages.length})`, fichaPages.join(""), {
-          bodyClassName: "print-ficha",
-          pageSize: "Letter landscape",
-          pageMargin: "8mm 8mm 8mm 12mm",
-          windowFeatures: "width=1400,height=900"
-        });
-
+      const entradas = batchPrintSelection.entries;
+      const fichas = await mapEnOrden(entradas.filter((item) => item.ficha > 0), 4, async (item) => ({ item, hoja: (await armarFicha(item.record, { silent: true })).hoja }));
+      if (fichas.length) {
+        const hojas = fichas.flatMap(({ item, hoja }) => Array(item.ficha).fill(hoja));
+        const records = fichas.map(({ item }) => item.record);
+        const printResult = await imprimirVarias(hojas, records, tituloLote({ total: records.length, fichas: true }));
         if (!printResult?.printed) {
           showAlert("Vista previa cerrada. Las fichas no se movieron a reportadas.");
           return;
         }
-
-        movedCount = await markBatchFichaRecordsAsPrinted(batchPrintSelection.entries);
-        if (movedCount) {
-          setPrintBatchStatusView("printed");
-        }
+        movedCount = await markBatchFichaRecordsAsPrinted(entradas);
+        if (movedCount) setPrintBatchStatusView("printed");
       }
 
-      const avisoPages = [];
-      for (const item of batchPrintSelection.entries) {
-        for (let copy = 0; copy < item.aviso; copy += 1) {
-          avisoPages.push(`<section class="print-batch-page">${buildAvisoPrintMarkup(item.record)}</section>`);
-        }
-      }
-
-      if (avisoPages.length) {
-        await printDocument(`Lote de avisos (${avisoPages.length})`, avisoPages.join(""), {
-          pageSize: "Letter portrait",
-          pageMargin: "10mm",
-          windowFeatures: "width=980,height=1200"
-        });
-      }
+      const avisos = entradas.filter((item) => item.aviso > 0);
+      if (avisos.length) await imprimirVarias(avisos.flatMap((item) => Array(item.aviso).fill(armarAviso(item.record))), avisos.map((item) => item.record), tituloLote({ total: avisos.length, avisos: true }));
 
       showAlert(
         movedCount
@@ -381,35 +356,41 @@ export function createFichaPrinting({
     }
   };
 
+  // La hoja se baja junto con el motor de impresión, al tocar el botón.
+  const imprimir = async (...args) => (await import("../../impresion/salida")).salida(...args);
+  // En Auditoría queda la lista del lote, no las hojas con sus fotos: el lote pasaba el límite de 8 MB.
+  const imprimirVarias = (hojas, records, titulo, plazo = "") => imprimir(hojas, "imprimir", hojas.length > 1 ? { titulo, resumen: { ...hojaListado(records, { titulo, plazo }), reportType: "lote-avisos-fichas" } } : {});
+
+  // La foto va en JPEG y con sus medidas; si el navegador no la abre, la hoja sale sin ella.
+  const leerFoto = async (targetRecord, original) => {
+    if (!original && selectedFile) return fotoParaHoja(await fileToDataUrl(selectedFile));
+    const url = original ? original.foto_path && buildPhotoUrl(original.foto_path, original.updated_at || Date.now()) : selectedPhotoUrl;
+    return url ? fotoParaHoja(await urlToDataUrl(url, apiFetch)) : null;
+  };
+
   // silent: en un lote no se avisa ficha por ficha si falta la foto; se devuelve
   // photoMissing y el lote da un solo mensaje al final.
-  const buildFichaPrintDocument = async (recordOverride = null, { silent = false } = {}) => {
+  const armarFicha = async (recordOverride = null, { silent = false, formato = "technical_sheet" } = {}) => {
     const targetRecord = recordOverride ? { ...emptyForm, ...normalizeRecord(recordOverride) } : form;
-    let photoMarkup = "";
+    let foto = null;
     let photoMissing = false;
+    try {
+      foto = await leerFoto(targetRecord, recordOverride);
+    } catch (_error) {
+      photoMissing = true;
+      if (!silent) showAlert("La ficha sale sin foto porque no se pudo cargar a tiempo.");
+    }
+    const barrio = getRecordBarrioName(targetRecord, "");
+    const alcaldia = formato === "technical_sheet" ? await buscarEnAlcaldia(targetRecord, recordOverride) : null;
+    return { photoMissing, hoja: hojaDeFormato[formato](targetRecord, { alcaldia, barrio, foto }) };
+  };
+
+  const buscarEnAlcaldia = async (targetRecord, recordOverride) => {
     let alcaldiaFichaMatch = null;
-    let alcaldiaSearchMode = "";
     // La clave escrita en el formulario solo sirve para la ficha abierta; en un lote
     // todas las fichas sin clave tomaban esa misma.
     const visibleClaveInput = recordOverride ? "" : document.querySelector('input[name="clave_catastral"]')?.value?.trim() || "";
     const recordClaveCatastral = String(targetRecord.clave_catastral || visibleClaveInput || "").trim();
-
-    try {
-      if (!recordOverride && selectedFile) {
-        const dataUrl = await fileToDataUrl(selectedFile);
-        photoMarkup = `<img src="${dataUrl}" alt="Fotografia del inmueble" class="print-photo" />`;
-      } else if (!recordOverride && selectedPhotoUrl) {
-        const dataUrl = await urlToDataUrl(selectedPhotoUrl, apiFetch);
-        photoMarkup = `<img src="${dataUrl}" alt="Fotografia del inmueble" class="print-photo" />`;
-      } else if (recordOverride?.foto_path) {
-        const photoUrl = buildPhotoUrl(recordOverride.foto_path, recordOverride.updated_at || Date.now());
-        const dataUrl = silent ? await urlToResizedDataUrl(photoUrl, apiFetch) : await urlToDataUrl(photoUrl, apiFetch);
-        photoMarkup = `<img src="${dataUrl}" alt="Fotografia del inmueble" class="print-photo" />`;
-      }
-    } catch (_error) {
-      photoMissing = true;
-      if (!silent) showAlert("La ficha se imprimira sin foto porque no fue posible cargarla a tiempo.");
-    }
 
     const fetchAlcaldiaMatches = async (query, field = "clave") => {
       if (!String(query ?? "").trim()) return [];
@@ -425,183 +406,28 @@ export function createFichaPrinting({
       try {
         const matches = await fetchAlcaldiaMatches(recordClaveCatastral, "clave");
         alcaldiaFichaMatch = matches[0] ?? null;
-        alcaldiaSearchMode = alcaldiaFichaMatch ? "clave" : "";
       } catch {
         alcaldiaFichaMatch = null;
       }
     }
 
-    if (!alcaldiaFichaMatch) {
-      const textCandidates = [
-        targetRecord.nombre_catastral,
-        targetRecord.inquilino,
-        targetRecord.identidad,
-        getRecordBarrioName(targetRecord, "")
-      ]
-        .map((value) => String(value ?? "").trim())
-        .filter((value) => value.length >= 3 && value !== "--");
-
-      for (const candidate of textCandidates) {
-        try {
-          const matches = await fetchAlcaldiaMatches(candidate, "texto");
-          alcaldiaFichaMatch =
-            matches.find((item) => !item.exists_in_aguas) ??
-            matches.find((item) =>
-              normalizeRecord({ nombre_catastral: item.nombre }).nombre_catastral
-                ?.toLowerCase()
-                .includes(candidate.toLowerCase())
-            ) ??
-            matches[0] ??
-            null;
-          if (alcaldiaFichaMatch) {
-            alcaldiaSearchMode = "nombre/barrio";
-            break;
-          }
-        } catch {
-          alcaldiaFichaMatch = null;
-        }
-      }
+    if (alcaldiaFichaMatch) return alcaldiaFichaMatch;
+    // Sin la clave, solo vale un predio a nombre de la misma persona (o con su identidad): por el
+    // barrio salía el primero de la lista, con el nombre de otro.
+    for (const candidate of [targetRecord.nombre_catastral, targetRecord.inquilino, targetRecord.identidad]) {
+      const buscado = sinAcentos(candidate);
+      if (buscado.length < 5) continue;
+      try {
+        const matches = (await fetchAlcaldiaMatches(candidate, "texto")).filter((item) => sinAcentos(item.nombre).includes(buscado) || sinAcentos(item.identificador) === buscado);
+        const match = matches.find((item) => !item.exists_in_aguas) ?? matches[0];
+        if (match) return { ...match, por_nombre: true };
+      } catch { /* sin red, la ficha sale con sus propios datos */ }
     }
-
-    const aguasMatchKey = alcaldiaFichaMatch?.aguas_matches?.[0]?.clave_catastral || "";
-    const hasAguasPadronMatch = Boolean(alcaldiaFichaMatch?.exists_in_aguas || targetRecord.estado_padron === "varios_padrones");
-    const fichaClaveAguas = hasAguasPadronMatch
-      ? aguasMatchKey || recordClaveCatastral || alcaldiaFichaMatch?.clave_aguas_formato || "--"
-      : "No registrada en Aguas";
-    const fichaClaveAlcaldia = targetRecord.clave_alcaldia || alcaldiaFichaMatch?.clave_catastral || (!hasAguasPadronMatch ? recordClaveCatastral : "--");
-    const fichaNombre = targetRecord.nombre_alcaldia || alcaldiaFichaMatch?.nombre || targetRecord.nombre_catastral || targetRecord.inquilino || "--";
-    const fichaBarrio = getRecordBarrioName(targetRecord, "") || targetRecord.barrio_alcaldia || alcaldiaFichaMatch?.caserio || alcaldiaFichaMatch?.direccion || "--";
-    const alcaldiaBarrio = targetRecord.barrio_alcaldia || alcaldiaFichaMatch?.caserio || alcaldiaFichaMatch?.direccion || "--";
-    const fichaDireccion = alcaldiaFichaMatch?.direccion || targetRecord.barrio_alcaldia || getRecordBarrioName(targetRecord, "") || "--";
-    const estadoPadronLabel = targetRecord.estado_padron === "reportada"
-      ? "Reportada"
-      : targetRecord.estado_padron === "varios_padrones" || alcaldiaFichaMatch?.exists_in_aguas
-        ? "En varios padrones"
-        : "Clandestina";
-    const estadoPadronClass = estadoPadronLabel === "Clandestina" ? "is-clandestine" : "is-matched";
-    const alcaldiaStatus = alcaldiaFichaMatch
-      ? alcaldiaFichaMatch.exists_in_aguas
-        ? "Aparece en ambos padrones"
-        : "Clandestino: aparece en Alcaldia y no en Aguas"
-      : targetRecord.estado_padron === "reportada"
-        ? "Clandestino procesada y enviada a reportadas"
-      : targetRecord.estado_padron === "varios_padrones"
-        ? "Aparece en varios padrones"
-        : "Sin coincidencia en Alcaldia";
-
-    return {
-      photoMissing,
-      title: `Ficha ${fichaClaveAlcaldia !== "--" ? fichaClaveAlcaldia : fichaClaveAguas}`,
-      body: `
-        <div class="print-ficha-compact-header">
-          <div class="print-ficha-brand">
-            <img src="${logoAguasCholuteca}" alt="Logo Aguas de Choluteca" class="print-logo" />
-            <div>
-              <p>Aguas de Choluteca, S.A. de C.V.</p>
-              <h2 class="print-title">Ficha Tecnica Catastral</h2>
-              <span>Barrio El Centro Antiguo Local de Cooperativa Guadalupe · Tel: 2782-5075</span>
-            </div>
-          </div>
-          <div class="print-key-grid">
-            <div class="print-key"><strong>Clave Aguas de Choluteca</strong><span>${escapeHtml(fichaClaveAguas)}</span></div>
-            <div class="print-key"><strong>Clave Alcaldia</strong><span>${escapeHtml(fichaClaveAlcaldia)}</span></div>
-          </div>
-        </div>
-        <section class="print-clandestine-band ${estadoPadronClass}">
-          <div>
-            <strong>${escapeHtml(estadoPadronLabel)}</strong>
-            <span>${escapeHtml(alcaldiaStatus)} - Busqueda por ${escapeHtml(alcaldiaSearchMode || "clave/nombre")}</span>
-          </div>
-          <div>
-            <strong>${escapeHtml(fichaNombre)}</strong>
-            <span>${escapeHtml(fichaBarrio)}</span>
-          </div>
-        </section>
-        <div class="print-layout">
-          <div class="print-top-layout">
-            <div class="print-main-column">
-              <section class="print-section print-section-feature">
-                <h3>Resumen de padrones</h3>
-                <div class="print-summary-grid">
-                  <div><strong>Nombre Alcaldia</strong><span>${escapeHtml(fichaNombre)}</span></div>
-                  <div><strong>Barrio ficha</strong><span>${escapeHtml(fichaBarrio)}</span></div>
-                  <div><strong>Barrio Alcaldia</strong><span>${escapeHtml(alcaldiaBarrio)}</span></div>
-                  <div><strong>Direccion</strong><span>${escapeHtml(fichaDireccion)}</span></div>
-                  <div><strong>Identificador</strong><span>${escapeHtml(alcaldiaFichaMatch?.identificador || targetRecord.identidad || "--")}</span></div>
-                  <div><strong>Estado</strong><span>${escapeHtml(estadoPadronLabel)}</span></div>
-                </div>
-              </section>
-              <section class="print-section">
-                <h3>Datos principales</h3>
-                <div class="print-data-grid">
-                  <div><strong>Abonado</strong><span>${escapeHtml(targetRecord.abonado || "--")}</span></div>
-                  <div><strong>Catastral/Ficha</strong><span>${escapeHtml(targetRecord.nombre_catastral || fichaNombre)}</span></div>
-                  <div><strong>Inquilino</strong><span>${escapeHtml(targetRecord.inquilino || "--")}</span></div>
-                  <div><strong>Identidad</strong><span>${escapeHtml(targetRecord.identidad || alcaldiaFichaMatch?.identificador || "--")}</span></div>
-                  <div><strong>Telefono</strong><span>${escapeHtml(targetRecord.telefono || "--")}</span></div>
-                  <div><strong>Sector</strong><span>${escapeHtml(targetRecord.codigo_sector || alcaldiaFichaMatch?.codigo_caserio || "--")}</span></div>
-                </div>
-              </section>
-              <section class="print-section">
-                <h3>Identificacion del inmueble</h3>
-                <p class="print-note">${escapeHtml(targetRecord.accion_inspeccion || "--")}</p>
-              </section>
-              <section class="print-section">
-                <h3>Datos del inmueble</h3>
-                <div class="print-data-grid is-four">
-                  <div><strong>Situacion</strong><span>${escapeHtml(targetRecord.situacion_inmueble || "--")}</span></div>
-                  <div><strong>Tendencia</strong><span>${escapeHtml(targetRecord.tendencia_inmueble || "--")}</span></div>
-                  <div><strong>Uso del suelo</strong><span>${escapeHtml(targetRecord.uso_suelo || alcaldiaFichaMatch?.naturaleza || "--")}</span></div>
-                  <div><strong>Actividad</strong><span>${escapeHtml(targetRecord.actividad || "--")}</span></div>
-                  <div><strong>Codigo sector</strong><span>${escapeHtml(targetRecord.codigo_sector || alcaldiaFichaMatch?.codigo_caserio || "--")}</span></div>
-                  <div class="is-wide"><strong>Comentarios</strong><span>${escapeHtml(targetRecord.comentarios || (alcaldiaFichaMatch && !alcaldiaFichaMatch.exists_in_aguas ? "Clandestino" : "--"))}</span></div>
-                </div>
-              </section>
-              <section class="print-section">
-                <h3>Datos de los servicios</h3>
-                <div class="print-service-row">
-                  <div><strong>Agua potable</strong><span>${escapeHtml(targetRecord.conexion_agua || "--")}</span></div>
-                  <div><strong>Alcantarillado</strong><span>${escapeHtml(targetRecord.conexion_alcantarillado || "--")}</span></div>
-                  <div><strong>Desechos</strong><span>${escapeHtml(targetRecord.recoleccion_desechos || "--")}</span></div>
-                </div>
-              </section>
-            </div>
-            <div class="print-side-column">
-              <section class="print-section">
-                <h3>Fotografia del inmueble</h3>
-                <div class="print-photo-panel">
-                  ${photoMarkup || '<div class="print-field"><strong>Fotografia</strong>Sin fotografia registrada.</div>'}
-                </div>
-              </section>
-            </div>
-          </div>
-          <section class="print-section">
-            <h3>Responsables</h3>
-            <div class="print-roles">
-              <div class="print-signature-line">
-                <strong>${targetRecord.levantamiento_datos || "--"}</strong><br />
-                LEVANTAMIENTO DE DATOS
-              </div>
-              <div class="print-signature-line">
-                <strong>${targetRecord.analista_datos || "--"}</strong><br />
-                ANALISTA DE DATOS
-              </div>
-            </div>
-          </section>
-        </div>
-      `,
-      options: {
-        bodyClassName: "print-ficha",
-        pageSize: "Letter landscape",
-        pageMargin: "8mm 8mm 8mm 12mm",
-        windowFeatures: "width=1400,height=900"
-      }
-    };
+    return null;
   };
 
   const handlePrintFicha = async (recordOverride = null) => {
-    const document = await buildFichaPrintDocument(recordOverride);
-    const printResult = await printDocument(document.title, document.body, document.options);
+    const printResult = await imprimir((await armarFicha(recordOverride)).hoja);
     const targetRecord = recordOverride || form;
     if (printResult?.printed && targetRecord?.id) {
       await markBatchFichaRecordsAsPrinted([{ record: targetRecord, ficha: 1, aviso: 0 }]);
@@ -610,98 +436,32 @@ export function createFichaPrinting({
     }
   };
 
-  const buildAvisoPrintMarkup = (record = form) => {
+  const armarAviso = (record = form) => {
     const targetRecord = { ...emptyForm, ...normalizeRecord(record) };
-    const fecha = targetRecord.fecha_aviso ? formatSpanishDate(targetRecord.fecha_aviso) : "__________";
-    const barrio = getRecordBarrioName(targetRecord, "__________");
-    const clave = targetRecord.clave_catastral || "__________";
-    const firmante = targetRecord.firmante_aviso || "Jefatura de Comercializacion";
-    const cargo = targetRecord.cargo_firmante || "Aguas de Choluteca";
-    const destinatario = targetRecord.aviso_destinatario || targetRecord.abonado || targetRecord.inquilino || targetRecord.nombre_catastral || "Señor(a)";
-    const plazoTexto = escapeHtml(describeAvisoPlazo(targetRecord, formatSpanishDate));
-    const instrucciones = String(targetRecord.aviso_instrucciones || "").trim();
+    return hojaAviso(targetRecord, { barrio: getRecordBarrioName(targetRecord, ""), formatoFecha: formatSpanishDate });
+  };
+  const handlePrintAviso = (recordOverride = null) => imprimir(armarAviso(recordOverride || form));
 
-    return `
-      <div class="print-header"><img src="${logoAguasCholuteca}" alt="Logo Aguas de Choluteca" class="print-logo" /></div>
-      <section class="aviso">
-        <div class="aviso-header">
-          <p><strong>AGUAS DE CHOLUTECA</strong></p>
-          <p>Departamento de Comercialización</p>
-        </div>
-        <h2 class="aviso-title">AVISO IMPORTANTE AL ABONADO</h2>
-        <p class="aviso-date">Fecha: Choluteca, ${escapeHtml(fecha)}</p>
-        <p class="aviso-saludo">Estimado(a) ${escapeHtml(destinatario)}:</p>
-        <p class="aviso-body">
-          Por medio de la presente, se le informa que, como resultado del reciente levantamiento de información realizado por la Unidad Técnica de Catastro, se ha identificado que el inmueble ubicado en ${escapeHtml(barrio)}, con Clave Catastral ${escapeHtml(clave)}, no se encuentra registrado en la base de datos de la empresa, pese a contar con servicios activos.
-        </p>
-        <p class="aviso-body">
-          Con el propósito de regularizar su situación, evitar circunstancias legales y establecer un acuerdo acorde al caso, se le solicita presentarse al Departamento de Comercialización de Aguas de Choluteca ${plazoTexto}, debiendo presentar la siguiente documentación:
-        </p>
-        <ul class="aviso-list">
-          <li>Copia de Escritura pública del inmueble.</li>
-          <li>Copia de Constancia Catastral vigente.</li>
-          <li>Copia de Documento Nacional de Identificación (DNI).</li>
-          <li>Constancia de solvencia municipal.</li>
-        </ul>
-        ${instrucciones ? `<p class="aviso-body"><strong>Indicación adicional:</strong><br />${escapeHtml(instrucciones).replace(/\n/g, "<br />")}</p>` : ""}
-        <p class="aviso-body">
-          En caso de no presentarse dentro del plazo indicado, la empresa procederá conforme a los lineamientos administrativos establecidos por la ley que implican recargos y multas.
-        </p>
-        <p class="aviso-body">Sin otro particular, agradecemos su pronta colaboración.</p>
-        <p class="aviso-body">Atentamente,</p>
-        <div class="aviso-signature">
-          <p><strong>${escapeHtml(firmante)}</strong></p>
-          <p>${escapeHtml(cargo)}</p>
-          <p>Aguas de Choluteca</p>
-        </div>
-        <p class="aviso-copy">C.c. Archivo</p>
-      </section>
-    `;
+  // Orden de inspección, evidencias o el listado, desde Impresiones. No cambian el estado de la ficha.
+  const printFormato = async (records = [], formato = "batch_list") => {
+    if (formato === "batch_list") return imprimir(hojaListado(records.map((record) => ({ ...record, barrio_colonia: getRecordBarrioName(record, "") }))));
+    const armadas = await mapEnOrden(records, 4, (record) => armarFicha(record, { silent: true, formato }));
+    const result = await imprimirVarias(armadas.map(({ hoja }) => hoja), records, `${armadas[0].hoja.titulo} · ${tituloLote({ total: records.length }).split(" · ")[1]}`);
+    return { ...result, missingPhotos: armadas.filter(({ photoMissing }) => photoMissing).length };
   };
 
-  const handlePrintAviso = async (recordOverride = null) => {
-    const targetRecord = recordOverride ? { ...emptyForm, ...normalizeRecord(recordOverride) } : form;
-    await printDocument(
-      `Aviso ${targetRecord.clave_catastral || "inmueble"}`,
-      buildAvisoPrintMarkup(targetRecord),
-      {
-        pageSize: "Letter portrait",
-        pageMargin: "10mm",
-        windowFeatures: "width=980,height=1200"
-      }
-    );
-  };
-
-  // Avisos y/o fichas técnicas de varias fichas en una sola vista previa,
-  // intercalados por inmueble (ficha horizontal + su aviso vertical). Solo cuando
-  // se confirma la impresión se marcan las fichas como impresas y los avisos como
-  // entregados a imprenta. Los registros deben venir frescos de la API.
+  // Avisos y/o fichas técnicas de varias fichas en una sola vista previa, intercalados por
+  // inmueble (la ficha y enseguida su aviso, listos para engrapar). Solo cuando se confirma la
+  // impresión se marcan las fichas como impresas y los avisos como entregados a imprenta.
+  // Los registros deben venir frescos de la API.
   const printLote = async (records = [], { avisos = true, fichas = true, onProgress } = {}) => {
     const lista = records.filter((record) => record?.id);
     if (!lista.length || (!avisos && !fichas)) return { printed: false };
-    const fichaDocs = fichas
-      ? await mapEnOrden(lista, 4, (record) => buildFichaPrintDocument(record, { silent: true }), onProgress)
-      : [];
-    const missingPhotos = fichaDocs.filter((doc) => doc?.photoMissing).length;
-    const html = armarPaginasLote(lista.map((record, index) => ({
-      ficha: fichas ? fichaDocs[index].body : "",
-      aviso: avisos ? buildAvisoPrintMarkup(record) : ""
-    })));
-    const title = tituloLote({ total: lista.length, avisos, fichas });
-    const result = await printDocument(title, html, {
-      pageSize: "Letter portrait",
-      pageMargin: "10mm",
-      extraStyles: fichas ? ESTILOS_LOTE : "",
-      skipAudit: true
-    });
+    const armadas = fichas ? await mapEnOrden(lista, 4, (record) => armarFicha(record, { silent: true }), onProgress) : [];
+    const missingPhotos = armadas.filter((ficha) => ficha.photoMissing).length;
+    const hojas = lista.flatMap((record, i) => [fichas && armadas[i].hoja, avisos && armarAviso(record)].filter(Boolean));
+    const result = await imprimirVarias(hojas, lista, tituloLote({ total: lista.length, avisos, fichas }), avisos ? etiquetaPlazo(lista[0], formatSpanishDate) : "");
     if (!result?.printed) return { printed: false, missingPhotos };
-
-    announceReportGenerated({
-      reportId: createReportId(),
-      title,
-      reportType: "lote-avisos-fichas",
-      bodyMarkup: resumenLoteHtml(lista, { avisos, fichas, plazo: avisos ? etiquetaPlazo(lista[0], formatSpanishDate) : "" }, escapeHtml)
-    });
 
     const ids = lista.map((record) => record.id);
     let fichasMarked = 0;
@@ -727,6 +487,7 @@ export function createFichaPrinting({
 
   return {
     printLote,
+    printFormato,
     openPrintBatchModalForRecords,
     updateBatchPrintCopies,
     adjustBatchPrintCopies,

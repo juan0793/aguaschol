@@ -1,42 +1,33 @@
 // La lista de las personas elegidas (carta): lo básico, el servicio y si está resuelto o no, con
 // el logo de fondo como las hojas de Cobranza. Recibe un jsPDF en milímetros: se prueba en Node.
 import { nombrePropio, plural } from "../reclamos/reclamosFormato.js";
-import { marcaDeAgua } from "../requests/fichaCobranzaPdf.js";
+import { GRIS, TONOS, crearLienzo } from "../impresion/lienzo.js";
 import { COLOR, personaDe } from "./serviciosDatos.js";
 
-const TINTA = "#12232f", GRIS = "#49647b", LINEA = "#c7d8e6", AZUL = "#103754", ROJO = "#a32a1d", VERDE = "#086856";
-const X = 16, PASO = 4.4;
+const ROJO = TONOS.rojo, VERDE = TONOS.verde, PASO = 4.4;
 const fecha = (opciones) => new Intl.DateTimeFormat("es-HN", { ...opciones, timeZone: "America/Tegucigalpa" });
 const DIA = fecha({ day: "numeric", month: "short", year: "numeric" });
-const LARGA = fecha({ day: "numeric", month: "long", year: "numeric" });
-const limpio = (texto) => String(texto ?? "").replace(/[\u00a0\u202f\u2009]/g, " ");
 
-export function crearListaServicios(pdf, { letra, logo = null, personas, tipos = [], impresoPor = "", ahora = new Date() }) {
-  const alto = pdf.internal.pageSize.getHeight();
-  const util = pdf.internal.pageSize.getWidth() - X * 2, derecha = X + util, fondo = alto - 20;
-  const xBarrio = X + 71, xServicio = X + 111, xFecha = X + 146;
-  const fijar = (peso, tam, color = TINTA) => { letra(peso); pdf.setFontSize(tam).setTextColor(color); };
-  const texto = (contenido, x, y, { peso = "normal", tam = 9.5, color = TINTA, alinear = "left" } = {}) => { fijar(peso, tam, color); pdf.text(limpio(contenido), x, y, { align: alinear }); };
-  const partir = (contenido, w, { peso = "normal", tam = 9.5 } = {}) => { fijar(peso, tam); return pdf.splitTextToSize(limpio(contenido), w); };
-  const raya = (y, color = LINEA, grosor = 0.25) => pdf.setDrawColor(color).setLineWidth(grosor).line(X, y, derecha, y);
+export function crearListaServicios(pdf, { letra, logo = null, marca = null, area, personas, tipos = [], impresoPor = "", ahora = new Date() }) {
+  const lienzo = crearLienzo(pdf, { letra, logo, marca, area, ahora });
+  const { X, util, fondo, tenue, acento: AZUL } = lienzo;
+  const derecha = X + util;
+  const xBarrio = X + 74, xServicio = X + 116, xFecha = X + 153;
+  const texto = (contenido, x, y, estilo) => lienzo.texto(contenido, x, y, { tam: 9.5, ...estilo });
+  const partir = (contenido, w, { peso = "normal", tam = 9.5 } = {}) => lienzo.partir(contenido, w, peso, tam);
+  const raya = (y, color = tenue, grosor = 0.2) => lienzo.raya(y, color, grosor);
 
   const reclamos = personas.flat();
   const resueltos = reclamos.filter((item) => item.estado === "RESUELTO").length, faltan = reclamos.length - resueltos;
   const servicioDe = (item) => tipos.find((tipo) => tipo.codigo === item.tipo)?.corto || item.tipo_etiqueta;
   let y = 0;
   const encabezar = () => {
-    marcaDeAgua(pdf, logo);
-    if (logo) pdf.addImage(logo, "PNG", X, 12, 17, 17);
-    const xt = X + (logo ? 21 : 0);
-    texto("Aguas de Choluteca", xt, 18, { peso: "semi", tam: 11, color: GRIS });
-    texto("Reclamos de servicio", xt, 26.5, { peso: "bold", tam: 19, color: AZUL });
-    texto(LARGA.format(ahora), derecha, 18, { peso: "semi", tam: 10, color: GRIS, alinear: "right" });
-    texto(plural(personas.length, "persona", "personas"), derecha, 26.5, { peso: "bold", tam: 12, color: AZUL, alinear: "right" });
-    raya(33, "#1465b5", 0.85);
-    [["Persona", X], ["Barrio", xBarrio], ["Servicio", xServicio], ["Fecha", xFecha]].forEach(([rotulo, x]) => texto(rotulo, x, 40, { peso: "semi", tam: 9, color: GRIS }));
-    texto("Estado", derecha, 40, { peso: "semi", tam: 9, color: GRIS, alinear: "right" });
-    raya(42.5, AZUL, 0.35);
-    y = 42.5;
+    lienzo.marca();
+    y = pdf.getNumberOfPages() > 1 ? lienzo.continuacion("Reclamos de servicio") : lienzo.membrete(11.2, { titulo: "Reclamos de servicio", detalle: plural(personas.length, "persona", "personas") });
+    [["Persona", X], ["Barrio", xBarrio], ["Servicio", xServicio], ["Fecha", xFecha]].forEach(([rotulo, x]) => texto(rotulo, x, y + 5, { peso: "semi", tam: 9.4, color: AZUL }));
+    texto("Estado", derecha, y + 5, { peso: "semi", tam: 9.4, color: AZUL, alinear: "right" });
+    y += 7;
+    raya(y, AZUL, 0.35);
   };
 
   encabezar();
@@ -66,12 +57,6 @@ export function crearListaServicios(pdf, { letra, logo = null, personas, tipos =
   if (y + 9 > fondo) { pdf.addPage(); encabezar(); }
   texto([faltan && `${faltan} sin resolver`, resueltos && plural(resueltos, "resuelto", "resueltos")].filter(Boolean).join(" · "), derecha, y + 6.5, { peso: "bold", tam: 10.5, color: AZUL, alinear: "right" });
 
-  const paginas = pdf.getNumberOfPages();
-  for (let pagina = 1; pagina <= paginas; pagina += 1) {
-    pdf.setPage(pagina);
-    raya(alto - 16);
-    texto(`Control Aguas${impresoPor ? ` · Impreso por ${impresoPor}` : ""}`, X, alto - 11, { tam: 8, color: GRIS });
-    if (paginas > 1) texto(`${pagina} de ${paginas}`, derecha, alto - 11, { tam: 8, color: GRIS, alinear: "right" });
-  }
+  lienzo.pie(impresoPor);
   return pdf;
 }

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../../../components/Icon";
 import SpringCheck from "../../../components/micro/SpringCheck";
-import { printDocument } from "../../../utils/printDocument";
+import { useSalida } from "../../impresion/useSalida";
 import AsignarTecnicosDialog from "./AsignarTecnicosDialog";
-import { BANCO_PRINT_STYLES, buildBancoListado, dictamenParaImprimir } from "../services/bancoPrint";
+import { dictamenParaImprimir, hojaBanco } from "../services/bancoHoja";
 import { CountUp, DonutChart, MeterLegend, StackedBars } from "./ClCharts";
 import BarrioPicker from "./BarrioPicker";
 import "../styles/fichaMovil.css";
@@ -178,6 +178,7 @@ function CargaEquipo({ asignaciones, sinAsignar, canAssign, userId, filtro, onVe
 }
 
 export default function BancoClandestinos({ api, model, permissions, session, notify, onOpenFicha, onFichaCreated }) {
+  const { salir } = useSalida(notify);
   const [busyId, setBusyId] = useState(null);
   const [working, setWorking] = useState("");
   const fileInput = useRef(null);
@@ -315,8 +316,7 @@ export default function BancoClandestinos({ api, model, permissions, session, no
       const { items, limite } = await api.bancoListado({ ...filtrosActuales, dictamen });
       if (!items.length) { notify("No hay candidatos para imprimir con estos filtros."); return; }
       const avance = tecnicoActivo && !model.filters.estado && !dictamen && !model.filters.barrio && !model.filters.query ? tecnicoActivo : null;
-      const markup = buildBancoListado(items, { ...model.filters, dictamen, estadoLabel: ESTADO_LABELS[model.filters.estado] || "Todos", asignadoNombre, avance });
-      await printDocument("Listado de campo · Banco de clandestinos", `${BANCO_PRINT_STYLES}${markup}`, { pageSize: "Letter landscape", pageMargin: "10mm", reportType: "banco-clandestinos-listado" });
+      await salir("imprimir", () => hojaBanco(items, { ...model.filters, dictamen, estadoLabel: ESTADO_LABELS[model.filters.estado] || "Todos", asignadoNombre, avance }));
       if (items.length >= limite) notify(`Se imprimieron los primeros ${limite}; filtra por barrio para el resto.`);
     } catch (error) { notify(error.message); } finally { setWorking(""); }
   };

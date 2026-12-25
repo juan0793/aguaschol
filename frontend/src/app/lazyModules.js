@@ -36,6 +36,7 @@ export const MyProfileWorkspace = lazyWithRetry(() => import("../components/prof
 export const RailwayUsageWorkspace = lazyWithRetry(() => import("../components/RailwayUsageWorkspace"));
 
 export const TeamActivityWorkspace = lazyWithRetry(() => import("../modules/actividad/TeamActivityWorkspace"));
+export const EstilosImpresion = lazyWithRetry(() => import("../modules/impresion/EstilosImpresion"));
 export const FallasWorkspace = lazyWithRetry(() => import("../modules/fallas/FallasWorkspace"));
 export const BarriosSinAguasWorkspace = lazyWithRetry(() => import("../modules/barriosSinAguas/BarriosSinAguasWorkspace"));
 
@@ -96,6 +97,7 @@ export const MODULE_LOADERS = {
   railwayUsage: () => import("../components/RailwayUsageWorkspace"),
   teamActivity: () => import("../modules/actividad/TeamActivityWorkspace"),
   fallas: () => import("../modules/fallas/FallasWorkspace"),
+  estilosImpresion: () => import("../modules/impresion/EstilosImpresion"),
   barriosSinAguas: () => import("../modules/barriosSinAguas/BarriosSinAguasWorkspace")
 };
 

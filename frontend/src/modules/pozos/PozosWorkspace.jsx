@@ -22,10 +22,10 @@ const MODOS = [
   { clave: "mapa", label: "Mapa", icono: "map" },
   { clave: "analisis", label: "Análisis", icono: "barChart" }
 ];
-// Descargas: los informes en PDF (pozosPdf.js) y la tabla en CSV. Todos usan la lista filtrada.
+// Descargas: los informes en PDF (pozosHojas.js) y la tabla en CSV. Todos usan la lista filtrada.
 const DESCARGAS = [
   { tipo: "inventario", titulo: "Inventario de pozos", nota: "Cifras, gráficos, mapa general y la tabla completa." },
-  { tipo: "fichas", titulo: "Fichas técnicas", nota: "Una hoja por pozo, con su mapa y la escala del valor guía." },
+  { tipo: "fichas", titulo: "Fichas técnicas", nota: "Una hoja por pozo, con su mapa y sus mediciones contra el valor guía." },
   { tipo: "calidad", titulo: "Calidad del agua", nota: "pH y TDS contra la norma, solo pozos medidos." },
   { tipo: "levantamiento", titulo: "Plan de levantamiento", nota: "Lo que falta medir, por colonia, con casillas para campo." },
   { tipo: "legal", titulo: "Situación legal de pozos", nota: "Permisos, vencimientos, volumen y canon estimado." },

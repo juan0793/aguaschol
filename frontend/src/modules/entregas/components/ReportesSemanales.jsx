@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Icon } from "../../../components/Icon";
-import WeeklyReportPrint from "../print/WeeklyReportPrint";
-import { descargarReporteSemanalPdf } from "../print/weeklyReportPdf";
+import HojaEnPantalla from "../../impresion/HojaEnPantalla";
+import { useSalida } from "../../impresion/useSalida";
+import { hojaSemanal } from "../hojas/semanal";
 import { useReportesSemanales } from "../hooks/useReportesSemanales";
 import {
   estadoClass,
@@ -98,13 +99,8 @@ export default function ReportesSemanales({ api, config, permissions, notify }) 
     }
   };
 
-  const descargarPdf = async () => {
-    try {
-      await descargarReporteSemanalPdf(vista?.snapshot, { incluirAnexo, incluirSobrantes, meta: vista?.meta });
-    } catch (error) {
-      notify(`No fue posible generar el PDF: ${error.message}`);
-    }
-  };
+  const { salir, ocupado } = useSalida(notify);
+  const hoja = useMemo(() => (vista?.snapshot ? hojaSemanal({ snapshot: vista.snapshot, meta: vista.meta, incluirAnexo, incluirSobrantes }) : null), [vista, incluirAnexo, incluirSobrantes]);
 
   return (
     <section className="ent-reportes">
@@ -120,11 +116,11 @@ export default function ReportesSemanales({ api, config, permissions, notify }) 
               <Icon name="refresh" />
               Vista previa
             </button>
-            <button type="button" className="cl-secondary" onClick={() => window.print()} disabled={!vista}>
+            <button type="button" className="cl-secondary" onClick={() => salir("imprimir", () => hoja)} disabled={!hoja || Boolean(ocupado)}>
               <Icon name="print" />
               Imprimir
             </button>
-            <button type="button" className="cl-secondary" onClick={descargarPdf} disabled={!vista}>
+            <button type="button" className="cl-secondary" onClick={() => salir("pdf", () => hoja)} disabled={!hoja || Boolean(ocupado)}>
               <Icon name="download" />
               Descargar PDF
             </button>
@@ -240,7 +236,7 @@ export default function ReportesSemanales({ api, config, permissions, notify }) 
               Calculando informe…
             </p>
           ) : (
-            <WeeklyReportPrint snapshot={vista?.snapshot} meta={vista?.meta} incluirAnexo={incluirAnexo} incluirSobrantes={incluirSobrantes} />
+            hoja ? <HojaEnPantalla doc={hoja} /> : <p className="cl-empty">Elige la semana y toca «Vista previa».</p>
           )}
         </div>
       </div>

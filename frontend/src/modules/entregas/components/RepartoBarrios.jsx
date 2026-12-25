@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
 import { Icon } from "../../../components/Icon";
 import LatticeLoader from "../../../components/micro/LatticeLoader";
 import RepartoMapa, { RAMPA_CLAVES } from "./RepartoMapa";
 import RepartoPlantillaDialog from "./RepartoPlantillaDialog";
 import TraspasoBarrios from "./TraspasoBarrios";
-import RepartoPrint from "../print/RepartoPrint";
+import { useSalida } from "../../impresion/useSalida";
 import { formatDateTime, formatNumber } from "../utils/entregasFormatters";
 import {
   COLOR_SIN_ASIGNAR,
@@ -34,7 +33,7 @@ export default function RepartoBarrios({ model, personal = [], permissions, noti
   const [filtros, setFiltros] = useState({ q: "", responsable: "" });
   const [plantillaAbierta, setPlantillaAbierta] = useState(false);
   const [traspaso, setTraspaso] = useState(null);
-  const [impresion, setImpresion] = useState(null);
+  const { salir, ocupado } = useSalida(notify);
   const [aImprimir, setAImprimir] = useState("");
   const puedeEditar = Boolean(permissions?.can_manage_reparto);
 
@@ -84,28 +83,9 @@ export default function RepartoBarrios({ model, personal = [], permissions, noti
     }
   };
 
-  // Impresion: el portal se monta fuera de la vista, se marca <body> para que el
-  // CSS de impresion muestre solo las hojas y se dispara el dialogo del sistema.
-  useEffect(() => {
-    if (!impresion) return undefined;
-    document.body.classList.add("ent-imprimiendo-acta");
-    const temporizador = setTimeout(() => window.print(), 80);
-    const limpiar = () => {
-      document.body.classList.remove("ent-imprimiendo-acta");
-      setImpresion(null);
-    };
-    window.addEventListener("afterprint", limpiar);
-    return () => {
-      clearTimeout(temporizador);
-      window.removeEventListener("afterprint", limpiar);
-      document.body.classList.remove("ent-imprimiendo-acta");
-    };
-  }, [impresion]);
-
-  const imprimir = () => {
-    if (!barrios.length) return;
-    setImpresion({ responsableId: aImprimir || null, en: new Date().toISOString() });
-  };
+  const imprimir = () => salir("imprimir", async () => (await import("../hojas/reparto")).hojasReparto({
+    reparto: { barrios, participantes, colores, totales, meta, mapa, sinAsignar }, responsableId: aImprimir || null
+  }));
 
   if (!barrios.length && cargando) {
     return (
@@ -150,7 +130,7 @@ export default function RepartoBarrios({ model, personal = [], permissions, noti
                 <option key={persona.id} value={persona.id}>Hoja de {persona.nombre_completo}</option>
               ))}
             </select>
-            <button type="button" className="cl-primary" onClick={imprimir} disabled={!barrios.length || Boolean(impresion)}>
+            <button type="button" className="cl-primary" onClick={imprimir} disabled={!barrios.length || Boolean(ocupado)}>
               <Icon name="print" />
               Imprimir
             </button>
@@ -387,19 +367,6 @@ export default function RepartoBarrios({ model, personal = [], permissions, noti
           notify={notify}
         />
       ) : null}
-
-      {impresion
-        ? createPortal(
-            <div className="ent-acta-portal">
-              <RepartoPrint
-                reparto={{ barrios, participantes, colores, totales, meta, mapa, sinAsignar }}
-                responsableId={impresion.responsableId}
-                generadoEn={impresion.en}
-              />
-            </div>,
-            document.body
-          )
-        : null}
     </section>
   );
 }

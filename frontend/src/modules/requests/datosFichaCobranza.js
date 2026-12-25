@@ -1,5 +1,7 @@
 import { analizar, dia, fechaVigente, porciento } from "./cartera.js";
-import { L } from "./cobranzaHojas.js";
+
+const numero = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const L = (n) => (n == null ? "Sin dato" : `${n < 0 ? "-" : ""}L ${numero.format(Math.abs(n) / 100)}`);
 
 export function datosFichaCobranza(datos, cuenta, grupo, nombreBarrio) {
   const resumen = cuenta ? null : analizar(grupo, null);

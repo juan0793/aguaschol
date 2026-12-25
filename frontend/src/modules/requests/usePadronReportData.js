@@ -246,18 +246,6 @@ export function usePadronReportData({
     const name = String(barrio.barrio_colonia || "").trim();
     return name || "Sin barrio";
   }, []);
-  const selectedAguasServiceBarrioSet = useMemo(
-    () => new Set(selectedAguasServiceBarrios.map((name) => String(name || "").trim()).filter(Boolean)),
-    [selectedAguasServiceBarrios]
-  );
-  const selectedAguasServiceBarrioRows = useMemo(
-    () =>
-      aguasServiceReportData.barrios.filter((barrio) =>
-        selectedAguasServiceBarrioSet.has(getAguasServiceBarrioName(barrio))
-      ),
-    [aguasServiceReportData.barrios, getAguasServiceBarrioName, selectedAguasServiceBarrioSet]
-  );
-
   const toggleAguasServiceBarrioSelection = useCallback((barrioName) => {
     const normalizedName = String(barrioName || "").trim() || "Sin barrio";
     setSelectedAguasServiceBarrios((current) =>
@@ -271,7 +259,6 @@ export function usePadronReportData({
     padronStatisticsData,
     aguasServiceReportData,
     getAguasServiceBarrioName,
-    selectedAguasServiceBarrioRows,
     toggleAguasServiceBarrioSelection
   };
 }

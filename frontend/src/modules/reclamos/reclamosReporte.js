@@ -1,12 +1,8 @@
 // Junta los datos del reporte de Reclamos (los de todas las páginas, los sobrantes y los
 // mapas) y lo imprime o lo guarda en PDF. Se carga solo al usarlo.
-import logoAguasCholuteca from "../../assets/logo-aguas-choluteca.png";
 import { API_URL } from "../../config/api";
-import { urlToDataUrl } from "../../utils/imageUtils";
-import { imprimirPdf } from "../../utils/imprimirPdf";
-import { announceReportGenerated, createReportId, saveReportPdf } from "../../utils/printDocument";
+import { crearPdf, entregarPdf } from "../impresion/salida";
 import { dibujarMapaPuntos } from "../reports/utils/reportMapImage";
-import { cargarFuentesPdf, prepararLetra } from "../requests/padronDocumento";
 import { leerJson } from "./reclamosFormato";
 import { crearReporteReclamos } from "./reclamosPdf";
 
@@ -55,17 +51,12 @@ const datosDeFichas = async (apiFetch, lista, onPaso) => {
 
 export async function generarReporteReclamos({ apiFetch, lista, formato, porTecnico, filtros, impresoPor, modo, onPaso }) {
   onPaso?.("Preparando…");
-  const [{ jsPDF }, logo, fuentes, extras] = await Promise.all([
-    import("jspdf"), urlToDataUrl(logoAguasCholuteca).catch(() => null), cargarFuentesPdf(),
-    formato === "fichas" ? datosDeFichas(apiFetch, lista, onPaso) : {}
-  ]);
-  const pdf = new jsPDF({ unit: "mm", format: "letter", compress: true });
-  crearReporteReclamos(pdf, { letra: prepararLetra(pdf, fuentes), logo, lista, formato, porTecnico, filtros, impresoPor, ...extras });
+  const extras = formato === "fichas" ? await datosDeFichas(apiFetch, lista, onPaso) : {};
+  const reportType = "entregas-reclamos";
+  const hacer = async ({ papel, orientacion }) => {
+    const { pdf, ...piezas } = await crearPdf({ reportType, papel, orientacion });
+    return crearReporteReclamos(pdf, { ...piezas, lista, formato, porTecnico, filtros, impresoPor, ...extras });
+  };
   const titulo = lista.length === 1 && formato === "fichas" ? `Reclamo ${lista[0].id}` : formato === "fichas" ? "Fichas de reclamos" : "Reclamos de entrega";
-  const nombre = `${titulo.toLowerCase().replaceAll(" ", "-")}-${new Date().toLocaleDateString("en-CA")}`;
-  const guardar = () => saveReportPdf(pdf, nombre, { title: titulo, reportType: "entregas-reclamos" });
-  if (modo === "pdf") { guardar(); return; }
-  let guardado = false;
-  await imprimirPdf(pdf, () => { guardado = true; guardar(); });
-  if (!guardado) announceReportGenerated({ reportId: createReportId(), title: titulo, reportType: "entregas-reclamos" });
+  await entregarPdf(hacer, { titulo, reportType }, modo);
 }

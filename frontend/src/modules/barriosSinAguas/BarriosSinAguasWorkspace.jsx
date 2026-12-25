@@ -62,7 +62,8 @@ function ClavesDelBarrio({ barrio, apiFetch, alcaldia, aguas, onCerrar }) {
     .filter((clave) => !texto || `${clave.clave_catastral} ${clave.nombre} ${clave.direccion}`.toLowerCase().includes(texto));
   const salir = async (modo) => {
     setSaliendo(modo);
-    try { (await informes()).imprimirClavesBarrio({ barrio, claves: estado.claves, soloSinRegistro: !todas, alcaldia, aguas }, modo); }
+    try { await (await informes()).imprimirClavesBarrio({ barrio, claves: estado.claves, soloSinRegistro: !todas, alcaldia, aguas }, modo); }
+    catch (error) { window.alert(error.message || "No se pudo preparar el informe."); }
     finally { setSaliendo(""); }
   };
 
@@ -146,7 +147,7 @@ export default function BarriosSinAguasWorkspace({ apiFetch }) {
     const lista = filasMarcadas.length ? filasMarcadas : filas;
     setSaliendo(modo);
     try {
-      (await informes()).imprimirBarriosSinAguas({
+      await (await informes()).imprimirBarriosSinAguas({
         filas: lista,
         criterio,
         marcados: filasMarcadas.length > 0,
@@ -160,7 +161,7 @@ export default function BarriosSinAguasWorkspace({ apiFetch }) {
           ...(busqueda.trim() ? [["Búsqueda", busqueda.trim()]] : [])
         ]
       }, modo);
-    } finally { setSaliendo(""); }
+    } catch (error) { window.alert(error.message || "No se pudo preparar el informe."); } finally { setSaliendo(""); }
   };
 
   return <main className="bsa" aria-busy={cargando}>

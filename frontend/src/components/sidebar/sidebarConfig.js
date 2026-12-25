@@ -17,7 +17,8 @@ const itemLabels = {
   notes: "Apuntes",
   railwayUsage: "Uso en Railway",
   teamActivity: "Actividad del equipo",
-  fallas: "Fallas"
+  fallas: "Fallas",
+  estilosImpresion: "Estilos de impresión"
 };
 
 const routeViews = {
@@ -46,6 +47,7 @@ const routeViews = {
   "/importacion": "importacion",
   "/actividad-equipo": "teamActivity",
   "/fallas-equipo": "fallas",
+  "/estilos-impresion": "estilosImpresion",
   "/auditoria": "logs",
   "/usuarios": "users",
   "/apuntes": "notes"
@@ -67,6 +69,6 @@ export const buildSidebarSections = (items = [], dashboardItem = null) => {
     { key: "operacion", title: "Operación", helper: "Procesos diarios", icon: "activity", collapsible: true, items: take(["midia", "records", "inspecciones", "entregas", "reclamos", "servicios", "lookup"]) },
     { key: "gestion", title: "Gestión", helper: "Datos y administración", icon: "records", collapsible: true, items: take(["cobranza", "requests", "padron", "barrioCodes", "barriosSinAguas"]) },
     { key: "territorio", title: "Territorio", helper: "Mapas y zonas", icon: "map", collapsible: true, items: take(["sigTerritorial", "map", "fieldValidation", "mapReports", "planos", "pozos"]) },
-    { key: "sistema", title: "Sistema", helper: "Cuenta y configuración", icon: "settings", collapsible: true, items: take(["users", "teamActivity", "logs", "fallas", "profile", "railwayUsage"]) }
+    { key: "sistema", title: "Sistema", helper: "Cuenta y configuración", icon: "settings", collapsible: true, items: take(["users", "teamActivity", "logs", "fallas", "estilosImpresion", "profile", "railwayUsage"]) }
   ].filter((section) => section.items.length);
 };

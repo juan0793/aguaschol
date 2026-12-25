@@ -1,38 +1,26 @@
 // Informe de reclamos de servicio en carta: cifras, tabla barrio × problema, cuánto tardan y,
 // si se pide, la lista de abonados. Recibe un jsPDF en milímetros: se prueba en Node.
-import { fechaBreve, fechaHora, nombrePropio, plural, textoLegible } from "../reclamos/reclamosFormato.js";
+import { GRIS, TINTA, TONOS, crearLienzo } from "../impresion/lienzo.js";
+import { fechaBreve, nombrePropio, plural, textoLegible } from "../reclamos/reclamosFormato.js";
 import { DIAS_LARGO, armarTabla, diasEntre, personaDe, promedio, tardo, textoDias } from "./serviciosDatos.js";
 
-const TINTA = [18, 35, 47], GRIS = [75, 93, 108], LINEA = [214, 223, 231], AZUL = [11, 63, 115], ROJO = [163, 42, 29];
-const X = 12;
+const ROJO = TONOS.rojo;
 const TITULO = "Reclamos de servicio";
-const limpio = (texto) => String(texto ?? "").replace(/[\u00a0\u202f\u2009]/g, " ");
 
-export function crearInformeServicios(pdf, { letra, logo = null, data, tipo = "", items = null, filtros = "", impresoPor = "", ahora = new Date() }) {
-  const ancho = pdf.internal.pageSize.getWidth();
-  const alto = pdf.internal.pageSize.getHeight();
-  const util = ancho - X * 2;
-  const fondo = alto - 14;
+export function crearInformeServicios(pdf, { letra, logo = null, marca = null, area, data, tipo = "", items = null, filtros = "", impresoPor = "", ahora = new Date() }) {
+  const lienzo = crearLienzo(pdf, { letra, logo, marca, area, ahora });
+  const { X, util, fondo, tenue, acento: AZUL } = lienzo;
+  const raya = (y, color = tenue, grosor) => lienzo.raya(y, color, grosor);
   const hoy = ahora.toISOString();
   const tipos = tipo ? data.tipos.filter((item) => item.codigo === tipo) : data.tipos;
   const tabla = armarTabla(tipo ? data.por_barrio.filter((celda) => celda.tipo === tipo) : data.por_barrio);
-  const fijar = (peso, tam, color = TINTA) => { letra(peso); pdf.setFontSize(tam).setTextColor(...color); };
-  const texto = (contenido, x, y, { peso = "normal", tam = 8.5, color = TINTA, alinear = "left" } = {}) => { fijar(peso, tam, color); pdf.text(limpio(contenido), x, y, { align: alinear }); };
-  const partir = (contenido, w, { peso = "normal", tam = 8.5 } = {}) => { fijar(peso, tam); return pdf.splitTextToSize(limpio(contenido), w); };
-  const raya = (y, color = LINEA, grosor = 0.2) => pdf.setDrawColor(...color).setLineWidth(grosor).line(X, y, X + util, y);
-  const hojaNueva = () => {
-    pdf.addPage();
-    texto(TITULO, X, 12, { peso: "semi", tam: 8 });
-    texto(filtros, X + util, 12, { tam: 7.6, color: GRIS, alinear: "right" });
-    return 17;
-  };
+  const texto = (contenido, x, y, estilo) => lienzo.texto(contenido, x, y, { tam: 9.2, ...estilo });
+  const partir = (contenido, w, { peso = "normal", tam = 9.2 } = {}) => lienzo.partir(contenido, w, peso, tam);
+  const hojaNueva = () => { pdf.addPage(); lienzo.marca(); return lienzo.continuacion(TITULO, filtros) + 2; };
+  const pieDeHojas = () => lienzo.pie(impresoPor);
 
-  if (logo) pdf.addImage(logo, "PNG", X, 10, 12, 12, "logo", "FAST");
-  const xt = X + (logo ? 15 : 0);
-  texto("Aguas de Choluteca", xt, 13, { tam: 7.6, color: GRIS });
-  texto(TITULO, xt, 18.8, { peso: "bold", tam: 15, color: AZUL });
-  texto(filtros, xt, 23, { tam: 8.2, color: GRIS });
-  raya(26, AZUL, 0.5);
+  lienzo.marca();
+  const cima = lienzo.membrete(11.2, { titulo: TITULO, detalle: filtros });
 
   // Lo que dice el informe, en dos frases.
   const primero = tabla.filas[0];
@@ -41,7 +29,7 @@ export function crearInformeServicios(pdf, { letra, logo = null, data, tipo = ""
     `${plural(tabla.total, "reclamo", "reclamos")} en ${plural(tabla.filas.length, "barrio", "barrios")}. Donde más reclaman: ${primero.nombre} (${primero.total}).${tipo ? "" : ` Por lo que más reclaman: ${fuerte.etiqueta.toLowerCase()} (${tabla.totales[fuerte.codigo]}).`}`,
     tabla.mas_antiguo ? `El más antiguo sin resolver lleva ${textoDias(diasEntre(tabla.mas_antiguo, hoy)).replace(/^hoy$/, "menos de un día")}.` : data.estado === "TODOS" ? "No queda ninguno sin resolver." : ""
   ].filter(Boolean) : ["No hay reclamos con estos filtros."];
-  let y = 32;
+  let y = cima + 6;
   frases.flatMap((frase) => partir(frase, util, { tam: 9.6 })).forEach((linea) => { texto(linea, X, y, { tam: 9.6 }); y += 4.8; });
   if (!primero) { pieDeHojas(); return pdf; }
 
@@ -51,14 +39,14 @@ export function crearInformeServicios(pdf, { letra, logo = null, data, tipo = ""
   const centro = (indice) => X + wBarrio + wTipo * indice + wTipo / 2;
   const xTotal = X + util - wEspera - 2;
   const cabeza = () => {
-    texto("Barrio", X, y + 7, { peso: "semi", tam: 7.6, color: GRIS });
+    texto("Barrio", X, y + 7, { peso: "semi", tam: 8.4, color: AZUL });
     tipos.forEach((item, indice) => {
-      const lineas = partir(tipos.length === 1 ? item.etiqueta : item.corto, wTipo, { peso: "semi", tam: 6.8 });
-      lineas.forEach((linea, n) => texto(linea, centro(indice), y + 7 - (lineas.length - 1 - n) * 2.9, { peso: "semi", tam: 6.8, color: GRIS, alinear: "center" }));
+      const lineas = partir(tipos.length === 1 ? item.etiqueta : item.corto, wTipo, { peso: "semi", tam: 7.4 });
+      lineas.forEach((linea, n) => texto(linea, centro(indice), y + 7 - (lineas.length - 1 - n) * 2.9, { peso: "semi", tam: 7.4, color: AZUL, alinear: "center" }));
     });
-    texto("Total", xTotal, y + 7, { peso: "semi", tam: 7.6, color: GRIS, alinear: "right" });
-    texto("Espera", X + util, y + 7, { peso: "semi", tam: 7.6, color: GRIS, alinear: "right" });
-    y += 9; raya(y, TINTA, 0.35);
+    texto("Total", xTotal, y + 7, { peso: "semi", tam: 8.4, color: AZUL, alinear: "right" });
+    texto("Espera", X + util, y + 7, { peso: "semi", tam: 8.4, color: AZUL, alinear: "right" });
+    y += 9; raya(y, AZUL, 0.35);
   };
   y += 1; cabeza();
   for (const fila of tabla.filas) {
@@ -70,7 +58,7 @@ export function crearInformeServicios(pdf, { letra, logo = null, data, tipo = ""
       const celda = fila.celdas[item.codigo];
       if (!celda) return;
       const nivel = 0.08 + 0.37 * (celda.total / tabla.maximo);
-      pdf.setFillColor(...[20, 101, 217].map((canal) => Math.round(255 - (255 - canal) * nivel)));
+      pdf.setFillColor(...AZUL.map((canal) => Math.round(255 - (255 - canal) * nivel)));
       pdf.rect(centro(indice) - wTipo / 2 + 0.7, y + 0.7, wTipo - 1.4, h - 1.4, "F");
       texto(celda.total, centro(indice), y + 4.7, { peso: "semi", tam: 9, alinear: "center" });
     });
@@ -80,7 +68,7 @@ export function crearInformeServicios(pdf, { letra, logo = null, data, tipo = ""
     y += h; raya(y);
   }
   if (y + 8 > fondo) y = hojaNueva();
-  raya(y, TINTA, 0.35);
+  raya(y, AZUL, 0.35);
   texto("Total", X, y + 5, { peso: "bold", tam: 9.2 });
   tipos.forEach((item, indice) => texto(tabla.totales[item.codigo] || "—", centro(indice), y + 5, { peso: "bold", tam: 9.2, alinear: "center" }));
   texto(tabla.total, xTotal, y + 5, { peso: "bold", tam: 9.2, alinear: "right" });
@@ -90,7 +78,7 @@ export function crearInformeServicios(pdf, { letra, logo = null, data, tipo = ""
   const tiempos = data.tiempos.filter((fila) => !tipo || fila.tipo === tipo);
   if (tiempos.length) {
     if (y + 12 + tiempos.length * 5 > fondo) y = hojaNueva();
-    texto("Cuánto tardan en resolverse", X, y + 4, { peso: "bold", tam: 10, color: AZUL });
+    texto("Cuánto tardan en resolverse", X, y + 4, { peso: "titulo", tam: 12.4, color: AZUL });
     y += 7;
     data.tipos.forEach((item) => {
       const fila = tiempos.find((otra) => otra.tipo === item.codigo);
@@ -105,7 +93,7 @@ export function crearInformeServicios(pdf, { letra, logo = null, data, tipo = ""
   /* ---------- Abonados ---------- */
   if (items?.length) {
     if (y + 30 > fondo) y = hojaNueva();
-    texto("Lista de abonados", X, y + 4, { peso: "bold", tam: 10, color: AZUL });
+    texto("Lista de abonados", X, y + 4, { peso: "titulo", tam: 12.4, color: AZUL });
     y += 7;
     const etiqueta = (item) => (item.estado === "RESUELTO" ? tardo(item) : `${textoDias(diasEntre(item.created_at, hoy)).replace(/^hoy$/, "De hoy")}${item.estado === "EN_ATENCION" ? ", en atención" : ""}`);
     for (const fila of tabla.filas) {
@@ -117,7 +105,7 @@ export function crearInformeServicios(pdf, { letra, logo = null, data, tipo = ""
         const que = [[item.tipo_etiqueta, "semi", 8.4], [textoLegible(item.detalle), "normal", 7.8], [item.nota && `Se hizo: ${item.nota}`, "normal", 7.8]].filter(([contenido]) => contenido).flatMap(([contenido, peso, tam]) => partir(contenido, util - 108, { peso, tam }).map((linea) => [linea, peso, tam]));
         const h = Math.max(quien.length, que.length, 2) * 3.7 + 2.8;
         if (y + h + (rotulo ? 0 : 8) > fondo) { y = hojaNueva(); rotulo = false; }
-        if (!rotulo) { texto(`${fila.nombre} · ${suyos.length}`, X, y + 5.2, { peso: "bold", tam: 9.2 }); y += 7; raya(y, TINTA, 0.3); rotulo = true; }
+        if (!rotulo) { texto(`${fila.nombre} · ${suyos.length}`, X, y + 5.2, { peso: "bold", tam: 9.2 }); y += 7; raya(y, AZUL, 0.3); rotulo = true; }
         quien.forEach(([linea, peso, tam], n) => texto(linea, X, y + 4.2 + n * 3.7, { peso, tam, color: n ? GRIS : TINTA }));
         que.forEach(([linea, peso, tam], n) => texto(linea, X + 70, y + 4.2 + n * 3.7, { peso, tam }));
         texto(etiqueta(item), X + util, y + 4.2, { tam: 8, alinear: "right" });
@@ -129,13 +117,4 @@ export function crearInformeServicios(pdf, { letra, logo = null, data, tipo = ""
   }
   pieDeHojas();
   return pdf;
-
-  function pieDeHojas() {
-    const paginas = pdf.getNumberOfPages();
-    for (let pagina = 1; pagina <= paginas; pagina += 1) {
-      pdf.setPage(pagina);
-      texto(`Generado el ${fechaHora(hoy)}${impresoPor ? ` por ${impresoPor}` : ""} · Uso interno`, X, alto - 7, { tam: 6.8, color: GRIS });
-      texto(`${pagina} de ${paginas}`, X + util, alto - 7, { tam: 6.8, color: GRIS, alinear: "right" });
-    }
-  }
 }

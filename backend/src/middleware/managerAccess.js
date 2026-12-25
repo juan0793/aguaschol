@@ -11,6 +11,8 @@ export const READ_ROUTES = {
   "/api/reclamos-servicio": /^\/(?:barrios|buscar|version)?\/?$/,
   // Solo por la vista previa de Comercialización; a Gerencia la rechaza el servicio.
   "/api/constancias": /^\/(?:revisar)?\/?$/,
+  // Estilo de las hojas: lo lee cualquiera que imprima.
+  "/api/impresion": /^\/ajustes\/?$/,
   // Portada del técnico: entra aquí por la vista previa de perfil; a Gerencia la rechaza el servicio.
   "/api/mi-dia": /^\/?$/,
   "/api/claves": /^\/(?:meta|alcaldia\/(?:meta|compare|search(?:\/[^/]+)?)|requests\/meta|services\/(?:report|accounts)|search(?:\/[^/]+)?)\/?$/,
@@ -49,6 +51,7 @@ export const requireManagerAccess = (req, res, next) => {
     const comercial = req.authUser.role === "comercializacion";
     const leer = req.method === "GET";
     const consulta = leer && req.baseUrl === "/api/claves" && req.path === "/consulta";
+    const estilos = leer && req.baseUrl === "/api/impresion" && req.path === "/ajustes";
     const inspecciones = req.baseUrl === "/api/inspecciones" && (
       (leer && ["/", "/tecnicos"].includes(req.path)) ||
       (!req.authUser.preview && req.method === "POST" && req.path === "/"));
@@ -64,7 +67,7 @@ export const requireManagerAccess = (req, res, next) => {
     // (cada ruta y servicio vuelve a validar el perfil) y los avisos de su campana.
     const supervisor = req.authUser.role === "reclamos" &&
       (["/api/entregas", "/api/entregas/reclamos", "/api/reclamos-servicio"].includes(req.baseUrl) || avisos);
-    if (!req.authUser.force_password_change && (consulta || supervisor || (comercial && (inspecciones || facturas || avisos || constancias)))) return next();
+    if (!req.authUser.force_password_change && (consulta || estilos || supervisor || (comercial && (inspecciones || facturas || avisos || constancias)))) return next();
     return res.status(403).json({message:"Operación no disponible para este perfil."});
   }
   if (req.authUser?.role !== "gerente") return next();

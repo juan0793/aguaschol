@@ -26,7 +26,7 @@ const tabFromHash = () => location.hash.match(/^#clandestinos\/(\w+)/)?.[1] || "
 const MODOS = { banco: "Banco de campo · revisión de candidatos", impresiones: "Centro de impresión · documentos oficiales" };
 const plural = (value, singular, pluralText) => `${Number(value || 0).toLocaleString("es-HN")} ${Number(value) === 1 ? singular : pluralText}`;
 
-export default function ClandestinosPage({ apiFetch, session, showAlert, navigate, focusRequest, onFocusConsumed, onPrintFicha, onPrintAviso, onPrintLote, command, onStatusChange,regularizaciones }) {
+export default function ClandestinosPage({ apiFetch, session, showAlert, navigate, focusRequest, onFocusConsumed, onPrintFicha, onPrintAviso, onPrintLote, onPrintFormato, command, onStatusChange,regularizaciones }) {
   const readOnly = session?.user?.role === "gerente" || Boolean(session?.user?.preview);
   const api = useMemo(() => createClandestinosApi(apiFetch), [apiFetch]); const [tab, setTab] = useState(() => readOnly || (!regularizaciones && tabFromHash()==="regularizaciones") ? "fichas" : tabFromHash()); const [config, setConfig] = useState(null); const [drawer, setDrawer] = useState(undefined); const [selected, setSelected] = useState(new Map()); const [loteOpen, setLoteOpen] = useState(false); const [comparison, setComparison] = useState(null); const [bulkLoading, setBulkLoading] = useState(false); const [rapidaOpen, setRapidaOpen] = useState(false); const [loteRecords, setLoteRecords] = useState(null);
   const fichas = useFichas(api, true);
@@ -158,6 +158,16 @@ export default function ClandestinosPage({ apiFetch, session, showAlert, navigat
     if (resultado.markError) partes.push(resultado.markError);
     showAlert(partes.join(" "));
   };
+  // Centro de impresión: la ficha y el aviso salen por el mismo lote que usa la bandeja (y quedan
+  // marcados como impresos); los demás formatos solo se imprimen.
+  const imprimirFormato = async (formato, records) => {
+    try {
+      const oficial = formato === "technical_sheet" ? { fichas: true, avisos: false } : formato === "notice" ? { fichas: false, avisos: true } : null;
+      const resultado = oficial ? await onPrintLote(records, oficial) : await onPrintFormato(records, formato);
+      if (oficial && resultado?.printed) await terminarLote(oficial.fichas ? records.map((record) => ({ ...record, printed_at: record.printed_at || new Date().toISOString() })) : records, { ...resultado, ...oficial });
+      else if (resultado?.missingPhotos) showAlert(`${plural(resultado.missingPhotos, "hoja salió", "hojas salieron")} sin foto porque no cargó a tiempo.`);
+    } catch (error) { showAlert(error.message || "No se pudo preparar la hoja."); }
+  };
   // Ficha rápida: con "preparar avisos", las fichas nuevas y las que ya existían pasan
   // al lote de avisos (sin tocar la selección de la bandeja).
   const terminarRapida = async (respuesta, { conAvisos }) => {
@@ -198,7 +208,7 @@ export default function ClandestinosPage({ apiFetch, session, showAlert, navigat
     {tab === "banco" ? <BancoClandestinos api={api} model={banco} permissions={config.permissions} session={session} notify={showAlert} onOpenFicha={openBancoFicha} onFichaCreated={(ficha) => { regularizaciones?.actualizar(); fichas.reload(); setDrawer(ficha); }} /> : null}
     {tab === "resumen" ? <ResumenClandestinos api={api} onOpenFichas={abrirFichas} onOpenBanco={abrirBanco} onOpenReportes={abrirReportes} onOpenFicha={setDrawer} /> : null}
     {tab === "reportes" ? <ReportesTecnicosPage api={api} config={config} notify={showAlert} model={reportes} /> : null}
-    {tab === "impresiones" ? <ImpresionesPage records={[...selected.values()]} onGoFichas={() => go("fichas")} onClearSelection={() => setSelected(new Map())} /> : null}
+    {tab === "impresiones" ? <ImpresionesPage records={[...selected.values()]} onImprimir={imprimirFormato} onGoFichas={() => go("fichas")} onClearSelection={() => setSelected(new Map())} /> : null}
     {tab === "configuracion" ? <section className="cl-config"><header className="cl-page-head"><div><span className="cl-kicker">Administración</span><h2>Configuración del módulo</h2><p>Catálogos visibles para controlar los flujos sin valores ambiguos.</p></div></header>{config.permissions.can_manage_configuration ? <AjustesModulo api={api} ajustes={config.ajustes} notify={showAlert} onSaved={(ajustes) => setConfig((actual) => ({ ...actual, ajustes }))} /> : null}<div className="cl-config-grid"><article><Icon name="records" /><h3>Estados de ficha</h3><p>{config.ficha_states.join(" · ")}</p></article><article><Icon name="activity" /><h3>Estados de reportes</h3><p>{config.report_states.join(" · ")}</p></article><article><Icon name="print" /><h3>Plantillas</h3><p>{config.print_templates.join(" · ")}</p></article><article><Icon name="users" /><h3>Permisos efectivos</h3><p>{Object.entries(config.permissions).filter(([,value]) => value).map(([key]) => key).join(" · ")}</p></article></div></section> : null}
     </div>
     {loteOpen ? <LoteAvisosDialog records={loteRecords || [...selected.values()]} api={api} onPrint={onPrintLote} onClose={() => { setLoteOpen(false); setLoteRecords(null); }} onDone={terminarLote} /> : null}

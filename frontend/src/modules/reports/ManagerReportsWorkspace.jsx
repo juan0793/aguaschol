@@ -3,7 +3,6 @@ import { Icon } from "../../components/Icon";
 import { downloadManagerReport } from "./managerReportPdf.js";
 import { reportPanels } from "./ManagerReportVisuals.jsx";
 import { filterRows, monthLabel, pageNumbers, paginate } from "./managerReportFormat.js";
-import logo from "../../assets/logo-aguas-choluteca.png";
 import "./managerReportsWorkspace.css";
 
 const REPORTS = [
@@ -80,14 +79,15 @@ export default function ManagerReportsWorkspace({ apiFetch }) {
   const refresh = () => { forceRef.current = true; setReload((value) => value + 1); };
   const download = async () => {
     setBusyPdf(true); setPdfError("");
-    try { await downloadManagerReport(report, apiFetch, { logo, isActive: () => active.current }); }
+    const crear = () => import("../impresion/salida").then(({ crearPdf }) => crearPdf({ reportType: `manager.${report.type}` }));
+    try { await downloadManagerReport(report, apiFetch, { crear, isActive: () => active.current }); }
     catch (error) { if (active.current) setPdfError(error.message || "No se pudo generar el PDF."); }
     finally { if (active.current) setBusyPdf(false); }
   };
 
   return <section className="mr" aria-labelledby="mr-title">
     <header className="mr-head">
-      <div><h1 id="mr-title">Consultas e informes</h1><p>Elige un informe del índice. Cada consulta queda registrada y se descarga en PDF tamaño carta.</p></div>
+      <div><h1 id="mr-title">Consultas e informes</h1><p>Elige un informe del índice. Cada consulta queda registrada y se descarga en PDF.</p></div>
     </header>
     <div className="mr-layout">
       <nav className="mr-index" aria-label="Informes">

@@ -1,33 +1,6 @@
-import {
-  MAP_REPORT_SERVICE_LEGEND,
-  REPORT_POINT_ALERT_BORDER_RGB,
-  REPORT_POINT_ALERT_FILL_RGB,
-  REPORT_POINT_ALERT_RGB,
-  REPORT_POINT_DANGER_BORDER_RGB,
-  REPORT_POINT_DANGER_FILL_RGB,
-  REPORT_POINT_DANGER_RGB,
-  buildMapReportBriefRows,
-  buildMapReportStaffMarkup,
-  buildMapReportTypeChartMarkup,
-  getMapPointPadronNames,
-  getMapPointReferenceNote,
-  getMapPointReportReferenceLabel,
-  getMapPointTechnicalDescription,
-  getMapReportTechniciansLabel,
-  getMapReportTypeChartRows,
-  getReportPointRowClassName,
-  isAlertReportPoint,
-  isRedReportPoint
-} from "../../utils/mapReport";
-import { defaultMapReportSettings } from "../../constants/formsAndUi";
-import { escapeHtml } from "../../utils/html";
-import { formatCoordinate, getMapPointContextKey, getMapPointTypeLabel } from "../../utils/mapField";
-import { formatCurrency } from "../../utils/formatting";
-import { formatDateTime, formatMapDiaryLabel } from "../../utils/datesAndBusiness";
-import logoAguasCholuteca from "../../assets/logo-aguas-choluteca.png";
-import { printDocument, saveReportPdf } from "../../utils/printDocument";
-import { urlToDataUrl } from "../../utils/imageUtils";
-import { crearInformeCampoPdf } from "./fieldReportPdf";
+import { getMapReportTechniciansLabel } from "../../utils/mapReport";
+import { getMapPointContextKey, getMapPointTypeLabel } from "../../utils/mapField";
+import { formatMapDiaryLabel } from "../../utils/datesAndBusiness";
 import { fechaLarga, nombreArchivoInforme } from "./utils/informeJornadas";
 import { COLORES_DIA, dibujarMapaPuntos } from "./utils/reportMapImage";
 import { armarLaminas, unirBarrios } from "./utils/etiquetasMapa";
@@ -108,7 +81,7 @@ export function createMapReportPrinters({
   // mismas jornadas se usan tal cual y no se vuelven a pedir. Con `imprimir` el mismo PDF
   // va directo al diálogo de impresión en vez de descargarse.
   const descargarInformeCampo = async ({ tipo, includedZoneKeys, jornadas: claves, jornadasCargadas, onProgreso, mapaPorBarrio = true, imprimir = false } = {}) => {
-    const modulosPdf = Promise.all([import("jspdf"), import("jspdf-autotable")]);
+    const modulosPdf = Promise.all([import("../impresion/salida"), import("jspdf-autotable"), import("./fieldReportPdf")]);
     const lista = Array.isArray(claves) && claves.length ? claves : [activeMapDiaryDateKey].filter(Boolean);
     const soloActiva = lista.length === 1 && lista[0] === activeMapDiaryDateKey;
     const mismasCargadas = Array.isArray(jornadasCargadas) && jornadasCargadas.length
@@ -155,11 +128,10 @@ export function createMapReportPrinters({
       ? jornadas.map((jornada, indice) => ({ label: `Día ${indice + 1} · ${fechaLarga(jornada.dateKey)}`, color: colorDia[jornada.dateKey] }))
       : null;
     onProgreso?.("Armando el PDF…");
-    const [{ jsPDF }, autoTableModule] = await modulosPdf;
-    let logoDataUrl = "";
-    try { logoDataUrl = await urlToDataUrl(logoAguasCholuteca); } catch { logoDataUrl = ""; }
-    const doc = crearInformeCampoPdf({
-      jsPDF,
+    const [{ crearPdf, entregarPdf }, autoTableModule, { crearInformeCampoPdf }] = await modulosPdf;
+    const reportType = "field-report-body";
+    const hacer = async ({ papel, orientacion }) => crearInformeCampoPdf({
+      ...await crearPdf({ reportType, papel, orientacion }),
       autoTable: autoTableModule.default,
       tipo,
       jornadas,
@@ -169,40 +141,13 @@ export function createMapReportPrinters({
       settings: mapReportSettings,
       staff: mapReportStaff,
       padronNames,
-      logoDataUrl,
       mapaGeneral,
-      leyendaGeneral,
-      generadoEn: formatDateTime(new Date().toISOString())
+      leyendaGeneral
     });
     const nombre = nombreArchivoInforme(tipo === "census" ? "reporte-censo" : "reporte-campo", jornadas.map((jornada) => jornada.dateKey));
-    if (imprimir) await imprimirPdf(doc, nombre);
-    else saveReportPdf(doc, nombre);
+    await entregarPdf(hacer, { titulo: tipo === "census" ? "Censo de campo" : "Informe técnico de campo", archivo: nombre.replace(/\.pdf$/i, ""), reportType, orientacion: tipo === "census" ? "portrait" : "landscape" }, imprimir ? "imprimir" : "pdf");
     return jornadas;
   };
-
-  // El PDF se carga en un marco oculto de la misma página y se abre el diálogo de
-  // impresión (sin ventanas emergentes que el navegador bloquee). Si no se puede, se descarga.
-  const imprimirPdf = (doc, nombre) => new Promise((resolve) => {
-    doc.setProperties?.({ title: nombre.replace(/\.pdf$/i, "") });
-    const url = URL.createObjectURL(doc.output("blob"));
-    const marco = document.createElement("iframe");
-    marco.setAttribute("aria-hidden", "true");
-    marco.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
-    const limpiar = () => setTimeout(() => { marco.remove(); URL.revokeObjectURL(url); }, 120000);
-    marco.onload = () => {
-      try {
-        marco.contentWindow.focus();
-        marco.contentWindow.print();
-      } catch {
-        saveReportPdf(doc, nombre);
-      }
-      limpiar();
-      resolve();
-    };
-    marco.onerror = () => { saveReportPdf(doc, nombre); limpiar(); resolve(); };
-    marco.src = url;
-    document.body.append(marco);
-  });
 
   // Imprimir usa el mismo PDF que la descarga.
   const imprimirInformeCampo = async (tipo, opciones = {}) => {
@@ -259,351 +204,23 @@ export function createMapReportPrinters({
     }
   };
 
-  const handlePrintMapBriefReport = async ({ sharedKeys: includeSharedKeys = false, debtSummary: includeDebtSummary = false, includedZoneKeys } = {}) => {
-    const generatedAt = formatDateTime(new Date().toISOString());
-    const reportData = getSelectedMapReportData(includedZoneKeys);
-    const reportCajaTotal = getSelectedCajaTotal(reportData);
-    const { padronNames, sharedKeys, debtRows } = await buildMapReportPadronData(reportData);
-    const reportTitle = mapReportSettings.title.trim() || defaultMapReportSettings.title;
-    const reportSubtitle = mapReportSettings.subtitle.trim() || defaultMapReportSettings.subtitle;
-    const reportNotes = mapReportSettings.report_notes.trim();
-    const sharedAccounts = sharedKeys.reduce((total, item) => total + item.total, 0);
-    const totalDebt = debtRows.reduce((total, item) => total + item.total, 0);
-    const rowsMarkup = buildMapReportBriefRows(reportData, padronNames)
-      .map(
-        ([index, barrio, clave, nombre, tipo, descripcion, services]) => `
-          <tr>
-            <td>${escapeHtml(index)}</td>
-            <td>${escapeHtml(barrio)}</td>
-            <td>${escapeHtml(clave)}</td>
-            <td>${escapeHtml(nombre)}</td>
-            <td>${escapeHtml(tipo)}</td>
-            <td>${escapeHtml(descripcion)}</td>
-            <td class="map-brief-service-cell">${escapeHtml(services)}</td>
-          </tr>
-        `
-      )
-      .join("");
-
-    await printDocument(
-      `${reportTitle} - Resumen ligero`,
-      `
-        <div class="field-report-shell map-brief-report-shell">
-          <header class="field-report-header map-brief-report-header">
-            <div class="field-report-brand">
-              <img src="${logoAguasCholuteca}" alt="Logo Aguas de Choluteca" class="print-logo" />
-              <div>
-                <p class="field-report-kicker">${escapeHtml(reportSubtitle)}</p>
-                <h1>${escapeHtml(reportTitle)}</h1>
-                <p>Resumen ligero de jornada GPS para lectura rapida, archivo PDF e impresion.</p>
-              </div>
-            </div>
-            <div class="field-report-meta">
-              <span>Generado: ${generatedAt}</span>
-              <span>Jornada: ${escapeHtml(formatMapDiaryLabel(activeMapDiaryDateKey))}</span>
-              <span>Tecnicos: ${escapeHtml(getMapReportTechniciansLabel(mapReportStaff))}</span>
-            </div>
-          </header>
-          <section class="map-brief-report-metrics">
-            <div><strong>Total general</strong><span>${reportData.totalPoints}</span></div>
-            <div><strong>Barrios / zonas</strong><span>${reportData.totalZones}</span></div>
-            <div><strong>Cajas de registro</strong><span>${reportCajaTotal}</span></div>
-          </section>
-          ${buildMapReportTypeChartMarkup(reportData)}
-          ${reportNotes ? `<section class="field-report-notes"><strong>Observaciones</strong><p>${escapeHtml(reportNotes)}</p></section>` : ""}
-          <section class="field-report-zone map-brief-report-table-section">
-            <div class="field-report-zone-head">
-              <div>
-                <span class="field-report-zone-kicker">Listado resumido</span>
-                <h3>Listado por barrio y clave</h3>
-                <p class="map-brief-service-legend">${escapeHtml(MAP_REPORT_SERVICE_LEGEND)}</p>
-              </div>
-              <div class="field-report-zone-meta">
-                <span>${reportData.totalZones} barrios</span>
-              </div>
-            </div>
-            <table class="field-report-table map-brief-report-table">
-              <colgroup>
-                <col class="map-brief-col-index" />
-                <col class="map-brief-col-barrio" />
-                <col class="map-brief-col-clave" />
-                <col class="map-brief-col-nombre" />
-                <col class="map-brief-col-tipo" />
-                <col class="map-brief-col-descripcion" />
-                <col class="map-brief-col-servicios" />
-              </colgroup>
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>Barrio / zona</th>
-                  <th>Clave / abonado</th>
-                  <th>Nombre en padrón</th>
-                  <th>Tipo</th>
-                  <th>Descripción</th>
-                  <th>Servicios activos</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${rowsMarkup || '<tr><td colspan="7">No hay puntos guardados para generar el resumen.</td></tr>'}
-              </tbody>
-            </table>
-          </section>
-          ${includeSharedKeys ? `<section class="map-brief-shared-keys">
-            <div>
-              <span class="field-report-zone-kicker">Cruce del padrón</span>
-              <h3>Abonados que comparten clave catastral</h3>
-              <p><strong>${sharedKeys.length}</strong> claves agrupan <strong>${sharedAccounts}</strong> abonados.</p>
-            </div>
-            ${
-              sharedKeys.length
-                ? `<table><thead><tr><th>Clave catastral base</th><th>Abonados</th><th>Total</th></tr></thead><tbody>${sharedKeys
-                    .map(
-                      (item) =>
-                        `<tr><td>${escapeHtml(item.clave)}</td><td>${escapeHtml(item.abonados.join(", "))}</td><td>${item.total}</td></tr>`
-                    )
-                    .join("")}</tbody></table>`
-                : "<p>No se detectaron varios abonados con la misma clave catastral.</p>"
-            }
-          </section>` : ""}
-          ${includeDebtSummary ? `<section class="map-brief-debt-summary">
-            <header><div><span class="field-report-zone-kicker">Cartera de los abonados</span><h3>Deuda asociada</h3></div><strong>${escapeHtml(formatCurrency(totalDebt))}</strong></header>
-            ${
-              debtRows.length
-                ? `<table><thead><tr><th>Clave</th><th>Abonado</th><th>Nombre</th><th>Deuda</th></tr></thead><tbody>${debtRows
-                    .map(
-                      (item) =>
-                        `<tr><td>${escapeHtml(item.clave)}</td><td>${escapeHtml(item.abonado)}</td><td>${escapeHtml(item.nombre)}</td><td>${escapeHtml(formatCurrency(item.total))}</td></tr>`
-                    )
-                    .join("")}</tbody></table>`
-                : "<p>No se encontraron abonados del padrón para calcular deuda.</p>"
-            }
-          </section>` : ""}
-        </div>
-      `,
-      {
-        pageSize: "Letter portrait",
-        pageMargin: "9mm",
-        bodyClassName: "field-report-body map-brief-report-body",
-        showPageFooter: true
-      }
-    );
-  };
-
-  const handleDownloadMapBriefPdf = async ({ sharedKeys: includeSharedKeys = false, debtSummary: includeDebtSummary = false, includedZoneKeys } = {}) => {
+  // Resumen ligero de la jornada activa.
+  const resumenLigero = async ({ sharedKeys = false, debtSummary = false, includedZoneKeys } = {}, modo) => {
     try {
-      const [{ jsPDF }, autoTableModule] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
-      const autoTable = autoTableModule.default;
-      const document = new jsPDF({
-        orientation: "portrait",
-        unit: "mm",
-        format: "letter",
-        compress: true
-      });
-      const reportData = getSelectedMapReportData(includedZoneKeys);
-      const reportCajaTotal = getSelectedCajaTotal(reportData);
-      const { padronNames, sharedKeys, debtRows } = await buildMapReportPadronData(reportData);
-      const generatedAt = formatDateTime(new Date().toISOString());
-      const reportTitle = mapReportSettings.title.trim() || defaultMapReportSettings.title;
-      const reportSubtitle = mapReportSettings.subtitle.trim() || defaultMapReportSettings.subtitle;
-      const reportNotes = mapReportSettings.report_notes.trim();
-      const sharedAccounts = sharedKeys.reduce((total, item) => total + item.total, 0);
-      const totalDebt = debtRows.reduce((total, item) => total + item.total, 0);
-      const pageWidth = document.internal.pageSize.getWidth();
-      const pageHeight = document.internal.pageSize.getHeight();
-      const addPageFooter = () => {
-        const currentPage = document.getCurrentPageInfo().pageNumber;
-        document.setFont("helvetica", "normal");
-        document.setFontSize(8);
-        document.setTextColor(83, 103, 122);
-        document.text(`Pagina ${currentPage}`, pageWidth - 14, pageHeight - 8, { align: "right" });
-      };
-
-      try {
-        const logoDataUrl = await urlToDataUrl(logoAguasCholuteca);
-        document.addImage(logoDataUrl, "PNG", 14, 10, 18, 18);
-      } catch {
-        // Keep the report generation going even if the logo cannot be embedded.
-      }
-
-      document.setFont("helvetica", "bold");
-      document.setFontSize(15);
-      document.setTextColor(18, 59, 93);
-      document.text(document.splitTextToSize(reportTitle, 152), 36, 15);
-      document.setFont("helvetica", "normal");
-      document.setFontSize(9);
-      document.setTextColor(64, 91, 117);
-      document.text(reportSubtitle, 36, 24);
-      document.text(`Resumen ligero GPS | ${generatedAt}`, 36, 29);
-
-      document.setFillColor(238, 246, 252);
-      document.roundedRect(14, 38, 188, 24, 3, 3, "F");
-      document.setFont("helvetica", "bold");
-      document.setFontSize(10);
-      document.setTextColor(16, 55, 91);
-      document.text("Jornada", 20, 46);
-      document.text("Puntos", 80, 46);
-      document.text("Barrios", 122, 46);
-      document.text("Cajas", 164, 46);
-      document.setFontSize(13);
-      document.text(formatMapDiaryLabel(activeMapDiaryDateKey), 20, 55);
-      document.text(String(reportData.totalPoints), 80, 55);
-      document.text(String(reportData.totalZones), 122, 55);
-      document.text(String(reportCajaTotal), 164, 55);
-
-      const chartRows = getMapReportTypeChartRows(reportData);
-      const maxChartValue = Math.max(1, ...chartRows.map(([, total]) => Number(total || 0)));
-      document.setFont("helvetica", "bold");
-      document.setFontSize(9);
-      document.setTextColor(16, 55, 91);
-      document.text("Distribucion de puntos", 14, 70);
-      chartRows.forEach(([label, total], index) => {
-        const rowY = 76 + index * 5;
-        document.setFont("helvetica", "normal");
-        document.setFontSize(7.5);
-        document.setTextColor(45, 75, 101);
-        document.text(String(label).slice(0, 25), 14, rowY);
-        document.setFillColor(224, 235, 245);
-        document.roundedRect(62, rowY - 2.7, 120, 3, 1.5, 1.5, "F");
-        document.setFillColor(21, 118, 209);
-        document.roundedRect(62, rowY - 2.7, Math.max(4, (Number(total || 0) / maxChartValue) * 120), 3, 1.5, 1.5, "F");
-        document.text(String(total), 198, rowY, { align: "right" });
-      });
-
-      let currentY = 80 + chartRows.length * 5;
-      if (reportNotes) {
-        document.setFont("helvetica", "bold");
-        document.setFontSize(9);
-        document.setTextColor(16, 55, 91);
-        document.text("Observaciones", 14, currentY);
-        document.setFont("helvetica", "normal");
-        document.setFontSize(8.2);
-        document.setTextColor(69, 96, 122);
-        const noteLines = document.splitTextToSize(reportNotes, 184);
-        document.text(noteLines.slice(0, 4), 14, currentY + 5);
-        currentY += Math.min(24, noteLines.length * 4 + 10);
-      }
-
-      document.setFont("helvetica", "normal");
-      document.setFontSize(7.8);
-      document.setTextColor(69, 96, 122);
-      document.text(`Servicios: ${MAP_REPORT_SERVICE_LEGEND}`, 14, currentY + 2);
-
-      autoTable(document, {
-        startY: currentY + 6,
-        head: [["#", "Barrio / zona", "Clave / abonado", "Nombre en padron", "Tipo", "Descripcion", "Servicios"]],
-        body: buildMapReportBriefRows(reportData, padronNames),
-        theme: "grid",
-        styles: {
-          fontSize: 7.4,
-          cellPadding: 1.8,
-          textColor: [28, 44, 62],
-          overflow: "linebreak"
-        },
-        headStyles: {
-          fillColor: [21, 118, 209],
-          textColor: [255, 255, 255],
-          fontStyle: "bold"
-        },
-        alternateRowStyles: {
-          fillColor: [248, 251, 255]
-        },
-        margin: { left: 14, right: 14, bottom: 14 },
-        columnStyles: {
-          0: { cellWidth: 8, halign: "center" },
-          1: { cellWidth: 25 },
-          2: { cellWidth: 24 },
-          3: { cellWidth: 30 },
-          4: { cellWidth: 20 },
-          5: { cellWidth: 50 },
-          6: { cellWidth: 31, fontStyle: "bold" }
-        }
-      });
-
-      let appendixY = (document.lastAutoTable?.finalY ?? 220) + 10;
-      if (includeSharedKeys) {
-        if (appendixY > 230) {
-          document.addPage("letter", "portrait");
-          appendixY = 18;
-        }
-        document.setFont("helvetica", "bold");
-        document.setFontSize(11);
-        document.setTextColor(16, 55, 91);
-        document.text("Abonados que comparten clave catastral", 14, appendixY);
-        document.setFont("helvetica", "normal");
-        document.setFontSize(8.5);
-        document.setTextColor(69, 96, 122);
-        document.text(`${sharedKeys.length} claves agrupan ${sharedAccounts} abonados.`, 14, appendixY + 6);
-        if (sharedKeys.length) {
-          autoTable(document, {
-            startY: appendixY + 10,
-            head: [["Clave catastral base", "Abonados", "Nombres", "Total"]],
-            body: sharedKeys.map((item) => [item.clave, item.abonados.join(", "), item.nombres.join(", ") || "--", String(item.total)]),
-            theme: "grid",
-            styles: { fontSize: 8, cellPadding: 2, textColor: [28, 44, 62] },
-            headStyles: { fillColor: [13, 77, 134], textColor: [255, 255, 255], fontStyle: "bold" },
-            alternateRowStyles: { fillColor: [248, 251, 255] },
-            margin: { left: 14, right: 14, bottom: 14 },
-            columnStyles: {
-              0: { cellWidth: 40 },
-              1: { cellWidth: 45 },
-              2: { cellWidth: 87 },
-              3: { cellWidth: 16, halign: "center" }
-            }
-          });
-          appendixY = (document.lastAutoTable?.finalY ?? appendixY + 10) + 10;
-        } else {
-          document.text("No se detectaron varios abonados con la misma clave catastral base.", 14, appendixY + 12);
-          appendixY += 20;
-        }
-      }
-
-      if (includeDebtSummary) {
-        if (appendixY > 225) {
-          document.addPage("letter", "portrait");
-          appendixY = 18;
-        }
-        document.setFont("helvetica", "bold");
-        document.setFontSize(11);
-        document.setTextColor(16, 55, 91);
-        document.text("Deuda de los abonados del informe", 14, appendixY);
-        document.setFontSize(12);
-        document.text(formatCurrency(totalDebt), 202, appendixY, { align: "right" });
-        if (debtRows.length) {
-          autoTable(document, {
-            startY: appendixY + 5,
-            head: [["Clave", "Abonado", "Nombre", "Deuda"]],
-            body: debtRows.map((item) => [item.clave, item.abonado, item.nombre, formatCurrency(item.total)]),
-            theme: "grid",
-            styles: { fontSize: 7.8, cellPadding: 1.8, textColor: [28, 44, 62] },
-            headStyles: { fillColor: [13, 77, 134], textColor: [255, 255, 255], fontStyle: "bold" },
-            alternateRowStyles: { fillColor: [248, 251, 255] },
-            margin: { left: 14, right: 14, bottom: 14 },
-            columnStyles: {
-              0: { cellWidth: 38 },
-              1: { cellWidth: 30 },
-              2: { cellWidth: 80 },
-              3: { cellWidth: 40, halign: "right", fontStyle: "bold" }
-            }
-          });
-        } else {
-          document.setFont("helvetica", "normal");
-          document.setFontSize(8.5);
-          document.text("No se encontraron abonados del padron para calcular deuda.", 14, appendixY + 7);
-        }
-      }
-
-      const pageCount = document.getNumberOfPages();
-      for (let pageNumber = 1; pageNumber <= pageCount; pageNumber += 1) {
-        document.setPage(pageNumber);
-        addPageFooter();
-      }
-
-      saveReportPdf(document, `resumen-ligero-gps-${activeMapDiaryDateKey || new Date().toISOString().slice(0, 10)}.pdf`);
-      showAlert("Resumen ligero GPS descargado.");
+      const [{ salida }, { hojaResumenLigero }] = await Promise.all([import("../impresion/salida"), import("./resumenLigeroHoja")]);
+      const datos = getSelectedMapReportData(includedZoneKeys);
+      const padron = await buildMapReportPadronData(datos);
+      await salida(hojaResumenLigero({
+        datos, cajas: getSelectedCajaTotal(datos), ...padron, fecha: activeMapDiaryDateKey, ajustes: mapReportSettings,
+        tecnicos: getMapReportTechniciansLabel(mapReportStaff), conClaves: sharedKeys, conDeuda: debtSummary
+      }), modo);
+      if (modo === "pdf") showAlert("Resumen ligero GPS descargado.");
     } catch (error) {
-      showAlert(error.message || "No fue posible descargar el resumen ligero.");
+      showAlert(error.message || "No fue posible preparar el resumen ligero.");
     }
   };
+  const handlePrintMapBriefReport = (opciones) => resumenLigero(opciones);
+  const handleDownloadMapBriefPdf = (opciones) => resumenLigero(opciones, "pdf");
 
   return {
     loadReportJornadas,

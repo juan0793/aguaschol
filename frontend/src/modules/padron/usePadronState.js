@@ -37,7 +37,6 @@ export function usePadronState() {
   const [padronChartMode, setPadronChartMode] = useState("brecha");
   const [padronChartType, setPadronChartType] = useState("barras");
   const [downloadingPadronStatsPdf, setDownloadingPadronStatsPdf] = useState(false);
-  const [downloadingAguasServicePdf, setDownloadingAguasServicePdf] = useState(false);
   const [selectedPadronStatBarrio, setSelectedPadronStatBarrio] = useState("");
   const [selectedPadronServiceField, setSelectedPadronServiceField] = useState("");
   const [padronStatsBarrioFilter, setPadronStatsBarrioFilter] = useState("");
@@ -99,8 +98,6 @@ export function usePadronState() {
     setPadronChartType,
     downloadingPadronStatsPdf,
     setDownloadingPadronStatsPdf,
-    downloadingAguasServicePdf,
-    setDownloadingAguasServicePdf,
     selectedPadronStatBarrio,
     setSelectedPadronStatBarrio,
     selectedPadronServiceField,

@@ -1,13 +1,12 @@
 import { Icon } from "../../../components/Icon";
-import { printDocument } from "../../../utils/printDocument";
+import { useSalida } from "../../impresion/useSalida";
 import { activeServices, claveProbableTexto, fuentePuntoTexto, loteTitle, money, text, vinculoLabel } from "../utils/loteTerritorial";
 
 const Row = ({ label, value }) => <div><dt>{label}</dt><dd>{value}</dd></div>;
 const Count = ({ label, value }) => <span><strong>{value ?? 0}</strong>{label}</span>;
-const esc = (value) => String(value ?? "").replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[char]));
-const printRow = (label, value) => `<div><strong>${esc(label)}</strong><span>${esc(value)}</span></div>`;
 
 export default function LoteTerritorialDrawer({ data, loading, error, session, onClose, onCreateInspection, onOpenFicha, onOpenFieldValidation }) {
+  const { salir } = useSalida();
   const padron = data?.abonado_actual;
   const services = activeServices(padron?.servicios);
   const fichas = data?.fichas_relacionadas || [];
@@ -21,31 +20,7 @@ export default function LoteTerritorialDrawer({ data, loading, error, session, o
   const verPuntos = puntosCatastro.length > 1 || puntosCatastro.some((p) => p.fuente && p.fuente !== "dentro");
   const canOpenFicha = fichas.length === 1;
   const fichaAction = fichas.length > 1 ? "Fichas múltiples" : canOpenFicha ? "Ver ficha" : "Sin ficha relacionada";
-  const print = () => printDocument(loteTitle(data), `
-    <article class="print-ficha">
-      <div class="print-header"><div class="print-title">Aguas de Choluteca</div><h1>Ficha territorial del lote</h1><div class="print-key">${esc(claveLote || "Sin clave")}</div></div>
-      <section class="print-section"><h3>Identificación territorial</h3><div class="print-data-grid">
-        ${printRow("Barrio", text(data?.barrio))}
-        ${printRow("Clave barrio", text(data?.barrio_clave, "Sin clave"))}
-        ${printRow("Manzana", text(data?.manzana))}
-        ${printRow("Lote", text(data?.numero_lote))}
-        ${printRow("Vínculo", vinculoLabel(data?.vinculo?.estado))}
-        ${claveCruce ? printRow("Origen de la clave", claveCruce.nota) : ""}
-        ${printRow("Fuente", text(data?.source_dataset || data?.source_fid))}
-      </div></section>
-      <section class="print-section"><h3>Padrón / FoxPro</h3><div class="print-data-grid">
-        ${printRow("Abonado", text(padron?.nombre || data?.inquilino || data?.abonado, "Sin cruce con padrón"))}
-        ${printRow("Cuenta", text(padron?.abonado || data?.abonado, "Sin cuenta"))}
-        ${printRow("Servicios", services.length ? services.join(", ") : padron ? "Sin activos" : "Sin dato")}
-        ${printRow("Mora", money(padron?.mora?.total ?? padron?.total ?? 0))}
-      </div></section>
-      <section class="print-section"><h3>Actividad territorial</h3><div class="print-data-grid">
-        ${printRow("Levantamientos", puntos.length)}
-        ${printRow("Inspecciones", inspecciones.length)}
-        ${printRow("Fichas clandestinas", fichas.length)}
-      </div></section>
-    </article>
-  `, { pageSize: "Letter portrait", pageMargin: "10mm" });
+  const print = () => salir("imprimir", async () => (await import("../loteHoja")).hojaLote(data));
 
   return (
     <aside className="sig-drawer sig-lote-drawer" aria-label="Expediente territorial del lote">

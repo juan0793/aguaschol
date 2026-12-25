@@ -863,3 +863,20 @@ Rules:
 - Claves de aldea ("ID-14-26", "JC-41-01-0Z", 1,459): `claveRural` en `utils/claveCanonica.js`. Buscar clave las tomaba por nombre y no las encontraba; ahora sí.
 - Sin clave escrita, el campo Nombre busca en la Alcaldía (`/claves/consulta`) y al elegir el predio se llena la clave.
 - Verificado con copias locales de los padrones reales (muestra de 2,067 claves: 1 sin leer, 0 sin nombre, 0 sin barrio), backend 469 pruebas, `test:role-preview` contra MySQL local en base temporal, `test:lookup` (11), `npm run build` y el banco a 1366 y 375 px. No se probó con sesión iniciada.
+
+## Nota para Claude: hojas impresas por departamento y Estilos de impresión (2026-12-24)
+
+- Pedido del usuario: normalizar las ~70 hojas, que cada departamento tenga su estilo, firmas solo en la ficha y el aviso de Clandestinos (y en las constancias), papel ajustable, y no poblar `App.jsx`.
+- Todo sale de `modules/impresion/`. Una pantalla solo describe su hoja (formato en `documento.js`) y llama a `salida(doc, "imprimir" | "pdf")` o a `useSalida`. No escribir HTML ni jsPDF para una hoja nueva.
+  - `hojaPdf.js` + `lienzo.js`: motor del PDF. Si sobran unas líneas, reduce hasta 80 % para ahorrar la hoja.
+  - `abrirVistaPrevia.jsx`: vista previa única con papel (Carta, Oficio, Legal, A4), posición y "Ajustar". Devuelve `{ printed }`.
+  - `hojaHtml.js`: solo la copia de Auditoría y `HojaEnPantalla.jsx`.
+  - `adelantar.js`: baja las piezas al acercarse a un botón de imprimir.
+  - Lo que se dibuja a mano (constancia, mapas de planos, láminas de campo) entra por `entregarPdf`.
+- `areas.js`: Administración, Comercialización, Reclamos, Gerencia y Trabajo de campo. Cada rol imprime con el suyo; Administración, con el del departamento al que pertenece la hoja (`POR_HOJA`, según `reportType`). Aviso y constancia son siempre de Comercialización.
+- El sello "Confidencial" nunca va en hojas de Comercialización: se entregan al abonado.
+- Clandestinos: `printing/fichaHojas.js` describe ficha, aviso, orden, evidencias y listado. Un lote mezcla departamentos: cada documento lleva su `reportType`. En Auditoría queda la lista del lote, no sus hojas. La ficha pasó de horizontal a vertical.
+- Sin la clave en Alcaldía, la ficha solo toma un predio con el mismo nombre o identidad. Antes tomaba el primero que coincidiera por barrio.
+- Sistema › Estilos de impresión (solo admin): logo, fondo, letra, color y dibujo por departamento, papel y sello. `GET/PUT /api/impresion/ajustes`, tabla `impresion_ajustes` (`schema.sql`, `migrations/20261224_impresion_ajustes.sql` y arranque de `db.js`).
+- `App.jsx` usa `app/useImpresionApp.js` y `app/DialogosImpresion.jsx`. `utils/printDocument.js` queda para reabrir copias viejas de Auditoría.
+- Verificado: backend 472, frontend 447, eslint, `npm run build`; hojas vistas como imagen con datos ficticios; las 18 más delicadas en A4 y Legal; Clandestinos, informes de campo y Tablero abiertos en la app compilada con backend y MySQL local temporales. No se probó el diálogo de impresión real, un teléfono ni producción.

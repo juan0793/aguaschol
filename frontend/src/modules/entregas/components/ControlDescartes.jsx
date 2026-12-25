@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { Icon } from "../../../components/Icon";
 import LatticeLoader from "../../../components/micro/LatticeLoader";
-import DescartesPrint from "../print/DescartesPrint";
+import { useSalida } from "../../impresion/useSalida";
 import {
   DESCARTES_FILTROS_INICIALES,
   FILAS_POR_PAGINA,
@@ -106,8 +105,7 @@ export default function ControlDescartes({ api, config, onOpen, notify }) {
   const [porPagina, setPorPaginaEstado] = useState(leerFilasPorPagina);
   const listaRef = useRef(null);
   const angosto = useAngosto();
-  const [hoja, setHoja] = useState(null);
-  const [generandoPdf, setGenerandoPdf] = useState(false);
+  const { salir, ocupado } = useSalida(notify);
   const seccion = useRef(null);
   const barraFiltros = useRef(null);
 
@@ -210,54 +208,13 @@ export default function ControlDescartes({ api, config, onOpen, notify }) {
     columnas: columnasImpresas(filtrosImpresos),
     totales: porAbonado ? totalesDescartes(listaImpresa) : totales,
     lista: listaImpresa,
-    motivos,
-    generadoEn: new Date().toISOString()
+    motivos
   });
 
-  const imprimir = () => {
-    if (!listaImpresa.length) { notify?.("No hay documentos con estos filtros para imprimir."); return; }
-    setHoja(armarHoja());
+  const sacar = (modo) => {
+    if (!listaImpresa.length) { notify?.("No hay documentos con estos filtros."); return; }
+    salir(modo, async () => (await import("../hojas/descartes")).hojaDescartes(armarHoja()));
   };
-
-  const descargarPdf = async () => {
-    if (!listaImpresa.length) { notify?.("No hay documentos con estos filtros para el PDF."); return; }
-    setGenerandoPdf(true);
-    try {
-      const { descargarDescartesPdf } = await import("../print/descartesPdf");
-      await descargarDescartesPdf(armarHoja());
-    } catch (problema) {
-      notify?.(problema.message || "No se pudo generar el PDF.");
-    } finally {
-      setGenerandoPdf(false);
-    }
-  };
-
-  // La hoja espera en un portal fuera de la vista; se imprime cuando el logo ya está
-  // listo y se quita al cerrar el diálogo (Safari no siempre avisa "afterprint").
-  useEffect(() => {
-    if (!hoja) return undefined;
-    let vivo = true;
-    const limpiarImpresion = () => {
-      document.body.classList.remove("ent-imprimiendo-acta");
-      if (vivo) setHoja(null);
-    };
-    const modoImpresion = window.matchMedia?.("print");
-    const alSalir = (evento) => { if (!evento.matches) limpiarImpresion(); };
-    const imagenes = [...document.querySelectorAll(".ent-acta-portal img")];
-    Promise.all(imagenes.map((imagen) => imagen.decode?.().catch(() => {}))).then(() => {
-      if (!vivo) return;
-      document.body.classList.add("ent-imprimiendo-acta");
-      window.addEventListener("afterprint", limpiarImpresion, { once: true });
-      modoImpresion?.addEventListener?.("change", alSalir);
-      window.print();
-    });
-    return () => {
-      vivo = false;
-      window.removeEventListener("afterprint", limpiarImpresion);
-      modoImpresion?.removeEventListener?.("change", alSalir);
-      document.body.classList.remove("ent-imprimiendo-acta");
-    };
-  }, [hoja]);
 
   const vacio = <p className="cl-empty ent-desc-vacio">
     {items.length ? (porAbonado ? "Ningún abonado repetido con estos filtros." : "Ningún documento sin entregar con estos filtros.") : `No se registraron documentos sin entregar ${periodo}.`}
@@ -271,8 +228,8 @@ export default function ControlDescartes({ api, config, onOpen, notify }) {
         <p>Lo que quedó sin entregar en el ciclo, por día, barrio y técnico. Un abonado es repetido si ya se había quedado sin factura en un ciclo anterior.</p>
       </div>
       <div className="ent-desc-acciones">
-        <button type="button" className="cl-secondary" onClick={imprimir} disabled={!data || !listaImpresa.length}><Icon name="print" />Imprimir</button>
-        <button type="button" className="cl-secondary" onClick={descargarPdf} disabled={!data || !listaImpresa.length || generandoPdf}><Icon name="download" />{generandoPdf ? "Generando…" : "PDF"}</button>
+        <button type="button" className="cl-secondary" onClick={() => sacar("imprimir")} disabled={!data || !listaImpresa.length || Boolean(ocupado)}><Icon name="print" />Imprimir</button>
+        <button type="button" className="cl-secondary" onClick={() => sacar("pdf")} disabled={!data || !listaImpresa.length || Boolean(ocupado)}><Icon name="download" />{ocupado === "pdf" ? "Generando…" : "PDF"}</button>
         <button type="button" className="cl-quiet ent-icon-only" onClick={() => setRecarga((n) => n + 1)} disabled={loading} aria-label={loading ? "Actualizando…" : "Actualizar descartes"} title="Actualizar">
           <Icon name="refresh" className={loading ? "ent-refresh-icon is-spinning" : "ent-refresh-icon"} />
         </button>
@@ -397,6 +354,5 @@ export default function ControlDescartes({ api, config, onOpen, notify }) {
       </div>
     </> : null}
 
-    {hoja ? createPortal(<div className="ent-acta-portal"><DescartesPrint hoja={hoja} /></div>, document.body) : null}
   </section>;
 }

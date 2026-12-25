@@ -27,7 +27,6 @@ export const imprimirTodosServicios = ({ rows = [], vista = "usuarios", filtro =
     docMoney(row.deuda.total)
   ];
   return salidaPadron({
-    tipo: "Consulta de todos los servicios",
     titulo: deuda ? "Deuda por servicio y barrio" : "Usuarios por servicio y barrio",
     subtitulo: "Los cinco servicios del padrón maestro, barrio por barrio.",
     filtro,
@@ -80,7 +79,6 @@ export const imprimirServicio = (informe = {}, padronActualizado = "", modo) => 
   const promedio = base.deudores ? base.deuda / base.deudores : 0;
   const deLaCiudad = (valor, formato = docCount) => (marcados ? `de ${formato(valor)}` : "");
   return salidaPadron({
-    tipo: "Consulta por servicio",
     titulo: label,
     subtitulo: unico ? `Barrios con usuarios ${quien}, usuarios sin el servicio y deuda de esas cuentas.` : "Usuarios que cumplen esta combinación de servicios en cada barrio, y la deuda de sus cuentas.",
     filtro: filtro ? [["Filtro", filtro]] : [],
@@ -230,7 +228,6 @@ export const imprimirListadoAbonados = (resultado = {}, formatClave = (row) => r
     { titulo: "Nombre" }, num("Tarifa"), num("Saldo")
   ];
   return salidaPadron({
-    tipo: "Consulta de abonados",
     titulo: resultado.request?.title || "Listado de abonados",
     subtitulo: resultado.request?.description || "",
     filtro: criterios || rango || busqueda ? [

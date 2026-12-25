@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { codigoNormal, mapasDelTecnico, tecnicosDelReparto, textoPdf, versionVigentePorBarrio } from "./mapasTecnico.js";
+import { codigoNormal, mapasDelTecnico, tecnicosDelReparto, versionVigentePorBarrio } from "./mapasTecnico.js";
 
 const reparto = [
   { codigo: "24", nombre: "Barrio La Libertad", claves: 900, responsable_id: 5, orden_ruta: 2 },
@@ -41,9 +41,4 @@ test("los mapas del técnico van en su orden de ruta con el mejor mapa de cada b
 test("la lista de técnicos dice cuántos mapas hay para imprimir", () => {
   const tecnicos = tecnicosDelReparto({ reparto, planos, versiones, personal: [{ id: 5, nombre_completo: "Técnica Uno" }, { id: 6, nombre_completo: "Técnico Dos" }] });
   assert.deepEqual(tecnicos.map((item) => [item.nombre, item.barrios, item.con_mapa, item.claves]), [["Técnica Uno", 3, 2, 1600], ["Técnico Dos", 1, 0, 100]]);
-});
-
-test("el texto del PDF queda en caracteres que la fuente puede escribir", () => {
-  assert.equal(textoPdf("Ruta 1 → 2 · Peña"), "Ruta 1 - 2 · Peña");
-  assert.equal(textoPdf("Mapa ✓"), "Mapa ");
 });

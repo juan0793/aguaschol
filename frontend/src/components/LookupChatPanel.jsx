@@ -5,11 +5,10 @@ import { isLookupQueryReady } from "../utils/claveAndLookup";
 import {
   buildLookupChatResponse,
   buildLookupErrorResponse,
-  buildLookupPrintMarkup,
   moveLookupPrintItem,
   parseLookupChatMessage
 } from "../utils/lookupChat";
-import { printDocument } from "../utils/printDocument";
+import { useSalida } from "../modules/impresion/useSalida";
 
 const suggestions = [
   { label: "Buscar una clave", example: "10-10-10-10", query: "buscar clave 10-10-10-10" },
@@ -44,6 +43,7 @@ function LookupChatPanel({ apiFetch, padronMeta }) {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [copyStatus, setCopyStatus] = useState("");
+  const { salir } = useSalida(setCopyStatus);
   const [printSelection, setPrintSelection] = useState([]);
   const [draggedPrintId, setDraggedPrintId] = useState(null);
   const messagesRef = useRef(null);
@@ -203,16 +203,7 @@ function LookupChatPanel({ apiFetch, padronMeta }) {
     setCopyStatus(action === "Copiar clave" ? "Clave copiada" : "Número de abonado copiado");
   };
 
-  const handlePrintResults = async (message) => {
-    const cards = message.cards || [];
-    if (!cards.length) return;
-
-    await printDocument(
-      message.title || "Resultados de búsqueda",
-      buildLookupPrintMarkup(message),
-      { bodyClassName: "lookup-chat-print-body", pageSize: "Letter portrait", pageMargin: "10mm" }
-    );
-  };
+  const handlePrintResults = (message) => (message.cards?.length ? salir("imprimir", async () => (await import("../utils/lookupHoja")).hojaResultados(message)) : null);
 
   const togglePrintCard = (message, card, index) => {
     const id = `${message.id}:${index}`;
@@ -227,18 +218,9 @@ function LookupChatPanel({ apiFetch, padronMeta }) {
     setPrintSelection((current) => moveLookupPrintItem(current, fromIndex, toIndex));
   };
 
-  const handlePrintSelection = async () => {
-    if (!printSelection.length) return;
-    await printDocument(
-      "Resultados seleccionados",
-      buildLookupPrintMarkup({
-        title: "Resultados seleccionados",
-        text: `${printSelection.length} consultas organizadas para impresión.`,
-        cards: printSelection
-      }),
-      { bodyClassName: "lookup-chat-print-body", pageSize: "Letter portrait", pageMargin: "10mm" }
-    );
-  };
+  const handlePrintSelection = () => (printSelection.length
+    ? salir("imprimir", async () => (await import("../utils/lookupHoja")).hojaResultados({ title: "Resultados elegidos", cards: printSelection }))
+    : null);
 
   const startNewLookup = () => {
     setMessages([]);

@@ -37,7 +37,6 @@ function RepartoMapa({
   seleccionado = "",
   resaltado = null,
   onSelect,
-  impreso = false,
   titulo = "Mapa del reparto de barrios"
 }) {
   const porCodigo = useMemo(() => new Map(barrios.map((barrio) => [barrio.codigo, barrio])), [barrios]);
@@ -68,7 +67,6 @@ function RepartoMapa({
   const propsForma = (barrio) => {
     const nombre = barrio.responsable_id ? nombrePorId.get(Number(barrio.responsable_id)) || "Otra persona" : "Sin asignar";
     const clases = ["ent-reparto-forma", seleccionado === barrio.codigo ? "is-seleccionado" : "", atenuado(barrio) ? "is-atenuado" : ""].join(" ");
-    if (impreso) return { className: clases };
     return {
       className: clases,
       role: "button",
@@ -98,7 +96,7 @@ function RepartoMapa({
 
   return (
     <svg
-      className={`ent-reparto-svg ${impreso ? "is-impreso" : ""}`}
+      className="ent-reparto-svg"
       viewBox={`0 0 ${mapa.ancho} ${mapa.alto}`}
       role="img"
       aria-label={titulo}
@@ -109,7 +107,7 @@ function RepartoMapa({
           if (!barrio) return <path key={`f-${indice}`} d={poligono.d} className="ent-reparto-fondo" />;
           return (
             <path key={`p-${indice}`} d={poligono.d} fill={relleno(barrio)} {...propsForma(barrio)}>
-              {impreso ? null : <title>{`${barrio.nombre} · ${formatNumber(barrio.claves)} claves`}</title>}
+              <title>{`${barrio.nombre} · ${formatNumber(barrio.claves)} claves`}</title>
             </path>
           );
         })}
@@ -121,7 +119,7 @@ function RepartoMapa({
             const barrio = porCodigo.get(punto.codigo);
             return (
               <circle key={`c-${punto.codigo}`} cx={punto.x} cy={punto.y} r={Math.max(6, Math.sqrt(barrio.claves) * 0.9)} fill={relleno(barrio)} {...propsForma(barrio)}>
-                {impreso ? null : <title>{`${barrio.nombre} · ${formatNumber(barrio.claves)} claves`}</title>}
+                <title>{`${barrio.nombre} · ${formatNumber(barrio.claves)} claves`}</title>
               </circle>
             );
           })}

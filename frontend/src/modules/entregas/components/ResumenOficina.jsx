@@ -1,17 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { Icon } from "../../../components/Icon";
-import BarriosEntregaPrint from "../print/BarriosEntregaPrint";
-import { useImprimirHoja } from "../hooks/useImprimirHoja";
+import { useSalida } from "../../impresion/useSalida";
 import "../styles/resumenPrioridad.css";
 import { formatNumber } from "../utils/entregasFormatters";
 import { textoFechaPlan } from "../utils/planBarrios.js";
 
 // Menú "Imprimir" del Resumen: junta en un lugar lo que la oficina imprime del ciclo.
-export function MenuImprimir({ mes, onPrioridad, onReportes }) {
+export function MenuImprimir({ mes, onPrioridad, onReportes, notify }) {
   const [abierto, setAbierto] = useState(false);
   const raiz = useRef(null);
-  const [hoja, setHoja] = useImprimirHoja();
+  const { salir } = useSalida(notify);
+  const barriosPorTecnico = () => salir("imprimir", async () => (await import("../hojas/barrios")).hojaBarriosEntrega({ mes }));
 
   useEffect(() => {
     if (!abierto) return undefined;
@@ -56,7 +55,7 @@ export function MenuImprimir({ mes, onPrioridad, onReportes }) {
             <strong>Barrios por prioridad</strong>
             <small>Lo que falta del ciclo, del más urgente al menos, con técnico y carga.</small>
           </button>
-          <button type="button" role="menuitem" disabled={!mes?.total} onClick={elegir(() => setHoja({ mes, tecnicoId: null, generadoEn: new Date().toISOString() }))}>
+          <button type="button" role="menuitem" disabled={!mes?.total} onClick={elegir(barriosPorTecnico)}>
             <strong>Barrios de entrega por técnico</strong>
             <small>Todo el reparto del ciclo con casilla para marcar.</small>
           </button>
@@ -68,7 +67,6 @@ export function MenuImprimir({ mes, onPrioridad, onReportes }) {
           ) : null}
         </div>
       ) : null}
-      {hoja ? createPortal(<div className="ent-acta-portal"><BarriosEntregaPrint hoja={hoja} /></div>, document.body) : null}
     </div>
   );
 }

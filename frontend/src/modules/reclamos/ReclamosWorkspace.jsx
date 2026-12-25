@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import IndicePaginas from "./IndicePaginas";
 import ReclamosCampo from "./ReclamosCampo";
 import ReclamosOficina from "./ReclamosOficina";
-import ReclamosImpresion from "./ReclamosImpresion";
 import { leerTecnicoVisto } from "../midia/miDiaMemoria";
-import { fechaHora, leerJson, textoError } from "./reclamosFormato";
+import { leerJson, textoError } from "./reclamosFormato";
 import "./reclamos.css";
 
 const REFRESCO_MS = 60000;
@@ -29,7 +27,6 @@ export default function ReclamosWorkspace({ apiFetch, session, showAlert, focusR
   // Reclamos elegidos para imprimir o sacar en PDF varios a la vez. Se guardan completos para
   // poder imprimirlos aunque ya no estén en la página o el filtro actual.
   const [seleccion, setSeleccion] = useState(() => new Map());
-  const [impresion, setImpresion] = useState(null);
   const pedido = useRef(0);
 
   const cargar = useCallback(async ({ silencioso = false } = {}) => {
@@ -81,60 +78,20 @@ export default function ReclamosWorkspace({ apiFetch, session, showAlert, focusR
     else siguiente.set(reclamo.id, reclamo);
     return siguiente;
   });
-  const imprimir = (lista) => {
+  const imprimiendo = useRef(false);
+  const imprimir = async (lista) => {
+    if (imprimiendo.current) return;
+    imprimiendo.current = true;
     const vigentes = new Map((data?.items || []).map((item) => [item.id, item]));
-    setImpresion({ reclamos: lista.map((item) => vigentes.get(item.id) || item), en: fechaHora(new Date().toISOString()) });
+    try {
+      const { generarReporteReclamos } = await import("./reclamosReporte");
+      await generarReporteReclamos({ apiFetch, lista: lista.map((item) => vigentes.get(item.id) || item), formato: "fichas", impresoPor: user?.full_name || user?.username || "" });
+    } catch (fallo) {
+      showAlert?.(fallo.message || "No se pudo preparar la hoja.");
+    } finally {
+      imprimiendo.current = false;
+    }
   };
-
-  // Antes de armar la ficha se pide al SIG dónde queda cada clave y, a Entregas, si el
-  // documento quedó como sobrante en algún lote. Si algo no responde, la ficha sale igual
-  // (sin mapa o sin el sobrante).
-  useEffect(() => {
-    if (!impresion || impresion.ubicaciones) return undefined;
-    let vivo = true;
-    const claves = [...new Set(impresion.reclamos.map((reclamo) => reclamo.clave_catastral).filter(Boolean))];
-    const pedir = (ruta, campo) => apiFetch(ruta)
-      .then((respuesta) => leerJson(respuesta, ""))
-      .then((cuerpo) => cuerpo[campo] || {})
-      .catch(() => ({}));
-    Promise.all([
-      claves.length ? pedir(`/entregas/reclamos/ubicaciones?${new URLSearchParams({ claves: claves.join(",") })}`, "ubicaciones") : {},
-      pedir(`/entregas/reclamos/sobrantes?${new URLSearchParams({ ids: impresion.reclamos.map((reclamo) => reclamo.id).join(",") })}`, "sobrantes")
-    ]).then(([ubicaciones, sobrantes]) => {
-      if (vivo) setImpresion((actual) => actual && { ...actual, ubicaciones, sobrantes });
-    });
-    return () => { vivo = false; };
-  }, [apiFetch, impresion]);
-  const fichaLista = useCallback(() => setImpresion((actual) => (actual && !actual.lista ? { ...actual, lista: true } : actual)), []);
-
-  // La ficha se monta fuera de pantalla; cuando sus mapas y su logo están listos se marca
-  // <body> (saca la app del flujo) y se imprime. Al terminar se desmonta.
-  const fichaImprimible = Boolean(impresion?.lista);
-  useEffect(() => {
-    if (!fichaImprimible) return undefined;
-    let vivo = true;
-    const limpiar = () => {
-      document.body.classList.remove("rc-imprimiendo");
-      if (vivo) setImpresion(null);
-    };
-    // Safari no siempre avisa "afterprint": también se limpia al salir del modo impresión.
-    const modoImpresion = window.matchMedia?.("print");
-    const alSalirDeImpresion = (evento) => { if (!evento.matches) limpiar(); };
-    const imagenes = [...document.querySelectorAll(".rc-imp-portal img")];
-    Promise.all(imagenes.map((imagen) => imagen.decode?.().catch(() => {}))).then(() => {
-      if (!vivo) return;
-      document.body.classList.add("rc-imprimiendo");
-      window.addEventListener("afterprint", limpiar, { once: true });
-      modoImpresion?.addEventListener?.("change", alSalirDeImpresion);
-      window.print();
-    });
-    return () => {
-      vivo = false;
-      window.removeEventListener("afterprint", limpiar);
-      modoImpresion?.removeEventListener?.("change", alSalirDeImpresion);
-      document.body.classList.remove("rc-imprimiendo");
-    };
-  }, [fichaImprimible]);
 
   const cambiar = (cambio) => setFiltros((actual) => ({ ...actual, ...cambio, pagina: cambio.pagina ?? 1 }));
   const reemplazar = (reclamo) => setData((actual) => {
@@ -154,15 +111,7 @@ export default function ReclamosWorkspace({ apiFetch, session, showAlert, focusR
   const limpiar = (texto = "", estado = "ABIERTOS") => { setBusqueda(texto); setFiltros((actual) => ({ ...FILTRO_INICIAL, agrupar: actual.agrupar, orden: actual.orden, estado, q: texto })); };
 
   const paginas = <IndicePaginas pagina={filtros.pagina} porPagina={data?.por_pagina || 30} total={data?.total || 0} onPagina={(pagina) => cambiar({ pagina })} />;
-  const portalImpresion = impresion?.ubicaciones ? createPortal(
-    <div className="rc-imp-portal">
-      <ReclamosImpresion reclamos={impresion.reclamos} ubicaciones={impresion.ubicaciones} sobrantes={impresion.sobrantes} onListo={fichaLista}
-        impresoEn={impresion.en} impresoPor={user?.full_name || user?.username || ""} />
-    </div>,
-    document.body
-  ) : null;
-
-  if (!oficina) return <>
+  if (!oficina) return (
     <ReclamosCampo
       apiFetch={apiFetch}
       userId={user?.id}
@@ -183,8 +132,7 @@ export default function ReclamosWorkspace({ apiFetch, session, showAlert, focusR
       focoId={focusRequest?.reclamoId || null}
       onFocoUsado={onFocusConsumed}
     />
-    {portalImpresion}
-  </>;
+  );
 
   return <ReclamosOficina
     apiFetch={apiFetch}

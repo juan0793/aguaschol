@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowRight, ArrowUp, Building2, CalendarClock, CalendarDays, Check, CircleAlert, CircleCheck, CircleHelp, DropletOff, ClipboardPlus, FileCheck2, Copy, FileDown, Files, Info, Landmark, MessageCircle, Printer, Search, Truck, X, Zap } from "lucide-react";
 import { SERVICE_COLUMNS } from "../requests/utils/serviceTable";
 import { createReportId } from "../../utils/printDocument";
@@ -9,8 +9,6 @@ import SelloLineal from "./SelloLineal";
 import GuiaDobleHoja from "./GuiaDobleHoja";
 import "./buscarCuenta.css";
 
-// La hoja de impresión solo se baja si alguien imprime.
-const ImpresionEstado = lazy(() => import("../requests/estadoCuenta/EstadoCuentaImpresion").then((m) => ({ default: m.ImpresionEstado })));
 
 // Búsquedas de esta pestaña, en memoria: repetir una es instantáneo. Vencen al minuto
 // para que el estado de la factura no quede viejo. Nada se guarda en el navegador.
@@ -195,7 +193,6 @@ export default function BuscarCuenta({ apiFetch, puedeImprimir, onNuevaInspeccio
   const [mensaje, avisar] = useState("");
   const [buscando, marcarBuscando] = useState(false);
   const [lento, marcarLento] = useState(false);
-  const [hoja, setHoja] = useState(null);
   const [seleccion, seleccionar] = useState([]);
   const [generando, preparar] = useState(false);
   const [adjuntar, manual] = useState(false);
@@ -332,10 +329,9 @@ export default function BuscarCuenta({ apiFetch, puedeImprimir, onNuevaInspeccio
         nombre: seleccion.map(item => item.fila.aguas?.abonado || item.fila.alcaldia[0].clave).join(" y "),
         cuentas: seleccion.map(item => informeCuenta(item.fila, item, reportId))
       } : informeCuenta(fila, datos, reportId);
-      if (modo === "imprimir") { setHoja(documento); return; }
       preparar(true);
-      const { descargarEstadoCuentaPdf } = await import("../requests/estadoCuenta/estadoCuentaPdf");
-      manual(await descargarEstadoCuentaPdf(documento, modo === "whatsapp") === "adjuntar");
+      const { estadoCuenta } = await import("../requests/estadoCuenta/estadoCuentaPdf");
+      manual(await estadoCuenta(documento, modo) === "adjuntar");
     } catch (error) { avisar(error.message); } finally { preparar(false); }
   }
 
@@ -360,7 +356,6 @@ export default function BuscarCuenta({ apiFetch, puedeImprimir, onNuevaInspeccio
   return (
     <div className="bc">
       <div className="bc-fondo"><SelloLineal className="bc-fondo-sello" /></div>
-      {hoja ? <Suspense fallback={null}><ImpresionEstado hoja={hoja} setHoja={setHoja} /></Suspense> : null}
       <div className="bc-buscador">
         <SelloLineal vueltas={vueltas} />
         <h1>Buscar clave</h1>

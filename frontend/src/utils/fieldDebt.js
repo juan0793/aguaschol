@@ -60,18 +60,8 @@ export const buildMapDescriptionPadronBlock = (match = {}) => {
   ].join("\n");
 };
 
-
-
-
-export const buildFieldDebtServicesMarkup = (match = {}) =>
-  FIELD_DEBT_SERVICE_DEFINITIONS.map((service) => {
-    const isActive = getFieldDebtServiceStatus(match, service.field) === "Sí";
-    return `
-      <span class="field-debt-service-mark ${isActive ? "is-on" : "is-off"}">
-        <b>${isActive ? "✓" : "×"}</b>${escapeHtml(service.shortLabel)}
-      </span>
-    `;
-  }).join("");
+export const getFieldDebtActiveServices = (match = {}) =>
+  FIELD_DEBT_SERVICE_DEFINITIONS.filter((service) => getFieldDebtServiceStatus(match, service.field) === "Sí").map((service) => service.shortLabel);
 
 export const buildFieldDebtPointRows = (points = []) =>
   points

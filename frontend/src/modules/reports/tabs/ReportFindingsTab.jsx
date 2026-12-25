@@ -5,9 +5,8 @@ import SpringCheck from "../../../components/micro/SpringCheck";
 import { DonutChart, MeterLegend } from "../../clandestinos/components/ClCharts";
 import { formatCurrency } from "../../../utils/formatting";
 import { formatMapDiaryLabel } from "../../../utils/datesAndBusiness";
-import { printDocument } from "../../../utils/printDocument";
+import { useSalida } from "../../impresion/useSalida";
 import { MAP_POINT_TYPES } from "../../../constants/formsAndUi";
-import { buildFindingsPrint, FINDINGS_PRINT_STYLES } from "../utils/findingsPrint";
 import "../../clandestinos/styles/clandestinos.css";
 
 // Qué produjo el levantamiento: cada predio cae en una categoría del pastel y
@@ -53,6 +52,7 @@ const lectura = (data, periodo) => {
 
 export default function ReportFindingsTab({ apiFetch, activeDateKey, notify, onOpenBanco }) {
   const opciones = useMemo(() => periodos(activeDateKey), [activeDateKey]);
+  const { salir } = useSalida(notify);
   const [periodoKey, setPeriodoKey] = useState("mes");
   const periodo = opciones.find((item) => item.key === periodoKey) || opciones[0];
   const [data, setData] = useState(null);
@@ -110,11 +110,10 @@ export default function ReportFindingsTab({ apiFetch, activeDateKey, notify, onO
     } catch (reason) { notify?.(reason.message); } finally { setEnviando(false); }
   };
 
-  const imprimir = (tipo) => {
-    const markup = buildFindingsPrint(lista, { tipo, periodo: periodo.label, total: tipo === "cobro" ? data?.totales?.mora : null });
-    const titulo = tipo === "cobro" ? "Listado de cobro · levantamiento" : tipo === "sin_clave" ? "Puntos GPS sin clave" : "Alcantarillado sin facturar";
-    printDocument(titulo, `${FINDINGS_PRINT_STYLES}${markup}`, { pageSize: "Letter landscape", pageMargin: "10mm", reportType: `hallazgos-${tipo}` });
-  };
+  const imprimir = (tipo) => salir("imprimir", async () => {
+    const { hojaHallazgos } = await import("../utils/hallazgosHoja");
+    return hojaHallazgos(lista, { tipo, periodo: periodo.label, total: tipo === "cobro" ? data?.totales?.mora : null });
+  });
 
   const conteo = data?.conteo || {};
   const totales = data?.totales || {};

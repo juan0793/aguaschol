@@ -1,6 +1,4 @@
-import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
-import SobrantesConsolidadoPrint from "../print/SobrantesConsolidadoPrint";
+import { useSalida } from "../../impresion/useSalida";
 import { groupSobrantesByLote } from "../selectors/entregasSelectors";
 
 // El listado pagina de a 100. Un rango largo puede tener mas sobrantes que eso,
@@ -30,72 +28,30 @@ const cargarSobrantes = async (api, filtros) => {
 // Un acta con todas las personas que quedaron sin su documento en los lotes ya
 // cerrados del rango que se esta mirando, agrupada por recorrido.
 export default function ActaSobrantesConsolidada({ api, filtros = {}, motivos = [], notify }) {
-  const [grupos, setGrupos] = useState([]);
-  const [rango, setRango] = useState(null);
-  const [impresion, setImpresion] = useState({ en: "", intento: 0 });
-  const [cargando, setCargando] = useState(false);
+  const { salir, ocupado } = useSalida(notify);
 
-  useEffect(() => {
-    if (!impresion.intento || !grupos.length) return undefined;
-    const temporizador = setTimeout(() => window.print(), 60);
-    return () => clearTimeout(temporizador);
-  }, [grupos.length, impresion]);
-
-  useEffect(() => {
-    if (!grupos.length) return undefined;
-    const marcar = () => document.body.classList.add("ent-imprimiendo-acta");
-    const limpiar = () => document.body.classList.remove("ent-imprimiendo-acta");
-    window.addEventListener("beforeprint", marcar);
-    window.addEventListener("afterprint", limpiar);
-    return () => {
-      window.removeEventListener("beforeprint", marcar);
-      window.removeEventListener("afterprint", limpiar);
-      limpiar();
-    };
-  }, [grupos.length]);
-
-  const imprimir = async () => {
-    setCargando(true);
-    try {
-      const { filas, total, completo } = await cargarSobrantes(api, {
-        fecha_desde: filtros.fecha_desde || "",
-        fecha_hasta: filtros.fecha_hasta || "",
-        barrio_codigo: filtros.barrio_codigo || "",
-        responsable_id: filtros.responsable_id || "",
-        tipo_documento: filtros.tipo_documento || ""
-      });
-      if (!filas.length) {
-        notify?.("Los lotes cerrados de este rango no dejaron documentos sobrantes.");
-        return;
-      }
-      if (!completo) {
-        notify?.(`El rango tiene ${total} sobrantes y el acta solo alcanza a traer ${filas.length}. Acotá las fechas para imprimirlos todos.`);
-        return;
-      }
-      setGrupos(groupSobrantesByLote(filas));
-      setRango({ fecha_desde: filtros.fecha_desde || "", fecha_hasta: filtros.fecha_hasta || "" });
-      document.body.classList.add("ent-imprimiendo-acta");
-      setImpresion((actual) => ({ en: new Date().toISOString(), intento: actual.intento + 1 }));
-    } catch (error) {
-      notify?.(error.message || "No se pudo armar el acta de sobrantes.");
-    } finally {
-      setCargando(false);
+  const imprimir = () => salir("imprimir", async () => {
+    const [{ filas, total, completo }, { hojaSobrantesConsolidada }] = await Promise.all([cargarSobrantes(api, {
+      fecha_desde: filtros.fecha_desde || "",
+      fecha_hasta: filtros.fecha_hasta || "",
+      barrio_codigo: filtros.barrio_codigo || "",
+      responsable_id: filtros.responsable_id || "",
+      tipo_documento: filtros.tipo_documento || ""
+    }), import("../hojas/actas")]);
+    if (!filas.length) {
+      notify?.("Los lotes cerrados de este rango no dejaron documentos sobrantes.");
+      return null;
     }
-  };
+    if (!completo) {
+      notify?.(`El rango tiene ${total} sobrantes y el acta solo alcanza a traer ${filas.length}. Acota las fechas para imprimirlos todos.`);
+      return null;
+    }
+    return hojaSobrantesConsolidada({ grupos: groupSobrantesByLote(filas), rango: { fecha_desde: filtros.fecha_desde || "", fecha_hasta: filtros.fecha_hasta || "" }, motivos });
+  });
 
   return (
-    <>
-      <button type="button" className="cl-secondary" onClick={imprimir} disabled={cargando}>
-        {cargando ? "Armando acta…" : "Imprimir acta de sobrantes"}
-      </button>
-      {grupos.length
-        ? createPortal(
-            <div className="ent-acta-portal">
-              <SobrantesConsolidadoPrint grupos={grupos} rango={rango} motivos={motivos} generadoEn={impresion.en} />
-            </div>,
-            document.body
-          )
-        : null}
-    </>
+    <button type="button" className="cl-secondary" onClick={imprimir} disabled={Boolean(ocupado)}>
+      {ocupado ? "Armando acta…" : "Imprimir acta de sobrantes"}
+    </button>
   );
 }

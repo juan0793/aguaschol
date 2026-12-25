@@ -1,14 +1,10 @@
-// Arma y descarga los informes de pozos: carga jsPDF, el logo y los mapas, y le pasa todo a
-// pozosPdf.js. Los mapas usan los mosaicos de /api/map-tiles con la caché de Puntos GPS; sin red
-// salen sobre un fondo claro, igual que en los informes de campo.
-import logoAguasCholuteca from "../../assets/logo-aguas-choluteca.png";
+// Junta los mapas de los informes de pozos y los entrega a la impresión común. Los mapas usan los
+// mosaicos de /api/map-tiles con la caché de Puntos GPS; sin red salen sobre un fondo claro.
 import { API_URL } from "../../config/api";
-import { formatDateTime } from "../../utils/datesAndBusiness";
-import { urlToDataUrl } from "../../utils/imageUtils";
-import { saveReportPdf } from "../../utils/printDocument";
+import { salida } from "../impresion/salida";
 import { dibujarMapaPuntos } from "../reports/utils/reportMapImage";
 import { calidadDe } from "./pozosFiltros";
-import { TIPOS_INFORME, colorCalidadHex, crearInformePozos, nombreArchivoPozos, planPorColonia } from "./pozosPdf";
+import { colorCalidadHex, hojasPozos, planPorColonia } from "./pozosHojas";
 
 const comoPunto = (pozo) => ({ latitude: pozo.latitud, longitude: pozo.longitud, __pozo: pozo });
 const colorDe = (punto) => colorCalidadHex[calidadDe(punto.__pozo)];
@@ -32,8 +28,6 @@ const enTandas = async (items, hacer, onAvance) => {
  * @param {(texto: string) => void} [opciones.onProgreso]
  */
 export async function descargarInformePozos({ tipo, pozos, alcance = "", fuente = "", onProgreso }) {
-  const modulos = Promise.all([import("jspdf"), import("jspdf-autotable")]);
-  const logo = urlToDataUrl(logoAguasCholuteca).catch(() => "");
   onProgreso?.("Dibujando los mapas…");
 
   let mapaGeneral = "";
@@ -56,19 +50,6 @@ export async function descargarInformePozos({ tipo, pozos, alcance = "", fuente 
     mapas = new Map(grupos.map((grupo, indice) => [grupo.colonia, imagenes[indice]]));
   }
 
-  onProgreso?.("Armando el PDF…");
-  const [[{ jsPDF }, autoTableModulo], logoDataUrl] = await Promise.all([modulos, logo]);
-  const doc = crearInformePozos({
-    jsPDF,
-    autoTable: autoTableModulo.default,
-    tipo,
-    pozos,
-    alcance,
-    fuente,
-    logoDataUrl,
-    mapaGeneral,
-    mapas,
-    generadoEn: formatDateTime(new Date().toISOString())
-  });
-  saveReportPdf(doc, nombreArchivoPozos(tipo), { title: TIPOS_INFORME[tipo].titulo, reportType: `pozos-${tipo}` });
+  onProgreso?.("Armando el documento…");
+  await salida(hojasPozos({ tipo, pozos, alcance, fuente, mapaGeneral, mapas }));
 }

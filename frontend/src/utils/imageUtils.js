@@ -87,27 +87,23 @@ export const urlToDataUrl = async (url, apiFetch) => {
   });
 };
 
-// Para imprimir muchas fichas: la foto se reduce a ~1000 px en JPEG. Una foto de
-// cámara pesa varios MB y un lote de decenas volvía lenta la vista previa.
-export const urlToResizedDataUrl = async (url, apiFetch, maxDimension = 1000, quality = 0.8) => {
-  const original = await urlToDataUrl(url, apiFetch);
-  try {
-    const image = await new Promise((resolve, reject) => {
-      const element = new Image();
-      element.onload = () => resolve(element);
-      element.onerror = () => reject(new Error("imagen"));
-      element.src = original;
-    });
-    const scale = Math.min(1, maxDimension / Math.max(image.naturalWidth, image.naturalHeight));
-    if (scale >= 1) return original;
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-    const context = canvas.getContext("2d");
-    if (!context) return original;
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL("image/jpeg", quality);
-  } catch {
-    return original;
-  }
+// Una foto lista para una hoja: { src, ancho, alto }. Va reducida y en JPEG, porque una de cámara
+// pesa varios MB y un lote de decenas volvía lenta la vista previa. Falla si el navegador no la abre.
+export const fotoParaHoja = async (dataUrl, maximo = 1200, calidad = 0.82) => {
+  const image = await new Promise((resolve) => {
+    const element = new Image();
+    element.onload = () => resolve(element);
+    element.onerror = () => resolve(null);
+    element.src = dataUrl;
+  });
+  if (!image?.naturalWidth) throw new Error("No se pudo abrir la foto.");
+  const escala = Math.min(1, maximo / Math.max(image.naturalWidth, image.naturalHeight));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * escala));
+  canvas.height = Math.max(1, Math.round(image.naturalHeight * escala));
+  const context = canvas.getContext("2d");
+  context.fillStyle = "#fff"; // un PNG transparente no debe salir en negro
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return { src: canvas.toDataURL("image/jpeg", calidad), ancho: canvas.width, alto: canvas.height };
 };

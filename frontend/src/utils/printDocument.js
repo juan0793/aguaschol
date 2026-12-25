@@ -61,12 +61,11 @@ export const buildPrintHtml = (title, bodyMarkup, options) => {
     reportId = "",
     extraStyles = ""
   } = options;
-  const footerMarkup = showPageFooter ? '<div class="field-report-page"></div>' : "";
   const reportIdMarkup = reportId ? `<div class="print-document-id">ID de reporte: ${escapeTitle(reportId)}</div>` : "";
   const isDashboardReport = bodyClassName.split(/\s+/).includes("dashboard-report-body");
   const documentMarkup = isDashboardReport
-    ? `<div class="dashboard-report-page">${bodyMarkup}${footerMarkup}${reportIdMarkup}</div>`
-    : `${bodyMarkup}${footerMarkup}${reportIdMarkup}`;
+    ? `<div class="dashboard-report-page">${bodyMarkup}${reportIdMarkup}</div>`
+    : `${bodyMarkup}${reportIdMarkup}`;
 
   return `
     <html lang="es">
@@ -76,6 +75,7 @@ export const buildPrintHtml = (title, bodyMarkup, options) => {
           @page {
             size: ${pageSize};
             margin: ${pageMargin};
+            ${showPageFooter ? '@bottom-right { content: "Página " counter(page) " de " counter(pages); font: 8px Arial, sans-serif; color: #45607a; }' : ""}
           }
           ${extraStyles}
           body {
@@ -135,6 +135,10 @@ export const buildPrintHtml = (title, bodyMarkup, options) => {
             page-break-after: always;
           }
           .print-batch-page:last-child {
+            break-after: auto;
+            page-break-after: auto;
+          }
+          .print-batch-page:has(+ .print-document-id) {
             break-after: auto;
             page-break-after: auto;
           }
@@ -976,9 +980,6 @@ export const buildPrintHtml = (title, bodyMarkup, options) => {
             break-inside: avoid;
             page-break-inside: avoid;
           }
-          .dashboard-report-body .field-report-page::after {
-            content: "Vista previa · listo para imprimir";
-          }
           @media print {
             .dashboard-report-body {
               background: #ffffff;
@@ -990,9 +991,6 @@ export const buildPrintHtml = (title, bodyMarkup, options) => {
             }
             .dashboard-report-body .print-section {
               box-shadow: none;
-            }
-            .dashboard-report-body .field-report-page::after {
-              content: "Página " counter(page);
             }
           }
           @media (max-width: 700px) {
@@ -1612,19 +1610,6 @@ export const buildPrintHtml = (title, bodyMarkup, options) => {
             padding: 16px;
             background: #fff;
           }
-          .field-report-page {
-            position: fixed;
-            right: 0;
-            bottom: 0;
-            left: 0;
-            text-align: right;
-            padding: 0 8mm 2mm;
-            font-size: 10px;
-            color: #45607a;
-          }
-          .field-report-page::after {
-            content: "Pagina " counter(page);
-          }
           .print-document-id {
             position: fixed;
             left: 8mm;
@@ -2052,7 +2037,7 @@ export const printDocument = async (title, bodyMarkup, options = {}) => {
   heading.style.minWidth = "0";
   heading.innerHTML = `
     <strong style="display:block;color:#123b5d;font-size:15px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Vista previa de impresión</strong>
-    <span style="display:block;color:#557089;font-size:12px;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeTitle(title)} · Revisa la ficha antes de enviarla a la impresora.</span>
+    <span style="display:block;color:#557089;font-size:12px;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeTitle(title)} · Revisa la hoja antes de imprimir.</span>
   `;
 
   const actions = window.document.createElement("div");
@@ -2060,6 +2045,26 @@ export const printDocument = async (title, bodyMarkup, options = {}) => {
   actions.style.flexWrap = "wrap";
   actions.style.justifyContent = "flex-end";
   actions.style.gap = "8px";
+
+  // El papel cambia sin volver a armar la hoja: solo se reescribe la regla @page del marco.
+  const [{ PAPELES }, { leerAjustes, papelInicial, recordarPapel }] = await Promise.all([import("../modules/impresion/papeles.js"), import("../modules/impresion/ajustes.js")]);
+  const horizontal = /landscape/i.test(options.pageSize || "");
+  const paperLabel = window.document.createElement("label");
+  paperLabel.textContent = "Papel ";
+  paperLabel.style.cssText = "display:flex;align-items:center;gap:6px;color:#123b5d;font-size:13px;font-weight:700;";
+  const paperSelect = window.document.createElement("select");
+  paperSelect.style.cssText = "min-height:38px;padding:0 8px;border:1px solid #cbdce9;border-radius:10px;background:#fff;color:#123b5d;font:inherit;";
+  Object.entries(PAPELES).forEach(([clave, { nombre }]) => paperSelect.add(new Option(nombre, clave)));
+  paperSelect.value = papelInicial(await leerAjustes());
+  paperLabel.append(paperSelect);
+  const applyPaper = () => {
+    const frameDocument = printFrame.contentDocument;
+    if (!frameDocument?.head) return;
+    const [corto, largo] = PAPELES[paperSelect.value].mm;
+    const regla = frameDocument.getElementById("papel") || frameDocument.head.appendChild(Object.assign(frameDocument.createElement("style"), { id: "papel" }));
+    regla.textContent = `@page { size: ${horizontal ? `${largo}mm ${corto}mm` : `${corto}mm ${largo}mm`}; }`;
+  };
+  paperSelect.onchange = () => { recordarPapel(paperSelect.value); applyPaper(); };
 
   const closeButton = window.document.createElement("button");
   closeButton.type = "button";
@@ -2085,7 +2090,7 @@ export const printDocument = async (title, bodyMarkup, options = {}) => {
   printButton.style.padding = "0 16px";
   printButton.style.cursor = "pointer";
 
-  actions.append(closeButton, printButton);
+  actions.append(paperLabel, closeButton, printButton);
   toolbar.append(heading, actions);
 
   const frameShell = window.document.createElement("div");
@@ -2168,6 +2173,7 @@ export const printDocument = async (title, bodyMarkup, options = {}) => {
   printDocumentRef.open();
   printDocumentRef.write(printHtml);
   printDocumentRef.close();
+  applyPaper();
 
   printButton.disabled = true;
   printButton.textContent = "Cargando vista...";

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CircleAlert, CircleCheck, FileDown, FilePlus2, Info, LoaderCircle, Printer, RefreshCw, Search } from "lucide-react";
 import logoAguas from "../../assets/logo-aguas-choluteca.png";
 import { urlToDataUrl } from "../../utils/imageUtils";
-import { imprimirPdf } from "../../utils/imprimirPdf";
 import { SERVICE_COLUMNS } from "../requests/utils/serviceTable";
 import { montoTexto } from "../lookup/cuentaTextos";
 import { consultar as consultarPadron, crearConsulta, prepararConsulta } from "../lookup/consultaRapida";
@@ -16,11 +15,11 @@ import "./constancias.css";
 const { preparar, consultar } = crearConsulta("/constancias/revisar");
 
 async function entregar(datos, modo) {
-  const [{ jsPDF }, { crearConstanciaPdf }, logo] = await Promise.all([import("jspdf"), import("./constanciaPdf"), urlToDataUrl(logoAguas).catch(() => null)]);
-  const pdf = crearConstanciaPdf(new jsPDF({ unit: "mm", format: "letter", compress: true }), { datos, logo });
-  pdf.setProperties({ title: `Constancia ${datos.clave}` });
-  const guardar = () => pdf.save(`constancia-${datos.clave}.pdf`);
-  if (modo === "pdf") guardar(); else await imprimirPdf(pdf, guardar);
+  const [{ entregarPdf }, { medidas }, { jsPDF }, { crearConstanciaPdf }, logo] = await Promise.all([
+    import("../impresion/salida"), import("../impresion/papeles"), import("jspdf"), import("./constanciaPdf"), urlToDataUrl(logoAguas).catch(() => null)
+  ]);
+  const hacer = async ({ papel }) => crearConstanciaPdf(new jsPDF({ unit: "mm", format: medidas(papel), compress: true }), { datos, logo });
+  return entregarPdf(hacer, { titulo: `Constancia ${datos.clave}`, reportType: "constancia", fija: true }, modo);
 }
 
 function Hoja({ datos }) {
@@ -223,7 +222,7 @@ export default function Constancias({ apiFetch, claveInicial = "", preview = fal
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...datos, confirmada })
       }), "No se pudo guardar la constancia.");
       renovar((n) => n + 1);
-      try { await entregar(guardada, modo); marcarLista(modo === "pdf" ? "PDF guardado." : "Constancia lista para imprimir."); }
+      try { await entregar(guardada, modo); marcarLista(modo === "pdf" ? "PDF guardado." : "Constancia guardada."); }
       catch { avisar("La constancia quedó guardada, pero no se pudo preparar la hoja. Sácala de la lista de abajo."); }
     } catch (fallo) { avisar(fallo.message); } finally { ocupar(""); }
   }

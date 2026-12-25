@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../../../components/Icon";
 import { formatCurrency } from "../../../utils/formatting";
-import { ImpresionEstado } from "../estadoCuenta/EstadoCuentaImpresion";
 import { armarEstadoCuenta } from "../estadoCuenta/estadoCuentaDatos";
 import { imprimirAbonadosBarrios } from "../padronInformes";
 import { createReportId } from "../../../utils/printDocument";
@@ -190,21 +189,15 @@ export default function AbonadosBarrio({ barrio, field = "", deuda = false, cobe
     filtro: filtrado ? [...filtrosActivos, ["Resultado", `${count(visibles.length)} de ${count(estado.rows.length)} abonados`], ["Orden", ORDENES.find(([clave]) => clave === orden)?.[1]]] : [],
     padronActualizado: actualizado
   }, modo);
-  // Estado de cuenta de un abonado. Imprimir abre el diálogo del sistema con la hoja
-  // (sin la vista previa antigua); el PDF se dibuja con el mismo diseño.
-  const [hoja, setHoja] = useState(null);
+  // Estado de cuenta de un abonado: impreso o en PDF, la misma hoja.
   const estadoDe = (row) => armarEstadoCuenta({ row, barrio, clave: claveDe(row), padronActualizado: actualizado, reportId: createReportId() });
   const salidaUno = async (row, modo) => {
-    if (modo === "pdf") {
-      try {
-        const { descargarEstadoCuentaPdf } = await import("../estadoCuenta/estadoCuentaPdf");
-        await descargarEstadoCuentaPdf(estadoDe(row));
-      } catch (error) {
-        model.notify?.(error.message || "No se pudo generar el PDF.");
-      }
-      return;
+    try {
+      const { estadoCuenta } = await import("../estadoCuenta/estadoCuentaPdf");
+      await estadoCuenta(estadoDe(row), modo);
+    } catch (error) {
+      model.notify?.(error.message || "No se pudo preparar el estado de cuenta.");
     }
-    setHoja(estadoDe(row));
   };
 
   const copiarClave = async (row) => {
@@ -227,7 +220,7 @@ export default function AbonadosBarrio({ barrio, field = "", deuda = false, cobe
     filas[Math.max(0, Math.min(filas.length - 1, destino))]?.focus();
   };
 
-  return <>{hoja ? <ImpresionEstado hoja={hoja} setHoja={setHoja} /> : null}{createPortal(<div ref={capa} className="pq-workspace pq-abo-capa" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+  return <>{createPortal(<div ref={capa} className="pq-workspace pq-abo-capa" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
     <aside className="pq-abo" role="dialog" aria-modal="true" aria-labelledby="pq-abo-titulo">
       <header className="pq-abo-head">
         <div className="pq-abo-titulo">
