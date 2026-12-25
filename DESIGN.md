@@ -693,5 +693,6 @@ El puente es el protagonista: colgante, dibujado plano en blanco sobre cielo azu
 - Texto y tablas en Source Sans 3. Tablas con filetes, sin fondos ni tarjetas; cifras en una línea; las claves nunca se parten.
 - Pie de una línea: empresa, departamento, fecha de impresión y número de hoja.
 - Firma solo en ficha técnica, aviso y constancia: línea, nombre y cargo.
+- Pantalla Sistema › Impresión (2026-12-25): una superficie blanca con tres columnas separadas por filetes: qué se cambia (212 px), opciones (320 px) y la hoja sobre `#f3f6f9`. Toda opción va igual: rótulo, control de 40 px a todo el ancho y ayuda. Un solo botón azul, "Guardar cambios"; lo secundario son enlaces. Bajo 1040 px de contenedor las partes pasan a una fila arriba; bajo 720 px todo va en una columna.
 - "Confidencial" es una pestaña con candado bajo la del departamento, no un sello encima del texto. Nunca en Comercialización.
 - Logo de la empresa como marca de agua en Comercialización y Reclamos.

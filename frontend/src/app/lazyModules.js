@@ -33,7 +33,6 @@ export const FieldValidationWorkspace = lazyWithRetry(() => import("../component
 
 export const MyProfileWorkspace = lazyWithRetry(() => import("../components/profile/MyProfileWorkspace"));
 
-export const RailwayUsageWorkspace = lazyWithRetry(() => import("../components/RailwayUsageWorkspace"));
 
 export const TeamActivityWorkspace = lazyWithRetry(() => import("../modules/actividad/TeamActivityWorkspace"));
 export const EstilosImpresion = lazyWithRetry(() => import("../modules/impresion/EstilosImpresion"));
@@ -94,7 +93,6 @@ export const MODULE_LOADERS = {
   planos: () => import("../modules/planos/PlanosWorkspace"),
   pozos: () => import("../modules/pozos/PozosWorkspace"),
   profile: () => import("../components/profile/MyProfileWorkspace"),
-  railwayUsage: () => import("../components/RailwayUsageWorkspace"),
   teamActivity: () => import("../modules/actividad/TeamActivityWorkspace"),
   fallas: () => import("../modules/fallas/FallasWorkspace"),
   estilosImpresion: () => import("../modules/impresion/EstilosImpresion"),

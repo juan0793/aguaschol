@@ -40,7 +40,7 @@ test("Gerencia no modifica datos ni accede a administración o exportaciones mas
     assert.equal(invoke(base, "GET", "/ruta-nueva").status, 403);
   }
   for (const [base, method, path] of [
-    ["/api/users", "GET", "/"], ["/api/admin/railway", "GET", "/"],
+    ["/api/users", "GET", "/"], ["/api/railway", "GET", "/usage"],
     ["/api/admin/notes", "GET", "/"], ["/api/profile", "POST", "/messages"],
     ["/api/claves", "GET", "/download"], ["/api/claves", "POST", "/sync"],
     ["/api/planos", "GET", "/revision/pendientes"], ["/api/planos", "POST", "/barrios"],

@@ -1,7 +1,6 @@
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// Lo que cuesta la app en Railway en el ciclo de facturación actual, con la misma lectura
-// de "Uso en Railway": gastado del estimado contra el día del ciclo.
+// Lo que cuesta la app en Railway en el ciclo de facturación actual: gastado del estimado contra el día del ciclo.
 export function readCycle(summary) {
   const start = new Date(summary.period.start).getTime();
   const end = new Date(summary.period.end).getTime();

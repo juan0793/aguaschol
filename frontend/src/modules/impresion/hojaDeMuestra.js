@@ -1,4 +1,4 @@
-// Hoja de ejemplo de Estilos de impresión: nombres y cifras inventados.
+// Hoja de ejemplo de Impresión: nombres y cifras inventados.
 import { celda, num } from "./documento.js";
 
 const TIPO = { administracion: "muestra", comercializacion: "constancia-muestra", reclamos: "reclamos-muestra", gerencia: "gerencia-muestra", campo: "campo-muestra" };

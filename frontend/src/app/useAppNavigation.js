@@ -253,7 +253,6 @@ export function useAppNavigation({
       (previewRole === "transport" ? [{ key: "transport", label: "Transporte", icon: "map", helper: "Consulta de rutas" }] : isManager ? MANAGER_NAVIGATION : isAdmin
         ? [
             { key: "profile", label: "Mi perfil", icon: "users", group: "principal", helper: "Estadisticas y mensajes" },
-            { key: "railwayUsage", label: "Uso en Railway", icon: "barChart", group: "principal", helper: "Consumo y horas pico" },
             { key: "inspecciones", label: "Inspecciones", icon: "activity", group: "operacion", helper: "Asignación y seguimiento" },
             { key: "reclamos", label: "Reclamos de entrega", icon: "reclamos", group: "operacion", helper: "Facturas que no llegaron" },
             { key: "servicios", label: "Reclamos de servicio", icon: "water", group: "operacion", helper: "Agua, alcantarillado y basura" },
@@ -273,7 +272,7 @@ export function useAppNavigation({
             { key: "importacion", label: "Importación", icon: "refresh", group: "control", helper: "Lotes FoxPro" },
             { key: "teamActivity", label: "Actividad del equipo", icon: "users", group: "control", helper: "Lo que hacen los técnicos" },
             { key: "fallas", label: "Fallas del equipo", icon: "fallas", group: "control", helper: "Lo que no se pudo guardar" },
-            { key: "estilosImpresion", label: "Estilos de impresión", icon: "print", group: "administracion", helper: "Logo, colores y letras de las hojas" },
+            { key: "estilosImpresion", label: "Impresión", icon: "print", group: "administracion", helper: "Hojas por departamento y firma" },
             { key: "logs", label: "Historial", icon: "logs", group: "control", helper: `${safeAuditLogs.length} eventos` },
             { key: "users", label: "Usuarios", icon: "users", group: "administracion", helper: `${safeUsers.length} registrados` },
             { key: "notes", label: "Apuntes", icon: "notes", group: "administracion", helper: "Notas internas" }

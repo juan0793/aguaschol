@@ -1,60 +1,69 @@
-/* Sistema › Estilos de impresión. Todo bajo .ei. */
-.ei { padding: 18px 24px 28px; color: #16283b; }
+/* Sistema › Impresión. Todo bajo .ei: una sola hoja blanca con tres columnas separadas por filetes. */
+.ei { container: ei / inline-size; max-width: 1500px; padding: 20px 24px 28px; color: #16283b; font-size: 15px; }
 .ei :is(h1, h2, p) { margin: 0; }
-.ei-cabeza { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 24px; margin-bottom: 18px; }
-.ei-cabeza h1 { font-size: 22px; font-weight: 700; }
-.ei-cabeza p { max-width: 64ch; margin-top: 4px; color: #526272; font-size: 14px; line-height: 1.5; }
-.ei-acciones { display: flex; flex-wrap: wrap; gap: 8px; }
-.ei :is(.ei-acciones, .ei-hoja > header, .ei-aviso, .ei-imagen) button, .ei .ei-imagen label { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 14px; border: 1px solid #b9c6d2; border-radius: 6px; background: #fff; color: #16283b; box-shadow: none; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
-.ei button:hover:not(:disabled), .ei .ei-imagen label:hover { border-color: #6f8496; }
-.ei .ei-acciones button.is-principal { border-color: #0f56bd; background: #1465d9; color: #fff; }
-.ei button:disabled, .ei .ei-imagen label.is-apagado { opacity: .55; cursor: default; }
+.ei-cabeza { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 40px; margin-bottom: 16px; }
+.ei-cabeza h1 { font-size: 24px; font-weight: 700; }
+.ei-cabeza p { flex: 1; color: #526272; font-size: 14px; text-align: right; }
+.ei .ei-boton { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; margin: 0; padding: 0 16px; border: 1px solid #b9c6d2; border-radius: 6px; background: #fff; color: #16283b; box-shadow: none; font: inherit; font-size: 14px; font-weight: 600; transform: none; cursor: pointer; }
+.ei .ei-boton:hover:not(:disabled) { border-color: #6f8496; }
+.ei .ei-boton.is-principal { border-color: #1465d9; background: #1465d9; color: #fff; }
+.ei .ei-boton.is-principal:hover:not(:disabled) { border-color: #0f56bd; background: #0f56bd; }
+.ei .ei-enlace { display: inline-flex; align-items: center; gap: 7px; justify-self: start; width: auto; min-height: 36px; margin: 0; padding: 0; border: 0; background: none; color: #1257bd; box-shadow: none; font: inherit; font-size: 14px; font-weight: 600; transform: none; cursor: pointer; }
+.ei .ei-enlace:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
+.ei .ei-enlace .app-icon { margin: 0; }
+.ei .ei-enlace .app-icon svg { width: 16px; height: 16px; }
+.ei :is(button:disabled, .is-apagado) { opacity: .5; cursor: default; }
 .ei :is(button, select, input):focus-visible, .ei label:focus-within:has(input[type="file"], input[type="radio"]) { outline: 2px solid #1465d9; outline-offset: 2px; }
-.ei-cuerpo { display: grid; grid-template-columns: 360px minmax(0, 1fr); align-items: start; gap: 24px; }
-.ei-controles { display: grid; gap: 26px; }
-.ei-controles section { display: grid; gap: 14px; }
-.ei h2 { font-size: 16px; font-weight: 700; }
-.ei-imagen { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 14px; }
-.ei-muestra { display: grid; width: 76px; height: 76px; place-items: center; border: 1px solid #dfe5ec; border-radius: 6px; background: #fff; }
-.ei-muestra img { max-width: 62px; max-height: 62px; }
-.ei-imagen :is(strong, small) { display: block; }
-.ei-imagen strong, .ei-campo > span:first-child, .ei-dibujos legend { font-size: 14px; font-weight: 600; }
-.ei small { color: #526272; font-size: 13px; line-height: 1.4; }
-.ei-imagen p { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.ei .ei-imagen :is(button, label) { min-height: 32px; padding: 0 11px; font-size: 13px; }
-.ei-imagen input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.ei-campo { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; gap: 12px; }
-.ei .ei-campo select { width: 100%; min-height: 38px; padding: 0 10px; border: 1px solid #b9c6d2; border-radius: 6px; background: #fff; color: inherit; font: inherit; font-size: 14px; }
-.ei-campo.is-texto { grid-template-columns: 62px minmax(0, 1fr); }
-.ei .ei-campo input[type="text"] { box-sizing: border-box; width: 100%; min-height: 38px; margin: 0; padding: 0 10px; border: 1px solid #b9c6d2; border-radius: 6px; background: #fff; box-shadow: none; color: #16283b; font: inherit; font-size: 14px; }
-/* La firma tal como sale en la hoja. */
-.ei-firma { display: grid; justify-items: center; gap: 6px; padding: 26px 12px 14px; border: 1px solid #dfe5ec; border-radius: 6px; background: #fff; font: 15px/1.3 "Times New Roman", Times, serif; text-align: center; overflow-wrap: anywhere; }
-.ei-firma::before { width: 150px; border-top: 1px solid #1f2328; content: ""; }
-.ei .ei-falta { color: #a32a1d; font-size: 14px; }
-.ei .ei-campo input[type="range"] { width: 100%; padding: 0; accent-color: #1465d9; }
-.ei-color { display: flex; align-items: center; gap: 10px; color: #526272; font-size: 13px; }
-.ei .ei-color input { flex: none; width: 52px; height: 36px; min-height: 0; padding: 3px; border: 1px solid #b9c6d2; border-radius: 6px; background: #fff; cursor: pointer; }
-.ei-casilla { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; font-weight: 600; cursor: pointer; }
-.ei .ei-casilla input { flex: none; width: 18px; height: 18px; min-height: 0; margin: 1px 0 0; accent-color: #1465d9; }
-.ei-casilla small { display: block; font-weight: 400; }
-.ei-deptos { display: flex; flex-wrap: wrap; gap: 6px; }
-.ei .ei-deptos button { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border: 1px solid #dfe5ec; border-radius: 6px; background: #fff; color: #3c4c5a; box-shadow: none; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
-.ei .ei-deptos button[aria-pressed="true"] { border-color: #16283b; color: #16283b; }
-.ei-deptos i { width: 12px; height: 12px; border-radius: 3px; }
-.ei-dibujos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; border: 0; }
-.ei-dibujos legend { margin-bottom: 8px; padding: 0; }
-.ei-dibujos label { display: grid; justify-items: center; gap: 4px; padding: 8px 6px; border: 1px solid #dfe5ec; border-radius: 6px; background: #fff; font-size: 12px; font-weight: 600; text-align: center; cursor: pointer; }
-.ei-dibujos label:has(:checked) { border-color: #1465d9; box-shadow: inset 0 0 0 1px #1465d9; }
-.ei-dibujos input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.ei-dibujo { display: grid; width: 100%; height: 34px; place-items: center; }
-.ei-dibujo svg { width: 100%; height: 34px; }
-.ei-hoja { position: sticky; top: 76px; min-width: 0; }
-.ei-hoja > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
-.ei-hoja .app-icon svg { width: 16px; height: 16px; }
-.ei-papel { max-width: 860px; overflow-x: auto; border: 1px solid #cfd9e2; background: #fff; }
+
+.ei-mesa { display: grid; grid-template-columns: 212px 320px minmax(0, 1fr); overflow: clip; border: 1px solid #dfe5ec; border-radius: 10px; background: #fff; }
+.ei h2 { font-size: 16px; font-weight: 700; line-height: 24px; }
+
+/* Qué se cambia. */
+.ei-partes { display: flex; flex-direction: column; gap: 2px; padding: 16px 12px; border-right: 1px solid #dfe5ec; }
+.ei-partes span { margin: 14px 10px 4px; color: #526272; font-size: 13px; }
+.ei .ei-partes button { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; min-height: 40px; margin: 0; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: #3c4c5a; box-shadow: none; font: inherit; font-size: 14px; font-weight: 600; text-align: left; transform: none; cursor: pointer; }
+.ei .ei-partes button:hover { background: #f3f6f9; }
+.ei .ei-partes button[aria-current] { background: #e6f0fd; color: #0f4ea6; }
+.ei-partes i { flex: none; width: 10px; height: 10px; border-radius: 50%; }
+
+/* Sus opciones: siempre rótulo arriba, control a todo el ancho y ayuda debajo. */
+.ei-opciones { display: grid; align-content: start; gap: 20px; padding: 20px; border-right: 1px solid #dfe5ec; }
+.ei .ei-opcion { display: grid; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.ei-rotulo { padding: 0; color: #16283b; font-size: 14px; font-weight: 600; }
+.ei small { color: #526272; font-size: 13px; font-weight: 400; line-height: 1.4; }
+.ei .ei-opcion :is(select, input[type="text"], input[type="color"]) { box-sizing: border-box; width: 100%; height: 40px; min-height: 40px; margin: 0; padding: 0 10px; border: 1px solid #b9c6d2; border-radius: 6px; background-color: #fff; box-shadow: none; color: #16283b; font: inherit; font-size: 14px; }
+.ei .ei-opcion input[type="color"] { padding: 4px; cursor: pointer; }
+.ei .ei-opcion input[type="range"] { width: 100%; min-height: 24px; margin: 0; padding: 0; accent-color: #1465d9; }
+.ei-imagen { display: flex; align-items: center; gap: 12px; }
+.ei-muestra { display: grid; flex: none; width: 60px; height: 60px; place-items: center; border: 1px solid #dfe5ec; border-radius: 6px; }
+.ei-muestra img { max-width: 50px; max-height: 50px; }
+.ei :is(.ei-imagen, .ei-dibujos) input { position: absolute; width: 1px; height: 1px; min-height: 0; opacity: 0; }
+.ei .ei-dibujos { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ei-dibujos legend { margin-bottom: 6px; }
+.ei .ei-dibujos label { position: relative; display: grid; justify-items: center; gap: 4px; margin: 0; padding: 8px 6px; border: 1px solid #dfe5ec; border-radius: 6px; background: #fff; color: #3c4c5a; font-size: 13px; font-weight: 500; text-align: center; cursor: pointer; }
+.ei .ei-dibujos label:has(:checked) { border-color: #1465d9; box-shadow: inset 0 0 0 1px #1465d9; color: #16283b; font-weight: 600; }
+.ei-dibujo { display: grid; width: 100%; height: 30px; place-items: center; }
+.ei-dibujo svg { width: 100%; height: 30px; }
+
+/* Cómo queda. */
+.ei-vista { min-width: 0; padding: 20px; background: #f3f6f9; }
+.ei-vista > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 24px; margin-bottom: 14px; }
+.ei .ei-vista > header button { min-height: 24px; }
+.ei-papel { max-width: 860px; margin: 0 auto; border: 1px solid #cfd9e2; background: #fff; }
+.ei .ei-constancia { max-width: 620px; }
 .ei-aviso { display: grid; justify-items: start; gap: 12px; padding: 32px 0; color: #3c4c5a; }
-@media (max-width: 1100px) {
-  .ei { padding: 14px 14px 24px; }
-  .ei-cuerpo { grid-template-columns: minmax(0, 1fr); }
-  .ei-hoja { position: static; }
+
+/* Sin espacio para tres columnas, las partes van arriba en una fila que se desliza. */
+@container ei (max-width: 1040px) {
+  .ei-mesa { grid-template-columns: 300px minmax(0, 1fr); }
+  .ei-partes { grid-column: 1 / -1; flex-direction: row; overflow-x: auto; scrollbar-width: none; padding: 8px 12px; border-right: 0; border-bottom: 1px solid #dfe5ec; }
+  .ei-partes span { display: none; }
+  .ei .ei-partes button { flex: none; width: auto; min-height: 44px; padding: 0 12px; white-space: nowrap; }
 }
+@container ei (max-width: 720px) {
+  .ei-mesa { grid-template-columns: minmax(0, 1fr); }
+  .ei-opciones { padding: 16px; border-right: 0; border-bottom: 1px solid #dfe5ec; }
+  .ei .ei-opcion :is(select, input[type="text"], input[type="color"]) { height: 44px; font-size: 16px; }
+  .ei-vista { padding: 16px 12px; }
+}
+@media (max-width: 760px) { .ei { padding: 14px 12px 24px; } .ei-cabeza p { order: 3; flex-basis: 100%; text-align: left; } .ei-cabeza p:empty { display: none; } .ei-cabeza h1 { flex: 1; } }

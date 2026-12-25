@@ -37,7 +37,7 @@ test("un indicador ausente se informa como error, nunca como un cero inventado",
 test("Gerencia no puede navegar a administración, importación, edición GPS ni perfil de mensajes", () => {
   assert.ok(canOpenWorkspace("gerente", "dashboard"));
   for (const item of MANAGER_NAVIGATION) assert.ok(canOpenWorkspace("gerente", item.key));
-  for (const view of ["users", "railwayUsage", "notes", "importacion", "padron", "map", "profile", "logs", "unknown"]) assert.equal(canOpenWorkspace("gerente", view), false);
+  for (const view of ["users", "estilosImpresion", "notes", "importacion", "padron", "map", "profile", "logs", "unknown"]) assert.equal(canOpenWorkspace("gerente", view), false);
   assert.equal(canOpenWorkspace("admin", "users"), true);
   assert.equal(canOpenWorkspace("operator", "map"), true);
 });

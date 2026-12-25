@@ -1,4 +1,4 @@
-// Quién imprime y lo que administración cambió en Sistema › Estilos de impresión. La app lo dice
+// Quién imprime y lo que administración cambió en Sistema › Impresión. La app lo dice
 // una vez (configurarImpresion); los cambios se leen al preparar la primera hoja, no al entrar.
 import { AREAS, claveDeHoja, esConfidencial, legible } from "./areas.js";
 import { DIBUJOS } from "./dibujos.js";

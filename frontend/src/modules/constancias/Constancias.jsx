@@ -7,8 +7,9 @@ import { Icon } from "../../components/Icon";
 import { estadoSaldo, montoTexto } from "../lookup/cuentaTextos";
 import { consultar as consultarPadron, crearConsulta, prepararConsulta } from "../lookup/consultaRapida";
 import { leerJson } from "../reclamos/reclamosFormato";
-import { FIRMA, MEMBRETE, TIPOS, claveCompleta, esAbonado, fechaCorta, hoyHonduras, ordenarAbonados, parrafosDe, tipoDe } from "./constanciaTexto";
+import { FIRMA, TIPOS, claveCompleta, esAbonado, fechaCorta, hoyHonduras, ordenarAbonados, tipoDe } from "./constanciaTexto";
 import { ajustesAlDia } from "../impresion/ajustes";
+import HojaConstancia from "./HojaConstancia";
 import FilaConstancia from "./FilaConstancia";
 import { eliminar, listaGuardada, olvidar, traerLista, usarMemoriaDe } from "./constanciasApi";
 import "./constancias.css";
@@ -35,21 +36,6 @@ function useFirma() {
     return () => window.removeEventListener("focus", leer);
   }, []);
   return firma;
-}
-
-function Hoja({ datos }) {
-  const firma = useFirma();
-  return (
-    <article className="cst-hoja" aria-label="Así saldrá la constancia">
-      <header>
-        <img src={logoAguas} alt="" />
-        <div><strong>{MEMBRETE.empresa}</strong>{MEMBRETE.lineas.map((linea) => <span key={linea}>{linea}</span>)}</div>
-      </header>
-      <h2>CONSTANCIA</h2>
-      {parrafosDe(datos).map((parrafo, i) => <p key={i}>{parrafo.map(({ t, b }, n) => b ? <b key={n}>{t} </b> : <span key={n}>{t} </span>)}</p>)}
-      <footer><span>{firma.nombre}</span><b>{firma.cargo}</b></footer>
-    </article>
-  );
 }
 
 const igualar = (texto) => texto.replace(/\s+/g, " ").trim().toLocaleUpperCase("es");
@@ -194,6 +180,7 @@ function Ultima({ apiFetch, nueva, preview }) {
 }
 
 export default function Constancias({ apiFetch, user, claveInicial = "", preview = false }) {
+  const firma = useFirma();
   usarMemoriaDe(`${user?.id} ${user?.role} ${preview}`);
   const [clave, escribirClave] = useState(claveInicial);
   const [nombre, escribirNombre] = useState("");
@@ -323,7 +310,7 @@ export default function Constancias({ apiFetch, user, claveInicial = "", preview
           {preview ? <p className="cst-anterior">En la prueba de perfil se puede ver la hoja, pero no extenderla.</p> : null}
           {enContra && !confirmada && !preview ? <p className="cst-anterior">Para sacarla, marca «Ya lo revisé» debajo de la clave.</p> : null}
           <p className="cst-listo" role="status">{lista}</p>
-          <Hoja datos={datos} />
+          <HojaConstancia datos={datos} firma={firma} />
         </section>
       </div>
     </div>

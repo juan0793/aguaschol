@@ -1,4 +1,4 @@
-// Lo que administración cambió en Sistema > Estilos de impresión. El diseño de fábrica vive en
+// Lo que administración cambió en Sistema > Impresión. El diseño de fábrica vive en
 // frontend/src/modules/impresion/areas.js; aquí solo se guarda lo que es distinto.
 import { env } from "../config/env.js";
 import { getPool } from "../config/db.js";

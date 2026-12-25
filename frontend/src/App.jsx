@@ -41,7 +41,6 @@ import {
 import {
   FieldValidationWorkspace,
   MyProfileWorkspace,
-  RailwayUsageWorkspace,
   TeamActivityWorkspace,
   EstilosImpresion,
   FallasWorkspace,
@@ -895,15 +894,9 @@ function App() {
           </Suspense>
         </main>
       ) : workspaceView === "estilosImpresion" && isAdmin ? (
-        <Suspense fallback={<ModuleSkeleton title="los estilos de impresión" toolbar={false} rows={5} />}>
+        <Suspense fallback={<ModuleSkeleton title="la impresión" toolbar={false} rows={5} />}>
           <EstilosImpresion apiFetch={apiFetch} soloLectura={Boolean(session?.user?.preview)} notify={showAlert} />
         </Suspense>
-      ) : workspaceView === "railwayUsage" ? (
-        <main className="railway-usage-layout">
-          <Suspense fallback={<ModuleSkeleton title="uso en Railway" toolbar={false} rows={4} />}>
-            <RailwayUsageWorkspace apiFetch={apiFetch} />
-          </Suspense>
-        </main>
       ) : workspaceView === "executiveReport" ? (
       <main className="operaciones-layout">
         <MapaOperaciones apiFetch={apiFetch} onGo={setWorkspaceView} onDownloadMemoria={impresion.informes.handleDownloadExecutiveReportPdf} />

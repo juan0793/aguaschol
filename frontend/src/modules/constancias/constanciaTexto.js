@@ -1,6 +1,6 @@
 // El texto de la constancia, igual para la vista previa, la impresión y el PDF.
 // Para cambiar lo que dice la hoja o el teléfono, se cambia solo aquí. Quién firma lo pone
-// administración en Sistema › Estilos de impresión; FIRMA vale mientras no lo cambien.
+// administración en Sistema › Impresión; FIRMA vale mientras no lo cambien.
 export const MEMBRETE = {
   empresa: "AGUAS DE CHOLUTECA S.A DE C.V",
   lineas: ["Ave. La Rosa, Bº El Centro, Edif. Antigua Cooperativa La Guadalupe,", "Choluteca, Honduras, Tel. 2782-50-75; 2780-50-79, Fax 2780-39-85"]

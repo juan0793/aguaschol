@@ -15,7 +15,8 @@ export default function HojaEnPantalla({ doc, ajustes: puestos = null, encajar =
   const medir = (evento) => {
     const marco = evento.currentTarget, { documentElement: raiz, body, fonts } = marco.contentDocument;
     if (encajar && marco.clientWidth < 720) Object.assign(body.style, { boxSizing: "border-box", width: "720px", zoom: marco.clientWidth / 720 });
-    const poner = () => setAlto(raiz.scrollHeight);
+    // scrollHeight nunca baja del alto del marco: encajada, dejaba un hueco blanco al final.
+    const poner = () => setAlto(encajar ? Math.ceil(raiz.getBoundingClientRect().height) : raiz.scrollHeight);
     poner(); fonts?.ready.then(poner);
   };
   return <iframe title={doc.titulo} className="hoja-en-pantalla" style={{ width: "100%", minWidth: encajar ? 0 : 720, height: alto, border: 0, background: "#fff" }} onLoad={medir}

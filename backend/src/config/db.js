@@ -678,7 +678,7 @@ const ensureSchema = async () => {
         CONSTRAINT fk_constancias_creador FOREIGN KEY (created_by) REFERENCES app_users(id) ON DELETE SET NULL
       )
     `);
-    // Sistema > Estilos de impresión: una sola fila.
+    // Sistema > Impresión: una sola fila.
     await admin.query(`
       CREATE TABLE IF NOT EXISTS impresion_ajustes (
         id TINYINT UNSIGNED PRIMARY KEY,
