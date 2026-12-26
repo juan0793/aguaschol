@@ -6,6 +6,7 @@ import { saveUploadedPhoto } from "./fileStorageService.js";
 import { compareAlcaldiaWithAguas, getMasterRecordsForImport } from "./claveLookupService.js";
 import { likeValue } from "../utils/normalize.js";
 import { computeFechaLimite, etiquetaPlazo, normalizePlazo, parseIsoDate, toIsoDate } from "../utils/avisoPlazo.js";
+import { codigoBarrioDeClave } from "./entregasRepartoRules.js";
 
 export const FICHA_STATES = ["draft", "pending", "visit", "confirmed", "regularization", "regularized", "discarded"];
 export const REPORT_STATES = ["new", "review", "info_requested", "approved", "linked", "duplicate", "discarded"];
@@ -104,7 +105,7 @@ const serviceStatsFromRows = (rows = []) => rows.reduce((stats, item) => {
 
 // Lo que el Tablero y el Mapa de operaciones consultan cada minuto: cuántas fichas hay por
 // etapa y las fechas de las abiertas (con ellas la pantalla calcula las vencidas).
-const CAMPOS_PLAZO = ["id", "estado_operativo", "estado_padron", "aviso_plazo_tipo", "fecha_limite_aviso", "fecha_aviso", "created_at"];
+const CAMPOS_PLAZO = ["id", "estado_operativo", "estado_padron", "aviso_plazo_tipo", "fecha_limite_aviso", "fecha_aviso", "created_at", "clave_catastral", "barrio_colonia"];
 export const resumenClandestinosFichas = async () => {
   let counts;
   let abiertas;
@@ -121,7 +122,11 @@ export const resumenClandestinosFichas = async () => {
     counts = Object.fromEntries(FICHA_STATES.map((key) => [key, Number(conteo.find((fila) => fila.estado === key)?.total || 0)]));
     abiertas = filas;
   }
-  return { counts, items: abiertas.map((item) => Object.fromEntries(CAMPOS_PLAZO.map((campo) => [campo, item[campo] ?? null]))) };
+  return { counts, items: abiertas.map(({ clave_catastral, ...item }) => ({
+    ...Object.fromEntries(CAMPOS_PLAZO.filter((campo) => campo !== "clave_catastral").map((campo) => [campo, item[campo] ?? null])),
+    // Solo el código del barrio, para ubicarla en el plano del Tablero.
+    codigo_barrio: codigoBarrioDeClave(clave_catastral)
+  })) };
 };
 
 export const listClandestinosFichas = async ({ query = "", state = "", barrio = "", page = 1, limit = 15 } = {}) => {

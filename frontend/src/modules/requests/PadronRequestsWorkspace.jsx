@@ -46,7 +46,7 @@ export default function PadronRequestsWorkspace({ model }) {
   useLayoutEffect(() => {
     if (!destino) return;
     if (destino.tab) { setTab(destino.tab); model.cobranza.consumir(); return; }
-    memoria.cobranza = { vista: destino.vista };
+    memoria.cobranza = { vista: destino.vista, barrio: destino.barrio || "" };
     setTab("cobranza");
     renovar(n => n + 1);
     model.cobranza.consumir();

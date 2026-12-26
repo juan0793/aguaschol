@@ -73,7 +73,6 @@ export function useAppShellEffects({
       const timeout = window.setTimeout(() => controller.abort(), SESSION_CHECK_TIMEOUT_MS);
       try {
         const response = await fetch(`${API_URL}/auth/me`, {
-          cache: "no-store",
           credentials: "include",
           signal: controller.signal,
           headers: {

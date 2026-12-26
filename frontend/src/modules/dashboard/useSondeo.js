@@ -22,7 +22,8 @@ export function useSondeo(consultar, { cadaMs = 60_000, memoria = null, clave = 
       try {
         const datos = await ref.current();
         if (memoriaRef.current) memoriaRef.current[clave] = datos;
-        if (vivo) setEstado({ datos, fallo: false });
+        // Si nada cambió no se vuelve a pintar.
+        if (vivo) setEstado((actual) => (!actual.fallo && JSON.stringify(actual.datos) === JSON.stringify(datos) ? actual : { datos, fallo: false }));
       } catch {
         if (vivo) setEstado((actual) => ({ ...actual, fallo: true }));
       } finally {

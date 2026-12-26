@@ -4,7 +4,7 @@ import { createClandestinosApi } from "../clandestinos/services/clandestinosApi"
 import { armarMapa } from "./flujoOperaciones";
 
 // Datos de los procesos de campo (clandestinos, inspecciones y entregas): los usan el
-// Mapa de operaciones y los depósitos del Tablero. Se consulta al entrar, cada minuto con
+// Mapa de operaciones y el Tablero. Se consulta al entrar, cada minuto con
 // la pestaña a la vista y al volver a ella.
 // `resumen` trae solo conteos y fechas; un servidor anterior lo ignora y manda la lista.
 const LIMITE_FICHAS = 500;
@@ -53,6 +53,7 @@ export function useMapaOperaciones({ apiFetch, onGo, activo = true, memoria = nu
     let resumenFichas = null;
     if (fichas.status === "fulfilled") {
       const vencidasPorEtapa = {};
+      const vencidas = [];
       let maxDiasVencida = 0;
       for (const item of fichas.value.items || []) {
         // Lo cerrado o descartado ya no tiene plazo que cumplir.
@@ -62,8 +63,9 @@ export function useMapaOperaciones({ apiFetch, onGo, activo = true, memoria = nu
         const etapa = item.estado_operativo || "pending";
         vencidasPorEtapa[etapa] = (vencidasPorEtapa[etapa] || 0) + 1;
         maxDiasVencida = Math.max(maxDiasVencida, diasDe(meta));
+        vencidas.push({ codigo: item.codigo_barrio || "", barrio: item.barrio_colonia || "", dias: diasDe(meta) });
       }
-      resumenFichas = { counts: fichas.value.counts || {}, vencidasPorEtapa, maxDiasVencida };
+      resumenFichas = { counts: fichas.value.counts || {}, vencidasPorEtapa, maxDiasVencida, vencidas };
     }
     const valor = (resultado) => (resultado.status === "fulfilled" ? resultado.value : null);
     const siguiente = { fichas: resumenFichas, banco: valor(banco), inspecciones: valor(inspecciones), entregas: valor(entregas) };
@@ -97,7 +99,7 @@ export function useMapaOperaciones({ apiFetch, onGo, activo = true, memoria = nu
   const ir = useCallback((destino) => {
     if (!destino) return;
     if (destino.fichas !== undefined) {
-      guardar(FICHAS_KEY, { ...leer(FICHAS_KEY), query: "", barrio: "", state: destino.fichas, page: 1 });
+      guardar(FICHAS_KEY, { ...leer(FICHAS_KEY), query: "", barrio: destino.barrio || "", state: destino.fichas, page: 1 });
       window.location.hash = "clandestinos/fichas";
     } else if (destino.banco !== undefined) {
       guardar(BANCO_KEY, { ...leer(BANCO_KEY), query: "", barrio: "", dictamen: "", estado: "pendiente", asignado: destino.banco, page: 1 });

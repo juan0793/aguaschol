@@ -31,24 +31,6 @@ const fechaFiltro = c => c.etiqueta || (c.fecha ? largo.format(new Date(c.fecha)
 const nombreCorte = c => c?.codigo && c.fecha ? "Corte del "+dia(c) : "Padrón vigente";
 const normalizar = s => s.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase();
 
-function useCortes(model) {
-  const fetcher = useRef(model.fetchCorte);
-  fetcher.current = model.fetchCorte;
-  const local = useRef({});
-  const cache = model.cacheCortes || local.current;
-  const [estado, setEstado] = useState(() => cache.estado || {});
-  const fecha = model.padronTotals.updatedAt;
-  const manual = useRef(false);
-  useEffect(() => {
-    if (!fetcher.current) return;
-    const forzar = manual.current && !model.manualRefreshing;
-    manual.current = model.manualRefreshing;
-    cargarCortes(cache,fecha,fetcher.current,setEstado,forzar);
-    return () => { if (cache.observador === setEstado) cache.observador = null; };
-  }, [cache,fecha,model.manualRefreshing]);
-  return { ...estado, fetcher, recargar:()=>cargarCortes(cache,fecha,fetcher.current,setEstado,true),
-    lista:estado.lista || [{ codigo:"", fecha, datos:corteInicial(model) }] };
-}
 const Grafica = memo(function Grafica({ serie, seleccionar, tipo, cargando }) {
   const puntos = serieGrafica(serie, tipo);
   const valores = puntos.map(p=>p.valor).filter(Number.isFinite);
@@ -211,8 +193,8 @@ const Desglose = memo(function Desglose({ cortes, lista, cargando, error, actual
 });
 
 const inicio = { tab:"barrio", buscar:"", pagina:0, servicio:"", filtro:"" };
-export default function CarteraCortes({model, separador, columnas, oculto, alternar, activas, plazos, imprimir}) {
-  const { lista, cargando, actualizando, progreso, total, error, recargar, fetcher } = useCortes(model);
+export default function CarteraCortes({model, cortes: estadoCortes, separador, columnas, oculto, alternar, activas, plazos, imprimir}) {
+  const { lista, cargando, actualizando, progreso, total, error, recargar, fetcher } = estadoCortes;
   const filtrosPrevios = model.cacheCortes?.filtros;
   const [codigo, setCodigo] = useState(filtrosPrevios?.codigo || "");
   const [comparar, setComparar] = useState(filtrosPrevios?.comparar || "");

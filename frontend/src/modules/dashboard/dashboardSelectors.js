@@ -124,3 +124,18 @@ export const severidadAviso = (item = {}) => {
 // Un aviso marcado como visto vuelve a encenderse si cambia su cifra: la clave
 // lleva el número. Así "4 vencidas" visto no tapa "5 vencidas".
 export const claveAviso = (item = {}) => `${item.key || item.title || ""}:${Number.isFinite(Number(item.count)) ? Number(item.count) : ""}`;
+
+// Mora de cada servicio en las filas de debtRankingAll, de mayor a menor.
+export const moraPorServicio = (rows = []) => sumSelectedServices(rows, rows.map((row) => row.name))
+  .filter((service) => service.debt > 0)
+  .sort((left, right) => right.debt - left.debt);
+
+// Tramos del plazo de las fichas; sin desglose, todo cuenta como por vencer.
+export const plazosDe = (metrics = []) => {
+  const { breakdown, value } = metrics.find((item) => item.key === "alerts") || {};
+  return [
+    { key: "overdue", label: "Vencidas", value: Number(breakdown?.overdue || 0) },
+    { key: "due", label: "Vencen hoy", value: Number(breakdown?.due || 0) },
+    { key: "upcoming", label: "Por vencer", value: Number(breakdown?.upcoming ?? (breakdown ? 0 : value || 0)) }
+  ];
+};

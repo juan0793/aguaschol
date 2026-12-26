@@ -32,6 +32,14 @@ export const getRepartoMapa = () => {
   return mapaCache;
 };
 
+// Manzanas y quebradas de la ciudad para el Tablero. El repositorio es público: aquí no va
+// el trazado de la red de agua.
+let ciudadCache = null;
+export const getCiudadTablero = () => {
+  if (!ciudadCache) ciudadCache = JSON.parse(fs.readFileSync(path.resolve(env.dbRoot, "backend", "data", "ciudad-tablero.json"), "utf8"));
+  return ciudadCache;
+};
+
 // Agrupar 24 mil claves en cada consulta es barato pero innecesario: se recalcula
 // solo cuando cambia la version del padron.
 let padronCache = { version: null, grupos: [] };

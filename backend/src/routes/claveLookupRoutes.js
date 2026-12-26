@@ -7,6 +7,7 @@ import {
   getBarriosSinAguasHandler,
   getClavesBarrioAlcaldiaHandler,
   getComparacionLotesHandler,
+  getCiudad,
   getTableroCortes,
   downloadPadron,
   getAlcaldiaMeta,
@@ -36,6 +37,7 @@ router.get("/alcaldia/compare", requireRoles("admin", "gerente"), compareAlcaldi
 router.get("/alcaldia/barrios-sin-aguas", requireRoles("admin", "gerente"), getBarriosSinAguasHandler);
 router.get("/alcaldia/barrios-sin-aguas/claves", requireRoles("admin", "gerente"), getClavesBarrioAlcaldiaHandler);
 router.get("/padron/lotes/tablero", requireRoles("admin", "gerente"), getTableroCortes);
+router.get("/padron/lotes/tablero/ciudad", requireAdmin, getCiudad);
 router.get("/padron/lotes/comparacion", requireRoles("admin", "gerente"), getComparacionLotesHandler);
 router.get("/alcaldia/search", searchAlcaldia);
 router.get("/alcaldia/search/:clave", searchAlcaldia);

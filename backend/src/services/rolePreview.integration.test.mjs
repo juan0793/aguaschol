@@ -142,6 +142,8 @@ test("MySQL real: perfiles de prueba, permisos, vencimiento, concurrencia, audit
     const unDia = (await api("GET", `/api/admin/team-activity/consumo?desde=${consumo.hasta}&hasta=${consumo.hasta}`, adminConsumo)).data;
     assert.equal(unDia.por, "hora");
     for (const rol of ["gerente", "operator", "comercializacion"]) assert.equal((await api("GET", "/api/admin/team-activity/consumo", real[rol])).status, 403);
+    // El plano del Tablero: solo administración, y el navegador lo puede guardar.
+    for (const rol of ["gerente", "operator", "comercializacion"]) assert.equal((await api("GET", "/api/claves/padron/lotes/tablero/ciudad", real[rol])).status, 403);
     const tablero = (await api("GET", "/api/admin/team-activity?tz=360", adminConsumo)).data.tablero;
     assert.deepEqual(tablero.celdas.map((celda) => [celda.area, celda.n, celda.cerrados]).sort(), [["entregas", 1, 1], ["inspecciones", 1, 0]]);
 
@@ -182,6 +184,9 @@ test("MySQL real: perfiles de prueba, permisos, vencimiento, concurrencia, audit
 
     // Fallas del equipo: lo que el servidor rechaza y lo que el teléfono anotó sin señal.
     const adminFallas = await login("admin", "preview-local-qa");
+    const plano = await fetch(`${base}/api/claves/padron/lotes/tablero/ciudad`, { headers: { Authorization: `Bearer ${adminFallas}` } });
+    assert.equal(plano.headers.get("cache-control"), "private, max-age=86400");
+    assert.deepEqual(Object.keys(await plano.json()), ["nota", "m", "q"], "sin el trazado de la red de agua");
     const antes = (await api("GET", "/api/fallas", adminFallas)).data.sin_revisar;
     assert.equal((await api("POST", "/api/entregas/lotes/999999/cerrar", real.operator, { total_sobrantes: 0 })).status, 404);
     assert.equal((await api("POST", "/api/fallas", real.validadora_campo, { fallas: [{ metodo: "POST", ruta: "/map-points", ocurrido_en: new Date().toISOString(), veces: 2 }] })).status, 201);

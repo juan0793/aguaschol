@@ -5,15 +5,16 @@ import BuscadorGlobal from "../app/BuscadorGlobal";
 import "../app/appChrome.css";
 import AppSidebar from "../components/sidebar/AppSidebar.jsx";
 import { buildSidebarSections } from "../components/sidebar/sidebarConfig.js";
-import DashboardWorkspace from "../modules/dashboard/DashboardWorkspace";
+import ciudad from "../../../backend/data/ciudad-tablero.json";
+import TableroCiudad from "../modules/dashboard/ciudad/TableroCiudad";
 import { corteInicial } from "../modules/dashboard/cortes";
 import { Icon } from "../components/Icon";
 import "../styles.css";
 import "../components/sidebar/sidebar.css";
 import "../components/ds/design-system.css";
 
-// Banco de pruebas del tablero: tarjetas compactas, pulsación de las acciones
-// rápidas y paneles que se pliegan. Datos de mentira con la forma real.
+// Banco de pruebas del Tablero (la ciudad). El plano es el de la app; nombres y cifras son
+// inventados. ?vista=deuda|entregas|pendientes abre esa vista · ?sinplano = no carga el plano.
 
 // La forma la fija debtRankingAll: barrio_colonia, deuda, servicios, total_registros.
 const barrio = (nombre, total, deudores, criticos, registros) => ({
@@ -30,9 +31,16 @@ const barrio = (nombre, total, deudores, criticos, registros) => ({
 const serie = (totales) =>
   totales.map((total, index) => ({ key: `2026-09-${String(16 + index).padStart(2, "0")}`, total }));
 
-// Barrios de relleno para que el conmutador Top 5 / Top 10 tenga que mostrar.
-const relleno = ["COL. VENECIA", "BO. SAN JUAN", "COL. LAS COLINAS", "BO. EL TAMARINDO", "COL. UNIVERSIDAD", "BO. LOS MANGOS"]
-  .map((nombre, index) => barrio(nombre, 9800000 - index * 900000, 600 - index * 40, 400 - index * 30, 650));
+// Un barrio inventado por cada código del plano, y dos que el plano no tiene.
+const azar = (semilla) => { const x = Math.sin(semilla * 12.9898) * 43758.5453; return x - Math.floor(x); };
+const PRUEBA = ["LAS ACACIAS", "SAN MIGUEL", "EL MIRADOR", "LOS PINOS", "SANTA ROSA", "LA CEIBA", "EL PORVENIR", "VISTA HERMOSA"];
+const codigos = [...new Set(ciudad.m.map(([codigo]) => codigo).filter(Boolean))].sort();
+const manzanasDe = (codigo) => ciudad.m.filter(([k]) => k === codigo).length;
+const codigoDe = new Map([...codigos, "901", "902"].map((codigo, i) => [`${i % 2 ? "COL." : "BO."} ${PRUEBA[i % PRUEBA.length]} ${codigo}`, codigo]));
+const barriosQA = [...codigoDe].map(([nombre, codigo], i) => {
+  const cuentas = Math.round((manzanasDe(codigo) || 30) * (8 + azar(i) * 14));
+  return barrio(nombre, cuentas * (3000 + azar(i + 90) * 17000), Math.round(cuentas * 0.75), Math.round(cuentas * 0.5), cuentas);
+});
 
 // Respuestas de los módulos que alimentan los depósitos y los pendientes.
 // ?calma = nada atrasado · ?falla = inspecciones y reclamos no responden.
@@ -40,14 +48,14 @@ const opciones = new URLSearchParams(window.location.search);
 const calma = opciones.has("calma");
 const falla = opciones.has("falla");
 const diasAtras = (dias) => new Date(Date.now() - dias * 86400000).toISOString();
-const ficha = (id, estado, dias) => ({ id, estado_operativo: estado, estado_padron: "clandestino", created_at: diasAtras(dias) });
+const ficha = (id, estado, dias) => ({ id, estado_operativo: estado, estado_padron: "clandestino", created_at: diasAtras(dias), codigo_barrio: codigos[(id * 7) % codigos.length], barrio_colonia: `Barrio de prueba ${codigos[(id * 7) % codigos.length]}` });
 const respuestas = {
   "/clandestinos/fichas": {
-    items: calma ? [] : [...Array.from({ length: 7 }, (_, i) => ficha(i + 1, "pending", 15 + i)), ...Array.from({ length: 5 }, (_, i) => ficha(30 + i, "confirmed", 20))],
+    items: calma ? [] : [...Array.from({ length: 7 }, (_, i) => ficha(i + 1, "pending", 15 + i * 25)), ...Array.from({ length: 5 }, (_, i) => ficha(30 + i, "confirmed", 20))],
     counts: { draft: 2, pending: 21, visit: 9, confirmed: 14, regularization: 9, regularized: 31, discarded: 12 }
   },
   "/clandestinos/banco": { counts: { clandestino: 300, sin_determinar: 72, registrado: 4 }, sin_asignar: calma ? 0 : 120, items: [] },
-  "/inspecciones/resumen": { asignadas: 5, en_proceso: 3, seguimiento: 2, finalizadas_mes: 14, finalizadas_mes_anterior: 11, bandeja: calma ? [] : [{ estado: "ASIGNADA", antiguedad_dias: 18 }, { estado: "ASIGNADA", antiguedad_dias: 9 }] },
+  "/inspecciones/resumen": { asignadas: 5, en_proceso: 3, seguimiento: 2, finalizadas_mes: 14, finalizadas_mes_anterior: 11, bandeja: calma ? [] : [{ id: 41, estado: "ASIGNADA", antiguedad_dias: 38, clave_catastral: "44-01-02" }, { id: 42, estado: "ASIGNADA", antiguedad_dias: 9, clave_catastral: "28-01-02" }] },
   "/entregas/resumen": { asignadas: 1840, entregadas: 1702, pendientes: 98, reentregadas: 40, no_localizadas: 7, pendientes_mas_7_dias: calma ? 0 : 31, lotes_abiertos: 4, efectividad: 92.5 }
 };
 const apiFetch = async (ruta) => {
@@ -56,18 +64,20 @@ const apiFetch = async (ruta) => {
   const cuerpo = falla && pathname === "/inspecciones/resumen" ? null : respuestas[pathname];
   return new Response(JSON.stringify(cuerpo || { message: "Error de prueba" }), { status: cuerpo ? 200 : 500, headers: { "Content-Type": "application/json" } });
 };
-const MENUS_QA = ["lookup:search:Buscar clave", "map:map:Puntos GPS", "sigTerritorial:map:SIG Territorial", "mapReports:records:Reportes de levantamiento", "planos:map:Planos y croquis", "pozos:water:Pozos", "requests:dashboard:Consultas", "teamActivity:users:Actividad del equipo", "users:users:Usuarios", "fallas:warning:Fallas"]
-  .map((linea) => { const [key, icon, label] = linea.split(":"); return { key, icon, label }; });
-
 const model = {
   userName: "ana díaz",
   apiFetch,
-  menus: MENUS_QA,
-  abrirMenu: (key) => { window.__abierto = key; },
+  abrirMenu: (key, opciones) => { window.__abierto = `${key} ${opciones?.barrio || ""}`; },
+  abrirReclamo: (id) => { window.__abierto = `reclamo ${id}`; },
+  fetchCiudad: async () => {
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    if (opciones.has("sinplano")) throw new Error("Error de prueba");
+    return ciudad;
+  },
   fetchReclamos: async () => {
     await new Promise((resolve) => setTimeout(resolve, 350));
     if (falla) throw new Error("Error de prueba");
-    return { resumen: { sin_respuesta: calma ? 0 : 3, respondido: 5, cerrado_ciclo: 9, mas_antiguo_sin_respuesta: calma ? null : diasAtras(5) } };
+    return { abiertos: calma ? [] : [{ id: 7, estado: "SIN_RESPUESTA", barrio_codigo: "14", created_at: diasAtras(22) }, { id: 8, estado: "SIN_RESPUESTA", created_at: diasAtras(5) }] };
   },
   cacheCortes: {},
   fetchCorte: async ({codigo, detalle, barrio, filtro, anterior, grupo, pagina, buscar}) => {
@@ -94,13 +104,16 @@ const model = {
       const inicio = Number(pagina || 0)*10;
       return {filas:cuentas.slice(inicio,inicio+10),cantidad:cuentas.length};
     }
-    const cambio = ([0,120,63,181,250,201,390,340][i] ?? 340+i*10)*1000000;
-    resumen.global.total += cambio;
+    // La mora sube con la facturación cada cinco cortes y baja con los pagos.
+    let total = 0;
+    resumen.barrios.forEach((b, j) => {
+      b.codigo = codigoDe.get(b.nombre);
+      for (let k = 0; k < i; k += 1) b.total -= Math.round(b.total * ((k + 2) % 5 === 0 ? 0.03 : -0.007) * (0.2 + azar(j * 31 + k) * 1.6));
+      total += b.total;
+    });
     // Como en producción: el corte más viejo se importó sin saldos.
-    if (i === lotes.length - 1 && i) resumen.global.total = 0;
-    resumen.global.capital += cambio;
-    resumen.global.mora += i*9;
-    resumen.barrios.forEach((b,j)=>{ b.total += i*(j===1 ? -32000000 : j*1250000); });
+    resumen.global.total = i === lotes.length - 1 && i ? 0 : total;
+    resumen.global.mora += i * 9;
     return {lotes,resumen};
   },
   navigate: (view) => { window.__abierto = `${view} ${window.location.hash}`; },
@@ -127,15 +140,8 @@ const model = {
     { key: "b", level: "Atención", tone: "is-warning", title: "Fichas sin foto", detail: "Fichas visibles que aún no tienen evidencia fotográfica.", count: 36, icon: "records", actionView: "records" },
     { key: "a", level: "Crítico", tone: "is-warning", title: "Fichas con plazo crítico", detail: "En alerta o vencidas por la regla de 7 días hábiles.", count: 10, icon: "warning", actionView: "records", filter: "alerts" }
   ],
-  debtSummary: { capital: 115357814.1, intereses: 116561243.32, total: 231919057.42, deudores: 19106, criticos: 12925 },
-  debtBarrios: [
-    barrio("COL. JULIO MIDENCE", 12302140.29, 812, 610, 900),
-    barrio("BO. CABAÑAS", 12016609.79, 790, 560, 850),
-    barrio("BO. LA LIBERTAD", 11094120.99, 701, 512, 810),
-    barrio("RESIDENCIAL MONTELIMAR 1 Y 2", 10683188.14, 655, 480, 700),
-    barrio("BO. EL CENTRO", 10105923.67, 640, 455, 690),
-    ...relleno
-  ],
+  debtSummary: { ...barriosQA.reduce((suma, b) => Object.fromEntries(Object.keys(suma).map((k) => [k, suma[k] + b.deuda[k]])), { capital: 0, intereses: 0, total: 0, deudores: 0, criticos: 0 }) },
+  debtBarrios: barriosQA,
   // Responde como /claves/padron/lotes/comparacion (?lotes=no: sin lote anterior).
   fetchLotesComparacion: async (anterior = "") => {
     await new Promise((resolve) => setTimeout(resolve, 200));
@@ -203,12 +209,11 @@ const model = {
       ["Colonia Ficticia", 300, 380], ["Barrio de Prueba Norte", 240, 410], ["Barrio Ejemplo Sur", 170, 234], ["Colonia Muestra", 120, 180]
     ].map(([nombre, minutos, documentos]) => ({ nombre, jornadas: 1, minutos, documentos, parte_tiempo: Math.round(minutos / 8.3), parte_documentos: Math.round(documentos / 12.04) })) } })),
     completados: [{ responsable_id: 5, nombre: "Rosa Medina", lugar: 1 }],
-    barrios: [
-      ...[["90", 5, "Rosa Medina"], ["91", 5, "Rosa Medina"], ["92", 6, "Tomás Aguilar"]].map(([codigo, id, nombre]) => ({ codigo, responsable_id: id, responsable_nombre: nombre, estado: "entregado", entregadas: 120, parcial: id === 6 ? { facturas: 120, esperadas: 400 } : null })),
-      ...Array.from({ length: 76 }, (_, i) => ({
-      codigo: String(i + 1).padStart(2, "0"), responsable_id: (i % 4) + 1, responsable_nombre: ["Diego Andino", "Luis Herrera", "Melisa Maradiaga", "Carlos Rivera"][i % 4],
-      estado: i < 41 ? "entregado" : i < 47 ? "en_curso" : "pendiente", entregadas: i < 41 ? 380 : 0
-    }))]
+    barrios: codigos.map((codigo, i) => ({
+      codigo, nombre: [...codigoDe].find(([, k]) => k === codigo)[0], responsable_id: (i % 4) + 1, responsable_nombre: ["Diego Andino", "Luis Herrera", "Melisa Maradiaga", "Carlos Rivera"][i % 4],
+      claves: 300, estado: calma || i < 55 ? "entregado" : i < 58 ? "en_curso" : "pendiente", parcial: !calma && i === 9 ? { facturas: 120, esperadas: 400 } : null,
+      entregadas: calma || i < 55 ? 380 : 0, lotes_abiertos: i >= 55 && i < 58 ? [i] : [], lotes_cerrados: i < 55 ? [100 + i] : []
+    }))
   })
 };
 
@@ -219,6 +224,7 @@ const estiloEtiqueta = document.createElement("style");
 estiloEtiqueta.textContent = ".qa-datos-prueba{display:inline-block;margin:4px 0 24px;padding:4px 8px;border:1px dashed #5f6a75;border-radius:4px;background:#f6f7f8;color:#47525e;font:600 12px system-ui,sans-serif}";
 document.head.append(estiloEtiqueta);
 
+if (opciones.get("vista")) localStorage.setItem("aguas.dashboard.ciudad-vista", opciones.get("vista"));
 const conMarco = new URLSearchParams(window.location.search).has("marco");
 const secciones = buildSidebarSections(
   ["records", "lookup", "map", "mapReports", "padron", "importacion", "entregas", "logs"].map((key) => ({ key, label: { records: "Fichas", lookup: "Buscar clave", map: "Puntos GPS", mapReports: "Reportes", padron: "Padrón", importacion: "Importación", entregas: "Control de entregas", logs: "Bitácora" }[key], icon: "records", helper: "Datos de prueba" })),
@@ -245,11 +251,11 @@ ReactDOM.createRoot(document.getElementById("root")).render(
             </div>
           </div>
         </header>
-        <DashboardWorkspace model={model} />
+        <TableroCiudad model={model} />
         <p className="qa-datos-prueba" role="note">Datos de prueba: cifras inventadas con la forma real del padrón.</p>
       </div>
     ) : (
-      <DashboardWorkspace model={model} />
+      <TableroCiudad model={model} />
     )}
   </React.StrictMode>
 );

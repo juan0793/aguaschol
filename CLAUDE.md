@@ -922,3 +922,23 @@ Rules:
 - Factura de Railway el 25 de diciembre (solo lectura): cerca del 98 % es memoria encendida las 24 horas (MySQL ~1 GB, backend 0.6–3 GB). CPU y datos enviados juntos cuestan unos 33 centavos de dólar al mes. Para bajarla hay que tocar la memoria, no el uso de las personas.
 - Bancos: `tests/actividad-equipo.html` (`?pocos`, `?empty`, `?nuevo`, `?falla`, `?rol=gerente`, `?vivo` con `window.__vivo()`).
 - Verificado: backend 482 pruebas e integración contra MySQL local en base temporal; pruebas del frontend, eslint y `npm run build`; la app completa con servidor real, base temporal y cuatro perfiles de prueba a 1366, 1100, 375 y 360 px; Buscar clave sigue pidiendo un solo permiso con el encabezado nuevo. No se probó en producción ni en un teléfono real.
+
+## Nota para Claude: Tablero sin congelarse y consultas en un solo viaje (2026-12-25)
+
+- El informe "Memoria en PDF" (Mapa de operaciones) se calculaba en cada carga de cualquier pantalla: días × fichas, con un `Intl.DateTimeFormat` nuevo por fecha. Medido en producción al entrar al Tablero: unos 16,000 formateadores y 680 ms congelado. Ahora `armarInformeOperaciones` (`modules/reports/informeOperaciones.js`, antes `useExecutiveReportData`) corre solo al descargarlo.
+- `utils/datesAndBusiness.js` crea cada formateador una vez (`formateador`). No crear un `Intl.DateTimeFormat` dentro de una función que se llama por fila.
+- `apiFetch` y `/auth/me` ya no piden con `cache: "no-store"`: con eso Chrome ignora el permiso (OPTIONS) recordado y cada consulta hacía dos viajes. Que nada quede guardado lo dice el servidor: `middleware/respuestasApi.js` pone `private, no-store` a toda `/api`; una ruta que sí se puede guardar lo cambia después (cuadros del mapa, `/entregas/reparto/mapa`, un día).
+- `revalidate: true` manda el sello en `X-Sello`, no en `If-None-Match` (ese encabezado también obliga a repetir el permiso). El servidor lo traduce. Antes, fichas, puntos, usuarios y auditoría nunca recibían el 304, porque `no-store` manda `no-cache` y Express lo respeta.
+- El permiso se recuerda por dirección: una consulta con `?q=` distinto lo vuelve a pedir la primera vez (ver `crearConsulta`).
+- Medido con las dos versiones compiladas, base temporal, 270 fichas y 60 jornadas ficticias y 130 ms de red simulada: al volver a cargar el Tablero, permisos de 22 a 0, último dato de 1.07 a 0.78 s y congelamiento de 94 a 0 ms. El PDF sale con el mismo texto. No se probó en producción ni en un teléfono.
+
+## Nota para Claude: el Tablero es la ciudad (2026-12-25)
+
+- El usuario descartó el Tablero de depósitos y tres maquetas más ("nada de novedoso") y aprobó un prototipo de Choluteca en 3D. Es solo del administrador; Gerencia sigue con `DashboardWorkspace.jsx`. Diseño en DESIGN.md. Se borraron `Depositos`, `PendientesTablero` y `AccionesTablero`.
+- `modules/dashboard/ciudad/`: `TableroCiudad.jsx` (pantalla), `lienzoCiudad.js` (canvas 2D; solo recibe altura y color por barrio), `ciudadDatos.js` (reglas puras, con pruebas en `npm run test:dashboard`) y `DetalleCartera.jsx` (la cartera por cortes, se baja al abrirla).
+- El plano es `backend/data/ciudad-tablero.json`: manzanas con su código de barrio y el río. `GET /api/claves/padron/lotes/tablero/ciudad`, solo admin, guardado un día en el navegador. **El repositorio de GitHub es público: la red de tuberías no va en ese archivo.**
+- Todo se une por código de barrio (primer tramo de la clave): `resumirCorte` manda `codigo` en cada barrio y las fichas resumidas, `codigo_barrio`. Con el padrón FoxPro del 10 de diciembre, los barrios dibujados tienen el 87.6 % de la mora; el mayor sin dibujar es Montelimar (113, sin plano).
+- El canvas usa `willReadFrequently` a propósito: en la gráfica integrada de una laptop, pintar 1,721 manzanas con la GPU daba 28 cuadros por segundo y pausas de medio segundo; con el procesador, 77. Mientras se mueve no dibuja los bordes, y tras tres cuadros lentos (`LENTO_MS`) deja de animar.
+- Ya no están en el Tablero: los accesos a otros menús y los botones rápidos (están en el menú lateral), "Últimos movimientos" (está en Actividad) y "Marcar visto".
+- `test:entregas` y `test:role-preview` del backend no pueden correr a la vez: la segunda cambia la zona horaria global de MySQL y altera las fechas de la primera.
+- Banco: `qa-tablero-preview.html?marco` (`&vista=movimiento|deuda|entregas|pendientes`, `&calma`, `&falla`, `&sinplano`, `&lotes=no`; `window.__abierto` dice qué abrió cada botón). El panel del navegador dibuja a 2 cuadros por segundo: la fluidez se mide con Chrome aparte.

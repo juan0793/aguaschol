@@ -20,6 +20,7 @@ import {
 import { getBarriosSinAguas, getClavesDeBarrioAlcaldia } from "../services/barriosSinAguasService.js";
 import { compararLotesPadron } from "../services/padronLotesService.js";
 import { tableroCortes } from "../services/tableroCortes.js";
+import { getCiudadTablero } from "../services/entregasRepartoService.js";
 
 const noStore = (res) => {
   res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
@@ -254,6 +255,16 @@ export const getTableroCortes = async (req, res, next) => {
   try {
     noStore(res);
     res.json(await tableroCortes(req.query));
+  } catch (error) {
+    next(error);
+  }
+};
+
+// El dibujo de la ciudad no cambia entre despliegues: se deja guardar un día.
+export const getCiudad = (_req, res, next) => {
+  try {
+    const ciudad = getCiudadTablero();
+    res.set("Cache-Control", "private, max-age=86400").json(ciudad);
   } catch (error) {
     next(error);
   }

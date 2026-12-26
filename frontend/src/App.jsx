@@ -48,7 +48,7 @@ import {
   PlanosWorkspace,
   PozosWorkspace,
   ManagerDashboardWorkspace,
-  DashboardWorkspace,
+  TableroCiudad,
   TransportWorkspace,
   ImportacionWorkspace,
   SigTerritorialWorkspace,
@@ -91,7 +91,6 @@ import { useFieldMapPoints } from "./modules/campo/useFieldMapPoints";
 import { useRecordFilters } from "./modules/clandestinos/useRecordFilters";
 import { useMapReportData } from "./modules/reports/useMapReportData";
 import { usePadronReportData } from "./modules/requests/usePadronReportData";
-import { useExecutiveReportData } from "./modules/reports/useExecutiveReportData";
 import { useDashboardData } from "./modules/dashboard/useDashboardData";
 import { useAppNavigation } from "./app/useAppNavigation";
 import { useImpresionApp } from "./app/useImpresionApp";
@@ -434,22 +433,6 @@ function App() {
     todayDateKey
   });
   const { dashboardLiveMetrics, dashboardLiveFeed, dashboardPriorityItems } = dashboardData;
-  const { executiveReportData } = useExecutiveReportData({
-    ...mapDiaryData,
-    ...padronState,
-    ...dashboardData,
-    ...fieldMapState,
-    ...mapReportModel,
-    ...padronRequestState,
-    ...recordFilterModel,
-    getRecordBarrioName,
-    onlineUsers,
-    safeAuditLogs,
-    safeBarrioCodes,
-    safeMapPoints,
-    safeRecords,
-    safeUsers
-  });
   const reportMapActions = useReportMapActions({
     ...apiSession,
     ...mapDiaryData,
@@ -487,7 +470,7 @@ function App() {
   const impresion = useImpresionApp({
     rol: session?.user?.role,
     apiSession, sessionState, recordsState, recordLoaders, recordFilterModel, mapDiaryData, mapReportModel, fieldMapState, fieldMapPoints, reportMapActions,
-    padronState, padronRequestState, padronReportData, padronDataActions, dashboardData, executiveReportData,
+    padronState, padronRequestState, padronReportData, padronDataActions, dashboardData, onlineUsers,
     getRecordBarrioName, selectedPhotoUrl, isAdmin, safeAuditLogs, safeBarrioCodes, safeMapPoints, safeRecords, safeUsers
   });
 
@@ -537,8 +520,8 @@ function App() {
   });
   const { sidebarNavigationSections } = appNavigation;
   // Cobranza vive dentro de Consultas: su menú abre esa pestaña. En la vista previa de rol no existe.
-  const abrirMenu = (key) => {
-    if (key === "cobranza" && cobranza) return cobranza.abrir("resumen");
+  const abrirMenu = (key, { barrio } = {}) => {
+    if (key === "cobranza" && cobranza) return cobranza.abrir(barrio ? "revisar" : "resumen", barrio);
     if (key === "requests" && cobranza) return cobranza.consultar();
     setWorkspaceView(key === "cobranza" ? "requests" : key);
   };
@@ -753,7 +736,6 @@ function App() {
           ...sessionState,
           ...padronState,
           ...fieldMapPoints,
-          executiveReportData,
           ...impresion.informes,
           isAdmin,
           isDirty,
@@ -788,10 +770,10 @@ function App() {
         <Suspense fallback={<ModuleSkeleton title="Gerencia" />}><ManagerDashboardWorkspace showAlert={showAlert} apiFetch={apiFetch} navigate={setWorkspaceView} reportsOnly={workspaceView === "requests"} /></Suspense>
       ) : workspaceView === "dashboard" ? (
         <Suspense fallback={<ModuleSkeleton title="el tablero" />}>
-          <DashboardWorkspace model={{
+          <TableroCiudad model={{
             apiFetch: isAdmin ? apiFetch : null,
-            menus: sidebarNavigationSections.flatMap((section) => section.items),
             abrirMenu,
+            abrirReclamo: (reclamoId) => navigateWithFocus("reclamos", { reclamoId }),
             cacheCortes,
             userName: session?.user?.full_name || session?.user?.username || "admin",
             connectionStatus: dashboardConnectionStatus,
@@ -822,6 +804,12 @@ function App() {
             fetchCorte: async (params, signal) => {
               const response = await apiFetch(`/claves/padron/lotes/tablero?${new URLSearchParams(params)}`, { signal });
               if (!response.ok) throw new Error("No se pudo consultar el corte.");
+              return response.json();
+            },
+            // Manzanas y quebradas; el servidor la deja guardar un día.
+            fetchCiudad: async () => {
+              const response = await apiFetch("/claves/padron/lotes/tablero/ciudad");
+              if (!response.ok) throw new Error("No se pudo cargar el plano.");
               return response.json();
             },
             fetchLotesComparacion: async (anterior = "") => {

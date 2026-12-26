@@ -33,9 +33,10 @@ const GRUPOS = {
     cargar: () => Promise.all([import("../modules/reports/createExecutiveReportPdf"), import("../modules/reports/createRegulatorEvidencePdf")])
       .then(([resumen, ente]) => (datos) => ({ ...resumen.createExecutiveReportPdf(datos.resumen), ...ente.createRegulatorEvidencePdf(datos.ente) })),
     datos: (m) => {
-      const { safeAuditLogs, safeBarrioCodes, safeMapPoints, safeRecords, safeUsers, isAdmin } = m;
+      const { getRecordBarrioName, onlineUsers, safeAuditLogs, safeBarrioCodes, safeMapPoints, safeRecords, safeUsers, isAdmin } = m;
+      const datosInforme = { ...m.mapDiaryData, ...m.padronState, ...m.dashboardData, ...m.fieldMapState, ...m.mapReportModel, ...m.padronRequestState, ...m.recordFilterModel, getRecordBarrioName, onlineUsers, safeAuditLogs, safeBarrioCodes, safeMapPoints, safeRecords, safeUsers };
       return {
-        resumen: { ...m.mapDiaryData, ...m.apiSession, ...m.recordFilterModel, executiveReportData: m.executiveReportData, safeAuditLogs, safeMapPoints, safeRecords, safeUsers },
+        resumen: { ...m.mapDiaryData, ...m.apiSession, ...m.recordFilterModel, datosInforme, safeAuditLogs, safeMapPoints, safeRecords, safeUsers },
         ente: { ...m.mapDiaryData, ...m.apiSession, ...m.reportMapActions, ...m.fieldMapState, ...m.sessionState, ...m.fieldMapPoints, isAdmin, safeAuditLogs, safeBarrioCodes, safeMapPoints, safeUsers }
       };
     },

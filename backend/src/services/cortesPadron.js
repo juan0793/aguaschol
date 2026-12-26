@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { claveCanonica } from "../utils/claveCanonica.js";
 import { indiceServicios } from "./regularizaciones.js";
+import { codigoBarrioDeClave } from "./entregasRepartoRules.js";
 
 // Lo pesado de los cortes del padrón: bajar una copia, abrirla y resumirla. Lo usan el
 // servidor y el hilo aparte (hiloPadron.js); no guarda nada en memoria ni carga el padrón
@@ -19,6 +20,7 @@ export function resumirCorte(records) {
   const global = vacio();
   const barrios = new Map();
   const saldos = new Map();
+  const codigos = new Map();
   const sumar = (grupo, registro, saldo) => {
     grupo.cuentas++;
     if (saldo > 0) grupo.mora++;
@@ -32,6 +34,11 @@ export function resumirCorte(records) {
     if (!barrios.has(nombre)) barrios.set(nombre, { nombre, ...vacio(), servicios: {} });
     const barrio = barrios.get(nombre);
     const saldo = centavos(r.total);
+    const codigo = codigoBarrioDeClave(r.clave_catastral);
+    if (codigo) {
+      if (!codigos.has(nombre)) codigos.set(nombre, new Map());
+      codigos.get(nombre).set(codigo, (codigos.get(nombre).get(codigo) || 0) + 1);
+    }
     sumar(global, r, saldo);
     sumar(barrio, r, saldo);
     for (const campo of SERVICIOS) {
@@ -55,6 +62,8 @@ export function resumirCorte(records) {
     if (cuenta.barrio !== nombre) cuenta.barrio = null;
     SERVICIOS.forEach((campo, i) => { if (r[campo] === "S") cuenta.servicios |= 1 << i; });
   }
+  // El código que más se repite en sus claves: con él el Tablero encuentra el barrio en el plano.
+  for (const [nombre, cuenta] of codigos) barrios.get(nombre).codigo = [...cuenta].sort((a, b) => b[1] - a[1])[0][0];
   return { resumen: { global, barrios: [...barrios.values()] }, saldos };
 }
 

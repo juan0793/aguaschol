@@ -161,3 +161,12 @@ test("la primera respuesta incluye los cortes que ya están en memoria",async()=
   assert.equal(Object.keys((await tableroCortes({resumenes:"1"},{pool:null,r2})).resumenes).length,2);
   assert.equal("resumenes" in await tableroCortes({},{pool:null,r2}),false);
 });
+
+test("cada barrio lleva el código que más se repite en sus claves", () => {
+  const { resumen } = resumirCorte([
+    ...["24-01-01", "24-01-02", "25-01-01"].map((clave_catastral, i) => ({ ...fila(String(i + 1), 10), clave_catastral })),
+    { ...fila("9", 10), barrio_colonia: "Sin clave" }
+  ]);
+  assert.equal(resumen.barrios[0].codigo, "24");
+  assert.equal(resumen.barrios[1].codigo, undefined);
+});

@@ -185,13 +185,15 @@ Los listados deben favorecer busqueda y comparacion:
 
 ### Tablero
 
-Tablero de administración (desde 2026-12-21; `Depositos.jsx`, `PendientesTablero.jsx`, `depositos.css`, clases `dp-*`). Lo que sigue más abajo, el panel de sala de control, queda para Gerencia (tablero embebido) y para las piezas compartidas.
-- Firma: una banda azul (los azules de Mi día y del ingreso) con el saludo y cinco depósitos en corte, uno por área: Entregas, Reclamos, Clandestinos, Inspecciones y Cobranza. La cifra grande es lo que falta; el nivel del agua es la parte terminada, con rayas en 0, 25, 50, 75 y 100 %, y abajo se dice en palabras ("53 % entregado"). Lo atrasado va en amarillo claro `#ffe49b`. Sin dato: "–" y poca agua, nunca un cero.
-- El agua sube una vez al llegar el dato y se mueve al pasar el cursor (solo `transform`; quieta con movimiento reducido). Cada depósito es un botón que abre su módulo.
-- Debajo, "otros menús": diez accesos en cinco columnas alineadas con los depósitos, sin caja, con icono y una línea de lo que tienen hoy o para qué sirven.
-- "Lo que espera por ti": una sola lista con los atrasos de la operación y los avisos, por gravedad (cuadrado rojo, triángulo ámbar), un botón que lleva a resolverlo y "Marcar visto", que baja la fila hasta mañana o hasta que cambie la cifra. Al lado, "Entrega de facturas" por técnico: check verde en quien completó sus barrios; si todos tienen cierre pero faltan facturas, lo dice en ocre y no lleva check.
-- La cartera por cortes cierra la página. No hay gráficas que solo adornen: se quitaron la nube de puntos por servicio, la franja de concentración y las barras de campo. Un corte importado sin saldos no se dibuja como cero.
-- Teléfono: Entregas a todo el ancho y los demás depósitos de dos en dos; los menús en dos columnas.
+Tablero de administración (desde 2026-12-25; `modules/dashboard/ciudad/`, clases `tc-*`). Reemplaza la banda de depósitos. El panel de sala de control que sigue más abajo queda para Gerencia y las piezas compartidas.
+- Firma: Choluteca en isométrico, manzana por manzana, a todo el ancho bajo la barra de la app. La ciudad es la gráfica: la altura y el color de cada barrio son el dato, y el río ayuda a ubicarse. No hay tarjetas de cifras.
+- Cuatro lecturas de la misma ciudad: Movimiento (cuánto subió o bajó la mora en un corte), Deuda (volumen = lo que debe; color = promedio por cuenta), Entregas (estado de cada barrio en el ciclo, por técnico) y Pendientes (la ciudad en blanco y solo lo atrasado en rojo). Cada una abre con una frase que dice la conclusión.
+- Color: suelo `#e6edf3`, manzana sin dato casi blanca, azules de la app; rojo solo para lo que subió o está atrasado, teal en reparto y ocre si faltan facturas. Letra Figtree.
+- Al lado, una lista de seis barrios con lo mismo que se ve dibujado, y el buscador: es la vía con teclado y lector de pantalla, porque el dibujo no lo es. Al elegir un barrio, la ciudad se acerca, lo demás se apaga y el panel muestra su mora, sus facturas, lo atrasado y los botones que lo resuelven. Escape vuelve.
+- Abajo, los cortes como barras que se tocan o se reproducen. Más abajo, cerrada, la cartera por cuenta, servicio y corte con su impresión.
+- Un barrio que no está en el plano sale en la lista y se avisa cuántos son; nunca desaparece de los totales. Sin respuesta de un área se dice, no se muestra "nada atrasado".
+- Movimiento: 650 ms al cambiar de lectura; quieta con movimiento reducido y directa en equipos lentos. En reposo no dibuja.
+- Teléfono: título, ciudad, controles y lista uno debajo del otro. El dedo sobre la ciudad siempre puede bajar la página.
 
 Panel de sala de control (desde 2026-11-15; reemplaza en el tablero el lenguaje de análisis tipo "Insights Dashboard" que usaba desde 2026-09-24). El tablero es la pantalla de operación de la cartera, como la de una sala de control de acueducto: gris sereno de planta, y solo lo que se sale de lo normal toma color. Rechaza la grilla de tarjetas blancas con KPI, icono y gráfico de adorno. Todo vive en `frontend/src/modules/dashboard/dashboardSala.css`, bajo `.dashboard-workspace.dws`; las piezas que se reusan (selección, buscador de barrios, desgloses, cambios del lote, entregas) toman la paleta por los tokens `--dw-*`, que ahí apuntan a los `--s-*`.
 

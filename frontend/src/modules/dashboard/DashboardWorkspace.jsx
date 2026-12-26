@@ -1,44 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
-import AccionesTablero from "./AccionesTablero";
 import LiveNumber from "../../components/micro/LiveNumber";
 import { formatCurrency } from "../../utils/currency.js";
 import { formatSpanishDate } from "../../utils/datesAndBusiness";
 import { useSalida } from "../impresion/useSalida";
-import { claveAviso, clampSplit, debtRankingAll, diasDesde, escalaRedonda, severidadAviso, filterBarriosByQuery, formatCompactCurrency, interestPerCapital, ofEachTen, SPLIT_DEFAULT, selectedRankedRows, sumSelectedDebt, sumSelectedServices } from "./dashboardSelectors";
+import { claveAviso, debtRankingAll, diasDesde, escalaRedonda, severidadAviso, filterBarriosByQuery, formatCompactCurrency, interestPerCapital, ofEachTen, moraPorServicio, plazosDe, selectedRankedRows, sumSelectedDebt, sumSelectedServices } from "./dashboardSelectors";
 import ServiceDotPlot from "./ServiceDotPlot";
 import EntregasAvance from "./EntregasAvance";
-import Depositos, { MenusTablero } from "./Depositos";
-import PendientesTablero from "./PendientesTablero";
+import { useSeparador } from "./useSeparador";
 import { useSondeo } from "./useSondeo";
-import { armarAreas, juntarPendientes, saludo } from "./areasDatos.js";
-import { resumenEntregas } from "./avanceEntregasResumen.js";
-import { useMapaOperaciones } from "../operaciones/useMapaOperaciones";
-import { DIAS_INSPECCION } from "../operaciones/flujoOperaciones";
-import { CambiosDelLote, deltaCuentas, deltaMonto, fechaLote, imprimirComparacionLotes, nivelesPrevios, useLotesComparacion } from "./LotesCambios";
+import { CambiosDelLote, deltaCuentas, deltaMonto, fechaLote, imprimirComparacionLotes, lotePendienteDe, nivelesPrevios, useLotesComparacion } from "./LotesCambios";
 import "@fontsource-variable/archivo/wdth.css";
 import "./dashboard.css";
 import "./dashboardSala.css";
-import CarteraCortes from "./CarteraCortes";
-
-const QUICK_ACTIONS = [
-  ["records", "plus", "Nueva ficha"],
-  ["importacion", "download", "Importar padrón"]
-];
-
-// Menús que no son un área de trabajo diaria: a un toque bajo los depósitos, en este orden.
-const MENUS_TABLERO = [
-  ["lookup", "Saldo y factura"],
-  ["map", "Trabajo de campo"],
-  ["mapReports", "Informes en PDF", "Reportes GPS"],
-  ["sigTerritorial", "Lotes y claves"],
-  ["planos", "Un mapa por barrio"],
-  ["requests", "Listados del padrón"],
-  ["pozos", "Calidad del agua"],
-  ["teamActivity", "Lo que hizo cada quien", "Actividad"],
-  ["users", "Cuentas y permisos"],
-  ["fallas", "Lo que no se guardó"]
-];
 
 // Cada indicador de campo abre el módulo donde se trabaja esa cifra.
 const FIELD_VIEWS = { records: "records", gps: "map", online: "users", users: "users" };
@@ -74,28 +48,6 @@ const guardarVistos = (claves) => {
     // Sin almacenamiento, "Visto" vale solo mientras la página esté abierta.
   }
 };
-const ANCHO_KEY = "aguas.dashboard.ancho-principal";
-// Ancho del separador: es a la vez el espacio entre columnas y la zona de agarre.
-const HANDLE_PX = 20;
-
-const leerAncho = () => {
-  try {
-    const guardado = Number(window.localStorage.getItem(ANCHO_KEY));
-    return Number.isFinite(guardado) && guardado > 0 ? guardado : SPLIT_DEFAULT;
-  } catch {
-    return SPLIT_DEFAULT;
-  }
-};
-
-const guardarAncho = (valor) => {
-  try {
-    if (valor === SPLIT_DEFAULT) window.localStorage.removeItem(ANCHO_KEY);
-    else window.localStorage.setItem(ANCHO_KEY, String(valor));
-  } catch {
-    // Sin almacenamiento el ajuste vale solo para esta visita.
-  }
-};
-
 // En una pantalla larga, poder reducir un gráfico que hoy no se mira vale más
 // que cualquier animación. La elección se recuerda entre visitas.
 const leerPlegados = () => {
@@ -232,13 +184,7 @@ function Amount({ value, className = "", compact = false, flash = "" }) {
 export default function DashboardWorkspace({ model }) {
   const { salir } = useSalida(model.notify);
   const buscadorRef = useRef(null);
-  const gridRef = useRef(null);
-  const frameRef = useRef(0);
-  // El ultimo valor calculado durante el arrastre: se guarda al soltar sin
-  // depender de que el estado ya se haya actualizado.
-  const ultimoSplitRef = useRef(0);
-  const [split, setSplit] = useState(leerAncho);
-  const [arrastrando, setArrastrando] = useState(false);
+  const { gridRef, separador, claseRejilla, columnas } = useSeparador();
   const [servicioAbierto, setServicioAbierto] = useState("");
   const [barriosVisibles, setBarriosVisibles] = useState(6);
   // Las cuentas de un servicio se piden al abrirlo y se guardan por servicio,
@@ -301,9 +247,7 @@ export default function DashboardWorkspace({ model }) {
   // Mora consolidada por servicio en todo el padron: la otra descomposicion
   // legitima del mismo total que ya muestra la barra de capital/intereses.
   const serviceDebt = useMemo(
-    () => sumSelectedServices(barriosCompletos, barriosCompletos.map((row) => row.name))
-      .filter((service) => service.debt > 0)
-      .sort((left, right) => right.debt - left.debt),
+    () => moraPorServicio(barriosCompletos),
     [barriosCompletos]
   );
   const maxServiceDebt = Math.max(1, ...serviceDebt.map((service) => service.debt));
@@ -331,11 +275,7 @@ export default function DashboardWorkspace({ model }) {
   const alertMetric = metricByKey.alerts || { value: 0 };
   const alertCount = Number(alertMetric.value || 0);
   // Tramos del plazo; si el modelo no trae desglose, todo cuenta como alerta.
-  const plazos = [
-    { key: "overdue", label: "Vencidas", value: Number(alertMetric.breakdown?.overdue || 0) },
-    { key: "due", label: "Vencen hoy", value: Number(alertMetric.breakdown?.due || 0) },
-    { key: "upcoming", label: "Por vencer", value: Number(alertMetric.breakdown?.upcoming ?? (alertMetric.breakdown ? 0 : alertCount)) }
-  ];
+  const plazos = plazosDe(model.metrics);
   const plazosTotal = Math.max(1, plazos.reduce((sum, item) => sum + item.value, 0));
 
   // Niveles de la regla: todos a la escala del padron, para que se lea cuanto
@@ -401,78 +341,7 @@ export default function DashboardWorkspace({ model }) {
       agregarBarrio((sugerencias[resaltada] || sugerencias[0]).name);
     }
   };
-  // --- Separador de columnas ---
-  // El porcentaje es de la columna principal sobre el ancho util (sin el
-  // separador). Se acota en pixeles para que ninguna columna se rompa.
-  const anchoUtil = () => Math.max(0, (gridRef.current?.getBoundingClientRect().width || 0) - HANDLE_PX);
-  const acotar = (valor) => clampSplit(valor, anchoUtil());
-  const fijarSplit = (valor, persistir = false) => {
-    const siguiente = acotar(valor);
-    setSplit(siguiente);
-    if (persistir) guardarAncho(siguiente);
-  };
-
-  // Si la ventana se achica, el valor guardado puede dejar una columna bajo su
-  // minimo: se vuelve a acotar al cargar y en cada cambio de tamaño.
-  useEffect(() => () => cancelAnimationFrame(frameRef.current), []);
-
-  useEffect(() => {
-    const grid = gridRef.current;
-    if (!grid || typeof ResizeObserver === "undefined") return undefined;
-    const observer = new ResizeObserver(() => setSplit((actual) => clampSplit(actual, Math.max(0, grid.getBoundingClientRect().width - HANDLE_PX))));
-    observer.observe(grid);
-    return () => observer.disconnect();
-  }, []);
-
-  // Mientras se arrastra, el cursor y la seleccion de texto se fijan en toda la
-  // pagina: si el puntero sale del separador no debe seleccionar el ranking.
-  useEffect(() => {
-    if (!arrastrando) return undefined;
-    document.body.classList.add("dw-resizing");
-    return () => document.body.classList.remove("dw-resizing");
-  }, [arrastrando]);
-
-  const moverSeparador = (clientX) => {
-    const bounds = gridRef.current?.getBoundingClientRect();
-    if (!bounds) return;
-    const util = Math.max(1, bounds.width - HANDLE_PX);
-    const valor = ((clientX - bounds.left - HANDLE_PX / 2) / util) * 100;
-    ultimoSplitRef.current = clampSplit(valor, util);
-    // Un cambio por cuadro: el puntero dispara mas eventos de los que se pintan.
-    cancelAnimationFrame(frameRef.current);
-    frameRef.current = requestAnimationFrame(() => setSplit(ultimoSplitRef.current));
-  };
-
-  // Soltar y perder la captura llegan los dos; solo el primero cierra.
-  const terminarArrastre = (event) => {
-    if (!ultimoSplitRef.current) return;
-    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
-    cancelAnimationFrame(frameRef.current);
-    const final = ultimoSplitRef.current;
-    ultimoSplitRef.current = 0;
-    setSplit(final);
-    guardarAncho(final);
-    setArrastrando(false);
-  };
-
-  const tecladoSeparador = (event) => {
-    const paso = event.shiftKey ? 10 : 2;
-    const acciones = {
-      ArrowLeft: () => fijarSplit(split - paso, true),
-      ArrowRight: () => fijarSplit(split + paso, true),
-      Home: () => fijarSplit(0, true),
-      End: () => fijarSplit(100, true),
-      Enter: () => fijarSplit(SPLIT_DEFAULT, true)
-    };
-    if (!acciones[event.key]) return;
-    event.preventDefault();
-    acciones[event.key]();
-  };
-
-  // Lo que hay hoy en cada área. Gerencia usa este mismo tablero embebido y no consulta esto.
   const avanceEntregas = useSondeo(model.fetchAvanceEntregas, { memoria: model.cacheCortes, clave: "avance" });
-  const reclamos = useSondeo(model.fetchReclamos, { memoria: model.cacheCortes, clave: "reclamos" });
-  const operaciones = useMapaOperaciones({ apiFetch: model.apiFetch, onGo: model.navigate, activo: Boolean(model.apiFetch), memoria: model.cacheCortes });
 
   const navigate = (view, focus = "") => {
     if (focus) sessionStorage.setItem("aguas.clandestinos.focus", focus);
@@ -523,14 +392,7 @@ export default function DashboardWorkspace({ model }) {
 
   // ── Sala de control (2026-11-15) ──
   // Lo que se sale de lo normal arriba y en color; el resto, en gris sereno.
-  const embebido = Boolean(model.hideSync);
-  const lotePendiente = (() => {
-    const data = lotes.data;
-    if (!data?.pendiente) return null;
-    const recibido = new Date(data.pendiente.fecha_recepcion);
-    const vigente = data.actual?.fecha_recepcion ? new Date(data.actual.fecha_recepcion) : null;
-    return !vigente || recibido > vigente ? data.pendiente : null;
-  })();
+  const lotePendiente = lotePendienteDe(lotes.data);
   const avisos = [
     ...attentionItems.map((item) => ({ ...item, severidad: severidadAviso(item) })),
     ...(lotePendiente && model.canImport !== false
@@ -551,7 +413,6 @@ export default function DashboardWorkspace({ model }) {
   const horaCifras = model.lastUpdatedAt
     ? new Date(model.lastUpdatedAt).toLocaleTimeString("es-HN", { hour: "2-digit", minute: "2-digit", timeZone: "America/Tegucigalpa" })
     : "";
-  const acciones = (model.quickActions || QUICK_ACTIONS);
 
   // De qué corte son las cifras y contra cuál se comparan. `updatedAt` es el día en
   // que se cargó el padrón, no el del corte: el corte sale del lote.
@@ -559,8 +420,6 @@ export default function DashboardWorkspace({ model }) {
   const fechaCorteVigente = fechaLote(loteActual);
   const fechaCorteAnterior = fechaLote(previos?.lote);
   const referenciaPadron = fechaCorteVigente ? `Padrón vigente, corte del ${fechaCorteVigente}` : padronDate ? `Padrón vigente, cargado el ${padronDate}` : "Padrón vigente";
-  // Estos módulos no siguen el corte ni el barrio elegidos arriba.
-  const referenciaBarrios = embebido ? referenciaPadron : `Siempre con el ${referenciaPadron[0].toLowerCase()}${referenciaPadron.slice(1)}`;
   const comparadoCon = previos ? `comparado con ${fechaCorteAnterior ? `el ${fechaCorteAnterior}` : "el lote anterior"}` : "sin corte anterior para comparar";
 
   // Medidor de la cartera: escala redonda que cubre este lote y el anterior.
@@ -576,134 +435,7 @@ export default function DashboardWorkspace({ model }) {
   }, [lotes.data]);
 
   const fichasActivas = Number(metricByKey.records?.value || 0);
-  const separador = (
-        <div
-          className="dw-resize-handle"
-          role="separator"
-          tabIndex={0}
-          aria-orientation="vertical"
-          aria-label="Ajustar el ancho de las columnas"
-          aria-controls="dw-col-main ct-main"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(split)}
-          aria-valuetext={`Columna principal al ${Math.round(split)} %`}
-          title="Arrastrá para ajustar el ancho · doble clic para restablecer"
-          onPointerDown={(event) => {
-            if (event.button !== 0) return;
-            event.preventDefault();
-            event.currentTarget.setPointerCapture(event.pointerId);
-            ultimoSplitRef.current = split;
-            setArrastrando(true);
-          }}
-          onPointerMove={(event) => {
-            if (arrastrando) moverSeparador(event.clientX);
-          }}
-          onPointerUp={terminarArrastre}
-          onPointerCancel={terminarArrastre}
-          onLostPointerCapture={terminarArrastre}
-          onDoubleClick={() => fijarSplit(SPLIT_DEFAULT, true)}
-          onKeyDown={tecladoSeparador}
-        >
-          <span className="dw-resize-grip" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-          </span>
-        </div>
-  );
   const basePlazos = Math.max(alertCount, fichasActivas, 1);
-
-  // El Tablero de administración: arriba, las cinco áreas; después lo que pide una acción y
-  // el reparto de facturas, y al final la cartera por cortes. Gerencia conserva su versión.
-  if (!embebido) {
-    const consultando = !operaciones.fuentes;
-    const areas = armarAreas({
-      avance: resumenEntregas(avanceEntregas.datos),
-      reclamos: reclamos.datos,
-      fuentes: operaciones.fuentes,
-      cartera: { deudores: debt.deudores, criticos: debt.criticos, cuentas: model.padronTotals.records },
-      diasInspeccion: DIAS_INSPECCION
-    });
-    const pendientes = juntarPendientes({ cuellos: operaciones.mapa.cuellos, avisos: avisos.map((aviso) => ({ ...aviso, clave: claveAviso(aviso) })) });
-    const abrirMenu = model.abrirMenu || model.navigate;
-    const abrirArea = (destino) => (destino.menu ? abrirMenu(destino.menu) : operaciones.ir(destino));
-    const pistas = {
-      map: String(metricByKey.gps?.helper || "").match(/^[\d,.]+ hoy/) ? `${metricByKey.gps.helper.split(" · ")[0]} · ${whole(metricByKey.gps.value)}` : "",
-      users: metricByKey.online ? `${whole(metricByKey.online.value)} en línea` : ""
-    };
-    const menus = MENUS_TABLERO.map(([key, pista, nombre]) => {
-      const menu = (model.menus || []).find((item) => item.key === key);
-      return menu ? { ...menu, label: nombre || menu.label, pista: pistas[key] || pista } : null;
-    }).filter(Boolean);
-    const columnas = { "--dw-columns": `minmax(0, ${split}fr) ${HANDLE_PX}px minmax(0, ${100 - split}fr)` };
-    const conComparacion = Boolean(lotes.data?.disponible);
-
-    return (
-      <main className="dashboard-workspace dws ct-page">
-        <Depositos
-          titulo={saludo(model.userName)}
-          areas={areas}
-          consultando={consultando}
-          onAbrir={abrirArea}
-          adelantar={model.prefetchModule}
-          acciones={<AccionesTablero acciones={acciones} navigate={model.navigate} prefetch={model.prefetchModule} />}
-        >
-          <p className="dws-source">
-            {padronDate ? <span>{fechaCorteVigente ? <>Corte vigente: <strong>{fechaCorteVigente}</strong></> : `Padrón cargado el ${padronDate}`}</span> : <strong className="is-missing">Sin padrón cargado</strong>}
-            {diasCorte != null && diasCorte > 7 ? <span className="dws-stale"><i className="dws-shape is-2" aria-hidden="true" />cargado hace {diasCorte} días</span> : null}
-            {model.connectionStatus === "retrying" ? (
-              <span className="dws-stale" role="status"><i className="dws-shape is-2" aria-hidden="true" />No se pudo actualizar · reintentando</span>
-            ) : horaCifras ? <span>· cifras de las {horaCifras}</span> : null}
-            <button type="button" className="dws-actualizar" onClick={() => { model.refresh(); operaciones.cargar({ silent: true }); }} disabled={model.manualRefreshing} aria-label="Actualizar las cifras del tablero">
-              <Icon name="refresh" className={model.manualRefreshing ? "ds-icon-spin" : ""} />
-              <span>{model.manualRefreshing ? "Actualizando…" : "Actualizar"}</span>
-            </button>
-          </p>
-        </Depositos>
-
-        <MenusTablero menus={menus} onAbrir={abrirMenu} adelantar={model.prefetchModule} />
-
-        <div ref={gridRef} className={`dw-grid ${arrastrando ? "is-resizing" : ""}`.trim()} style={columnas}>
-          <div className="dw-col dw-col-main" id="dw-col-main">
-            <PendientesTablero
-              items={pendientes}
-              vistos={vistos}
-              alternarVisto={alternarVisto}
-              consultando={consultando}
-              fallas={operaciones.fallas}
-              onAbrir={(item) => (item.destino ? operaciones.ir(item.destino) : navigate(item.aviso.actionView, item.aviso.filter || ""))}
-            />
-            <section className="dp-mov" aria-labelledby="dp-mov-titulo">
-              <h2 id="dp-mov-titulo">Últimos movimientos</h2>
-              {model.feed.length ? (
-                <ol>
-                  {model.feed.slice(0, 3).map((item) => (
-                    <li key={item.key}>
-                      <button type="button" onClick={() => model.navigate(item.targetView)}><strong>{item.title}</strong><small>{item.detail}</small></button>
-                    </li>
-                  ))}
-                </ol>
-              ) : <p className="dp-ref">Todavía no hay actividad hoy.</p>}
-            </section>
-          </div>
-          {separador}
-          <aside className="dw-col dw-col-side" aria-label="Entrega de facturas">
-            {model.fetchAvanceEntregas ? <EntregasAvance avance={avanceEntregas} onAbrir={() => model.navigate("entregas")} /> : null}
-          </aside>
-        </div>
-
-        <CarteraCortes model={model} separador={separador} activas={fichasActivas} plazos={plazos} columnas={columnas} oculto={moraOculta} alternar={alternarMora}
-          imprimir={model.canExport === false ? null : { cartera: printDebtSummary, barrios: printDebtRanking }} />
-        {conComparacion ? (
-          <details className="ct-extra">
-            <summary>De dónde sale el cambio de la mora desde el corte anterior</summary>
-            <CambiosDelLote lotes={lotes} ocultarPendiente navigate={model.navigate} onPrint={model.canExport === false ? null : (data) => imprimirComparacionLotes(data)} />
-          </details>
-        ) : null}
-      </main>
-    );
-  }
 
   return (
     <main className="dashboard-workspace dws">
@@ -938,15 +670,15 @@ export default function DashboardWorkspace({ model }) {
           flechas y doble clic (o Enter) lo restablece. */}
       <div
         ref={gridRef}
-        className={`dw-grid ${arrastrando ? "is-resizing" : ""}`.trim()}
-        style={{ "--dw-columns": `minmax(0, ${split}fr) ${HANDLE_PX}px minmax(0, ${100 - split}fr)` }}
+        className={claseRejilla}
+        style={columnas}
       >
         <div className="dw-col dw-col-main" id="dw-col-main">
           <article className="dws-mod dws-board-mod" data-plegado={plegados.has("mora")}>
             <header className="dws-mod-head">
               <div className="dws-titulo">
                 <h2>Barrios con mayor mora</h2>
-                <small>{referenciaBarrios}</small>
+                <small>{referenciaPadron}</small>
               </div>
               <div className="dws-controls">
                 <div className="dws-switch" role="group" aria-label="Ordenar barrios por">
@@ -1222,7 +954,7 @@ export default function DashboardWorkspace({ model }) {
               <header className="dws-mod-head">
                 <div className="dws-titulo">
                   <h2>Mora por servicio</h2>
-                  <small>{referenciaBarrios}</small>
+                  <small>{referenciaPadron}</small>
                 </div>
                 <div className="dws-controls">
                   <button type="button" className="dws-icon-btn" onClick={printDebtSummary} hidden={model.canExport === false} title="Ver / imprimir resumen PDF" aria-label="Ver o imprimir el resumen de mora por servicio">

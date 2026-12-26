@@ -47,6 +47,7 @@ export function useApiSession({ clearSession, intentionalLogoutRef, session, ses
   // mano: el servidor sigue consultandose siempre (los datos nunca se sirven sin
   // preguntar), pero cuando nada cambio responde 304 sin cuerpo y se reutiliza
   // lo ya recibido. Solo para las rutas que se sondean, via `revalidate: true`.
+  // El sello viaja en X-Sello: con If-None-Match, Chrome repite el permiso (OPTIONS).
   const apiRevalidateCacheRef = useRef(new Map());
   useEffect(() => () => apiRevalidateCacheRef.current.clear(), [session?.token]);
 
@@ -93,9 +94,8 @@ export function useApiSession({ clearSession, intentionalLogoutRef, session, ses
     const cacheKey = revalidate && !session?.user?.preview ? `${session?.token} ${session?.user?.role} ${fetchOptions.method ?? "GET"} ${path}` : "";
     const cached = cacheKey ? apiRevalidateCacheRef.current.get(cacheKey) : null;
 
-    if (cached?.etag) {
-      headers.set("If-None-Match", cached.etag);
-    }
+    // Va desde la primera vez, para que el permiso que recuerda el navegador ya lo incluya.
+    if (cacheKey) headers.set("X-Sello", cached?.etag || "nuevo");
 
     marcarPeticionInicio();
     try {
@@ -103,7 +103,9 @@ export function useApiSession({ clearSession, intentionalLogoutRef, session, ses
       try {
         response = await fetch(`${API_URL}${path}`, {
           ...fetchOptions,
-          cache: fetchOptions.cache ?? "no-store",
+          // Con "no-store" Chrome ignora el permiso ya recordado y cada consulta hacía dos viajes.
+          // Nada queda guardado: el servidor marca toda la API con Cache-Control: no-store.
+          cache: fetchOptions.cache ?? "default",
           credentials: fetchOptions.credentials ?? "include",
           headers
         });

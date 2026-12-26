@@ -52,6 +52,13 @@ export function useLotesComparacion(fetcher, corte, memoria = null) {
   return { ...estado, disponible: Boolean(estado.data?.disponible), anterior, setAnterior };
 }
 
+// El lote que llegó después del vigente y nadie ha aplicado.
+export const lotePendienteDe = (data) => {
+  if (!data?.pendiente) return null;
+  const vigente = data.actual?.fecha_recepcion;
+  return !vigente || new Date(data.pendiente.fecha_recepcion) > new Date(vigente) ? data.pendiente : null;
+};
+
 // Para los niveles de "Cuentas del padrón": valor del lote anterior y cambio, por nivel.
 export const nivelesPrevios = (lotes) => {
   const comparacion = lotes?.data?.disponible ? lotes.data.comparacion : null;

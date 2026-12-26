@@ -34,6 +34,7 @@ import constanciasRoutes from "./routes/constanciasRoutes.js";
 import miDiaRoutes from "./routes/miDiaRoutes.js";
 import { capturarFallas } from "./middleware/fallasCapture.js";
 import { medirConsumo } from "./middleware/consumoCapture.js";
+import { respuestasApi } from "./middleware/respuestasApi.js";
 import teamActivityRoutes from "./routes/teamActivityRoutes.js";
 import gisRoutes from "./modules/gis/gis.routes.js";
 import managerReportRoutes from "./routes/managerReportRoutes.js";
@@ -111,6 +112,7 @@ app.use(
   })
 );
 app.use(medirConsumo);
+app.use("/api", respuestasApi);
 app.use("/api/integracion/foxpro", foxProImportRoutes);
 app.use(express.json({ limit: "8mb" }));
 app.use("/api", capturarFallas);

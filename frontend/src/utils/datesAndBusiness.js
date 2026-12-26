@@ -1,5 +1,17 @@
 const HONDURAS_TIME_ZONE = "America/Tegucigalpa";
 
+// Un formateador por formato, hecho una sola vez: crearlo cuesta unas 40 veces más que usarlo
+// y el Tablero necesita miles de fechas en cada carga.
+const formateador = (idioma, opciones) => {
+  let formato = null;
+  return (fecha) => (formato ??= new Intl.DateTimeFormat(idioma, { timeZone: HONDURAS_TIME_ZONE, ...opciones })).format(fecha);
+};
+const claveDelDia = formateador("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" });
+const fechaYHora = formateador("es-HN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const diaCorto = formateador("es-HN", { day: "2-digit", month: "short", year: "numeric" });
+const diaLargo = formateador("es-HN", { day: "numeric", month: "long", year: "numeric" });
+const mesYAnio = formateador("es-HN", { month: "long", year: "numeric" });
+
 export const normalizeDateField = (value) => {
   if (!value) return "";
   const normalized = String(value).slice(0, 10);
@@ -18,14 +30,7 @@ export const formatDateTime = (value) => {
   if (!value) return "--";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "--";
-  return new Intl.DateTimeFormat("es-HN", {
-    timeZone: HONDURAS_TIME_ZONE,
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit"
-  }).format(date);
+  return fechaYHora(date);
 };
 
 export const getMapDiaryDateKey = (value) => {
@@ -35,13 +40,7 @@ export const getMapDiaryDateKey = (value) => {
       return value.diary_date;
     }
     if (value.diary_date instanceof Date) {
-      const formatter = new Intl.DateTimeFormat("en-CA", {
-        timeZone: HONDURAS_TIME_ZONE,
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit"
-      });
-      return formatter.format(value.diary_date);
+      return claveDelDia(value.diary_date);
     }
     if (value.created_at) {
       return getMapDiaryDateKey(value.created_at);
@@ -52,13 +51,7 @@ export const getMapDiaryDateKey = (value) => {
   }
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return "";
-  const formatter = new Intl.DateTimeFormat("en-CA", {
-    timeZone: HONDURAS_TIME_ZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit"
-  });
-  return formatter.format(date);
+  return claveDelDia(date);
 };
 
 export const syncMapDiaryGroups = (groups = [], nextPoint = null, previousPoint = null) => {
@@ -86,12 +79,7 @@ export const formatMapDiaryLabel = (dateKey) => {
   if (!dateKey) return "Sin fecha";
   const date = new Date(`${dateKey}T12:00:00`);
   if (Number.isNaN(date.getTime())) return dateKey;
-  return new Intl.DateTimeFormat("es-HN", {
-    timeZone: HONDURAS_TIME_ZONE,
-    day: "2-digit",
-    month: "short",
-    year: "numeric"
-  }).format(date);
+  return diaCorto(date);
 };
 
 export const normalizeAlertDate = (value) => {
@@ -149,21 +137,12 @@ export const formatSpanishDate = (value) => {
   if (!normalized) return "--";
   const date = new Date(`${normalized}T00:00:00`);
   if (Number.isNaN(date.getTime())) return "--";
-  return new Intl.DateTimeFormat("es-HN", {
-    timeZone: HONDURAS_TIME_ZONE,
-    day: "numeric",
-    month: "long",
-    year: "numeric"
-  }).format(date);
+  return diaLargo(date);
 };
 
 export const formatMonthGroup = (value) => {
   if (!value) return "Sin fecha";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Sin fecha";
-  return new Intl.DateTimeFormat("es-HN", {
-    timeZone: HONDURAS_TIME_ZONE,
-    month: "long",
-    year: "numeric"
-  }).format(date);
+  return mesYAnio(date);
 };

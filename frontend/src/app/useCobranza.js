@@ -39,10 +39,10 @@ export function useCobranza({ apiFetch, habilitada, fecha, usuario, setWorkspace
     return () => { control.abort(); clearInterval(timer); };
   }, [habilitada, cambio, clave, version]);
   if (!habilitada) return null;
-  function abrir(vista) {
+  function abrir(vista, barrio = "") {
     if (resumen) try { localStorage.setItem(clave, resumen.corte); } catch {}
     if (resumen) guardar({...resumen, visto:true});
-    dirigir({ vista });
+    dirigir({ vista, barrio });
     setWorkspaceView("requests");
   }
   return { resumen, destino, abrir, consultar: () => { dirigir({tab:"todos"}); setWorkspaceView("requests"); }, historial, lista, cambios, consumir: () => dirigir(null), refrescar: () => actualizar(v => v + 1) };

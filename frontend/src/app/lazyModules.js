@@ -47,7 +47,7 @@ export const ReportsWorkspace = lazyWithRetry(() => import("../modules/reports/R
 
 export const PadronRequestsWorkspace = lazyWithRetry(() => import("../modules/requests/PadronRequestsWorkspace"));
 
-export const DashboardWorkspace = lazyWithRetry(() => import("../modules/dashboard/DashboardWorkspace"));
+export const TableroCiudad = lazyWithRetry(() => import("../modules/dashboard/ciudad/TableroCiudad"));
 
 export const TransportWorkspace = lazyWithRetry(() => import("../components/TransportWorkspace"));
 
@@ -74,7 +74,7 @@ export const NotesPage = lazyWithRetry(() => import("../modules/notes/pages/Note
 // descarga. Se adelanta en cuanto el puntero (o el foco del teclado) toca su
 // ítem del menú: para cuando llega el clic, el código ya está en caché.
 export const MODULE_LOADERS = {
-  dashboard: () => import("../modules/dashboard/DashboardWorkspace"),
+  dashboard: () => import("../modules/dashboard/ciudad/TableroCiudad"),
   notes: () => import("../modules/notes/pages/NotesPage"),
   inspecciones: () => import("../modules/inspecciones/pages/InspeccionesPage"),
   entregas: () => import("../modules/entregas/pages/EntregasPage"),
