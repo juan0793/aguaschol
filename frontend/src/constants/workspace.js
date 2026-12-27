@@ -22,9 +22,9 @@ export const RECORDS_PAGE_SIZE = 10;
 export const MAP_DIARY_PRIMARY_LIMIT = 4;
 
 export const PADRON_SYNC_STEPS = [
-  { label: "Cache borrado", progress: 24 },
+  { label: "Consultas anteriores borradas", progress: 24 },
   { label: "Datos reemplazados", progress: 72 },
-  { label: "Excel completo verificado", progress: 100 }
+  { label: "Padrón verificado", progress: 100 }
 ];
 
 export const EXECUTIVE_REPORT_CREDIT =

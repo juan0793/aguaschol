@@ -560,6 +560,22 @@ No hacer:
 - No llevar al Tablero tarjetas blancas, radios de 8–12px, sombras ni verde como "bueno".
 - No usar Archivo fuera del Tablero ni volver a poner cifras de módulo, logo o animación de entrada en la barra superior.
 
+### Textos y datos en pantalla (desde 2026-12-27)
+
+Reglas tomadas de una revisión externa ([unslop-ui](https://github.com/felipebasurto/unslop-ui)); se adoptó solo lo que hacía falta.
+
+- Sin rótulo pequeño encima del título, y sin subtítulo que repita lo que el título ya dice.
+- No explicar lo que se ve ni dejar notas de diseño en pantalla ("Calles vectoriales, ruta ancha en azul…"). Un texto de ayuda dice qué pasa al tocar algo o qué se pierde.
+- Un estado, un porcentaje o un "Sincronizado" sale de un dato real. Si no hay dato, no se muestra.
+- Cada dato y cada acción, una vez por pantalla. Un solo botón principal por tarea; los demás, secundarios.
+- Una lista recortada dice cuántas filas muestra y de cuántas ("Se muestran 20 de 34").
+- Palabras de la oficina, no del sistema: nada de "cache", "data" o "API". Tildes siempre, también en los avisos.
+- El botón dice lo que de verdad hace. Si el resultado depende del caso, la pregunta de confirmación lo explica.
+- Sin franja lateral de color, degradado, sombra ni elevación al pasar el cursor como adorno. La franja vale si marca un estado (el lote elegido).
+- Pesos de letra: 500 a 700. Sin mayúsculas sostenidas en rótulos.
+
+Excepciones aprobadas por el usuario: el agua del ingreso, el menú líquido, las cifras que cuentan, el "·" entre datos y las hojas impresas, que siguen sus propios formatos.
+
 ## 12. Guia para agentes
 
 Cuando se pida mejorar una pantalla:

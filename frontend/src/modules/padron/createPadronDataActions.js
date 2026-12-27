@@ -90,7 +90,7 @@ export function createPadronDataActions({
     updatePadronSyncState({
       status: "complete",
       progress: 100,
-      message: "Padron verificado y listo para consultas",
+      message: "Padrón verificado y listo para consultas",
       verification: data.verification ?? null
     });
     if (workspaceView === "requests") {
@@ -104,7 +104,7 @@ export function createPadronDataActions({
     updateAlcaldiaSyncState({
       status: "complete",
       progress: 100,
-      message: "Padron de alcaldia sincronizado"
+      message: "Padrón de la Alcaldía sincronizado"
     });
   };
 
@@ -113,18 +113,18 @@ export function createPadronDataActions({
     updatePadronSyncState({
       status: "running",
       progress: 8,
-      message: "Iniciando reemplazo del padron maestro",
+      message: "Iniciando reemplazo del padrón maestro",
       verification: null
     });
     clearClientPadronCaches();
-    updatePadronSyncState({ progress: 24, message: "Cache local y resultados anteriores borrados" });
+    updatePadronSyncState({ progress: 24, message: "Resultados anteriores borrados" });
     progressTimer = window.setInterval(() => {
       setPadronSyncState((current) => {
         if (current.status !== "running" || current.progress >= 68) return current;
         return {
           ...current,
           progress: Math.min(68, current.progress + 4),
-          message: current.progress >= 48 ? `Verificando ${sourceLabel} completo contra el sistema` : "Reemplazando data de padron en todos los modulos"
+          message: current.progress >= 48 ? `Verificando ${sourceLabel} completo contra el sistema` : "Reemplazando el padrón en todos los módulos"
         };
       });
     }, 420);
@@ -133,20 +133,20 @@ export function createPadronDataActions({
       const response = await request();
       const data = await readJsonResponse(
         response,
-        "La API no devolvio JSON. Revisa que el backend este disponible y que la base de datos este lista."
+        "La API no devolvió JSON. Revisa que el backend esté disponible y que la base de datos esté lista."
       );
 
       if (!response.ok) {
         if (response.status >= 500 && !data.message) {
-          throw new Error("No se pudo conectar correctamente con la API. Revisa que el backend este disponible.");
+          throw new Error("No se pudo conectar correctamente con la API. Revisa que el backend esté disponible.");
         }
         if (response.status === 401) {
           clearSession();
         }
-        throw new Error(data.message || "No se pudo sincronizar el padron maestro.");
+        throw new Error(data.message || "No se pudo sincronizar el padrón maestro.");
       }
 
-      updatePadronSyncState({ progress: 72, message: "Data del padron reemplazada en el sistema" });
+      updatePadronSyncState({ progress: 72, message: "Padrón reemplazado en el sistema" });
       applyPadronSyncResult(data);
       setDashboardLastUpdatedAt(Date.now());
       showAlert(successMessage(data));
@@ -169,7 +169,7 @@ export function createPadronDataActions({
       if (!response.ok) {
         if (response.status === 401) {
           clearSession();
-          showAlert("La sesion vencio. Ingresa nuevamente.");
+          showAlert("La sesión venció. Ingresa nuevamente.");
           return;
         }
 
@@ -264,7 +264,7 @@ export function createPadronDataActions({
 
       setAlcaldiaComparison(data);
       if (!silent) {
-        showAlert(`Comparacion lista: ${data.summary?.candidate_clandestine ?? 0} claves de alcaldia no aparecen en Aguas.`);
+        showAlert(`Comparación lista: ${data.summary?.candidate_clandestine ?? 0} claves de la Alcaldía no aparecen en Aguas.`);
       }
       return data;
     } catch (error) {
@@ -290,7 +290,7 @@ export function createPadronDataActions({
       if (!response.ok) {
         if (response.status === 401) {
           clearSession();
-          showAlert("La sesion vencio. Ingresa nuevamente.");
+          showAlert("La sesión venció. Ingresa nuevamente.");
           return;
         }
 
@@ -342,11 +342,11 @@ export function createPadronDataActions({
       if (!response.ok) {
         if (response.status === 401) {
           clearSession();
-          showAlert("La sesion vencio. Ingresa nuevamente.");
+          showAlert("La sesión venció. Ingresa nuevamente.");
           return;
         }
 
-        throw new Error(data.message || "No fue posible cargar el informe de servicios del padron.");
+        throw new Error(data.message || "No fue posible cargar el informe de servicios del padrón.");
       }
 
       informeServicios.version = data.source?.updated_at;
@@ -354,13 +354,13 @@ export function createPadronDataActions({
       setPadronServiceReport(data);
       setPadronRequestLoadError("");
       if (!silent) {
-        showAlert(`Informe actualizado: ${data.summary?.total_records ?? 0} registros del padron maestro.`);
+        showAlert(`Informe actualizado: ${data.summary?.total_records ?? 0} registros del padrón maestro.`);
       }
     } catch (error) {
       if (informeServicios.pendiente !== solicitud) return;
-      setPadronRequestLoadError(error.message || "No fue posible cargar el informe de servicios del padron.");
+      setPadronRequestLoadError(error.message || "No fue posible cargar el informe de servicios del padrón.");
       if (!silent) {
-        showAlert(error.message || "No fue posible cargar el informe de servicios del padron.");
+        showAlert(error.message || "No fue posible cargar el informe de servicios del padrón.");
       }
     } finally {
       if (informeServicios.pendiente === solicitud) {
@@ -435,7 +435,7 @@ export function createPadronDataActions({
       if (!response.ok) {
         if (response.status === 401) {
           clearSession();
-          showAlert("La sesion vencio. Ingresa nuevamente.");
+          showAlert("La sesión venció. Ingresa nuevamente.");
           return;
         }
 

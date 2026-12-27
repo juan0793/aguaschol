@@ -47,7 +47,7 @@ const BarrioCodesWorkspace = ({
       [item.codigo, item.barrio].some((value) => String(value || "").toLowerCase().includes(query))
     );
   }, [barrios, search]);
-  const isEditing = Boolean(form.codigo);
+  const isEditing = barrios.some((item) => item.codigo === form.codigo);
   const printSummary = () => salir("imprimir", async () => {
     const { hojaCodigosBarrio } = await import("./barrioCodesHoja");
     return hojaCodigosBarrio({ barrios: visibleBarrios, activos: activeTotal, inactivos: inactiveTotal, busqueda: search });
@@ -55,160 +55,130 @@ const BarrioCodesWorkspace = ({
 
   return (
     <section className="preview-panel barrio-codes-workspace">
-      <div className="barrio-codes-hero">
-        <div className="admin-section-head">
-          <div>
-            <p className="sheet-kicker">Catalogo territorial</p>
-            <h2><Icon name="map" className="title-icon" />Codigos de barrios</h2>
-            <p className="workspace-title">
-              El primer bloque de la clave catastral se usa para completar el barrio en fichas, avisos y reportes.
-            </p>
-          </div>
-          <div className="barrio-codes-actions">
-            <span className="panel-pill">{barrios.length} codigos</span>
-            <button type="button" onClick={() => onPrepareAdd("")}> 
-              <Icon name="plus" />
-              Agregar codigo
-            </button>
-            <button type="button" className="barrio-code-small-button" onClick={printSummary} disabled={Boolean(ocupado) || !visibleBarrios.length} title="Imprimir resumen">
-              <Icon name="print" />
-              Imprimir resumen
-            </button>
-          </div>
+      <header className="barrio-codes-head">
+        <div>
+          <h2><Icon name="map" className="title-icon" />Códigos de barrios</h2>
+          <p>El primer bloque de la clave catastral completa el barrio en fichas, avisos y reportes.</p>
         </div>
-        <div className="barrio-codes-metrics">
-          <div><strong>{activeTotal}</strong><span>Activos</span></div>
-          <div><strong>{inactiveTotal}</strong><span>Inactivos</span></div>
-          <div><strong>{visibleBarrios.length}</strong><span>En lista</span></div>
+        <button type="button" className="button-secondary barrio-code-small-button" onClick={printSummary} disabled={Boolean(ocupado) || !visibleBarrios.length}>
+          <Icon name="print" />
+          Imprimir resumen
+        </button>
+      </header>
+
+      <form className="barrio-code-form" onSubmit={onSubmit}>
+        <label>
+          <span>Código</span>
+          <input
+            name="codigo"
+            value={form.codigo}
+            onChange={onFormChange}
+            placeholder="Ej. 04, 91, 117"
+            inputMode="numeric"
+            required
+          />
+        </label>
+        <label>
+          <span>Barrio o colonia</span>
+          <input
+            name="barrio"
+            value={form.barrio}
+            onChange={onFormChange}
+            required
+          />
+        </label>
+        <label className="checkbox-row">
+          <input
+            type="checkbox"
+            name="activo"
+            checked={Boolean(form.activo)}
+            onChange={onFormChange}
+          />
+          <span>Activo para autollenado</span>
+        </label>
+        <div className="map-form-actions">
+          <button type="submit" disabled={saving}>
+            <Icon name="success" />
+            {saving ? "Guardando..." : isEditing ? "Actualizar código" : "Agregar código"}
+          </button>
+          {form.codigo || form.barrio ? (
+            <button type="button" className="button-secondary" onClick={onReset}>
+              Cancelar
+            </button>
+          ) : null}
         </div>
+      </form>
+
+      <div className="barrio-code-list-tools">
+        <label className="compact-search">
+          <span>Buscar</span>
+          <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Código o barrio" />
+        </label>
+        <p aria-live="polite">
+          {loading ? "" : search.trim()
+            ? `${visibleBarrios.length} de ${barrios.length} códigos`
+            : `${activeTotal} activos${inactiveTotal ? ` y ${inactiveTotal} ${inactiveTotal === 1 ? "inactivo" : "inactivos"}` : ""}`}
+        </p>
       </div>
 
-      <article className="barrio-code-list-card">
-        <div className="admin-section-head barrio-code-list-head">
-          <div>
-            <p className="sheet-kicker">Listado</p>
-            <h3>Barrios registrados</h3>
-          </div>
-          <div className="barrio-code-list-tools">
-            <label className="compact-search">
-              <span>Buscar</span>
-              <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Codigo o barrio" />
-            </label>
-            <button type="button" className="barrio-code-small-button" onClick={() => onPrepareAdd(normalizedSearchedCode)}>
-              <Icon name="plus" />
-              Agregar
-            </button>
-          </div>
-        </div>
-
-        <form className="barrio-code-form" onSubmit={onSubmit}>
-          <label>
-            <span>Codigo inicial</span>
-            <input
-              name="codigo"
-              value={form.codigo}
-              onChange={onFormChange}
-              placeholder="Ej. 04, 91, 117"
-              inputMode="numeric"
-              required
-            />
-          </label>
-          <label>
-            <span>Barrio / colonia</span>
-            <input
-              name="barrio"
-              value={form.barrio}
-              onChange={onFormChange}
-              placeholder="Nombre del barrio o colonia"
-              required
-            />
-          </label>
-          <label className="checkbox-row">
-            <input
-              type="checkbox"
-              name="activo"
-              checked={Boolean(form.activo)}
-              onChange={onFormChange}
-            />
-            <span>Activo para autollenado</span>
-          </label>
-          <div className="map-form-actions">
-            <button type="submit" disabled={saving}>
-              <Icon name="success" />
-              {saving ? "Guardando..." : isEditing ? "Actualizar codigo" : "Guardar codigo"}
-            </button>
-            {isEditing ? (
-              <button type="button" className="button-secondary" onClick={onReset}>
-                Cancelar
-              </button>
-            ) : null}
-          </div>
-        </form>
-
-        <div className="barrio-code-table-wrap">
-          <table className="barrio-code-admin-table">
-            <thead>
+      <div className="barrio-code-table-wrap">
+        <table className="barrio-code-admin-table">
+          <thead>
+            <tr>
+              <th>Código</th>
+              <th>Barrio o colonia</th>
+              <th>Estado</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
               <tr>
-                <th>Codigo</th>
-                <th>Barrio / colonia</th>
-                <th>Estado</th>
-                <th>Acciones</th>
+                <td colSpan="4">Cargando códigos...</td>
               </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td colSpan="4">Cargando codigos...</td>
-                </tr>
-              ) : visibleBarrios.length ? (
-                visibleBarrios.map((item) => (
-                  <tr className={form.codigo === item.codigo ? "is-selected" : ""} key={item.codigo}>
-                    <td><span className="barrio-code-number">{item.codigo}</span></td>
-                    <td>
-                      <strong>{item.barrio}</strong>
-                      <small>{item.activo ? "Activo para autollenado" : "Inactivo"}</small>
-                    </td>
-                    <td>
-                      <span className={`barrio-code-status ${item.activo ? "is-active" : "is-inactive"}`}>
-                        {item.activo ? "Activo" : "Inactivo"}
-                      </span>
-                    </td>
-                    <td>
-                      <div className="barrio-code-row-actions">
-                        <button type="button" className="barrio-code-small-button is-secondary" onClick={() => onEdit(item)}>
-                          Editar
-                        </button>
-                        <button
-                          type="button"
-                          className="barrio-code-small-button is-danger"
-                          onClick={() => onDelete(item.codigo)}
-                          disabled={saving}
-                        >
-                          {item.activo ? "Desactivar" : "Eliminar"}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan="4">
-                    <div className="barrio-code-empty">
-                      <span>No hay codigos con ese filtro.</span>
-                      {normalizedSearchedCode && !searchedCodeExists ? (
-                        <button type="button" className="barrio-code-small-button" onClick={() => onPrepareAdd(normalizedSearchedCode)}>
-                          <Icon name="plus" />
-                          Agregar codigo {normalizedSearchedCode}
-                        </button>
-                      ) : null}
+            ) : visibleBarrios.length ? (
+              visibleBarrios.map((item) => (
+                <tr className={form.codigo === item.codigo ? "is-selected" : ""} key={item.codigo}>
+                  <td><span className="barrio-code-number">{item.codigo}</span></td>
+                  <td><strong>{item.barrio}</strong></td>
+                  <td>
+                    {item.activo ? "Activo" : <span className="barrio-code-status">Inactivo</span>}
+                  </td>
+                  <td>
+                    <div className="barrio-code-row-actions">
+                      <button type="button" className="barrio-code-small-button is-secondary" onClick={() => onEdit(item)}>
+                        Editar
+                      </button>
+                      <button
+                        type="button"
+                        className="barrio-code-small-button is-danger"
+                        onClick={() => onDelete(item.codigo)}
+                        disabled={saving}
+                      >
+                        Quitar
+                      </button>
                     </div>
                   </td>
                 </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </article>
+              ))
+            ) : (
+              <tr>
+                <td colSpan="4">
+                  <div className="barrio-code-empty">
+                    <span>{search.trim() ? "No hay códigos con esa búsqueda." : "Todavía no hay códigos. Agrega el primero arriba."}</span>
+                    {normalizedSearchedCode && !searchedCodeExists ? (
+                      <button type="button" className="barrio-code-small-button" onClick={() => onPrepareAdd(normalizedSearchedCode)}>
+                        <Icon name="plus" />
+                        Agregar código {normalizedSearchedCode}
+                      </button>
+                    ) : null}
+                  </div>
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 };

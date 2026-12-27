@@ -942,3 +942,12 @@ Rules:
 - Ya no están en el Tablero: los accesos a otros menús y los botones rápidos (están en el menú lateral), "Últimos movimientos" (está en Actividad) y "Marcar visto".
 - `test:entregas` y `test:role-preview` del backend no pueden correr a la vez: la segunda cambia la zona horaria global de MySQL y altera las fechas de la primera.
 - Banco: `qa-tablero-preview.html?marco` (`&vista=movimiento|deuda|entregas|pendientes`, `&calma`, `&falla`, `&sinplano`, `&lotes=no`; `window.__abierto` dice qué abrió cada botón). El panel del navegador dibuja a 2 cuadros por segundo: la fluidez se mide con Chrome aparte.
+
+## Nota para Claude: limpieza de Padrón, Códigos de barrios y Transporte (2026-12-27)
+
+- El usuario pasó la guía externa unslop-ui. Se adoptó solo lo que faltaba, en DESIGN.md ("Textos y datos en pantalla"), con sus excepciones. No se instaló el plugin.
+- Padrón: el medidor marcaba 100 % y el estado decía "Sincronizado" sin que hubiera verificación. Ahora salen la fuente, las claves activas, la fecha y los cambios reales. Los botones repetidos quedaron una vez, cada uno junto a lo que cambia, y la franja de la app ya no sale en esa vista. "Usar este Excel" (antes "Usar Excel alternativo") es secundario; el principal es "Activar lote". La lista de candidatas avisa cuando muestra 20 de N.
+- `BatchPicker`: las tarjetas de lote se encogían y su pie quedaba tapado (`grid-auto-rows: max-content`). Vale también para Importación.
+- Códigos de barrios: "Quitar" reemplaza a "Desactivar"/"Eliminar". El servidor deja inactivo un código del catálogo original y borra uno agregado después; la pregunta y el aviso lo dicen.
+- Transporte: el nombre de la ruta se veía blanco sobre blanco en la lista. "El vehículo sigue dentro de la ruta" sale solo si hay un reporte. Las simulaciones están en "Pruebas desde la oficina". La vista de administración no tiene entrada en el menú ni ruta: hoy solo la abre el perfil Transporte.
+- Banco: `qa-shell-preview.html?oficina=1&vista=/padron` (o `/barrios`; `&vacio=1`) y `?oficina=1&rol=transport&previa=1`, con datos ficticios de `src/qa/oficinaQa.js`.

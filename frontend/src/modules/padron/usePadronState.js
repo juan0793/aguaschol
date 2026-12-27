@@ -18,7 +18,7 @@ export function usePadronState() {
   const [padronSyncState, setPadronSyncState] = useState({
     status: "idle",
     progress: 0,
-    message: "Padron listo",
+    message: "Padrón listo",
     verification: null
   });
   const selectedPadronBatch = padronBatches.find((batch) => batch.codigo_lote === selectedPadronBatchCode) ?? null;
@@ -30,7 +30,7 @@ export function usePadronState() {
   const [alcaldiaSyncState, setAlcaldiaSyncState] = useState({
     status: "idle",
     progress: 0,
-    message: "Padron de alcaldia listo"
+    message: "Padrón de la Alcaldía listo"
   });
   const [loadingAlcaldiaComparison, setLoadingAlcaldiaComparison] = useState(false);
   const [alcaldiaComparison, setAlcaldiaComparison] = useState(null);

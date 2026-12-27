@@ -40,7 +40,7 @@ export function createPadronAdminActions({
     event.preventDefault();
 
     if (!padronFile) {
-      showAlert("Selecciona un archivo Excel del padron maestro.");
+      showAlert("Selecciona un archivo Excel del padrón maestro.");
       return;
     }
 
@@ -56,16 +56,16 @@ export function createPadronAdminActions({
             method: "POST",
             body: payload
           }),
-        (data) => `Padron maestro actualizado con ${data.meta?.total_records ?? 0} claves. Excel verificado al ${data.verification?.verified_percent ?? 0}%.`
+        (data) => `Padrón maestro actualizado con ${data.meta?.total_records ?? 0} claves. Excel verificado al ${data.verification?.verified_percent ?? 0}%.`
       );
       setPadronFile(null);
     } catch (error) {
       updatePadronSyncState({
         status: "error",
         progress: 100,
-        message: error.message || "No se pudo actualizar el padron maestro."
+        message: error.message || "No se pudo actualizar el padrón maestro."
       });
-      showAlert(error.message || "No se pudo actualizar el padron maestro.");
+      showAlert(error.message || "No se pudo actualizar el padrón maestro.");
     } finally {
       setUploadingPadron(false);
     }
@@ -77,7 +77,7 @@ export function createPadronAdminActions({
       return;
     }
     if (!["LISTO", "PARCIALMENTE_APLICADO", "APLICADO"].includes(selectedPadronBatch.estado)) {
-      showAlert(`El lote esta en estado ${selectedPadronBatch.estado} y todavia no puede activarse.`);
+      showAlert(`El lote está en estado ${selectedPadronBatch.estado.replaceAll("_", " ")} y todavía no puede activarse.`);
       return;
     }
     setConfirmingPadronBatch(selectedPadronBatch);
@@ -93,7 +93,7 @@ export function createPadronAdminActions({
     try {
       await runPadronSyncSteps(
         () => apiFetch(`/integracion/foxpro/lotes/${encodeURIComponent(batch.codigo_lote)}/activar`, { method: "POST" }),
-        (data) => `Lote ${batch.codigo_lote} activado con ${data.meta?.total_records ?? 0} claves. Cache y consultas anteriores limpiadas.`,
+        (data) => `Lote ${batch.codigo_lote} activado con ${data.meta?.total_records ?? 0} claves. Consultas anteriores borradas.`,
         "lote FoxPro"
       );
       await loadPadronBatches({ silent: true });
@@ -110,20 +110,20 @@ export function createPadronAdminActions({
     setVerifyingPadronBatch(true);
     try {
       const response = await apiFetch(`/integracion/foxpro/lotes/${encodeURIComponent(selectedPadronBatch.codigo_lote)}/verificar`);
-      const data = await readJsonResponse(response, "La API no devolvio el resultado de la verificacion.");
+      const data = await readJsonResponse(response, "La API no devolvió el resultado de la verificación.");
       if (!response.ok) throw new Error(data.message || "No fue posible verificar el lote.");
       const verification = data.verification;
       updatePadronSyncState({
         status: verification.ok ? "complete" : "error",
         progress: verification.verified_percent,
         message: verification.ok
-          ? `Verificado: ${verification.selected_lot} es el padron activo`
-          : `No coincide: el padron activo es ${verification.active_lot || "desconocido"}`,
+          ? `Verificado: ${verification.selected_lot} es el padrón activo`
+          : `No coincide: el padrón activo es ${verification.active_lot || "desconocido"}`,
         verification
       });
       showAlert(verification.ok
-        ? `Verificacion 100% correcta. El lote ${verification.selected_lot} esta activo con ${verification.active_records.toLocaleString("es-HN")} registros${verification.excluded_invalid_keys ? `; ${verification.excluded_invalid_keys.toLocaleString("es-HN")} filas sin clave valida fueron excluidas` : ""}.`
-        : `El lote seleccionado no coincide completamente con el padron activo. Coincidencia: ${verification.verified_percent}%.`);
+        ? `Verificación correcta al 100 %. El lote ${verification.selected_lot} está activo con ${verification.active_records.toLocaleString("es-HN")} registros${verification.excluded_invalid_keys ? `; ${verification.excluded_invalid_keys.toLocaleString("es-HN")} filas sin clave válida fueron excluidas` : ""}.`
+        : `El lote seleccionado no coincide completamente con el padrón activo. Coincidencia: ${verification.verified_percent}%.`);
     } catch (error) {
       showAlert(error.message || "No fue posible verificar el lote.");
     } finally {
@@ -135,7 +135,7 @@ export function createPadronAdminActions({
     event.preventDefault();
 
     if (!alcaldiaFile) {
-      showAlert("Selecciona un archivo Excel del padron de alcaldia.");
+      showAlert("Selecciona un archivo Excel del padrón de la Alcaldía.");
       return;
     }
 
@@ -144,17 +144,17 @@ export function createPadronAdminActions({
     updateAlcaldiaSyncState({
       status: "running",
       progress: 8,
-      message: "Iniciando reemplazo del padron de alcaldia"
+      message: "Iniciando reemplazo del padrón de la Alcaldía"
     });
     clearClientPadronCaches();
-    updateAlcaldiaSyncState({ progress: 24, message: "Cache local y comparativas anteriores borradas" });
+    updateAlcaldiaSyncState({ progress: 24, message: "Comparaciones anteriores borradas" });
     progressTimer = window.setInterval(() => {
       setAlcaldiaSyncState((current) => {
         if (current.status !== "running" || current.progress >= 68) return current;
         return {
           ...current,
           progress: Math.min(68, current.progress + 4),
-          message: current.progress >= 48 ? "Verificando columnas y claves catastrales" : "Reemplazando data de alcaldia en consultas"
+          message: current.progress >= 48 ? "Verificando columnas y claves catastrales" : "Reemplazando los datos de la Alcaldía en las consultas"
         };
       });
     }, 420);
@@ -169,32 +169,32 @@ export function createPadronAdminActions({
       });
       const data = await readJsonResponse(
         response,
-        "La API no devolvio JSON. Revisa que el backend este disponible y que la base de datos este lista."
+        "La API no devolvió JSON. Revisa que el backend esté disponible y que la base de datos esté lista."
       );
 
       if (!response.ok) {
         if (response.status === 401) {
           clearSession();
-          showAlert("La sesion vencio. Ingresa nuevamente.");
+          showAlert("La sesión venció. Ingresa nuevamente.");
           return;
         }
 
-        throw new Error(data.message || "No se pudo actualizar el padron de alcaldia.");
+        throw new Error(data.message || "No se pudo actualizar el padrón de la Alcaldía.");
       }
 
-      updateAlcaldiaSyncState({ progress: 72, message: "Data de alcaldia reemplazada en el sistema" });
+      updateAlcaldiaSyncState({ progress: 72, message: "Datos de la Alcaldía reemplazados en el sistema" });
       applyAlcaldiaSyncResult(data);
       setAlcaldiaFile(null);
       clearPadronDerivedState();
       setDashboardLastUpdatedAt(Date.now());
-      showAlert(data.r2_warning || `Padron de alcaldia actualizado con ${data.meta?.total_records ?? 0} claves.`);
+      showAlert(data.r2_warning || `Padrón de la Alcaldía actualizado con ${data.meta?.total_records ?? 0} claves.`);
     } catch (error) {
       updateAlcaldiaSyncState({
         status: "error",
         progress: 100,
-        message: error.message || "No se pudo actualizar el padron de alcaldia."
+        message: error.message || "No se pudo actualizar el padrón de la Alcaldía."
       });
-      showAlert(error.message || "No se pudo actualizar el padron de alcaldia.");
+      showAlert(error.message || "No se pudo actualizar el padrón de la Alcaldía.");
     } finally {
       if (progressTimer) window.clearInterval(progressTimer);
       setUploadingAlcaldia(false);
@@ -210,15 +210,15 @@ export function createPadronAdminActions({
           apiFetch(`/claves/sync?_padron=${Date.now()}`, {
             method: "POST"
           }),
-        (data) => `Padron maestro sincronizado con ${data.meta?.total_records ?? 0} claves. Verificacion global ${data.verification?.verified_percent ?? 0}%.`
+        (data) => `Padrón maestro sincronizado con ${data.meta?.total_records ?? 0} claves. Verificación global ${data.verification?.verified_percent ?? 0}%.`
       );
     } catch (error) {
       updatePadronSyncState({
         status: "error",
         progress: 100,
-        message: error.message || "No se pudo reprocesar el padron maestro."
+        message: error.message || "No se pudo reprocesar el padrón maestro."
       });
-      showAlert(error.message || "No se pudo reprocesar el padron maestro.");
+      showAlert(error.message || "No se pudo reprocesar el padrón maestro.");
     } finally {
       setReprocessingPadron(false);
     }
@@ -243,8 +243,8 @@ export function createPadronAdminActions({
       const message = await blob.text().catch(() => "");
       throw new Error(
         message.includes("<!doctype") || message.includes("<html")
-          ? "El servidor devolvio una pagina web en lugar del padron. Revisa la URL del API configurada."
-          : "El servidor no devolvio un archivo Excel valido."
+          ? "El servidor devolvió una página web en lugar del padrón. Revisa la URL del API configurada."
+          : "El servidor no devolvió un archivo Excel válido."
       );
     }
 
@@ -266,11 +266,11 @@ export function createPadronAdminActions({
     try {
       await downloadExcelFile("/claves/download", {
         fallbackName: `padron-maestro-${new Date().toISOString().slice(0, 10)}.xlsx`,
-        errorMessage: "No se pudo descargar el padron maestro."
+        errorMessage: "No se pudo descargar el padrón maestro."
       });
-      showAlert("Descarga del padron iniciada.");
+      showAlert("Descarga del padrón iniciada.");
     } catch (error) {
-      showAlert(error.message || "No se pudo descargar el padron maestro.");
+      showAlert(error.message || "No se pudo descargar el padrón maestro.");
     } finally {
       setDownloadingPadron(false);
     }

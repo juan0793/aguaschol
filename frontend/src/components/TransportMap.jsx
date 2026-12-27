@@ -148,7 +148,6 @@ function TransportMap({
   const onMapAddPointRef = useRef(onMapAddPoint);
   const lastFocusKeyRef = useRef(null);
   const lastVehiclePointKeyRef = useRef(null);
-  const [zoomLevel, setZoomLevel] = useState(DEFAULT_ZOOM);
   const [mapReady, setMapReady] = useState(false);
 
   const safePlannedPath = useMemo(
@@ -315,7 +314,6 @@ function TransportMap({
       });
 
       setMapReady(true);
-      setZoomLevel(map.getZoom());
     });
 
     map.on("click", (event) => {
@@ -324,10 +322,6 @@ function TransportMap({
         latitude: Number(event.lngLat.lat.toFixed(7)),
         longitude: Number(event.lngLat.lng.toFixed(7))
       });
-    });
-
-    map.on("zoomend", () => {
-      setZoomLevel(map.getZoom());
     });
 
     mapRef.current = map;
@@ -521,11 +515,10 @@ function TransportMap({
     <div className="transport-map-shell">
       <div ref={containerRef} className="transport-map-canvas transport-maplibre-canvas" />
       <div className="transport-map-chip">
-        <strong>Zoom {zoomLevel.toFixed(2)}</strong>
         <span>
           {drawEnabled
             ? "Haz clic para trazar la calle autorizada."
-            : "Calles vectoriales, ruta autorizada ancha en azul y vehiculo visible aunque todavia no tenga reporte en vivo."}
+            : "Azul: ruta autorizada. Verde: recorrido del vehículo."}
         </span>
       </div>
     </div>

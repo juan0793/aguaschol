@@ -1,6 +1,7 @@
 // Banco de prueba del armazón (encabezado y menú lateral) con datos de mentira:
 // monta la App real con una sesión falsa y respuestas vacías, sin backend.
 // ?rol=admin|operator|validadora_campo|transport elige el perfil y ?vista= la pantalla.
+// ?oficina=1&vista=/padron|/barrios|/transporte llena esas pantallas con datos ficticios (oficinaQa.js).
 // ?rol=operator&vista=/mi-dia abre la portada del técnico (más parámetros en campoQa.js).
 import "../styles.css";
 import "../components/sidebar/sidebar.css";
@@ -10,6 +11,7 @@ import { API_URL } from "../config/api";
 import { AUTH_STORAGE_KEY } from "../constants/storageKeys";
 import { computeFechaLimite } from "../modules/clandestinos/avisoPlazo";
 import { responderCampo } from "./campoQa";
+import { responderOficina } from "./oficinaQa";
 import { responderUsuarios } from "./usuariosQa";
 
 const params = new URLSearchParams(window.location.search);
@@ -190,6 +192,10 @@ window.fetch = (input, init) => {
       { id: 71, sender_user_id: 9, sender_name: "Administración QA", recipient_user_id: 1, body: "Mañana nos reunimos a las 7:00 a. m. en la oficina para repartir los barrios de la semana.\nLleven el teléfono cargado.", difusion: true, read_at: null, created_at: new Date().toISOString() },
       { id: 70, sender_user_id: null, sender_name: "Control de entregas", recipient_user_id: 1, body: "Completado: Técnica Prueba Tres terminó sus 8 barrios de este ciclo, con 1,204 documentos entregados. Quedó en el primer lugar del equipo.", difusion: true, read_at: null, created_at: new Date(Date.now() - 7200000).toISOString() }
     ] }));
+  }
+  if (params.get("oficina")) {
+    const deOficina = responderOficina(url.slice(API_URL.length), init, { vacio: params.get("vacio") === "1" });
+    if (deOficina !== undefined) return Promise.resolve(respuesta(deOficina));
   }
   if (url.startsWith(`${API_URL}/users`)) {
     const deUsuarios = responderUsuarios(url.slice(API_URL.length), init);

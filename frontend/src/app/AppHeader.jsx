@@ -22,10 +22,10 @@ const inicialesDe = (nombre = "") => {
 
 // Pantallas cuya franja bajo la barra tiene contenido propio. En las demás la tarjeta
 // quedaba vacía: la navegación del módulo vive en el menú lateral, y cuenta y
-// contraseña en el menú del usuario. Entregas, Importación y Mi perfil solo
+// contraseña en el menú del usuario. Entregas, Importación, Padrón y Mi perfil solo
 // repetían lo que ya dice la página.
 // Puntos GPS ("map") no lleva franja: el visor ocupa todo el alto y trae sus propias acciones.
-const VISTAS_CON_FRANJA = ["dashboard", "logs", "records", "lookup", "padron", "mapReports", "mapAnalytics"];
+const VISTAS_CON_FRANJA = ["dashboard", "logs", "records", "lookup", "mapReports", "mapAnalytics"];
 // Franjas de solo texto: en el celular ese párrafo se oculta y la tarjeta quedaría vacía.
 const VISTAS_SOLO_TEXTO = ["lookup"];
 
@@ -59,7 +59,6 @@ export default function AppHeader({ model }) {
     loadAuditLogs,
     loadMapPointContexts,
     loadMapPoints,
-    loadPadronMeta,
     loadingFieldDebtReport,
     loadingLogs,
     loadingMapContexts,
@@ -530,15 +529,6 @@ export default function AppHeader({ model }) {
                   Mapa de operaciones
                 </button>
               </div>
-            </div>
-          </div>
-        ) : workspaceView === "padron" ? (
-          <div className="workspace-summary">
-            <div className="search-actions">
-              <button type="button" className="button-secondary" onClick={loadPadronMeta}>
-                <Icon name="refresh" />
-                Ver estado actual
-              </button>
             </div>
           </div>
         ) : workspaceView === "mapReports" ? (

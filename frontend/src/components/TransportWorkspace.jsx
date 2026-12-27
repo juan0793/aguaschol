@@ -133,7 +133,7 @@ function TransportWorkspace({ apiFetch, clearSession, isActive, isAdmin, session
 
   const handleUnauthorized = () => {
     clearSession?.();
-    showAlert?.("La sesion vencio. Ingresa nuevamente.");
+    showAlert?.("La sesión venció. Ingresa nuevamente.");
   };
 
   const loadRoutes = async ({ silent = false } = {}) => {
@@ -262,7 +262,7 @@ function TransportWorkspace({ apiFetch, clearSession, isActive, isAdmin, session
       }
 
       if (payload.type === "transport.route_alert") {
-        setTrackingMessage("Alerta en vivo: el vehiculo se esta saliendo de la calle autorizada.");
+        setTrackingMessage("Alerta en vivo: el vehículo se está saliendo de la calle autorizada.");
       }
 
       if (payload.type.startsWith("transport.")) {
@@ -447,20 +447,20 @@ function TransportWorkspace({ apiFetch, clearSession, isActive, isAdmin, session
           return;
         }
 
-        throw new Error(data.message || "No fue posible enviar la ubicacion actual.");
+        throw new Error(data.message || "No fue posible enviar la ubicación actual.");
       }
 
       lastSentMsRef.current = Date.now();
       setLastSentAt(new Date().toISOString());
       setTrackingMessage(
         data.is_on_route
-          ? "Ubicacion enviada. El recorrido sigue dentro de la calle autorizada."
-          : `Alerta: el vehiculo se salio ${formatDeviation(data.deviation_meters)} de la ruta.`
+          ? "Ubicación enviada. El recorrido sigue dentro de la calle autorizada."
+          : `Alerta: el vehículo se salió ${formatDeviation(data.deviation_meters)} de la ruta.`
       );
       await loadRoutes({ silent: true });
     } catch (error) {
-      setTrackingMessage(error.message || "No fue posible enviar la ubicacion.");
-      showAlert?.(error.message || "No fue posible enviar la ubicacion.");
+      setTrackingMessage(error.message || "No fue posible enviar la ubicación.");
+      showAlert?.(error.message || "No fue posible enviar la ubicación.");
     } finally {
       setSavingPosition(false);
     }
@@ -472,16 +472,16 @@ function TransportWorkspace({ apiFetch, clearSession, isActive, isAdmin, session
       return;
     }
 
-    const started = await callRouteAction(selectedRoute.id, "start", "Seguimiento de transporte iniciado.");
+    const started = await callRouteAction(selectedRoute.id, "start", "Seguimiento iniciado.");
     if (!started || !navigator.geolocation) {
       if (!navigator.geolocation) {
-        showAlert?.("Este dispositivo no permite geolocalizacion.");
+        showAlert?.("Este dispositivo no permite geolocalización.");
       }
       return;
     }
 
     setTrackingActive(true);
-    setTrackingMessage("Seguimiento activo. Enviando ubicaciones del vehiculo...");
+    setTrackingMessage("Seguimiento activo. Enviando ubicaciones del vehículo...");
 
     if (watchIdRef.current != null) {
       navigator.geolocation.clearWatch(watchIdRef.current);
@@ -497,7 +497,7 @@ function TransportWorkspace({ apiFetch, clearSession, isActive, isAdmin, session
         sendPosition(position.coords);
       },
       (error) => {
-        setTrackingMessage(error.message || "No fue posible leer la ubicacion del dispositivo.");
+        setTrackingMessage(error.message || "No fue posible leer la ubicación del dispositivo.");
       },
       {
         enableHighAccuracy: true,
@@ -519,12 +519,12 @@ function TransportWorkspace({ apiFetch, clearSession, isActive, isAdmin, session
 
   const handleManualPosition = async () => {
     if (!selectedRoute) {
-      showAlert?.("Selecciona una ruta para marcar tu ubicacion.");
+      showAlert?.("Selecciona una ruta para marcar tu ubicación.");
       return;
     }
 
     if (!navigator.geolocation) {
-      showAlert?.("Este dispositivo no permite geolocalizacion.");
+      showAlert?.("Este dispositivo no permite geolocalización.");
       return;
     }
 
@@ -533,7 +533,7 @@ function TransportWorkspace({ apiFetch, clearSession, isActive, isAdmin, session
         sendPosition(position.coords);
       },
       (error) => {
-        showAlert?.(error.message || "No fue posible obtener la ubicacion actual.");
+        showAlert?.(error.message || "No fue posible obtener la ubicación actual.");
       },
       {
         enableHighAccuracy: true,
@@ -543,7 +543,7 @@ function TransportWorkspace({ apiFetch, clearSession, isActive, isAdmin, session
     );
   };
 
-  const stopSimulation = (message = "Simulacion detenida.") => {
+  const stopSimulation = (message = "Simulación detenida.") => {
     if (simulationTimerRef.current != null) {
       window.clearTimeout(simulationTimerRef.current);
       simulationTimerRef.current = null;
@@ -563,7 +563,7 @@ function TransportWorkspace({ apiFetch, clearSession, isActive, isAdmin, session
       watchIdRef.current = null;
     }
 
-    const started = await callRouteAction(selectedRoute.id, "start", "Simulacion de transporte iniciada.");
+    const started = await callRouteAction(selectedRoute.id, "start", "Simulación de transporte iniciada.");
     if (!started) {
       return;
     }
@@ -572,8 +572,8 @@ function TransportWorkspace({ apiFetch, clearSession, isActive, isAdmin, session
     setSimulationMode(mode);
     setTrackingMessage(
       mode === "off-route"
-        ? "Simulacion activa: enviando puntos con desvio para probar la alerta."
-        : "Simulacion activa: enviando puntos sobre la calle autorizada."
+        ? "Simulación activa: enviando puntos con desvío para probar la alerta."
+        : "Simulación activa: enviando puntos sobre la calle autorizada."
     );
 
     const basePath = selectedRoute.route_path.map((point, index) => {
@@ -599,7 +599,7 @@ function TransportWorkspace({ apiFetch, clearSession, isActive, isAdmin, session
     const dispatchNextPoint = async () => {
       const point = simulationPath[pointIndex];
       if (!point) {
-        stopSimulation("Simulacion completada. Revisa el recorrido pintado en verde.");
+        stopSimulation("Simulación completada. Revisa el recorrido pintado en verde.");
         return;
       }
 
@@ -611,7 +611,7 @@ function TransportWorkspace({ apiFetch, clearSession, isActive, isAdmin, session
         return;
       }
 
-      stopSimulation("Simulacion completada. Revisa el recorrido pintado en verde.");
+      stopSimulation("Simulación completada. Revisa el recorrido pintado en verde.");
     };
 
     if (simulationTimerRef.current != null) {
@@ -625,21 +625,10 @@ function TransportWorkspace({ apiFetch, clearSession, isActive, isAdmin, session
     <section className="transport-workspace">
       <div className="transport-header">
         <div>
-          <p className="sheet-kicker">{isAdmin ? "Control de transporte" : "Operacion en ruta"}</p>
           <h2><Icon name="transport" className="title-icon" />Transporte y recorrido</h2>
-          <p className="workspace-title">
-            {isAdmin
-              ? "Traza la calle permitida, asigna al conductor y observa en tiempo real por donde va pasando el vehiculo."
-              : "Sigue tu ruta asignada y comparte la ubicacion del vehiculo para que oficina vea el recorrido en tiempo real."}
-          </p>
+          {isAdmin ? null : <p className="workspace-title">La oficina ve la ubicación del vehículo mientras el seguimiento está activo.</p>}
         </div>
-        <div className="transport-header-badges">
-          <span className="panel-pill">{routes.length} rutas</span>
-          <span className="panel-pill">{socketState}</span>
-          <span className={`panel-pill ${selectedRoute?.is_off_route ? "is-danger" : ""}`}>
-            {selectedRoute ? statusLabel(selectedRoute.status) : "Sin seleccion"}
-          </span>
-        </div>
+        <span className="panel-pill">{socketState}</span>
       </div>
 
       <div className="transport-layout">
@@ -657,9 +646,8 @@ function TransportWorkspace({ apiFetch, clearSession, isActive, isAdmin, session
           <div className="transport-route-list">
             {loading ? (
               <div className="empty-state">
-                <h3>Cargando transporte</h3>
-                <p>Estamos consultando las rutas y el recorrido del vehiculo.</p>
-              </div>
+                <h3>Cargando rutas...</h3>
+                              </div>
             ) : routes.length ? (
               routes.map((route) => (
                 <button
@@ -672,7 +660,7 @@ function TransportWorkspace({ apiFetch, clearSession, isActive, isAdmin, session
                     <strong>{route.name}</strong>
                     <span className="record-badge">{statusLabel(route.status)}</span>
                   </div>
-                  <p>{route.description || "Sin descripcion operativa."}</p>
+                  {route.description ? <p>{route.description}</p> : null}
                   <small>
                     {route.assigned_user_name || "Sin conductor asignado"} · {route.tracked_path?.length ?? 0} puntos
                   </small>
@@ -681,7 +669,7 @@ function TransportWorkspace({ apiFetch, clearSession, isActive, isAdmin, session
             ) : (
               <div className="empty-state">
                 <h3>Sin rutas de transporte</h3>
-                <p>{isAdmin ? "Crea la primera calle autorizada para el recorrido." : "Todavia no te han asignado una ruta."}</p>
+                <p>{isAdmin ? "Crea la primera calle autorizada para el recorrido." : "Todavía no te han asignado una ruta."}</p>
               </div>
             )}
           </div>
@@ -692,7 +680,6 @@ function TransportWorkspace({ apiFetch, clearSession, isActive, isAdmin, session
             <form className="sheet transport-form-card" onSubmit={handleSaveRoute}>
               <div className="admin-section-head">
                 <div>
-                  <p className="sheet-kicker">Configuracion operativa</p>
                   <h3>{routeForm.id ? "Editar calle autorizada" : "Nueva calle autorizada"}</h3>
                 </div>
                 <span className="panel-pill">{routeForm.route_path.length} puntos</span>
@@ -700,7 +687,7 @@ function TransportWorkspace({ apiFetch, clearSession, isActive, isAdmin, session
               <div className="form-grid">
                 <label>
                   <span>Nombre de ruta</span>
-                  <input name="name" value={routeForm.name} onChange={handleRouteFormChange} placeholder="Ej. Recoleccion colonia El Centro" />
+                  <input name="name" value={routeForm.name} onChange={handleRouteFormChange} placeholder="Ej. Recolección colonia El Centro" />
                 </label>
                 <label>
                   <span>Conductor asignado</span>
@@ -712,7 +699,7 @@ function TransportWorkspace({ apiFetch, clearSession, isActive, isAdmin, session
                   </select>
                 </label>
                 <label>
-                  <span>Tolerancia de desvio (m)</span>
+                  <span>Tolerancia de desvío (m)</span>
                   <input
                     name="allowed_deviation_meters"
                     type="number"
@@ -723,13 +710,13 @@ function TransportWorkspace({ apiFetch, clearSession, isActive, isAdmin, session
                   />
                 </label>
                 <label className="transport-form-span">
-                  <span>Descripcion</span>
+                  <span>Descripción</span>
                   <textarea
                     name="description"
                     value={routeForm.description}
                     onChange={handleRouteFormChange}
                     rows="3"
-                    placeholder="Describe la colonia, calle o tramo que el camion debe cubrir."
+                    placeholder="Describe la colonia, calle o tramo que el camión debe cubrir."
                   />
                 </label>
               </div>
@@ -740,7 +727,7 @@ function TransportWorkspace({ apiFetch, clearSession, isActive, isAdmin, session
                 </button>
                 <button type="button" className="button-secondary" onClick={handleRemoveLastPoint}>
                   <Icon name="arrowLeft" />
-                  Quitar ultimo punto
+                  Quitar último punto
                 </button>
                 <button type="button" className="button-secondary" onClick={handleClearRoutePath}>
                   <Icon name="refresh" />
@@ -756,14 +743,13 @@ function TransportWorkspace({ apiFetch, clearSession, isActive, isAdmin, session
             <article className="preview-panel transport-control-card">
               <div className="admin-section-head">
                 <div>
-                  <p className="sheet-kicker">Seguimiento del vehiculo</p>
                   <h3>{selectedRoute?.name || "Sin ruta asignada"}</h3>
                 </div>
                 <span className={`panel-pill ${selectedRoute?.is_off_route ? "is-danger" : ""}`}>
                   {selectedRoute ? statusLabel(selectedRoute.status) : "Pendiente"}
                 </span>
               </div>
-              <p className="workspace-title">{selectedRoute?.description || "Cuando te asignen una ruta la veras aqui con su calle autorizada."}</p>
+              <p className="workspace-title">{selectedRoute?.description || (selectedRoute ? "" : "Cuando te asignen una ruta la verás aquí con su calle autorizada.")}</p>
               <div className="transport-form-actions">
                 <button type="button" onClick={handleStartTracking} disabled={!canTrackRoute || trackingActive}>
                   <Icon name="transport" />
@@ -771,7 +757,7 @@ function TransportWorkspace({ apiFetch, clearSession, isActive, isAdmin, session
                 </button>
                 <button type="button" className="button-secondary" onClick={handleManualPosition} disabled={!canTrackRoute || savingPosition}>
                   <Icon name="map" />
-                  Marcar mi ubicacion
+                  Marcar mi ubicación
                 </button>
                 <button type="button" className="button-secondary" onClick={handleStopTracking} disabled={!trackingActive}>
                   <Icon name="warning" />
@@ -786,51 +772,51 @@ function TransportWorkspace({ apiFetch, clearSession, isActive, isAdmin, session
                   <Icon name="success" />
                   Cerrar recorrido
                 </button>
-                <button
-                  type="button"
-                  className="button-secondary"
-                  onClick={() => runSimulation("on-route")}
-                  disabled={Boolean(session?.user?.preview) || !selectedRoute || simulationMode != null || savingPosition}
-                >
-                  <Icon name="map" />
-                  Simular ruta
-                </button>
-                <button
-                  type="button"
-                  className="button-secondary"
-                  onClick={() => runSimulation("off-route")}
-                  disabled={Boolean(session?.user?.preview) || !selectedRoute || simulationMode != null || savingPosition}
-                >
-                  <Icon name="warning" />
-                  Simular desvio
-                </button>
-                <button
-                  type="button"
-                  className="button-secondary"
-                  onClick={() => stopSimulation("Simulacion detenida manualmente.")}
-                  disabled={simulationMode == null}
-                >
-                  <Icon name="refresh" />
-                  Detener simulacion
-                </button>
               </div>
               <p className="helper-text">{trackingMessage}</p>
-              <p className="helper-text">Ultimo envio: {formatDateTime(lastSentAt)}</p>
-              <p className="helper-text">Canal en vivo: {socketState}</p>
-              <p className="helper-text">
-                Pruebas desde oficina: usa "Simular ruta" para mover el vehiculo sobre la calle y "Simular desvio" para forzar alerta.
-              </p>
+              {lastSentAt ? <p className="helper-text">Último envío: {formatDateTime(lastSentAt)}</p> : null}
+              <details className="transport-pruebas">
+                <summary>Pruebas desde la oficina</summary>
+                <div className="transport-form-actions">
+                  <button
+                    type="button"
+                    className="button-secondary"
+                    onClick={() => runSimulation("on-route")}
+                    disabled={Boolean(session?.user?.preview) || !selectedRoute || simulationMode != null || savingPosition}
+                  >
+                    <Icon name="map" />
+                    Simular ruta
+                  </button>
+                  <button
+                    type="button"
+                    className="button-secondary"
+                    onClick={() => runSimulation("off-route")}
+                    disabled={Boolean(session?.user?.preview) || !selectedRoute || simulationMode != null || savingPosition}
+                  >
+                    <Icon name="warning" />
+                    Simular desvío
+                  </button>
+                  <button
+                    type="button"
+                    className="button-secondary"
+                    onClick={() => stopSimulation("Simulación detenida manualmente.")}
+                    disabled={simulationMode == null}
+                  >
+                    <Icon name="refresh" />
+                    Detener simulación
+                  </button>
+                </div>
+              </details>
             </article>
           )}
 
           <article className="preview-panel transport-map-card">
             <div className="admin-section-head">
               <div>
-                <p className="sheet-kicker">Monitoreo en tiempo real</p>
-                <h3>{selectedRoute?.name || "Mapa de transporte"}</h3>
+                <h3>{isAdmin && selectedRoute ? `Mapa de ${selectedRoute.name}` : "Mapa"}</h3>
               </div>
               <span className="panel-pill">
-                {selectedRoute?.latest_position ? `Ultimo reporte ${formatDateTime(selectedRoute.latest_position.captured_at)}` : "Sin reportes"}
+                {selectedRoute?.latest_position ? `Último reporte: ${formatDateTime(selectedRoute.latest_position.captured_at)}` : "Sin reportes"}
               </span>
             </div>
             <TransportMap
@@ -851,7 +837,7 @@ function TransportWorkspace({ apiFetch, clearSession, isActive, isAdmin, session
                 <strong>{selectedRoute?.assigned_user_name || session?.user?.full_name || "--"}</strong>
               </div>
               <div className="transport-summary-item">
-                <span>Desvio maximo</span>
+                <span>Desvío máximo</span>
                 <strong>{selectedRoute ? `${selectedRoute.allowed_deviation_meters} m` : "--"}</strong>
               </div>
               <div className="transport-summary-item">
@@ -864,18 +850,16 @@ function TransportWorkspace({ apiFetch, clearSession, isActive, isAdmin, session
               </div>
             </div>
 
-            {selectedRoute ? (
+            {latestPosition ? (
               <div className={`transport-live-banner ${selectedRoute.is_off_route ? "is-alert" : "is-ok"}`}>
-                <span className="transport-live-icon"><Icon name={selectedRoute.is_off_route ? "warning" : "success"} /></span>
+                <Icon name={selectedRoute.is_off_route ? "warning" : "success"} />
                 <div>
                   <strong>
                     {selectedRoute.is_off_route
-                      ? "El vehiculo se salio de la calle autorizada."
-                      : "El vehiculo sigue dentro de la ruta esperada."}
+                      ? "El vehículo se salió de la calle autorizada."
+                      : "El vehículo sigue dentro de la ruta esperada."}
                   </strong>
-                  <p>
-                    Desvio actual: {formatDeviation(latestPosition?.deviation_meters)} · Ultima lectura: {formatDateTime(latestPosition?.captured_at)}
-                  </p>
+                  <p>Desvío actual: {formatDeviation(latestPosition.deviation_meters)}</p>
                 </div>
               </div>
             ) : null}

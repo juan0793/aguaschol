@@ -25,17 +25,17 @@ export function createBarrioCodeActions({
       if (!response.ok) {
         if (response.status === 401) {
           clearSession();
-          showAlert("La sesion vencio. Ingresa nuevamente.");
+          showAlert("La sesión venció. Ingresa nuevamente.");
           return;
         }
 
-        throw new Error(data.message || "No fue posible cargar los codigos de barrios.");
+        throw new Error(data.message || "No fue posible cargar los códigos de barrios.");
       }
 
       setBarrioCodes(Array.isArray(data.barrios) ? data.barrios : []);
     } catch (error) {
       if (!silent) {
-        showAlert(error.message || "No fue posible cargar los codigos de barrios.");
+        showAlert(error.message || "No fue posible cargar los códigos de barrios.");
       }
     } finally {
       if (!silent) {
@@ -88,25 +88,25 @@ export function createBarrioCodeActions({
       if (!response.ok) {
         if (response.status === 401) {
           clearSession();
-          showAlert("La sesion vencio. Ingresa nuevamente.");
+          showAlert("La sesión venció. Ingresa nuevamente.");
           return;
         }
 
-        throw new Error(data.message || "No fue posible guardar el codigo de barrio.");
+        throw new Error(data.message || "No fue posible guardar el código de barrio.");
       }
 
       setBarrioCodes(Array.isArray(data.barrios) ? data.barrios : []);
       setBarrioCodeForm(emptyBarrioForm);
-      showAlert(`Codigo ${data.item?.codigo || ""} guardado.`);
+      showAlert(`Código ${data.item?.codigo || ""} guardado.`);
     } catch (error) {
-      showAlert(error.message || "No fue posible guardar el codigo de barrio.");
+      showAlert(error.message || "No fue posible guardar el código de barrio.");
     } finally {
       setSavingBarrioCode(false);
     }
   };
 
   const handleDeleteBarrioCode = async (codigo) => {
-    if (!window.confirm(`Eliminar el codigo ${codigo}?`)) return;
+    if (!window.confirm(`¿Quitar el código ${codigo}? Si es del catálogo original queda inactivo; si se agregó después, se elimina.`)) return;
     setSavingBarrioCode(true);
 
     try {
@@ -118,18 +118,20 @@ export function createBarrioCodeActions({
       if (!response.ok) {
         if (response.status === 401) {
           clearSession();
-          showAlert("La sesion vencio. Ingresa nuevamente.");
+          showAlert("La sesión venció. Ingresa nuevamente.");
           return;
         }
 
-        throw new Error(data.message || "No fue posible eliminar el codigo de barrio.");
+        throw new Error(data.message || "No fue posible eliminar el código de barrio.");
       }
 
       setBarrioCodes(Array.isArray(data.barrios) ? data.barrios : []);
       setBarrioCodeForm((current) => (current.codigo === codigo ? emptyBarrioForm : current));
-      showAlert(`Codigo ${codigo} eliminado.`);
+      // El servidor no borra los códigos del catálogo original: los deja inactivos.
+      const sigue = Array.isArray(data.barrios) && data.barrios.some((item) => item.codigo === codigo);
+      showAlert(sigue ? `El código ${codigo} es del catálogo original y quedó inactivo.` : `Código ${codigo} eliminado.`);
     } catch (error) {
-      showAlert(error.message || "No fue posible eliminar el codigo de barrio.");
+      showAlert(error.message || "No fue posible eliminar el código de barrio.");
     } finally {
       setSavingBarrioCode(false);
     }
