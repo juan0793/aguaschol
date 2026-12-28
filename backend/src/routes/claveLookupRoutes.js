@@ -1,4 +1,5 @@
 import { consultaCuentas } from "../services/consultaCuentas.js";
+import { getTerceraEdad, subirTerceraEdad } from "../services/terceraEdadService.js";
 import { CONSULTA_ROLES } from "../utils/userRoles.js";
 import { Router } from "express";
 import { cobranza } from "../controllers/cobranzaController.js";
@@ -42,6 +43,8 @@ router.get("/padron/lotes/comparacion", requireRoles("admin", "gerente"), getCom
 router.get("/alcaldia/search", searchAlcaldia);
 router.get("/alcaldia/search/:clave", searchAlcaldia);
 router.post("/alcaldia/upload", requireAdmin, padronUpload.single("padron"), uploadAlcaldia);
+router.get("/tercera-edad", requireAdmin, getTerceraEdad);
+router.post("/tercera-edad", requireAdmin, padronUpload.single("lista"), subirTerceraEdad);
 router.get("/requests/meta", requireRoles("admin", "gerente"), getPadronRequestMeta);
 router.post("/requests/run", requireRoles("admin", "gerente"), runPadronRequest);
 router.get("/services/report", requireRoles("admin", "gerente"), getPadronServiceReport);

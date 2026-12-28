@@ -6,6 +6,7 @@ import http from "node:http";
 import fs from "node:fs/promises";
 import mysql from "mysql2/promise";
 import WebSocket from "ws";
+import XLSX from "xlsx";
 
 const database = `aguaschol_preview_test_${process.pid}`;
 const password = process.env.ENTREGAS_TEST_PASSWORD || "entregas-local-qa";
@@ -146,6 +147,30 @@ test("MySQL real: perfiles de prueba, permisos, vencimiento, concurrencia, audit
     for (const rol of ["gerente", "operator", "comercializacion"]) assert.equal((await api("GET", "/api/claves/padron/lotes/tablero/ciudad", real[rol])).status, 403);
     const tablero = (await api("GET", "/api/admin/team-activity?tz=360", adminConsumo)).data.tablero;
     assert.deepEqual(tablero.celdas.map((celda) => [celda.area, celda.n, celda.cerrados]).sort(), [["entregas", 1, 1], ["inspecciones", 1, 0]]);
+
+    // Tercera edad: solo administración la carga; revisar no guarda y cada carga reemplaza la anterior.
+    const subirLista = async (token, abonados, aplicar) => {
+      const libro = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(libro, XLSX.utils.aoa_to_sheet([["Abonados con tercera edad, al 4 de diciembre de 2026"], ["Abonado"], ...abonados.map((n) => [n])]), "Tercera edad");
+      const cuerpo = new FormData();
+      if (aplicar) cuerpo.append("aplicar", "1");
+      cuerpo.append("lista", new Blob([XLSX.write(libro, { type: "buffer", bookType: "xlsx" })]), "Lista de Muñoz.xlsx");
+      const respuesta = await fetch(`${base}/api/claves/tercera-edad`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: cuerpo });
+      return { status: respuesta.status, data: await respuesta.json() };
+    };
+    for (const role of ["comercializacion", "reclamos", "gerente", "operator", "validadora_campo", "transport"]) {
+      assert.equal((await subirLista(real[role], [1], true)).status, 403, `${role} no carga tercera edad`);
+      assert.equal((await api("GET", "/api/claves/tercera-edad", real[role])).status, 403, `${role} no ve la lista`);
+    }
+    const muchos = Array.from({ length: 2500 }, (_, i) => i + 1);
+    assert.equal((await subirLista(adminConsumo, muchos, false)).data.cambios.entran, 2500);
+    assert.equal((await api("GET", "/api/claves/tercera-edad", adminConsumo)).data.total, 0);
+    assert.equal((await subirLista(adminConsumo, muchos, true)).data.lista.total, 2500);
+    const relevo = (await subirLista(adminConsumo, [2, 3, 9001], true)).data;
+    assert.deepEqual([relevo.cambios.entran, relevo.cambios.salen], [1, 2498]);
+    assert.deepEqual([relevo.lista.total, relevo.lista.corte, relevo.lista.archivo], [3, "2026-12-04", "Lista de Muñoz.xlsx"]);
+    const [enBase] = await pool.query("SELECT abonado FROM tercera_edad_abonados ORDER BY abonado");
+    assert.deepEqual(enBase.map((fila) => fila.abonado), ["2", "3", "9001"]);
 
     // Constancias: Comercialización las guarda; repetir la misma no crea otra; los demás no entran.
     const constancia = { clave: "999-101-19", tipo: "PERMISO", nombre: "José Ficticio Ñuñez", barrio: "Residencial Ficticia", fecha: "2026-11-30" };

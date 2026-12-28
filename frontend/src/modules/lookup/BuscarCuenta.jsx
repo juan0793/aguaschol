@@ -84,7 +84,7 @@ function Factura({ factura }) {
   );
 }
 
-function HojaAguas({ cuenta, fecha, acciones }) {
+function HojaAguas({ cuenta, fecha, corteTerceraEdad, acciones }) {
   const estado = estadoSaldo(cuenta.total);
   const partes = reparto(cuenta);
   const servicios = SERVICE_COLUMNS.filter(([clave]) => cuenta.servicios.includes(clave));
@@ -103,7 +103,10 @@ function HojaAguas({ cuenta, fecha, acciones }) {
       </header>
       <div className="bc-centro">
         <section className={`bc-saldo is-${estado}`} aria-label="Saldo en Aguas de Choluteca">
-          <h3>{estado === "a-favor" ? "Saldo a favor" : estado === "al-dia" ? "Al día" : "Saldo total"}</h3>
+          <div className="bc-saldo-cabeza">
+            <h3>{estado === "a-favor" ? "Saldo a favor" : estado === "al-dia" ? "Al día" : "Saldo total"}</h3>
+            {cuenta.terceraEdad ? <span className="bc-timbre" key={cuenta.abonado}>Tercera edad</span> : null}
+          </div>
           <Monto valor={cuenta.total == null ? null : Math.abs(cuenta.total)} />
           {partes ? (
             <div className="bc-barra" aria-hidden="true">
@@ -126,6 +129,7 @@ function HojaAguas({ cuenta, fecha, acciones }) {
           ) : <span className="bc-ninguno">Ninguno</span>}
         </div>
         <p><CalendarDays aria-hidden="true" />Padrón de Aguas {actualizado(fecha)}</p>
+        {cuenta.terceraEdad ? <p><Info aria-hidden="true" />Tercera edad según el SIACH{corteTerceraEdad ? `, lista del ${fechaLarga.format(new Date(`${corteTerceraEdad}T12:00:00Z`))}` : ""}</p> : null}
       </footer>
     </article>
   );
@@ -437,6 +441,7 @@ export default function BuscarCuenta({ apiFetch, puedeImprimir, onNuevaInspeccio
                       <button type="button" aria-current={i === indice ? "true" : undefined} onClick={() => { elegir(i); manual(false); }}>
                         <strong>{nombreDe(resultado, datos.porNombre)}</strong>
                         <span>{base?.clave}{resultado.aguas ? ` · Abonado ${resultado.aguas.abonado}` : " · Solo Alcaldía"}</span>
+                        {resultado.aguas?.terceraEdad ? <span className="is-tercera-edad">Tercera edad</span> : null}
                       </button>
                     </li>
                   );
@@ -446,7 +451,7 @@ export default function BuscarCuenta({ apiFetch, puedeImprimir, onNuevaInspeccio
           ) : null}
           <div className="bc-cuenta">
             {fila.aguas ? <>
-              <HojaAguas cuenta={fila.aguas} fecha={datos.aguas.fecha} acciones={acciones} />
+              <HojaAguas cuenta={fila.aguas} fecha={datos.aguas.fecha} corteTerceraEdad={datos.corteTerceraEdad} acciones={acciones} />
               <FranjaAlcaldia registros={fila.alcaldia} fuente={datos.alcaldia} soloLote={fila.soloLote} />
             </> : <HojaSoloAlcaldia fila={fila} datos={datos} acciones={acciones} />}
           </div>

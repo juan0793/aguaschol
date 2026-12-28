@@ -1,6 +1,7 @@
 import BatchPicker from "../../components/BatchPicker";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Icon } from "../../components/Icon";
+import ListaTerceraEdad from "./ListaTerceraEdad";
 import { PADRON_SYNC_STEPS } from "../../constants/workspace";
 import { formatDateTime } from "../../utils/datesAndBusiness";
 
@@ -28,7 +29,7 @@ function DatosPadron({ fuente, meta, cambios, consultando }) {
   );
 }
 
-export default function PadronWorkspace({ model }) {
+export default function PadronWorkspace({ model, apiFetch }) {
   const {
     activatingPadronBatch,
     alcaldiaComparison,
@@ -245,6 +246,8 @@ export default function PadronWorkspace({ model }) {
             </div>
           ) : null}
         </form>
+
+        <ListaTerceraEdad apiFetch={apiFetch} />
 
         <div className="padron-dual-grid">
           <form className="lookup-card padron-master-console" onSubmit={handleUploadAlcaldia}>

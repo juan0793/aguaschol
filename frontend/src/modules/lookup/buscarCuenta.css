@@ -130,6 +130,17 @@
 .bc .bc-saldo.is-al-dia :is(.bc-moneda, .bc-centavos), .bc .bc-saldo.is-a-favor :is(.bc-moneda, .bc-centavos) { color: #4c9c88; }
 .bc .bc-saldo.is-al-dia h3, .bc .bc-saldo.is-a-favor h3 { color: var(--bc-verde); }
 
+/* Sello de tercera edad: tinta azul en la esquina, a la altura del rótulo. Ocupa el margen del panel,
+   así el monto queda en el mismo lugar con o sin sello y nunca lo toca. */
+.bc .bc-saldo-cabeza { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.bc .bc-timbre { position: relative; flex: none; margin: -12px 2px -8px 0; padding: 8px 14px; border: 2.5px solid currentColor; border-radius: 7px; color: var(--bc-azul); font-size: 16px; font-weight: 700; line-height: 1; letter-spacing: .07em; text-transform: uppercase; white-space: nowrap; transform: rotate(-4deg); }
+.bc .bc-timbre::before { content: ""; position: absolute; inset: 2px; border: 1px solid currentColor; border-radius: 3px; }
+/* La tinta que no agarró: puntos del color del papel. */
+.bc .bc-timbre::after { content: ""; position: absolute; inset: -3px; background:
+  radial-gradient(circle at 9% 22%, #fff 1px, #fff0 1.7px), radial-gradient(circle at 23% 97%, #fff 1.6px, #fff0 2.4px), radial-gradient(circle at 38% 41%, #fff .8px, #fff0 1.4px),
+  radial-gradient(circle at 57% 3%, #fff 1.8px, #fff0 2.6px), radial-gradient(circle at 66% 63%, #fff .9px, #fff0 1.5px), radial-gradient(circle at 84% 35%, #fff .8px, #fff0 1.4px), radial-gradient(circle at 98% 74%, #fff 1.7px, #fff0 2.5px); }
+.bc .bc-coincidencias button span.is-tercera-edad { color: var(--bc-azul); font-weight: 600; }
+
 .bc .bc-barra { display: flex; gap: 3px; height: 10px; margin: 20px 0 14px; }
 .bc .bc-barra i { min-width: 3px; border-radius: 5px; transform-origin: left; }
 .bc .is-capital { background: var(--bc-azul); }
@@ -205,12 +216,14 @@
   .bc .bc-barra i + i { animation-delay: .06s; }
   .bc .bc-hoja .bc-monto, .bc .bc-hoja .bc-factura { animation: bc-aparecer .28s cubic-bezier(.16, 1, .3, 1) both; }
   .bc .bc-hoja .bc-factura { animation-delay: .05s; }
+  .bc .bc-timbre { animation: bc-timbrar .24s .16s cubic-bezier(.3, 0, .2, 1) backwards; }
 }
 @keyframes bc-trazar { from { opacity: 0; stroke-dasharray: 1; stroke-dashoffset: 1; } 15% { opacity: 1; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } }
 @keyframes bc-aparece { from { opacity: 0; } }
 @keyframes bc-ola { from { transform: translateX(-5px); } to { transform: translateX(5px); } }
 @keyframes bc-gota { 0%, 100% { transform: scale(1); } 50% { transform: scale(.94, 1.09); } }
 @keyframes bc-rayo { from { opacity: 0; transform: translateX(-8px) skewX(-18deg); } }
+@keyframes bc-timbrar { from { opacity: 0; transform: rotate(-4deg) scale(1.35); } }
 @keyframes bc-crecer { from { transform: scaleX(0); } }
 @keyframes bc-aparecer { from { opacity: 0; transform: translateY(4px); } }
 
@@ -250,6 +263,7 @@
   .bc .bc-entero { font-size: 48px; }
   .bc .bc-moneda { font-size: 21px; margin-top: 4px; }
   .bc .bc-centavos { font-size: 23px; }
+  .bc .bc-timbre { padding: 7px 10px; font-size: 13px; }
   .bc .bc-factura { padding: 18px; gap: 12px; }
   .bc .bc-factura strong { font-size: 17px; }
   .bc .bc-pie { padding: 14px 18px; }

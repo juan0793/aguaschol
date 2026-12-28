@@ -1014,6 +1014,7 @@ function App() {
       ) : workspaceView === "padron" ? (
         <Suspense fallback={<ModuleSkeleton title="el padrón" />}>
           <PadronWorkspace
+            apiFetch={apiFetch}
             model={{ ...padronState, ...padronAdminActions, ...padronDataActions }}
           />
         </Suspense>

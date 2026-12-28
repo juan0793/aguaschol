@@ -25,6 +25,7 @@ const rutas = [
   ruta(3, { description: "", assigned_user_id: null, assigned_user_name: "" })
 ];
 
+let listaMayores = null;
 export function responderOficina(ruta, init, { vacio = false } = {}) {
   const [camino] = ruta.split("?");
   const metodo = init?.method || "GET";
@@ -47,6 +48,13 @@ export function responderOficina(ruta, init, { vacio = false } = {}) {
   if (camino.endsWith("/verificar")) return { verification: { ok: true, verified_percent: 100, selected_lot: "FOX-PRUEBA-03", active_lot: "FOX-PRUEBA-03", active_records: 1186, verified_records: 1186, normalized_source_rows: 1186, missing_records: 0, extra_records: 0, excluded_invalid_keys: 0 } };
   if (camino.endsWith("/activar") || camino === "/claves/upload") return { meta: aguas, import_summary: aguas.last_import_summary, verification: { ok: true, verified_percent: 100, verified_records: 1186, normalized_source_rows: 1186, missing_records: 0, extra_records: 0 } };
   if (camino === "/claves/alcaldia/upload") return { meta: alcaldia, import_summary: alcaldia.last_import_summary };
+  if (camino === "/claves/tercera-edad" && metodo === "GET") return listaMayores || (vacio ? { total: 0, corte: null } : { total: 2741, corte: "2026-12-04", actualizado: hace(4000), por: "Usuario de Prueba" });
+  if (camino === "/claves/tercera-edad") {
+    const cambios = { total: 2760, entran: vacio ? 2760 : 31, salen: vacio ? 0 : 12, corte: "2026-12-20", corte_vigente: vacio ? null : "2026-12-04", sin_padron: 2, ejemplos_sin_padron: ["99001", "99002"], sin_numero: 1 };
+    if (!init.body.get("aplicar")) return { cambios };
+    listaMayores = { total: 2760, corte: "2026-12-20", actualizado: hace(0), por: "Usuario de Prueba" };
+    return { cambios, lista: listaMayores };
+  }
   if (camino === "/transport") return vacio ? [] : rutas;
   if (/^\/transport\/\d+\//.test(camino)) return { ...rutas[0], is_on_route: true, deviation_meters: 2 };
   return undefined;

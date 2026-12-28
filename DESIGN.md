@@ -663,6 +663,7 @@ Comercialización y el supervisor de entregas. Una sola hoja de cuenta que se le
 
 - Letra: Figtree en el perfil Comercialización (`.cc.is-comercial` y la ventana de Constancias), pesos 400–600; Geist en el perfil Reclamos. Tinta `#102f4d`, fondo `#f6f9fc`. Hoja blanca, filete `#dce6ee`, radio 14, sombra suave con desplazamiento. Sin encabezados pintados ni tarjetas dentro de la hoja.
 - Saldo: "L" (26 px), entero (62 px, 700) y centavos (28 px) en cifras tabulares, azul hondo `#0b3f73`; al día o a favor en verde `#0f7a63`. Barra capital (`#115db3`) / intereses (`#c07c13`) de 10 px y desglose con %.
+- Sello "Tercera edad" (2026-12-28, pedido del usuario): timbre de tinta azul `#115db3` con doble borde, girado −4° y con la tinta gastada, en la esquina derecha del saldo a la altura de "Saldo total". No mueve ni toca el monto. Es la única palabra en mayúsculas de la pantalla, porque imita un timbre. En la lista de coincidencias va como texto azul; al pie, de qué fecha es la lista. Solo Comercialización.
 - Factura del ciclo: panel derecho de la hoja a toda la altura (debajo en pantallas angostas), fondo tenue según el estado: verde entregada, rojo no entregada, azul en reparto, gris sin repartir u otro departamento. Cada estado tiene su icono propio (nunca uno que parezca "cargando").
 - Alcaldía: franja compacta debajo de la hoja; dentro de la hoja si la clave no tiene cuenta en Aguas, con el saldo municipal en grande.
 - Varias coincidencias: lista a la izquierda (arriba en el teléfono), la elegida en `#e6f0fd`; pista con teclas `kbd`.

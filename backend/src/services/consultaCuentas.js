@@ -1,5 +1,6 @@
 import { claveCanonica, claveRural, loteDeClave } from "../utils/claveCanonica.js";
 import { fotoFacturas } from "./facturaDelCicloService.js";
+import { leerTerceraEdad, marcarTerceraEdad } from "./terceraEdadService.js";
 import { facturaDeCuenta } from "./facturaDelCicloRules.js";
 import { getMasterRecords, getAlcaldiaRecords, getAlcaldiaVersion, getAlcaldiaMetaInMemory, getClaveLookupMeta, normalizeLookupKey } from "./claveLookupService.js";
 
@@ -122,6 +123,7 @@ export function buscarEnPadrones(q) {
 export async function prepararConsulta() {
   const { aguas, alcaldia } = padrones();
   indice(aguas); indice(alcaldia, true); nombresDe(alcaldia);
+  await leerTerceraEdad().catch(()=>null); // sin ella la búsqueda sigue igual, solo sin el sello
   await fotoFacturas();
 }
 
@@ -153,8 +155,12 @@ export async function consultaCuentas(req,res,next) {
     // Si la factura del ciclo ya se entregó: sale de una foto en memoria (ver facturaDelCicloService).
     const facturas = lista.some(r=>r.aguas) ? await fotoFacturas().catch(()=>null) : null;
     if (facturas) for (const r of lista) if (r.aguas) r.aguas.factura = facturaDeCuenta(facturas, r.aguas);
+    // El sello de tercera edad es solo de Comercialización: el perfil Reclamos no recibe el dato.
+    const mayores = req.authUser?.role === "comercializacion" && lista.some(r=>r.aguas) ? await leerTerceraEdad().catch(()=>null) : null;
+    const corteTerceraEdad = mayores ? marcarTerceraEdad(lista, mayores) : null;
     res.set("Server-Timing", `buscar;dur=${(busqueda-inicio).toFixed(1)}, facturas;dur=${(performance.now()-busqueda).toFixed(1)}`);
     res.json({porNombre:nombre, hayMas, resultados:lista, aguas:{fecha:meta.updated_at, disponible:!!aguas.length},
+      ...(corteTerceraEdad?{corteTerceraEdad}:{}),
       ciclo:facturas?{desde:facturas.desde, hasta:facturas.hasta}:null,
       alcaldia:{fecha:getAlcaldiaMetaInMemory().updated_at, disponible:!!alcaldia.length}});
   } catch (error) { next(error); }

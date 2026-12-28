@@ -5971,6 +5971,16 @@ button.app-user-chip {
   pointer-events: none;
 }
 
+.padron-aviso-lista {
+  width: 100%;
+  margin: 0;
+  color: #7a5300;
+}
+
+.padron-aviso-lista.is-error {
+  color: #b3261e;
+}
+
 .padron-dual-grid {
   display: grid;
   gap: 16px;

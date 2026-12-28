@@ -42,6 +42,8 @@ const CUENTAS = [
 ["Rosa", "Julio", "Elena", "Marvin", "Teresa", "Óscar", "Inmobiliaria y Bienes Raíces del Sur"].forEach((quien, i) => CUENTAS.push(
   fila(cuenta(String(5001 + i), `99-09-01-0${i + 1}`, `${quien} Prueba Ficticia`, "Barrio Ficticio Nueve", i > 4 ? 0 : 150 * (i + 1), 0, i > 4 ? [] : ["agua", "alcantarillado", "barrido", "recoleccion"].slice(0, i + 1), undefined))));
 CUENTAS.push(fila(cuenta("999", "", "Sin Clave Prueba", "Barrio Ficticio", 0, 0, [], undefined)));
+// Con sello de tercera edad: monto normal, muy largo, al día y a favor.
+const MAYORES = ["4096", "2945", "771", "1200", "5003"];
 const SOLO_ALCALDIA = fila(null, [muni("99-07-01", "Predio Prueba sin Aguas", "Aldea Ficticia", "2022", 880)]);
 
 const responder = (cuerpo, estado = 200) => new Promise((ok) => setTimeout(() => ok({ ok: estado < 400, status: estado, json: async () => cuerpo }), lento ? 600 : 40));
@@ -101,7 +103,9 @@ const apiFetch = (ruta, opciones = {}) => {
   if (porNombre) resultados = [...CUENTAS, SOLO_ALCALDIA].filter((f) => (f.aguas?.nombre || f.alcaldia[0].nombre).toLowerCase().includes(q.toLowerCase())).map((f) => ({ ...f, alcaldia: f.alcaldia.length ? f.alcaldia : [muni(f.aguas.clave.slice(0, 8), f.aguas.nombre, f.aguas.direccion, "2025", null)] }));
   else if (digitos.startsWith("9907")) resultados = [SOLO_ALCALDIA];
   else resultados = CUENTAS.filter((f) => f.aguas.abonado === digitos || f.aguas.clave.replace(/\D/g, "").startsWith(digitos) && digitos.length >= 6);
-  return responder({ porNombre, hayMas: false, resultados, ciclo, aguas: { disponible: true, fecha: "2026-12-16T12:00:00Z" }, alcaldia: { disponible: true, fecha: "2026-11-04T12:00:00Z" } });
+  // Como el servidor: la marca es solo de Comercialización.
+  if (rol === "comercializacion") resultados = resultados.map((f) => (MAYORES.includes(f.aguas?.abonado) ? { ...f, aguas: { ...f.aguas, terceraEdad: true } } : f));
+  return responder({ porNombre, hayMas: false, corteTerceraEdad: rol === "comercializacion" ? "2026-12-04" : undefined, resultados, ciclo, aguas: { disponible: true, fecha: "2026-12-16T12:00:00Z" }, alcaldia: { disponible: true, fecha: "2026-11-04T12:00:00Z" } });
 };
 
 const user = { id: 9, role: rol, username: "qa", full_name: "Usuario de prueba", preview: parametros.get("previa") ? { role: rol } : undefined };

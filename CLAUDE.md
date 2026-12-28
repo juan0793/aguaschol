@@ -951,3 +951,15 @@ Rules:
 - Códigos de barrios: "Quitar" reemplaza a "Desactivar"/"Eliminar". El servidor deja inactivo un código del catálogo original y borra uno agregado después; la pregunta y el aviso lo dicen.
 - Transporte: el nombre de la ruta se veía blanco sobre blanco en la lista. "El vehículo sigue dentro de la ruta" sale solo si hay un reporte. Las simulaciones están en "Pruebas desde la oficina". La vista de administración no tiene entrada en el menú ni ruta: hoy solo la abre el perfil Transporte.
 - Banco: `qa-shell-preview.html?oficina=1&vista=/padron` (o `/barrios`; `&vacio=1`) y `?oficina=1&rol=transport&previa=1`, con datos ficticios de `src/qa/oficinaQa.js`.
+
+## Nota para Claude: sello de tercera edad en Buscar clave (2026-12-28)
+
+- Comercialización ve el sello "Tercera edad" en el saldo y en la lista de coincidencias. El perfil Reclamos usa la misma pantalla, pero el servidor no le manda el dato (`consultaCuentas.js`). No sale en la hoja impresa ni en el PDF.
+- La lista se carga en Padrón (`ListaTerceraEdad.jsx`, solo administración): al elegir el Excel se ve cuántos entran y salen, y nada se guarda hasta "Reemplazar lista". Cada carga reemplaza la anterior. `GET/POST /api/claves/tercera-edad` (`aplicar=1` guarda), `terceraEdadService.js` y reglas en `terceraEdadRules.js`.
+- Solo se guardan el número de abonado y la fecha de la lista. **El Excel trae identidades y teléfonos: no va al repositorio, que es público.**
+- El Excel del SIACH termina con una fila "Total…" que trae el conteo en la columna Abonado: se salta. Se rechaza un Excel que no diga "tercera edad", porque el padrón completo también tiene esa columna y marcaría a todos.
+- Tablas `tercera_edad_abonados` y `tercera_edad_lista` (`schema.sql`, `migrations/20261228_tercera_edad.sql` y arranque de `db.js`). La lista queda en memoria del servidor; vale para un solo proceso.
+- La marca es la del SIACH, no una edad comprobada: en la lista del 4 de diciembre (2,760), 689 de 1,738 identidades legibles tienen año 1967 o posterior.
+- Pendiente posible: que el lector de FoxPro traiga la marca con cada padrón; falta saber el nombre de la columna en `maestro.dbf`.
+- Bancos: `qa-buscar.html` (abonados 4096, 2945, 771, 1200 y 5003) y `qa-shell-preview.html?oficina=1&vista=/padron`.
+- Verificado: backend 491 pruebas, `test:role-preview` contra MySQL local en base temporal, `test:lookup`, `npm run build`, el Excel real leído completo y los bancos a 1366, 390 y 320 px. No se probó con sesión iniciada ni en producción. Al desplegar hay que subir el Excel una vez.
