@@ -28,7 +28,7 @@ test("una clave completa encuentra su inmueble y una clave base todos los del pr
 
 test("lo que no está en el padrón vuelve sin coincidencias y lo corto se rechaza", () => {
   assert.equal(buscarEnPadron(padron, "99-99-999-99", normalizar).coincidencias.length, 0);
-  assert.throws(() => buscarEnPadron(padron, "abc", normalizar), /números/);
+  assert.throws(() => buscarEnPadron(padron, "ab", normalizar), /números/);
   assert.equal(buscarEnPadron(padron, "84", normalizar).coincidencias.length, 0);
   assert.throws(() => buscarEnPadron(padron, "", normalizar), /clave catastral/);
 });
@@ -116,4 +116,46 @@ test("el archivo cuenta por día, mes y año en hora de Honduras", async () => {
   assert.deepEqual(contarPorPeriodo(fechas, "dia").map((item) => [item.periodo, item.total]), [["2026-10-15", 2], ["2026-09-30", 1], ["2025-12-31", 1]]);
   assert.deepEqual(contarPorPeriodo(fechas, "mes").map((item) => item.periodo), ["2026-10", "2026-09", "2025-12"]);
   assert.deepEqual(contarPorPeriodo(fechas, "anio"), [{ periodo: "2026", total: 3 }, { periodo: "2025", total: 1 }]);
+});
+
+test("se busca también por nombre, en cualquier orden y sin tildes", () => {
+  const padron = [{ inquilino: "MEJIA PRUEBA ROSA", clave_catastral: "99-01-01", abonado: "10" }, { inquilino: "OTRO VECINO", clave_catastral: "99-01-02", abonado: "11" }];
+  const { campo, coincidencias } = buscarEnPadron(padron, "rosa mejía", (valor) => String(valor || "").toLowerCase());
+  assert.equal(campo, "nombre");
+  assert.deepEqual(coincidencias.map((item) => item.abonado), ["10"]);
+});
+
+test("archivar guarda la solución; No procedía pide el porqué", async () => {
+  const { normalizarCierre, normalizarDevolucion } = await import("./entregasReclamosRules.js");
+  assert.deepEqual(normalizarCierre(undefined), { solucion: "", nota: "", avisado: false });
+  assert.deepEqual(normalizarCierre({ solucion: "entregada", nota: " La recibió. ", avisado: true }), { solucion: "ENTREGADA", nota: "La recibió.", avisado: true });
+  assert.throws(() => normalizarCierre({ solucion: "NO_PROCEDIA" }), /por qué no procedía/);
+  assert.throws(() => normalizarCierre({ solucion: "X" }), /cómo se solucionó/);
+  assert.throws(() => normalizarDevolucion({ nota: "" }), /qué le falta/);
+});
+
+test("el historial recuerda la solución, el aviso y la devolución, y calla lo deshecho", async () => {
+  const { armarHistorial, estadoDesdeMovimientos } = await import("./entregasReclamosRules.js");
+  const paso = (tipo, details, en = "2026-12-01T12:00:00Z") => ({ action: `entrega_reclamo_${tipo}`, actor: "Ana", details, en, created_at: en });
+  const cierre = paso("cerrado", { solucion: "DIRECCION", nota: "Portón verde.", avisado: false });
+  assert.deepEqual(estadoDesdeMovimientos("CERRADO", [cierre]), { solucion: { codigo: "DIRECCION", etiqueta: "Se corrigió la dirección" }, nota_cierre: "Portón verde.", avisado: false });
+  assert.equal(estadoDesdeMovimientos("CERRADO", [cierre, paso("avisado")]).avisado, true);
+  // El aviso de un cierre anterior no vale para el nuevo.
+  assert.equal(estadoDesdeMovimientos("CERRADO", [cierre, paso("avisado"), cierre]).avisado, false);
+  assert.deepEqual(estadoDesdeMovimientos("CERRADO", []), {});
+  assert.equal(estadoDesdeMovimientos("SIN_RESPUESTA", [paso("devuelto", { nota: "Llévala de nuevo", respuesta: "No había nadie" })]).devuelto.nota, "Llévala de nuevo");
+  assert.deepEqual(estadoDesdeMovimientos("RESPONDIDO", [paso("devuelto", { nota: "x" })]), {});
+  const eventos = armarHistorial([paso("creado"), paso("recordado", { nombre: "Beto" }), cierre, paso("reabierto", { deshacer: true }), paso("cerrado", null), paso("reabierto", null)]);
+  assert.deepEqual(eventos.map((evento) => [evento.tipo, evento.extra]), [["creado", false], ["recordado", true], ["cerrado", false], ["reabierto", true]]);
+  assert.equal(eventos[1].texto, "le recordó a Beto");
+});
+
+test("un recordatorio por técnico, con los números de sus reclamos", async () => {
+  const { avisoRecordatorio, avisoAlTecnico, medianocheHn } = await import("./entregasReclamosRules.js");
+  const uno = { id: 7, abonado_nombre: "Vecina de Prueba", clave_catastral: "99-01-01", barrio_nombre: "Barrio Prueba", motivo_etiqueta: "No le llegó" };
+  assert.match(avisoRecordatorio([uno]), /reclamo #7 de Vecina de Prueba \(99-01-01\)/);
+  assert.match(avisoRecordatorio([1, 2, 3, 4, 5, 6].map((id) => ({ ...uno, id }))), /en 6 reclamos: .* y 2 más/);
+  assert.match(avisoAlTecnico("devuelto", uno, "Falta llevarla."), /devolvieron el reclamo #7 .*: Falta llevarla\.$/);
+  // 03:00 UTC del 5 es todavía el 4 en Honduras.
+  assert.equal(medianocheHn(-3, new Date("2026-12-05T03:00:00Z")).toISOString(), "2026-12-01T06:00:00.000Z");
 });

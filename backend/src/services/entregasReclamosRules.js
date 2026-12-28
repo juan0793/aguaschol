@@ -4,12 +4,14 @@
 
 import { codigoBarrioDeClave } from "./entregasRepartoRules.js";
 import { fail, toEntero } from "./entregasRules.js";
+import { buscarPorNombre } from "./serviciosReclamosRules.js";
 
 const clean = (value) => String(value ?? "").trim();
 const soloDigitos = (value) => clean(value).replace(/\D/g, "");
 
 export const MOTIVOS_RECLAMO = [
   { codigo: "NO_LLEGO", etiqueta: "No le llegó" },
+  { codigo: "LA_DE_OTRO", etiqueta: "Le llega la de otro" },
   { codigo: "OTRA_CASA", etiqueta: "La dejaron en otra casa" },
   { codigo: "TARDE", etiqueta: "Le llegó tarde" },
   { codigo: "DANADA", etiqueta: "Llegó dañada o mojada" },
@@ -17,15 +19,31 @@ export const MOTIVOS_RECLAMO = [
 ];
 const CODIGOS_MOTIVO = new Set(MOTIVOS_RECLAMO.map((motivo) => motivo.codigo));
 
+// Cómo terminó el reclamo. No tiene columna propia: se guarda en el movimiento
+// "entrega_reclamo_cerrado" del historial (audit_logs) y de ahí se lee.
+export const SOLUCIONES_RECLAMO = [
+  { codigo: "ENTREGADA", etiqueta: "Se entregó la factura" },
+  { codigo: "DIRECCION", etiqueta: "Se corrigió la dirección" },
+  { codigo: "NO_PROCEDIA", etiqueta: "No procedía", pide_nota: true }
+];
+export const etiquetaSolucion = (codigo) => SOLUCIONES_RECLAMO.find((solucion) => solucion.codigo === codigo)?.etiqueta || "";
+
 export const ESTADOS_RECLAMO = ["SIN_RESPUESTA", "RESPONDIDO", "CERRADO"];
 export const MAX_COINCIDENCIAS = 8;
 export const MAX_CANTIDAD = 24;
+
+const porNombre = (registros, entrada) => {
+  const { total, hallados } = buscarPorNombre(registros, entrada, MAX_COINCIDENCIAS);
+  return { coincidencias: hallados, total };
+};
 
 // Una clave lleva guiones o tiene 3-4 bloques; un abonado son solo digitos. Con solo
 // digitos primero se busca como abonado y, si no aparece, como clave sin guiones.
 export const buscarEnPadron = (registros = [], texto = "", normalizarClave = (valor) => valor) => {
   const entrada = clean(texto);
-  if (!entrada) throw fail("Escribe la clave catastral o el número de abonado.");
+  if (!entrada) throw fail("Escribe la clave catastral, el número de abonado o el nombre.");
+  // Tres letras seguidas son un nombre; las claves de aldea llevan dos ("JC-41-01").
+  if (/\p{L}{3}/u.test(entrada)) return { campo: "nombre", consulta: entrada, ...porNombre(registros, entrada) };
   const digitos = soloDigitos(entrada);
   if (!digitos) throw fail("La clave o el abonado deben llevar números.");
 
@@ -111,6 +129,75 @@ export const normalizarRespuesta = (payload = {}) => {
   return respuesta;
 };
 
+// Un cierre sin solución sigue valiendo: así archivan los teléfonos con la versión anterior.
+export const normalizarCierre = (payload = {}) => {
+  const codigo = clean(payload?.solucion).toUpperCase();
+  const solucion = SOLUCIONES_RECLAMO.find((item) => item.codigo === codigo);
+  if (codigo && !solucion) throw fail("Elige cómo se solucionó el reclamo.");
+  const nota = texto(payload?.nota, 500);
+  if (solucion?.pide_nota && nota.length < 5) throw fail("Escribe por qué no procedía (mínimo 5 caracteres).");
+  return { solucion: solucion?.codigo || "", nota, avisado: payload?.avisado === true };
+};
+
+export const normalizarDevolucion = (payload = {}) => {
+  const nota = texto(payload?.nota, 500);
+  if (nota.length < 5) throw fail("Escribe qué le falta hacer al técnico (mínimo 5 caracteres).");
+  return nota;
+};
+
+// Lo que el historial dice del estado de ahora: la solución si está archivado, o por qué se
+// devolvió si volvió a esperar respuesta. movimientos: [{ action, details, actor, created_at }]
+// del más viejo al más nuevo.
+export const estadoDesdeMovimientos = (estado, movimientos = []) => {
+  if (estado === "CERRADO") {
+    const lugar = movimientos.findLastIndex((item) => item.action === "entrega_reclamo_cerrado");
+    if (lugar < 0) return {};
+    const { solucion = "", nota = "", avisado = false } = movimientos[lugar].details || {};
+    const luego = movimientos.slice(lugar + 1).some((item) => item.action === "entrega_reclamo_avisado");
+    return { solucion: solucion ? { codigo: solucion, etiqueta: etiquetaSolucion(solucion) } : null, nota_cierre: nota, avisado: Boolean(avisado) || luego };
+  }
+  if (estado === "SIN_RESPUESTA") {
+    const devuelto = movimientos.findLast((item) => item.action === "entrega_reclamo_devuelto");
+    if (devuelto) return { devuelto: { nota: devuelto.details?.nota || "", respuesta: devuelto.details?.respuesta || "", por: devuelto.actor || "", en: devuelto.created_at } };
+  }
+  return {};
+};
+
+// Los movimientos en palabras. Un archivado que se deshizo al momento no aparece. `extra` marca
+// lo que no se ve en los tres pasos del reclamo: por eso se ofrece el historial.
+const EXTRAS = new Set(["recordado", "devuelto", "reabierto"]);
+export const armarHistorial = (movimientos = []) => {
+  const eventos = [];
+  for (const { action, actor, en, details } of movimientos) {
+    const tipo = String(action).replace("entrega_reclamo_", "");
+    const datos = details || {};
+    if (tipo === "reabierto" && datos.deshacer) {
+      const lugar = eventos.findLastIndex((evento) => evento.tipo === "cerrado");
+      if (lugar >= 0) eventos.splice(lugar);
+      continue;
+    }
+    const solucion = etiquetaSolucion(datos.solucion);
+    const texto = {
+      creado: "registró el reclamo",
+      asignado: datos.nombre ? `se lo asignó a ${datos.nombre}` : "le quitó el técnico",
+      recordado: `le recordó a ${datos.nombre || "el técnico"}`,
+      respondido: `respondió${datos.respuesta ? `: ${datos.respuesta}` : ""}`,
+      devuelto: `lo devolvió al técnico: ${datos.nota || ""}`,
+      cerrado: `lo archivó${solucion ? `: ${solucion}` : ""}${datos.nota ? `. ${datos.nota}` : ""}`,
+      avisado: "le avisó al abonado",
+      reabierto: "lo reabrió"
+    }[tipo];
+    if (texto) eventos.push({ tipo, en, quien: actor || "La oficina", texto, extra: EXTRAS.has(tipo) });
+  }
+  return eventos;
+};
+
+// Medianoche de Honduras (UTC-6) del día de `ahora`, corrida `dias`.
+export const medianocheHn = (dias = 0, ahora = new Date()) => {
+  const [a, m, d] = periodoDe(ahora).split("-").map(Number);
+  return new Date(Date.UTC(a, m - 1, d + dias, 6));
+};
+
 // Llave del periodo de una fecha en hora de Honduras: "2026-10-15", "2026-10" o "2026".
 const PARTES_HN = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Tegucigalpa", year: "numeric", month: "2-digit", day: "2-digit" });
 export const periodoDe = (fecha, agrupar = "dia") => {
@@ -151,6 +238,22 @@ export const armarAvisosRespuesta = ({ reclamo, supervisores = [], autorId = nul
   const body = `${reclamo.respondido_por_nombre || "El técnico"} respondió el reclamo #${reclamo.id} de ${quien}${reclamo.clave_catastral && quien !== reclamo.clave_catastral ? ` (${reclamo.clave_catastral})` : ""}: ${reclamo.respuesta}`.slice(0, 2000);
   const destinos = new Set([reclamo.created_by, ...supervisores.map((fila) => fila.id)].map(toEntero).filter((id) => id > 0 && id !== toEntero(autorId)));
   return [...destinos].map((recipient_user_id) => ({ recipient_user_id, body }));
+};
+
+const quienReclama = (reclamo) => {
+  const nombre = reclamo.abonado_nombre || (reclamo.numero_abonado ? `abonado ${reclamo.numero_abonado}` : "");
+  return [nombre, nombre && reclamo.clave_catastral ? `(${reclamo.clave_catastral})` : reclamo.clave_catastral].filter(Boolean).join(" ") || "sin clave";
+};
+// Un aviso solo para el técnico: se lo asignaron o se lo devolvieron.
+export const avisoAlTecnico = (tipo, reclamo, nota = "") => (tipo === "devuelto"
+  ? `Te devolvieron el reclamo #${reclamo.id} de ${quienReclama(reclamo)}: ${nota}`
+  : `Te asignaron el reclamo #${reclamo.id} de ${quienReclama(reclamo)}${reclamo.barrio_nombre ? `, ${reclamo.barrio_nombre}` : ""} · ${reclamo.motivo_etiqueta}. Escribe qué pasó en Reclamos de entrega.`).slice(0, 2000);
+
+// Un recordatorio por técnico, aunque le falten varios. reclamos: del más antiguo al más nuevo.
+export const avisoRecordatorio = (reclamos = []) => {
+  if (reclamos.length === 1) return `Recordatorio: falta tu respuesta en el reclamo #${reclamos[0].id} de ${quienReclama(reclamos[0])}. Escribe qué pasó en Reclamos de entrega.`.slice(0, 2000);
+  const cuatro = reclamos.slice(0, 4).map((reclamo) => `#${reclamo.id} de ${quienReclama(reclamo)}`).join("; ");
+  return `Recordatorio: falta tu respuesta en ${reclamos.length} reclamos: ${cuatro}${reclamos.length > 4 ? ` y ${reclamos.length - 4} más` : ""}. Escribe qué pasó en Reclamos de entrega.`.slice(0, 2000);
 };
 
 // A quién avisa la campana al registrar un reclamo: al responsable (si tiene usuario)

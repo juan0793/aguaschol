@@ -3,8 +3,6 @@ import { createPortal } from "react-dom";
 import { Icon } from "../../components/Icon";
 import { plural } from "./reclamosFormato";
 
-const MAX_MAPAS = 60;
-
 // Qué reclamos, en qué forma y a dónde. Los elegidos con la casilla van primero; si no hay,
 // el reporte lleva todo lo que cumple los filtros, no solo la página que se ve.
 export default function ReporteReclamos({ elegidos, enLista, filtros, inicial, paso, error, onGenerar, onCerrar }) {
@@ -30,7 +28,7 @@ export default function ReporteReclamos({ elegidos, enLista, filtros, inicial, p
     onMouseDown={(event) => { if (event.target === dialogo.current && !ocupado) onCerrar(); }}>
     <div className="rc-rep-hoja">
       <header>
-        <h2 id="rc-rep-titulo">Reporte de reclamos</h2>
+        <h2 id="rc-rep-titulo">Imprimir reclamos</h2>
         <button type="button" className="rc-icono-boton is-plano" onClick={onCerrar} disabled={ocupado} aria-label="Cerrar"><Icon name="close" /></button>
       </header>
 
@@ -48,12 +46,11 @@ export default function ReporteReclamos({ elegidos, enLista, filtros, inicial, p
         </>)}
         {opcion("forma", "fichas", formato, setFormato, <>
           <span className="rc-rep-mini is-fichas" aria-hidden="true"><b /><i /><i /><u /><b /><i /><i /></span>
-          <span><strong>Fichas</strong><small>Dos por hoja, con mapa y espacio para responder. Para el técnico.</small></span>
+          <span><strong>Fichas</strong><small>Dos por hoja, con espacio para responder. Para el técnico.</small></span>
         </>)}
       </fieldset>
 
       <label className="rc-rep-separar"><input type="checkbox" checked={porTecnico} disabled={ocupado} onChange={(event) => setPorTecnico(event.target.checked)} />{formato === "lista" ? "Separar la lista por técnico" : "Ordenar las fichas por técnico"}</label>
-      {formato === "fichas" && cantidad > MAX_MAPAS ? <p className="rc-nota">Con más de {MAX_MAPAS} fichas salen sin mapa.</p> : null}
       {error ? <p className="rc-aviso is-error" role="alert">{error}</p> : null}
 
       <footer>

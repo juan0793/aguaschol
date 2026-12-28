@@ -321,6 +321,41 @@ test("MySQL real: permisos, cierre concurrente, correcciones, recordatorios y re
     const delTecnico = await listReclamos({ estado: "TODOS", fecha: "2025" }, tecnico);
     assert.equal(delTecnico.total, 3); // el técnico no usa estos filtros ni ve el archivo
     assert.equal(delTecnico.por_registro, undefined);
+    // La oficina asigna, recuerda, devuelve y archiva; la solución vive en el historial.
+    const oficina = { id: admin.id, role: "reclamos", full_name: "Supervisor QA" };
+    const acciones = await import("./entregasReclamosService.js");
+    await pool.query("DELETE FROM entrega_reclamos");
+    await alta2("SIN_RESPUESTA", "Ana", null, new Date(Date.now() - 6 * 86400000).toISOString());
+    const reclamoId = (await acciones.listReclamos({ estado: "ABIERTOS" }, oficina)).items[0].id;
+    const [[{ servicio }]] = await pool.query("SELECT COUNT(*) AS servicio FROM servicio_reclamos WHERE estado <> 'RESUELTO'");
+    assert.deepEqual(await acciones.conteoReclamos(oficina), { entrega: 1, servicio });
+    await assert.rejects(acciones.conteoReclamos({ id: admin.id, role: "operator" }), { status: 403 });
+    const portada = await acciones.listReclamos({ estado: "ABIERTOS", atrasados: "1" }, oficina);
+    assert.deepEqual([portada.total, portada.cifras.atrasados, portada.cifras.hoy, portada.cifras.dias_promedio], [1, 1, 0, null]);
+    assert.deepEqual(portada.tramos, { atrasados: 1, por_archivar: 0, hoy: 0, a_tiempo: 0 });
+    await assert.rejects(acciones.recordarReclamos({ ids: [reclamoId] }, oficina), { status: 409 });
+    assert.equal((await acciones.asignarReclamo(reclamoId, { responsable_id: persona.id }, oficina)).responsable.id, persona.id);
+    await assert.rejects(acciones.asignarReclamo(reclamoId, { responsable_id: persona.id }, tecnico), { status: 403 });
+    const recordado = await acciones.recordarReclamos({ ids: [reclamoId, 999999] }, oficina);
+    assert.deepEqual([recordado.recordados, recordado.tecnicos.length, recordado.omitidos], [1, 1, 1]);
+    await assert.rejects(acciones.recordarReclamos({ ids: [reclamoId] }, oficina), { status: 409 });
+    await assert.rejects(acciones.devolverReclamo(reclamoId, { nota: "Falta llevarla." }, oficina), { status: 409 });
+    await acciones.responderReclamo(reclamoId, { respuesta: "No había nadie en casa." }, tecnico);
+    const devuelto = await acciones.devolverReclamo(reclamoId, { nota: "Vuelve por la tarde." }, oficina);
+    assert.deepEqual([devuelto.estado, devuelto.respuesta || "", devuelto.devuelto.nota, devuelto.devuelto.respuesta], ["SIN_RESPUESTA", "", "Vuelve por la tarde.", "No había nadie en casa."]);
+    assert.equal((await acciones.listReclamos({ estado: "TODOS" }, tecnico)).items[0].devuelto.nota, "Vuelve por la tarde.");
+    await assert.rejects(acciones.cerrarReclamo(reclamoId, { solucion: "NO_PROCEDIA" }, oficina), { status: 400 });
+    const archivado = await acciones.cerrarReclamo(reclamoId, { solucion: "ENTREGADA", nota: "La recibió la hija." }, oficina);
+    assert.deepEqual([archivado.estado, archivado.solucion.etiqueta, archivado.nota_cierre, archivado.avisado], ["CERRADO", "Se entregó la factura", "La recibió la hija.", false]);
+    assert.equal((await acciones.avisadoReclamo(reclamoId, oficina)).avisado, true);
+    const hoyHn = new Date(Date.now() - 6 * 3600000).toISOString().slice(0, 10);
+    const cerradoHoy = await acciones.listReclamos({ estado: "CERRADO", segun: "cierre", fecha: hoyHn }, oficina);
+    assert.deepEqual([cerradoHoy.total, cerradoHoy.cerrados_hoy.length, cerradoHoy.cifras.archivados_hoy, cerradoHoy.cifras.dias_promedio], [1, 1, 1, 6]);
+    assert.equal((await acciones.listReclamos({ estado: "CERRADO", fecha: hoyHn }, oficina)).total, 0);
+    assert.equal((await acciones.reabrirReclamo(reclamoId, {}, oficina)).estado, "SIN_RESPUESTA");
+    const historial = await acciones.historialReclamo(reclamoId, oficina);
+    assert.deepEqual(historial.eventos.map((evento) => evento.tipo), ["asignado", "recordado", "respondido", "devuelto", "cerrado", "avisado", "reabierto"]);
+    await assert.rejects(acciones.historialReclamo(reclamoId, tecnico), { status: 403 });
     // Reclamos de servicio: se suman por barrio, el mismo abonado no se cuenta dos veces y se resuelven juntos.
     const servicios = await import("./serviciosReclamosService.js");
     const supervisor = { id: admin.id, role: "reclamos", full_name: "Supervisor QA" };
@@ -344,6 +379,14 @@ test("MySQL real: permisos, cierre concurrente, correcciones, recordatorios y re
       assert.equal(grupo.total, 2);
       const tres = await servicios.crearServicio({ ...conBarrio, tipo: "AGUA" }, supervisor); // entra después de ver la pantalla
       assert.equal((await servicios.cambiarServicio({ grupo, estado: "RESUELTO", nota: "Se reparó la bomba" }, supervisor)).cambiados, 2);
+      // Un cierre equivocado se deshace completo, y se puede volver a cerrar con su solución.
+      await servicios.cambiarServicio({ ids: [uno.id, dos.id], estado: "PENDIENTE", deshacer: true }, supervisor);
+      assert.equal((await servicios.listServicios({ tipo: "AGUA" }, supervisor)).total, 3);
+      const cierre = await servicios.cambiarServicio({ grupo, estado: "RESUELTO", solucion: "REPARADO", nota: "Cambiaron la bomba" }, supervisor);
+      assert.deepEqual(cierre.ids.sort((a, b) => a - b), [uno.id, dos.id]);
+      const cerrado = (await servicios.listServicios({ estado: "RESUELTO", tipo: "AGUA" }, supervisor)).items.find((item) => item.id === uno.id);
+      assert.equal(cerrado.nota, "Se reparó. Cambiaron la bomba");
+      assert.ok(cerrado.resuelto_por_nombre);
       const quedan = await servicios.listServicios({ tipo: "AGUA" }, supervisor);
       assert.deepEqual(quedan.items.map((item) => item.id), [tres.id]);
       assert.deepEqual(quedan.conteos, { PENDIENTE: 2, RESUELTO: 2 });

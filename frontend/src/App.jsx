@@ -121,6 +121,7 @@ import { useMapDiaryData } from "./modules/campo/useMapDiaryData";
 import { useAuditView } from "./modules/audit/useAuditView";
 import { useDashboardRefresh } from "./modules/dashboard/useDashboardRefresh";
 import { useApiSession } from "./app/useApiSession";
+import { useConteoReclamos } from "./utils/conteoReclamos";
 import { fijarVista } from "./utils/vistaActual";
 import ConfirmDeleteRecordModal from "./modules/clandestinos/dialogs/ConfirmDeleteRecordModal";
 
@@ -502,7 +503,9 @@ function App() {
     safeBarrioCodes,
     safeMapPoints
   });
+  const conteoReclamos = useConteoReclamos(apiFetch, isAdmin && isAuthenticated);
   const appNavigation = useAppNavigation({
+    conteoReclamos,
     previewRole: session?.user?.preview ? session.user.role : null,
     isManager,
     ...mapDiaryData,

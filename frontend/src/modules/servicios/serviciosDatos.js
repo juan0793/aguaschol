@@ -30,6 +30,30 @@ export const pasosDe = (item) => [
 
 // Una ficha por persona, con todos sus problemas. En lo resuelto se respeta el orden de fecha.
 const cuentaDe = (item) => item.numero_abonado || item.clave_catastral || `${item.barrio_codigo} ${item.abonado_nombre} ${item.created_at}`;
+// El reclamo entero de una persona: todo lo que tiene abierto y lo que ya se resolvió de esas
+// mismas llamadas. Si lo que se mira ya está resuelto, solo su llamada. `todos` es lo que el
+// servidor halló de esa cuenta.
+export const reclamoEntero = (items, todos = []) => {
+  const [primero] = items;
+  const suyos = [...new Map([...items, ...todos.filter((item) => cuentaDe(item) === cuentaDe(primero))].map((item) => [item.id, item])).values()];
+  const abiertos = primero.estado === "RESUELTO" ? [] : suyos.filter((item) => item.estado !== "RESUELTO");
+  const llamadas = new Set([...items, ...abiertos].map((item) => item.created_at));
+  return suyos.filter((item) => llamadas.has(item.created_at)).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id - b.id);
+};
+// Cómo va ese reclamo, en pocas palabras y con su color.
+export const estadoDe = (items) => {
+  const abiertos = items.filter((item) => item.estado !== "RESUELTO");
+  if (!abiertos.length) return { texto: "Resuelto", tono: "verde" };
+  if (abiertos.length < items.length) return { texto: `${abiertos.length === 1 ? "Falta" : "Faltan"} ${abiertos.length} de ${items.length}`, tono: "ocre" };
+  return { texto: "Sin resolver", tono: "rojo" };
+};
+// Lo que se dice al anotar: cuántos van con lo mismo en ese barrio, o que ya estaba anotado.
+export const textoAnotado = (reclamos) => {
+  const [primero] = reclamos;
+  if (reclamos.every((item) => item.repetido)) return `Ya estaba anotado; se sumó esta llamada.${reclamos.length === 1 ? ` Ha llamado ${primero.llamadas} veces.` : ""}`;
+  if (reclamos.length > 1) return `${reclamos.length} problemas anotados en ${primero.barrio_nombre}.`;
+  return `Reclamo anotado en ${primero.barrio_nombre}. ${primero.van > 1 ? `Con este van ${primero.van} iguales sin resolver.` : "Es el primero de ese barrio."}`;
+};
 export const llaveDe = (item) => (item.estado === "RESUELTO" ? String(item.id) : cuentaDe(item));
 export const juntarPersonas = (items = []) => {
   const grupos = new Map();

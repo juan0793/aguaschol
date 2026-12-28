@@ -18,6 +18,13 @@ assert.deepEqual(sections[0].items.map((item) => item.key), ["dashboard", "notes
 assert.equal(flattened.find((item) => item.key === "records").label, "Fichas clandestinas");
 assert.equal(flattened.find((item) => item.key === "notes").label, "Apuntes");
 assert.equal(new Set(flattened.map((item) => item.key)).size, flattened.length);
+const operacion = (keys) => buildSidebarSections(keys.map((key) => ({ key, label: key }))).find((section) => section.key === "operacion").items;
+assert.deepEqual(operacion(["servicios", "reclamos", "lookup"]).map((item) => [item.key, item.label, item.subgrupo, item.corto]), [
+  ["reclamos", "Reclamos de entrega", "Reclamos", "Entrega"],
+  ["servicios", "Reclamos de servicio", "Reclamos", "Servicio"],
+  ["lookup", "lookup", undefined, undefined]
+]);
+assert.equal(operacion(["reclamos", "lookup"])[0].subgrupo, undefined);
 assert.equal(getWorkspaceViewFromPath("/usuarios"), "users");
 assert.equal(getWorkspaceViewFromPath("/USUARIOS/"), "users");
 assert.equal(getWorkspaceViewFromPath("/desconocido"), null);

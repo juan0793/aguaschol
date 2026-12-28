@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { armarTabla, diasEntre, filtrosEnPalabras, juntarPersonas, actualizarElegidas, llaveDe, numerosDe, ordenarElegidas, pasosDe, promedio, restarResueltos, sumarReclamo, tardo } from "./serviciosDatos.js";
+import { armarTabla, diasEntre, estadoDe, reclamoEntero, textoAnotado, filtrosEnPalabras, juntarPersonas, actualizarElegidas, llaveDe, numerosDe, ordenarElegidas, pasosDe, promedio, restarResueltos, sumarReclamo, tardo } from "./serviciosDatos.js";
 
 const celda = (barrio_codigo, tipo, total, mas_antiguo = null) => ({ barrio_codigo, barrio_nombre: `Barrio ${barrio_codigo}`, tipo, total, mas_antiguo });
 
@@ -67,4 +67,28 @@ test("las cifras cambian al anotar o resolver, sin esperar al servidor", () => {
   assert.deepEqual(restarResueltos(data, { barrio_codigo: "01", tipo: "AGUA", estado: "EN_ATENCION" }).conteos, { PENDIENTE: 1, EN_ATENCION: 0, RESUELTO: 1 });
   const nada = restarResueltos(data, { barrio_codigo: "01", tipo: "AGUA", hasta_id: 9 });
   assert.deepEqual([nada.por_barrio.length, nada.conteos], [0, { PENDIENTE: 0, EN_ATENCION: 0, RESUELTO: 2 }]);
+});
+
+const suyo = (id, estado, created_at = "2026-12-22T15:00:00.000Z", numero_abonado = "9001") => ({ id, estado, created_at, numero_abonado });
+
+test("el reclamo entero trae lo abierto y lo ya resuelto de la misma llamada", () => {
+  const abierto = suyo(2, "PENDIENTE"), resuelto = suyo(1, "RESUELTO"), viejo = suyo(3, "RESUELTO", "2026-10-01T15:00:00.000Z"), otraLlamada = suyo(4, "PENDIENTE", "2026-12-24T15:00:00.000Z"), ajeno = suyo(5, "PENDIENTE", undefined, "9002");
+  const todos = [ajeno, otraLlamada, viejo, resuelto, abierto];
+  assert.deepEqual(reclamoEntero([abierto], todos).map((item) => item.id), [1, 2, 4]);
+  assert.deepEqual(reclamoEntero([viejo], todos).map((item) => item.id), [3]);
+  assert.deepEqual(reclamoEntero([abierto]).map((item) => item.id), [2]);
+});
+
+test("el estado dice cuántos faltan", () => {
+  assert.equal(estadoDe([suyo(1, "RESUELTO"), suyo(2, "RESUELTO")]).texto, "Resuelto");
+  assert.equal(estadoDe([suyo(1, "RESUELTO"), suyo(2, "PENDIENTE")]).texto, "Falta 1 de 2");
+  assert.equal(estadoDe([suyo(1, "RESUELTO"), suyo(2, "PENDIENTE"), suyo(3, "PENDIENTE")]).texto, "Faltan 2 de 3");
+});
+
+test("al anotar se dice cuántos van o que ya estaba", () => {
+  const nuevo = { barrio_nombre: "Col. Ficticia", van: 1, repetido: false, llamadas: 1 };
+  assert.equal(textoAnotado([nuevo]), "Reclamo anotado en Col. Ficticia. Es el primero de ese barrio.");
+  assert.equal(textoAnotado([{ ...nuevo, van: 3 }]), "Reclamo anotado en Col. Ficticia. Con este van 3 iguales sin resolver.");
+  assert.equal(textoAnotado([nuevo, nuevo]), "2 problemas anotados en Col. Ficticia.");
+  assert.equal(textoAnotado([{ ...nuevo, repetido: true, llamadas: 2 }]), "Ya estaba anotado; se sumó esta llamada. Ha llamado 2 veces.");
 });

@@ -10,6 +10,7 @@ import { codigoBarrioDeClave } from "./entregasRepartoRules.js";
 import { leerRepartoBarrios } from "./entregasRepartoService.js";
 import { fail, toEntero } from "./entregasRules.js";
 import {
+  SOLUCIONES_SERVICIO,
   TIPOS_SERVICIO,
   buscarPorNombre,
   esTipo,
@@ -160,6 +161,7 @@ export const listServicios = async (query = {}, user) => {
     primero: iso(primero),
     por_dia: porDia(dias),
     tipos: TIPOS_SERVICIO,
+    soluciones: SOLUCIONES_SERVICIO,
     permisos: { anotar: puedeAnotar(user) }
   };
 };
@@ -281,37 +283,61 @@ const CAMBIOS = {
   RESUELTO: "estado = 'RESUELTO', resuelto_en = CURRENT_TIMESTAMP, llave_abierta = NULL"
 };
 
-// Un reclamo, o todos los abiertos de un barrio con el mismo problema (hasta el último que se
-// veía en pantalla: uno que entró después no se da por resuelto sin haberlo visto).
-export const cambiarServicio = async (payload = {}, user) => {
-  assertAnotar(user);
-  const { estado, nota, grupo, id } = normalizarCambio(payload);
-  const pool = getPool();
-  const actual = grupo ? null : await leer(id);
-  let cambiados;
-  if (estado === "PENDIENTE") {
+// Volver a abrir. Al deshacer un cierre, lo que ya estaba en atención sigue en atención.
+const reabrir = async (conexion, filas, deshacer) => {
+  let cambiados = 0;
+  for (const fila of filas) {
     try {
-      [{ affectedRows: cambiados }] = await pool.query(
-        `UPDATE servicio_reclamos SET estado = 'PENDIENTE', atendido_en = NULL, resuelto_en = NULL, resuelto_por_nombre = '', nota = '', llave_abierta = ?
-         WHERE id = ? AND estado <> 'PENDIENTE'`,
-        [llaveAbierta(actual), id]
+      const [{ affectedRows }] = await conexion.query(
+        `UPDATE servicio_reclamos SET estado = IF(? AND atendido_en IS NOT NULL, 'EN_ATENCION', 'PENDIENTE'), atendido_en = IF(?, atendido_en, NULL),
+           resuelto_en = NULL, resuelto_por_nombre = '', nota = '', llave_abierta = ?
+         WHERE id = ? AND estado ${deshacer ? "= 'RESUELTO'" : "<> 'PENDIENTE'"}`,
+        [deshacer, deshacer, llaveAbierta(fila), fila.id]
       );
+      cambiados += affectedRows;
     } catch (error) {
-      if (error.code === "ER_DUP_ENTRY") throw fail("Este abonado ya tiene otro reclamo abierto por lo mismo.", 409);
+      if (error.code === "ER_DUP_ENTRY") throw fail(`${clean(fila.abonado_nombre) || "Este abonado"} ya tiene otro reclamo abierto por lo mismo.`, 409);
       throw error;
     }
-  } else {
-    [{ affectedRows: cambiados }] = await pool.query(
-      `UPDATE servicio_reclamos SET ${CAMBIOS[estado]}, nota = IF(? <> '', ?, nota)${estado === "RESUELTO" ? ", resuelto_por_nombre = ?" : ""}
-       WHERE estado <> 'RESUELTO' AND estado <> ? AND ${grupo ? "barrio_codigo = ? AND tipo = ? AND id <= ?" : "id = ?"}`,
-      [nota, nota, ...(estado === "RESUELTO" ? [nombreDe(user)] : []), estado, ...(grupo ? [grupo.barrio_codigo, grupo.tipo, grupo.hasta_id] : [id])]
-    );
   }
+  return cambiados;
+};
+
+// Uno o varios reclamos, o todos los abiertos de un barrio con el mismo problema (hasta el último
+// que se veía en pantalla: uno que entró después no se da por resuelto sin haberlo visto).
+// Devuelve los que cambiaron, para poder deshacerlo.
+export const cambiarServicio = async (payload = {}, user) => {
+  assertAnotar(user);
+  const { estado, nota, grupo, ids, deshacer } = normalizarCambio(payload);
+  const conexion = await getPool().getConnection();
+  let filas;
+  let cambiados;
+  try {
+    await conexion.beginTransaction();
+    [filas] = await conexion.query(
+      `SELECT * FROM servicio_reclamos WHERE ${grupo ? "barrio_codigo = ? AND tipo = ? AND id <= ? AND estado <> 'RESUELTO'" : "id IN (?)"} FOR UPDATE`,
+      grupo ? [grupo.barrio_codigo, grupo.tipo, grupo.hasta_id] : [ids]
+    );
+    if (!grupo && !filas.length) throw fail("El reclamo no existe o ya fue eliminado.", 404);
+    if (estado === "PENDIENTE") cambiados = await reabrir(conexion, filas, deshacer);
+    else {
+      filas = filas.filter((fila) => fila.estado !== "RESUELTO" && fila.estado !== estado);
+      cambiados = 0;
+      if (filas.length) [{ affectedRows: cambiados }] = await conexion.query(
+        `UPDATE servicio_reclamos SET ${CAMBIOS[estado]}, nota = IF(? <> '', ?, nota)${estado === "RESUELTO" ? ", resuelto_por_nombre = ?" : ""} WHERE id IN (?)`,
+        [nota, nota, ...(estado === "RESUELTO" ? [nombreDe(user)] : []), filas.map((fila) => fila.id)]
+      );
+    }
+    await conexion.commit();
+  } catch (error) { await conexion.rollback(); throw error; } finally { conexion.release(); }
   if (cambiados) {
     cambios += 1;
-    await audit(user, `SERVICIO_${estado}`, id || null, grupo ? `${etiquetaTipo(grupo.tipo)}: ${cambiados} reclamos del barrio ${grupo.barrio_codigo}` : `${etiquetaTipo(actual.tipo)} en ${actual.barrio_nombre}`, { estado, cambiados, ...(grupo || {}) });
+    const [uno] = filas;
+    await audit(user, `SERVICIO_${estado}`, filas.length === 1 ? uno.id : null,
+      grupo ? `${etiquetaTipo(grupo.tipo)}: ${cambiados} reclamos del barrio ${grupo.barrio_codigo}` : filas.length === 1 ? `${etiquetaTipo(uno.tipo)} en ${uno.barrio_nombre}` : `${cambiados} reclamos de servicio`,
+      { estado, cambiados, ...(nota ? { nota } : {}), ...(deshacer ? { deshacer } : {}), ...(grupo || { ids: filas.map((fila) => toEntero(fila.id)) }) });
   }
-  return { cambiados };
+  return { cambiados, ids: cambiados ? filas.map((fila) => toEntero(fila.id)) : [] };
 };
 
 export const eliminarServicio = async (id, user) => {

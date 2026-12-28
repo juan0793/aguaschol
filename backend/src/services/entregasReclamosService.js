@@ -21,13 +21,22 @@ import { fail, toEntero, toIsoDate } from "./entregasRules.js";
 import {
   MAX_COINCIDENCIAS,
   MOTIVOS_RECLAMO,
+  SOLUCIONES_RECLAMO,
   armarAvisosReclamo,
   armarAvisosRespuesta,
+  armarHistorial,
+  avisoAlTecnico,
+  avisoRecordatorio,
   contarPorPeriodo,
   rangoDeFecha,
   buscarEnPadron,
   elegirResponsable,
+  estadoDesdeMovimientos,
   etiquetaMotivo,
+  etiquetaSolucion,
+  medianocheHn,
+  normalizarCierre,
+  normalizarDevolucion,
   normalizarReclamo,
   normalizarRespuesta,
   resumirAbonado
@@ -37,7 +46,10 @@ import { assertOperationalWrite } from "../utils/permissions.js";
 const clean = (value) => String(value ?? "").trim();
 const nombreDe = (user) => clean(user?.full_name || user?.username).slice(0, 180);
 const POR_PAGINA = 30;
+const POR_REPORTE = 200;
 const MAX_ABIERTOS = 300;
+const DIAS_ATRASO = 3; // igual que en la pantalla: más de 3 días sin respuesta
+const REPETIR_RECORDATORIO_MIN = 60;
 
 const puedeVer = (user) => ["admin", "operator", "validadora_campo", "gerente", "reclamos"].includes(user?.role);
 // El supervisor de entregas (perfil "Reclamos") atiende los reclamos como la oficina.
@@ -56,19 +68,38 @@ const assertOficina = (user) => {
   if (!esOficina(user)) throw fail("Solo la oficina registra, archiva o elimina reclamos.", 403);
 };
 
-const audit = async ({ user, action, entityId, summary, details }) => {
+const anotar = ({ user, action, entityId, summary, details }, executor) => createAuditLog({
+  actorUserId: user?.id ?? null,
+  actorName: nombreDe(user),
+  action,
+  entityType: "entrega",
+  entityId,
+  summary: summary.slice(0, 255),
+  details,
+  executor
+});
+const audit = async (movimiento) => {
   try {
-    await createAuditLog({
-      actorUserId: user?.id ?? null,
-      actorName: nombreDe(user),
-      action,
-      entityType: "entrega",
-      entityId,
-      summary,
-      details
-    });
+    await anotar(movimiento);
   } catch (error) {
-    console.error(`Auditoria de reclamos (${action}) fallida:`, error.message);
+    console.error(`Auditoria de reclamos (${movimiento.action}) fallida:`, error.message);
+  }
+};
+
+// Cerrar y devolver guardan en el historial algo que no está en otra parte (la solución, la
+// nota, la respuesta anterior): el cambio y su movimiento se guardan juntos o no se guardan.
+const enTransaccion = async (trabajo) => {
+  const connection = await getPool().getConnection();
+  try {
+    await connection.beginTransaction();
+    const resultado = await trabajo(connection);
+    await connection.commit();
+    return resultado;
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
   }
 };
 
@@ -135,7 +166,7 @@ const resolverEntrega = (contexto, codigo, tipoDocumento) => {
 export const buscarEntrega = async (query = {}, user) => {
   assertVer(user);
   const tipo = ["FACTURA", "NOTA_COBRO"].includes(clean(query.tipo)) ? clean(query.tipo) : "";
-  const { campo, consulta, coincidencias } = buscarEnPadron(getMasterRecords(), query.q, normalizeLookupKey);
+  const { campo, consulta, coincidencias, total = coincidencias.length } = buscarEnPadron(getMasterRecords(), query.q, normalizeLookupKey);
   const abonados = coincidencias.slice(0, MAX_COINCIDENCIAS).map(resumirAbonado);
 
   // Una clave valida que no esta en el padron igual dice de que barrio es.
@@ -176,7 +207,7 @@ export const buscarEntrega = async (query = {}, user) => {
     campo,
     consulta,
     ciclo_desde: contexto.desde,
-    total: coincidencias.length,
+    total,
     coincidencias: abonados.map((item) => {
       const sobrante = delAbonado(sobrantes, item)[0];
       return {
@@ -196,10 +227,11 @@ export const buscarEntrega = async (query = {}, user) => {
 /* -------------------------------------------------------------------------- */
 
 const SELECT_RECLAMO = `
-  SELECT reclamo.*, personal_campo.nombre_completo AS responsable_nombre,
+  SELECT reclamo.*, personal_campo.nombre_completo AS responsable_nombre, usuario.id AS responsable_user_id,
     entrega_lotes.fecha AS lote_fecha, entrega_lotes.estado AS lote_estado
   FROM entrega_reclamos AS reclamo
   LEFT JOIN personal_campo ON personal_campo.id = reclamo.responsable_id
+  LEFT JOIN app_users AS usuario ON usuario.id = personal_campo.user_id AND usuario.is_active = 1
   LEFT JOIN entrega_lotes ON entrega_lotes.id = reclamo.lote_id`;
 
 const iso = (fecha) => (fecha ? new Date(fecha).toISOString() : null);
@@ -216,7 +248,7 @@ const mapReclamo = (fila) => ({
   motivo: fila.motivo,
   motivo_etiqueta: etiquetaMotivo(fila.motivo),
   detalle: fila.detalle || "",
-  responsable: fila.responsable_id ? { id: toEntero(fila.responsable_id), nombre: fila.responsable_nombre || "" } : null,
+  responsable: fila.responsable_id ? { id: toEntero(fila.responsable_id), nombre: fila.responsable_nombre || "", con_usuario: Boolean(fila.responsable_user_id) } : null,
   responsable_origen: fila.responsable_origen,
   lote: fila.lote_id ? { id: toEntero(fila.lote_id), fecha: toIsoDate(fila.lote_fecha), estado: fila.lote_estado } : null,
   estado: fila.estado,
@@ -228,6 +260,61 @@ const mapReclamo = (fila) => ({
   created_by_nombre: fila.created_by_nombre,
   created_at: iso(fila.created_at)
 });
+
+// Agrega a cada reclamo lo que solo está en su historial: la solución del archivado y por
+// qué se devolvió el que volvió a esperar respuesta.
+const MOVIMIENTOS = ["entrega_reclamo_cerrado", "entrega_reclamo_avisado", "entrega_reclamo_devuelto"];
+const conMovimientos = async (reclamos) => {
+  const ids = [...new Set(reclamos.filter((item) => item.estado !== "RESPONDIDO").map((item) => String(item.id)))];
+  const porId = new Map();
+  if (ids.length) {
+    const [filas] = await getPool().query(
+      `SELECT entity_id, action, details_json, actor_name_snapshot AS actor, created_at FROM audit_logs
+       WHERE entity_type = 'entrega' AND entity_id IN (?) AND action IN (?) ORDER BY id`,
+      [ids, MOVIMIENTOS]
+    );
+    filas.forEach((fila) => {
+      const id = toEntero(fila.entity_id);
+      if (!porId.has(id)) porId.set(id, []);
+      porId.get(id).push({ action: fila.action, actor: fila.actor, created_at: iso(fila.created_at), details: fila.details_json ? JSON.parse(fila.details_json) : null });
+    });
+  }
+  return reclamos.map((item) => ({ ...item, solucion: null, nota_cierre: "", avisado: false, devuelto: null, ...estadoDesdeMovimientos(item.estado, porId.get(item.id)) }));
+};
+
+// Cuántas veces ha reclamado cada abonado. Una clave puede tener varios: cuenta el número
+// de abonado y, solo si el reclamo no lo trae, la clave.
+const vecesPorAbonado = async (reclamos) => {
+  const abonados = [...new Set(reclamos.map((item) => item.numero_abonado).filter(Boolean))];
+  const claves = [...new Set(reclamos.filter((item) => !item.numero_abonado).map((item) => item.clave_catastral).filter(Boolean))];
+  const contar = (columna, valores, extra = "") => (valores.length
+    ? getPool().query(`SELECT ${columna} AS llave, COUNT(*) AS total FROM entrega_reclamos WHERE ${columna} IN (?) ${extra} GROUP BY ${columna}`, [valores])
+    : [[]]);
+  const [[porNumero], [porClave]] = await Promise.all([
+    contar("numero_abonado", abonados),
+    contar("clave_catastral", claves, "AND numero_abonado = ''")
+  ]);
+  const totales = new Map([...porNumero.map((fila) => [`a${fila.llave}`, toEntero(fila.total)]), ...porClave.map((fila) => [`c${fila.llave}`, toEntero(fila.total)])]);
+  return (item) => totales.get(item.numero_abonado ? `a${item.numero_abonado}` : `c${item.clave_catastral}`) || 1;
+};
+
+// Las cuatro cifras de arriba. "Este mes" es por la fecha en que se archivó.
+const cifrasOficina = async () => {
+  const hoy = medianocheHn();
+  const mes = rangoDeFecha(jornadaEntregas().fecha.slice(0, 7)).desde;
+  const [[fila]] = await getPool().query(
+    `SELECT SUM(estado = 'SIN_RESPUESTA' AND created_at < ?) AS atrasados, SUM(created_at >= ?) AS hoy,
+       SUM(cerrado_en >= ?) AS archivados_hoy, SUM(cerrado_en >= ?) AS archivados_mes, SUM(estado = 'CERRADO') AS archivados,
+       AVG(CASE WHEN cerrado_en >= ? THEN TIMESTAMPDIFF(MINUTE, created_at, cerrado_en) END) / 1440 AS dias
+     FROM entrega_reclamos`,
+    [medianocheHn(-DIAS_ATRASO), hoy, hoy, mes, mes]
+  );
+  return {
+    atrasados: toEntero(fila?.atrasados), hoy: toEntero(fila?.hoy), archivados_hoy: toEntero(fila?.archivados_hoy),
+    archivados_mes: toEntero(fila?.archivados_mes), archivados: toEntero(fila?.archivados),
+    dias_promedio: fila?.dias == null ? null : Math.round(Number(fila.dias) * 10) / 10
+  };
+};
 
 // Lo pendiente del técnico y lo que ya respondió en el ciclo.
 export const contarMios = async (personalId, desde) => {
@@ -244,6 +331,8 @@ export const contarMios = async (personalId, desde) => {
 export const listReclamos = async (query = {}, user) => {
   assertVer(user);
   const pagina = Math.max(toEntero(query.pagina), 1);
+  // El reporte pide páginas más grandes para no hacer decenas de consultas por un año.
+  const porPagina = veOficina(user) && toEntero(query.filas) > 0 ? Math.min(toEntero(query.filas), POR_REPORTE) : POR_PAGINA;
   const filtros = [];
   const params = [];
   const archivo = veArchivo(user);
@@ -264,11 +353,13 @@ export const listReclamos = async (query = {}, user) => {
   // Quién lo registró: por nombre, que se conserva aunque su usuario se elimine.
   const registro = veOficina(user) ? clean(query.registro).slice(0, 180) : "";
   if (registro) { filtros.push("reclamo.created_by_nombre = ?"); params.push(registro); }
-  // Día, mes o año en que entró el reclamo, en cualquier estado.
+  // Día, mes o año en que entró el reclamo o, con segun=cierre, en que se archivó.
   const rango = veOficina(user) ? rangoDeFecha(query.fecha) : null;
-  if (rango) { filtros.push("reclamo.created_at >= ? AND reclamo.created_at < ?"); params.push(rango.desde, rango.hasta); }
-  const q = clean(query.q).slice(0, 80);
-  if (q) {
+  const columnaFecha = clean(query.segun) === "cierre" ? "cerrado_en" : "created_at";
+  if (rango) { filtros.push(`reclamo.${columnaFecha} >= ? AND reclamo.${columnaFecha} < ?`); params.push(rango.desde, rango.hasta); }
+  if (veOficina(user) && clean(query.atrasados) === "1") { filtros.push("reclamo.estado = 'SIN_RESPUESTA' AND reclamo.created_at < ?"); params.push(medianocheHn(-DIAS_ATRASO)); }
+  // Cada palabra en cualquier orden; el cotejo de la base no distingue tildes ni mayúsculas.
+  for (const q of clean(query.q).slice(0, 80).split(/\s+/).filter(Boolean).slice(0, 6)) {
     filtros.push("(reclamo.clave_catastral LIKE ? OR reclamo.numero_abonado LIKE ? OR reclamo.abonado_nombre LIKE ? OR reclamo.barrio_nombre LIKE ?)");
     params.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`);
   }
@@ -281,22 +372,35 @@ export const listReclamos = async (query = {}, user) => {
   // Técnicos y quiénes registraron: los de la fecha elegida o, sin fecha, lo abierto y lo
   // archivado en el ciclo.
   const [vigentes, deVigentes] = rango
-    ? ["reclamo.created_at >= ? AND reclamo.created_at < ?", [rango.desde, rango.hasta]]
+    ? [`reclamo.${columnaFecha} >= ? AND reclamo.${columnaFecha} < ?`, [rango.desde, rango.hasta]]
     : ["(reclamo.estado <> 'CERRADO' OR DATE(reclamo.cerrado_en) >= ?)", [desde]];
   const observado = enCampo ? await tecnicoObservado(query, user) : null;
   const propio = observado ? (await personalDe(observado.tecnico.id))?.id || 0 : 0;
-  // Lo sin respuesta primero y, dentro, lo mas viejo arriba: es lo que mas espera.
-  const [[filas], [[{ total }]], [estados], [porTecnico], [porRegistro], [conteos]] = await Promise.all([
-    pool.query(
-      `${SELECT_RECLAMO} ${donde}
-       ORDER BY ${estado === "TODOS" ? `reclamo.created_at ${recientes ? "DESC" : "ASC"},` : ""} ${recientes ? "reclamo.estado = 'CERRADO'" : "FIELD(reclamo.estado, 'SIN_RESPUESTA', 'RESPONDIDO', 'CERRADO')"},
+  // El equipo de campo ve lo sin respuesta primero y, dentro, lo mas viejo arriba. La lista de la
+  // oficina va por tramos: atrasados sin respuesta, respondidos por archivar y lo que aún está a tiempo.
+  const porTramos = veOficina(user) && !recientes && estado !== "TODOS" && estado !== "CERRADO";
+  const porEntrada = estado === "TODOS" || (veOficina(user) && recientes && estado !== "CERRADO");
+  const orden = porTramos
+    ? `CASE WHEN reclamo.estado = 'RESPONDIDO' THEN 1 WHEN reclamo.created_at < ? THEN 0 WHEN reclamo.created_at < ? THEN 2 ELSE 3 END, reclamo.created_at, reclamo.id`
+    : `${porEntrada ? `reclamo.created_at ${recientes ? "DESC" : "ASC"},` : ""} ${recientes ? "reclamo.estado = 'CERRADO'" : "FIELD(reclamo.estado, 'SIN_RESPUESTA', 'RESPONDIDO', 'CERRADO')"},
          COALESCE(reclamo.responsable_id, 0) = ? DESC,
          CASE WHEN reclamo.estado = 'CERRADO' THEN 0 ELSE UNIX_TIMESTAMP(reclamo.created_at) END ${recientes ? "DESC" : "ASC"},
-         reclamo.cerrado_en DESC, reclamo.id DESC
+         reclamo.cerrado_en DESC, reclamo.id DESC`;
+  const cortes = [medianocheHn(-DIAS_ATRASO), medianocheHn()];
+  const [[filas], [[cuentas]], [estados], [porTecnico], [porRegistro], [conteos]] = await Promise.all([
+    pool.query(
+      `${SELECT_RECLAMO} ${donde}
+       ORDER BY ${orden}
        LIMIT ? OFFSET ?`,
-      [...params, propio || -1, POR_PAGINA, (pagina - 1) * POR_PAGINA]
+      [...params, ...(porTramos ? cortes : [propio || -1]), porPagina, (pagina - 1) * porPagina]
     ),
-    pool.query(`SELECT COUNT(*) AS total FROM entrega_reclamos AS reclamo ${donde}`, params),
+    pool.query(
+      `SELECT COUNT(*) AS total, SUM(reclamo.estado = 'RESPONDIDO') AS por_archivar,
+         SUM(reclamo.estado = 'SIN_RESPUESTA' AND reclamo.created_at < ?) AS atrasados,
+         SUM(reclamo.estado = 'SIN_RESPUESTA' AND reclamo.created_at >= ?) AS hoy
+       FROM entrega_reclamos AS reclamo ${donde}`,
+      [...cortes, ...params]
+    ),
     pool.query(
       `SELECT estado, COUNT(*) AS total, MIN(created_at) AS mas_antiguo
        FROM entrega_reclamos WHERE estado <> 'CERRADO' OR DATE(cerrado_en) >= ? GROUP BY estado`,
@@ -323,12 +427,13 @@ export const listReclamos = async (query = {}, user) => {
     // Las cifras de las pestañas y el primer reclamo que hay (de ahí arranca la lista de meses).
     veOficina(user)
       ? pool.query(
-        `SELECT estado, ${rango ? "SUM(created_at >= ? AND created_at < ?)" : "COUNT(*)"} AS total, MIN(created_at) AS primero
+        `SELECT estado, ${rango ? `SUM(COALESCE(${columnaFecha} >= ? AND ${columnaFecha} < ?, 0))` : "COUNT(*)"} AS total, MIN(created_at) AS primero
          FROM entrega_reclamos GROUP BY estado`,
         rango ? [rango.desde, rango.hasta] : []
       )
       : [[]]
   ]);
+  const total = toEntero(cuentas.total);
   // El archivo se ordena por día, mes o año del cierre (hora de Honduras), con el total
   // de cada periodo aunque la página solo muestre una parte.
   let periodos = null;
@@ -336,19 +441,39 @@ export const listReclamos = async (query = {}, user) => {
     const [cierres] = await pool.query(`SELECT reclamo.cerrado_en FROM entrega_reclamos AS reclamo ${donde}`, params);
     periodos = contarPorPeriodo(cierres.map((fila) => fila.cerrado_en), agrupar);
   }
-  // La línea de espera de la oficina: todos los abiertos, sin importar filtro ni página.
-  const abiertos = veOficina(user)
-    ? (await pool.query(`${SELECT_RECLAMO} WHERE reclamo.estado <> 'CERRADO' ORDER BY reclamo.created_at ASC, reclamo.id ASC LIMIT ${MAX_ABIERTOS}`))[0]
-    : null;
+  // El tablero de la oficina: todos los abiertos y lo archivado hoy, sin importar filtro ni página.
+  const items = filas.map((fila) => (enCampo ? { ...mapReclamo(fila), mio: Boolean(propio) && toEntero(fila.responsable_id) === propio } : mapReclamo(fila)));
+  let tablero = null;
+  let completos = items;
+  if (veOficina(user)) {
+    const [[abiertos], [cerradosHoy], cifras] = await Promise.all([
+      pool.query(`${SELECT_RECLAMO} WHERE reclamo.estado <> 'CERRADO' ORDER BY reclamo.created_at ASC, reclamo.id ASC LIMIT ${MAX_ABIERTOS}`),
+      pool.query(`${SELECT_RECLAMO} WHERE reclamo.estado = 'CERRADO' AND reclamo.cerrado_en >= ? ORDER BY reclamo.cerrado_en DESC, reclamo.id DESC LIMIT ${MAX_ABIERTOS}`, [medianocheHn()]),
+      cifrasOficina()
+    ]);
+    const todos = [...items, ...abiertos.map(mapReclamo), ...cerradosHoy.map(mapReclamo)];
+    const [conSuHistorial, vecesDe] = await Promise.all([conMovimientos(todos), vecesPorAbonado(todos)]);
+    const listos = conSuHistorial.map((item) => ({ ...item, veces: vecesDe(item) }));
+    completos = listos.slice(0, items.length);
+    tablero = {
+      abiertos: listos.slice(items.length, items.length + abiertos.length),
+      cerrados_hoy: listos.slice(items.length + abiertos.length),
+      cifras,
+      tramos: porTramos ? {
+        atrasados: toEntero(cuentas.atrasados), por_archivar: toEntero(cuentas.por_archivar), hoy: toEntero(cuentas.hoy),
+        a_tiempo: total - toEntero(cuentas.atrasados) - toEntero(cuentas.por_archivar) - toEntero(cuentas.hoy)
+      } : null
+    };
+  } else completos = await conMovimientos(items);
   const porEstado = Object.fromEntries(estados.map((fila) => [fila.estado, fila]));
   return {
-    items: filas.map((fila) => (enCampo ? { ...mapReclamo(fila), mio: Boolean(propio) && toEntero(fila.responsable_id) === propio } : mapReclamo(fila))),
+    items: completos,
     // Los reclamos propios del técnico en el ciclo: el nivel de agua de su pantalla.
     ...(enCampo ? { mios: await contarMios(propio, desde), tecnico: observado.tecnico } : {}),
-    ...(abiertos ? { abiertos: abiertos.map(mapReclamo) } : {}),
-    total: toEntero(total),
+    ...(tablero || {}),
+    total,
     pagina,
-    por_pagina: POR_PAGINA,
+    por_pagina: porPagina,
     ciclo_desde: desde,
     resumen: {
       sin_respuesta: toEntero(porEstado.SIN_RESPUESTA?.total),
@@ -374,8 +499,19 @@ export const listReclamos = async (query = {}, user) => {
     agrupar,
     periodos,
     motivos: MOTIVOS_RECLAMO,
+    ...(veOficina(user) ? { soluciones: SOLUCIONES_RECLAMO } : {}),
     permisos: { registrar: esOficina(user), responder: puedeResponder(user), cerrar: esOficina(user), archivo }
   };
+};
+
+// Lo que el menú lateral muestra junto a cada tipo de reclamo: cuántos siguen sin cerrar.
+export const conteoReclamos = async (user) => {
+  if (!veOficina(user)) throw fail("Tu perfil no ve cuántos reclamos hay.", 403);
+  const [[fila]] = await getPool().query(
+    `SELECT (SELECT COUNT(*) FROM entrega_reclamos WHERE estado <> 'CERRADO') AS entrega,
+       (SELECT COUNT(*) FROM servicio_reclamos WHERE estado <> 'RESUELTO') AS servicio`
+  );
+  return { entrega: toEntero(fila.entrega), servicio: toEntero(fila.servicio) };
 };
 
 // Ubicación de las claves para el mapita de la ficha impresa. El SIG es opcional: si no
@@ -465,6 +601,9 @@ const avisarReclamo = async (reclamo, user, armar) => {
   }
 };
 
+// El reclamo como lo ve la pantalla después de una acción.
+const reclamoVigente = async (id) => (await conMovimientos([mapReclamo(await leerReclamo(id))]))[0];
+
 const leerReclamo = async (id, executor = getPool()) => {
   const [filas] = await executor.query(`${SELECT_RECLAMO} WHERE reclamo.id = ? LIMIT 1`, [toEntero(id)]);
   if (!filas[0]) throw fail("El reclamo no existe o ya fue eliminado.", 404);
@@ -516,7 +655,7 @@ export const crearReclamo = async (payload = {}, user) => {
       user?.id ?? null, nombreDe(user)
     ]
   );
-  const reclamo = mapReclamo(await leerReclamo(resultado.insertId));
+  const reclamo = await reclamoVigente(resultado.insertId);
   const responsableUserId = responsableId ? contexto.personal.get(responsableId)?.user_id ?? null : null;
   reclamo.avisados = await avisarReclamo(reclamo, user, (tecnicos) => armarAvisosReclamo({ reclamo, responsableUserId, tecnicos, autorId: user?.id }));
   await audit({
@@ -540,8 +679,8 @@ export const responderReclamo = async (id, payload = {}, user) => {
      WHERE id = ?`,
     [respuesta, user?.id ?? null, nombreDe(user), toEntero(id)]
   );
-  await audit({ user, action: "entrega_reclamo_respondido", entityId: toEntero(id), summary: `Reclamo #${toEntero(id)} respondido.` });
-  const reclamo = mapReclamo(await leerReclamo(id));
+  await audit({ user, action: "entrega_reclamo_respondido", entityId: toEntero(id), summary: `Reclamo #${toEntero(id)} respondido.`, details: { respuesta } });
+  const reclamo = await reclamoVigente(id);
   // Guardar otra vez el mismo texto no repite el aviso.
   if (actual.estado !== "RESPONDIDO" || clean(actual.respuesta) !== respuesta) {
     await avisarReclamo(reclamo, user, (equipo) => armarAvisosRespuesta({
@@ -553,34 +692,154 @@ export const responderReclamo = async (id, payload = {}, user) => {
   return reclamo;
 };
 
-export const cerrarReclamo = async (id, user) => {
+export const cerrarReclamo = async (id, payload, user) => {
   assertOficina(user);
-  const actual = await leerReclamo(id);
-  if (actual.estado === "CERRADO") return mapReclamo(actual);
-  await getPool().query(
-    "UPDATE entrega_reclamos SET estado = 'CERRADO', cerrado_por_nombre = ?, cerrado_en = CURRENT_TIMESTAMP WHERE id = ?",
-    [nombreDe(user), toEntero(id)]
-  );
-  await audit({ user, action: "entrega_reclamo_cerrado", entityId: toEntero(id), summary: `Reclamo #${toEntero(id)} cerrado.` });
-  return mapReclamo(await leerReclamo(id));
+  const cierre = normalizarCierre(payload);
+  await enTransaccion(async (connection) => {
+    const [resultado] = await connection.query(
+      "UPDATE entrega_reclamos SET estado = 'CERRADO', cerrado_por_nombre = ?, cerrado_en = CURRENT_TIMESTAMP WHERE id = ? AND estado <> 'CERRADO'",
+      [nombreDe(user), toEntero(id)]
+    );
+    if (!resultado.affectedRows) return; // ya estaba archivado: vale el primer cierre
+    await anotar({
+      user,
+      action: "entrega_reclamo_cerrado",
+      entityId: toEntero(id),
+      summary: `Reclamo #${toEntero(id)} cerrado${cierre.solucion ? `: ${etiquetaSolucion(cierre.solucion)}` : ""}.`,
+      details: cierre
+    }, connection);
+  });
+  return reclamoVigente(id);
 };
 
-export const reabrirReclamo = async (id, user) => {
+// "Deshacer" recién archivado es lo mismo que reabrir, pero no cuenta como reapertura.
+export const reabrirReclamo = async (id, payload, user) => {
   assertOficina(user);
   const actual = await leerReclamo(id);
-  if (actual.estado !== "CERRADO") return mapReclamo(actual);
+  if (actual.estado !== "CERRADO") return reclamoVigente(id);
   await getPool().query(
     `UPDATE entrega_reclamos SET estado = IF(COALESCE(respuesta, '') = '', 'SIN_RESPUESTA', 'RESPONDIDO'),
        cerrado_por_nombre = '', cerrado_en = NULL WHERE id = ?`,
     [toEntero(id)]
   );
-  await audit({ user, action: "entrega_reclamo_reabierto", entityId: toEntero(id), summary: `Reclamo #${toEntero(id)} reabierto.` });
-  return mapReclamo(await leerReclamo(id));
+  await audit({ user, action: "entrega_reclamo_reabierto", entityId: toEntero(id), summary: `Reclamo #${toEntero(id)} reabierto.`, details: payload?.deshacer === true ? { deshacer: true } : null });
+  return reclamoVigente(id);
+};
+
+// Se archivó sin avisarle al abonado y ya se le avisó.
+export const avisadoReclamo = async (id, user) => {
+  assertOficina(user);
+  const actual = await reclamoVigente(id);
+  if (actual.estado !== "CERRADO") throw fail("Primero archiva el reclamo.", 409);
+  if (actual.avisado) return actual;
+  // Sin "audit": aquí el movimiento es el dato, y si no se guarda hay que decirlo.
+  await anotar({ user, action: "entrega_reclamo_avisado", entityId: actual.id, summary: `Reclamo #${actual.id}: se le avisó al abonado.` });
+  return reclamoVigente(id);
+};
+
+export const asignarReclamo = async (id, payload = {}, user) => {
+  assertOficina(user);
+  const pedido = clean(payload?.responsable_id);
+  const responsableId = pedido ? toEntero(pedido) : null;
+  const actual = await leerReclamo(id);
+  if (actual.estado === "CERRADO") throw fail("El reclamo ya está archivado. Reábrelo para cambiar el técnico.", 409);
+  const persona = responsableId ? (await leerPersonal()).get(responsableId) : null;
+  if (pedido && !(persona && Number(persona.activo))) throw fail("El técnico elegido no existe o está inactivo.", 404);
+  if ((toEntero(actual.responsable_id) || null) === responsableId) return reclamoVigente(id);
+  await getPool().query(
+    "UPDATE entrega_reclamos SET responsable_id = ?, responsable_origen = ?, lote_id = NULL WHERE id = ?",
+    [responsableId, responsableId ? "OFICINA" : "NINGUNO", toEntero(id)]
+  );
+  const reclamo = await reclamoVigente(id);
+  await audit({
+    user, action: "entrega_reclamo_asignado", entityId: reclamo.id,
+    summary: `Reclamo #${reclamo.id} ${persona ? `asignado a ${persona.nombre_completo}` : "sin técnico"}.`,
+    details: { responsable_id: responsableId, nombre: persona?.nombre_completo || "", antes: actual.responsable_nombre || "" }
+  });
+  if (persona?.user_id && reclamo.estado === "SIN_RESPUESTA") {
+    await avisarReclamo(reclamo, user, () => [{ recipient_user_id: persona.user_id, body: avisoAlTecnico("asignado", reclamo) }]);
+  }
+  return reclamo;
+};
+
+// La respuesta no resolvió: vuelve a esperar al técnico. Lo que había respondido y qué le
+// falta quedan en el historial, y la nota le llega a él.
+export const devolverReclamo = async (id, payload = {}, user) => {
+  assertOficina(user);
+  const nota = normalizarDevolucion(payload);
+  const userId = await enTransaccion(async (connection) => {
+    const [[fila]] = await connection.query("SELECT * FROM entrega_reclamos WHERE id = ? FOR UPDATE", [toEntero(id)]);
+    if (!fila) throw fail("El reclamo no existe o ya fue eliminado.", 404);
+    if (fila.estado !== "RESPONDIDO") throw fail("Solo se devuelve un reclamo que el técnico ya respondió.", 409);
+    if (!fila.responsable_id) throw fail("Asigna primero el técnico al que se lo devuelves.", 409);
+    await connection.query(
+      `UPDATE entrega_reclamos SET estado = 'SIN_RESPUESTA', respuesta = NULL, respondido_por = NULL, respondido_por_nombre = '', respondido_en = NULL WHERE id = ?`,
+      [fila.id]
+    );
+    await anotar({
+      user, action: "entrega_reclamo_devuelto", entityId: toEntero(fila.id), summary: `Reclamo #${fila.id} devuelto al técnico: ${nota}`,
+      details: { nota, respuesta: fila.respuesta || "", respondido_por: fila.respondido_por_nombre, respondido_en: iso(fila.respondido_en) }
+    }, connection);
+    return (await leerReclamo(fila.id, connection)).responsable_user_id;
+  });
+  const reclamo = await reclamoVigente(id);
+  if (userId) await avisarReclamo(reclamo, user, () => [{ recipient_user_id: userId, body: avisoAlTecnico("devuelto", reclamo, nota) }]);
+  return reclamo;
+};
+
+// Un solo aviso por técnico, aunque se le recuerden varios reclamos.
+export const recordarReclamos = async (payload = {}, user) => {
+  assertOficina(user);
+  const ids = [...new Set((Array.isArray(payload?.ids) ? payload.ids : []).map(toEntero).filter((id) => id > 0))].slice(0, MAX_ABIERTOS);
+  if (!ids.length) throw fail("Elige al menos un reclamo.");
+  const [[filas], [recientes]] = await Promise.all([
+    getPool().query(`${SELECT_RECLAMO} WHERE reclamo.id IN (?) AND reclamo.estado = 'SIN_RESPUESTA' AND reclamo.responsable_id IS NOT NULL ORDER BY reclamo.created_at, reclamo.id`, [ids]),
+    getPool().query(
+      `SELECT DISTINCT entity_id FROM audit_logs WHERE entity_type = 'entrega' AND entity_id IN (?) AND action = 'entrega_reclamo_recordado'
+         AND created_at > CURRENT_TIMESTAMP - INTERVAL ${REPETIR_RECORDATORIO_MIN} MINUTE`,
+      [ids.map(String)]
+    )
+  ]);
+  const yaRecordados = new Set(recientes.map((fila) => toEntero(fila.entity_id)));
+  const sinUsuario = [...new Set(filas.filter((fila) => !fila.responsable_user_id).map((fila) => fila.responsable_nombre))];
+  const porUsuario = new Map();
+  filas.filter((fila) => fila.responsable_user_id && !yaRecordados.has(toEntero(fila.id))).forEach((fila) => {
+    if (!porUsuario.has(fila.responsable_user_id)) porUsuario.set(fila.responsable_user_id, []);
+    porUsuario.get(fila.responsable_user_id).push(fila);
+  });
+  const tecnicos = [];
+  let recordados = 0;
+  for (const [userId, suyas] of porUsuario) {
+    const enviados = await avisarReclamo(mapReclamo(suyas[0]), user, () => [{ recipient_user_id: userId, body: avisoRecordatorio(suyas) }]);
+    if (!enviados) continue;
+    tecnicos.push(suyas[0].responsable_nombre);
+    recordados += suyas.length;
+    for (const fila of suyas) await audit({ user, action: "entrega_reclamo_recordado", entityId: toEntero(fila.id), summary: `Recordatorio a ${fila.responsable_nombre} por el reclamo #${fila.id}.`, details: { nombre: fila.responsable_nombre } });
+  }
+  if (!recordados) {
+    if (porUsuario.size) throw fail("No se pudo enviar el recordatorio. Inténtalo otra vez.", 502);
+    if (filas.some((fila) => fila.responsable_user_id)) throw fail("Ya se le recordó hace menos de una hora.", 409);
+    if (sinUsuario.length) throw fail(`${sinUsuario.join(", ")} no tiene usuario en la app: hay que avisarle de otra forma.`, 409);
+    throw fail("Ninguno de estos reclamos espera la respuesta de un técnico.", 409);
+  }
+  return { recordados, tecnicos, sin_usuario: sinUsuario, omitidos: ids.length - recordados };
+};
+
+// Todo lo que ha pasado con el reclamo, del más viejo al más nuevo.
+export const historialReclamo = async (id, user) => {
+  if (!veOficina(user)) throw fail("Solo la oficina ve el historial del reclamo.", 403);
+  const actual = await leerReclamo(id);
+  const [filas] = await getPool().query(
+    `SELECT action, details_json, actor_name_snapshot AS actor, created_at FROM audit_logs
+     WHERE entity_type = 'entrega' AND entity_id = ? AND action LIKE 'entrega\\_reclamo\\_%' ORDER BY id`,
+    [String(toEntero(actual.id))]
+  );
+  return { eventos: armarHistorial(filas.map((fila) => ({ action: fila.action, actor: fila.actor, en: iso(fila.created_at), details: fila.details_json ? JSON.parse(fila.details_json) : {} }))) };
 };
 
 export const eliminarReclamo = async (id, user) => {
   assertOficina(user);
-  const actual = mapReclamo(await leerReclamo(id));
+  const actual = await reclamoVigente(id);
   await getPool().query("DELETE FROM entrega_reclamos WHERE id = ?", [actual.id]);
   await audit({
     user,

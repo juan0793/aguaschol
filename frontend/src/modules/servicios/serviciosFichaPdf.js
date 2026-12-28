@@ -3,7 +3,7 @@
 import { limpio } from "../impresion/documento.js";
 import { crearLienzo } from "../impresion/lienzo.js";
 import { nombrePropio, plural, textoLegible } from "../reclamos/reclamosFormato.js";
-import { COLOR, DIAS_LARGO, diasEntre, numerosDe, pasosDe, personaDe, tardo, textoDias } from "./serviciosDatos.js";
+import { COLOR, DIAS_LARGO, diasEntre, estadoDe, numerosDe, pasosDe, personaDe, tardo, textoDias } from "./serviciosDatos.js";
 
 const TINTA = "#12232f", GRIS = "#4b5d6c", LINEA = "#d6dfe7", ROJO = "#a32a1d", VERDE = "#11735f", OCRE = "#8a5206";
 const FECHA = new Intl.DateTimeFormat("es-HN", { day: "numeric", month: "long", year: "numeric", timeZone: "America/Tegucigalpa" });
@@ -18,7 +18,8 @@ export function crearFichaServicio(pdf, { letra, logo = null, marca = null, area
   const AZUL = lienzo.area.acento, derecha = X + util;
   const hoy = ahora.toISOString();
   const [primero] = items;
-  const pendiente = primero.estado !== "RESUELTO";
+  const abiertos = items.filter((item) => item.estado !== "RESUELTO");
+  const avance = estadoDe(items);
   const numeros = numerosDe(items);
   const fijar = (peso, tam, color = TINTA) => { letra(peso); pdf.setFontSize(tam).setTextColor(color); };
   const texto = (contenido, x, y, { peso = "normal", tam = 10, color = TINTA, alinear = "left" } = {}) => { fijar(peso, tam, color); pdf.text(limpio(contenido), x, y, { align: alinear }); };
@@ -39,11 +40,11 @@ export function crearFichaServicio(pdf, { letra, logo = null, marca = null, area
   const cima = lienzo.membrete(11.2, { titulo: `Reclamo de servicio ${numeros}` }) + 10;
 
   // La persona y cómo está su reclamo.
-  const dias = Math.max(...items.map((item) => diasEntre(item.created_at, hoy)));
-  const estado = pendiente ? dias ? `Sin resolver, ${textoDias(dias)}` : "Sin resolver, de hoy" : `Resuelto. ${tardo(primero)}`;
+  const dias = Math.max(0, ...abiertos.map((item) => diasEntre(item.created_at, hoy)));
+  const estado = abiertos.length ? `${avance.texto}, ${dias ? textoDias(dias) : "de hoy"}` : items.length === 1 ? `Resuelto. ${tardo(primero)}` : "Resuelto";
   const nombre = partir(nombrePropio(personaDe(primero)), util - 58, { peso: "titulo", tam: 17 });
   nombre.forEach((linea, n) => texto(linea, X, cima + n * 6.6, { peso: "titulo", tam: 17 }));
-  texto(estado, derecha, cima, { peso: "bold", tam: 11, color: pendiente ? dias > DIAS_LARGO ? ROJO : TINTA : VERDE, alinear: "right" });
+  texto(estado, derecha, cima, { peso: "bold", tam: 11, color: !abiertos.length ? VERDE : dias > DIAS_LARGO ? ROJO : avance.tono === "ocre" ? OCRE : TINTA, alinear: "right" });
   y = cima + (nombre.length - 1) * 6.6 + 6;
   partir(primero.barrio_nombre || "Sin barrio", util, { tam: 11.5 }).forEach((linea) => { texto(linea, X, y, { tam: 11.5 }); y += 5; });
   y += 5;
@@ -55,6 +56,7 @@ export function crearFichaServicio(pdf, { letra, logo = null, marca = null, area
   y += 14;
 
   items.forEach((item, indice) => {
+    const pendiente = item.estado !== "RESUELTO", trasRenglones = indice && items[indice - 1].estado !== "RESUELTO";
     const parrafo = (rotulo, contenido) => {
       const lineas = partir(contenido, util, { tam: 11 });
       cabe(6 + lineas.length * 5);
@@ -64,7 +66,7 @@ export function crearFichaServicio(pdf, { letra, logo = null, marca = null, area
     };
     // El problema entero en la misma hoja. Tras los renglones para escribir no va otra raya.
     cabe(altoDe(item));
-    if (indice && pendiente) y += 8; else { raya(y); y += 9; }
+    if (trasRenglones) y += 8; else { raya(y); y += 9; }
     pdf.setFillColor(COLOR[item.tipo] || GRIS).circle(X + 1.9, y - 1.6, 1.9, "F");
     texto(item.tipo_etiqueta, X + 6.5, y, { peso: "titulo", tam: 15 });
     if (item.llamadas > 1) texto(`Llamó ${plural(item.llamadas, "vez", "veces")}`, derecha, y, { peso: "semi", tam: 10, color: OCRE, alinear: "right" });
@@ -80,6 +82,7 @@ export function crearFichaServicio(pdf, { letra, logo = null, marca = null, area
       texto(rotulo, x, y + 6.6, { peso: "semi", tam: 10.5, color: cuando ? TINTA : GRIS });
       if (cuando) { texto(fechaDe(cuando), x, y + 11.2, { tam: 9, color: GRIS }); texto(horaDe(cuando), x, y + 15.2, { tam: 9, color: GRIS }); }
       // Arriba va quien anotó el primero; si este lo anotó otra persona, se dice aquí.
+      if (n === pasos.length - 1 && cuando && item.resuelto_por_nombre) texto(`por ${item.resuelto_por_nombre}`, x + 18, y + 6.6, { tam: 9, color: GRIS });
       if (!n && item.created_by_nombre !== primero.created_by_nombre) texto(`por ${item.created_by_nombre || "la oficina"}`, x + 17, y + 6.6, { tam: 9, color: GRIS });
     });
     y += 24;

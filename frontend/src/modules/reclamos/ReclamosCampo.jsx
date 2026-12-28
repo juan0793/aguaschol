@@ -169,6 +169,7 @@ function Reclamo({ apiFetch, reclamo, userId, vistaPrevia, puedeResponder, abier
 
     {abierto ? <div className="rk-detalle">
       {detalle ? <p className="rk-texto">{detalle}</p> : null}
+      {reclamo.devuelto && !respondido ? <p className="rk-devuelto"><strong>La oficina te lo devolvió:</strong> {textoLegible(reclamo.devuelto.nota)}{reclamo.devuelto.respuesta ? <span>Habías respondido: “{textoLegible(reclamo.devuelto.respuesta)}”</span> : null}</p> : null}
       <ComoLlegar apiFetch={apiFetch} clave={reclamo.clave_catastral} />
       <p className="rk-origen">Registrado el {fechaHora(reclamo.created_at)} por {reclamo.created_by_nombre || "la oficina"}. {reclamo.responsable ? `Responsable: ${reclamo.responsable.nombre}. ` : ""}{origenTexto({ origen: reclamo.responsable_origen, lote: reclamo.lote })}.</p>
       {reclamo.respuesta ? <blockquote className="rk-respuesta">

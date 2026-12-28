@@ -333,6 +333,31 @@ body:has(:is(
   content: "";
 }
 
+/* Subgrupo (Reclamos: Entrega y Servicio): el título cuelga de la guía del grupo y sus renglones,
+   de una guía propia. */
+.control-sidebar-subgrupo { position: relative; display: grid; min-width: 0; gap: 1px; }
+.control-sidebar-subtitulo { display: grid; min-height: 32px; align-items: center; padding: 0 10px; color: var(--sidebar-text-muted); font-size: 12.5px; font-weight: 600; }
+.control-sidebar-subgrupo > .control-sidebar-item { width: auto; margin-left: 24px; }
+.control-sidebar-group-items .control-sidebar-subtitulo::before {
+  position: absolute;
+  top: -4px;
+  left: -14px;
+  width: 10px;
+  height: 20px;
+  border: solid var(--sidebar-guia);
+  border-width: 0 0 1px 1px;
+  border-radius: 0 0 0 8px;
+  content: "";
+}
+.control-sidebar-group-items .control-sidebar-subgrupo:not(:last-child)::after {
+  position: absolute;
+  top: 0;
+  bottom: -1px;
+  left: -14px;
+  border-left: 1px solid var(--sidebar-guia);
+  content: "";
+}
+
 /* El panel recorta (overflow) para animar la altura: el anillo va por dentro. */
 .control-sidebar-group-items .control-sidebar-item:focus-visible { outline-offset: -2px; }
 
@@ -539,6 +564,7 @@ body:has(:is(
 .control-sidebar-flyout .control-sidebar-item { grid-template-columns: 18px minmax(0, 1fr) auto; gap: 10px; color: #173247; }
 .control-sidebar-flyout .control-sidebar-item .app-icon { width: 18px; height: 18px; color: #2a89ba; }
 .control-sidebar-flyout .control-sidebar-item.is-active { color: #0b3f73; background: #eaf2fd; }
+.control-sidebar-flyout .control-sidebar-subtitulo { color: #4d6678; }
 .control-sidebar-flyout .control-sidebar-badge { color: #0b3f73; background: #eaf2fd; }
 
 @media (hover: hover) {

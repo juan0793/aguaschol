@@ -29,12 +29,24 @@ test("el mismo abonado con el mismo problema tiene una sola llave; otro problema
 });
 
 test("un cambio va a un reclamo o a todo un barrio, y el grupo no se reabre", () => {
-  assert.equal(normalizarCambio({ id: "4", estado: "resuelto" }).id, 4);
+  assert.equal(normalizarCambio({ id: "4", estado: "resuelto" }).ids[0], 4);
   const grupo = { tipo: "AGUA", barrio_codigo: "05", hasta_id: 9 };
-  assert.deepEqual(normalizarCambio({ grupo, estado: "RESUELTO", nota: " listo " }), { estado: "RESUELTO", nota: "listo", grupo, id: null });
+  assert.deepEqual(normalizarCambio({ grupo, estado: "RESUELTO", nota: " listo " }), { estado: "RESUELTO", nota: "listo", grupo, ids: [], deshacer: false });
   assert.throws(() => normalizarCambio({ grupo, estado: "PENDIENTE" }));
   assert.throws(() => normalizarCambio({ grupo: { tipo: "AGUA", barrio_codigo: "05" }, estado: "RESUELTO" }));
   assert.throws(() => normalizarCambio({ id: 1, estado: "OTRA" }));
+  assert.deepEqual(normalizarCambio({ ids: [3, "3", 5], estado: "PENDIENTE", deshacer: true }), { estado: "PENDIENTE", nota: "", grupo: null, ids: [3, 5], deshacer: true });
+  assert.throws(() => normalizarCambio({ ids: [], estado: "RESUELTO" }));
+  assert.throws(() => normalizarCambio({ ids: [1, "x"], estado: "RESUELTO" }));
+});
+
+test("la solución queda escrita al inicio de la nota y «No procedía» pide el motivo", () => {
+  const cerrar = (solucion, nota) => normalizarCambio({ id: 1, estado: "RESUELTO", solucion, nota }).nota;
+  assert.equal(cerrar("VOLVIO"), "Volvió el servicio.");
+  assert.equal(cerrar("REPARADO", " Cambiaron la válvula "), "Se reparó. Cambiaron la válvula");
+  assert.throws(() => cerrar("NO_PROCEDIA", "no"), /por qué/);
+  assert.throws(() => cerrar("OTRA"), /cómo se solucionó/);
+  assert.equal(normalizarCambio({ id: 1, estado: "RESUELTO", nota: "libre" }).nota, "libre"); // pestaña con la versión anterior
 });
 
 test("la búsqueda por nombre no mira acentos ni orden y dice cuántos hay", () => {

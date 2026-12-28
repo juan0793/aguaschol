@@ -963,3 +963,14 @@ Rules:
 - Pendiente posible: que el lector de FoxPro traiga la marca con cada padrón; falta saber el nombre de la columna en `maestro.dbf`.
 - Bancos: `qa-buscar.html` (abonados 4096, 2945, 771, 1200 y 5003) y `qa-shell-preview.html?oficina=1&vista=/padron`.
 - Verificado: backend 491 pruebas, `test:role-preview` contra MySQL local en base temporal, `test:lookup`, `npm run build`, el Excel real leído completo y los bancos a 1366, 390 y 320 px. No se probó con sesión iniciada ni en producción. Al desplegar hay que subir el Excel una vez.
+
+## Nota para Claude: Reclamos de entrega y de servicio rediseñados (2026-12-28)
+
+- El usuario trajo un diseño para las dos pantallas y pidió mejorarlo. Reemplaza lo que digan las notas del 21 y 22 de diciembre sobre la pantalla de la oficina, "Días de espera" (la quitó él: no volver a ponerla), las fichas con firmas o mapa y "Anotar" siempre abierto. Diseño en DESIGN.md.
+- Menú: el usuario aprobó agrupar Entrega y Servicio bajo "Reclamos" con la cantidad sin cerrar (`SUBGRUPOS` en `sidebarConfig.js`; `ConsultaCuentas.jsx` para el perfil Reclamos). El color no cambió. Las cifras salen de `utils/conteoReclamos.js`: las pantallas de reclamos publican la suya y, fuera de ellas, `GET /entregas/reclamos/conteo` se pide al entrar y cada 5 minutos con la pestaña a la vista. No acortar ese intervalo.
+- **Sin cambios en la base**, por condición del usuario. Entrega: solución, nota, "ya se le avisó" y devolución se guardan en `audit_logs.details_json` (acciones de reclamo) y se leen de ahí; no borrar esas filas de auditoría. Servicio: la solución se escribe al inicio de `nota` ("Se reparó. Cambiaron la válvula", `notaConSolucion`). Por eso no hay teléfono en los reclamos de entrega: haría falta una columna.
+- Entrega (`ReclamosOficina.jsx`, `TableroReclamos`, `ReclamoPasos`, `RegistrarReclamo`, `InformeReclamos`): "atrasado" es solo sin respuesta y con más de 3 días (`DIAS_ATRASO`). La vista del técnico conserva su pantalla.
+- Servicio: `POST /reclamos-servicio/estado` acepta `id`, `ids` o `grupo` (con `hasta_id`), `solucion` y `deshacer`; responde `ids`, que es lo que usa "Deshacer". Deshacer devuelve "en atención" si lo estaba, y da 409 si ya hay otro abierto del mismo problema. `reclamoEntero` junta lo abierto y lo resuelto de la misma llamada.
+- `servicios` importa también `reclamosOficina.css`: un cambio en `rcm-*` afecta a las dos pantallas.
+- Bancos: `qa-reclamos.html` y `qa-servicios.html` (`?rol=supervisor`, `&previa=1`, `?vacio=1`, `window.__fallar`; `?rol=tecnico` y `?barrios=N`).
+- Verificado: backend 496, integraciones de entregas y de perfiles contra MySQL local en base temporal, pruebas del frontend, eslint, `npm run build` y los bancos a 1440, 1280 y 390 px con la vista previa de impresión. No se probó con sesión iniciada, con datos reales, en un teléfono ni con el diálogo de impresión.

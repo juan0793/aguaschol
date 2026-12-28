@@ -165,17 +165,30 @@ export default function AppSidebar({
         className={`control-sidebar-item ${active ? "is-active" : ""} ${flyout ? "is-flyout" : ""}`}
         style={flyout ? undefined : turno(visible)}
         aria-current={active ? "page" : undefined}
+        aria-label={item.corto ? `${item.label}${Number(item.badge) > 0 ? `, ${item.badge} sin cerrar` : ""}` : undefined}
         onClick={() => navigate(item.key)}
         onPointerEnter={() => onPrefetch?.(item.key)}
         onFocus={() => onPrefetch?.(item.key)}
       >
         <Icon name={item.icon} />
-        <span className="control-sidebar-item-copy">{item.label}</span>
+        <span className="control-sidebar-item-copy">{item.corto || item.label}</span>
         {/* Un conteo en cero solo agrega ruido a la fila. */}
         {Number(item.badge) > 0 ? <span className="control-sidebar-badge" aria-label={`${item.badge} elementos`}>{item.badge}</span> : null}
       </button>
     );
   };
+
+  // Los renglones seguidos de un mismo subgrupo van bajo su título, colgados de su propia guía.
+  const renderItems = (items, opciones = {}) => items.map((item, indice) => {
+    if (!item.subgrupo) return renderItem(item, opciones);
+    if (items[indice - 1]?.subgrupo === item.subgrupo) return null;
+    return (
+      <div key={item.subgrupo} className="control-sidebar-subgrupo" role="group" aria-label={item.subgrupo}>
+        <span className="control-sidebar-subtitulo" style={opciones.flyout ? undefined : turno(opciones.visible)} aria-hidden="true"><span className="control-sidebar-item-copy">{item.subgrupo}</span></span>
+        {items.filter((otro) => otro.subgrupo === item.subgrupo).map((otro) => renderItem(otro, opciones))}
+      </div>
+    );
+  });
 
   return (
     <>
@@ -208,8 +221,8 @@ export default function AppSidebar({
                   <Icon name="chevronRight" className="control-sidebar-chevron" />
                 </button>
                 {/* En el modo angosto quedan solo las guias; los nombres van en la tarjeta. */}
-                <div id={`sidebar-group-${section.key}`} className={`control-sidebar-group-panel ${open ? "is-open" : ""}`} aria-hidden={!open || effectiveCollapsed} inert={open && !effectiveCollapsed ? undefined : ""}><div className="control-sidebar-group-items">{section.items.map((item) => renderItem(item, { visible: open }))}</div></div>
-                {flotante ? <div id={`sidebar-flyout-${section.key}`} ref={flyoutRef} className="control-sidebar-flyout" role="group" aria-label={section.title} inert={effectiveCollapsed ? undefined : ""}>{section.items.map((item) => renderItem(item, { flyout: true }))}</div> : null}
+                <div id={`sidebar-group-${section.key}`} className={`control-sidebar-group-panel ${open ? "is-open" : ""}`} aria-hidden={!open || effectiveCollapsed} inert={open && !effectiveCollapsed ? undefined : ""}><div className="control-sidebar-group-items">{renderItems(section.items, { visible: open })}</div></div>
+                {flotante ? <div id={`sidebar-flyout-${section.key}`} ref={flyoutRef} className="control-sidebar-flyout" role="group" aria-label={section.title} inert={effectiveCollapsed ? undefined : ""}>{renderItems(section.items, { flyout: true })}</div> : null}
               </section>
             );
           })}

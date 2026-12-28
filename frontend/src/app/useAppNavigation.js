@@ -3,6 +3,7 @@ import { buildSidebarSections } from "../components/sidebar/sidebarConfig";
 import { MANAGER_NAVIGATION } from "../utils/roleAccess.js";
 
 export function useAppNavigation({
+  conteoReclamos,
   previewRole,
   isAdmin,
   isManager,
@@ -332,6 +333,8 @@ export function useAppNavigation({
       barrioCodes: safeBarrioCodes.length,
       users: safeUsers.length,
       map: visibleMapPoints.length,
+      reclamos: conteoReclamos?.entrega,
+      servicios: conteoReclamos?.servicio,
       planos: null,
       mapReports: mapReportData.totalZones,
       requests: padronRequestResult?.summary?.total_registros ?? 0
@@ -349,6 +352,7 @@ export function useAppNavigation({
   }, [
     isAdmin,
     isManager,
+    conteoReclamos,
     mapReportData.totalPoints,
     mapReportData.totalZones,
     moduleNavigationItems,

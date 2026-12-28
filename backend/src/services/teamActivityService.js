@@ -9,7 +9,9 @@ import { emitToRoles } from "./profileRealtimeService.js";
 // Sesiones y chat no son trabajo: no se notifican ni se listan.
 export const ACCIONES_EXCLUIDAS = ["auth.login", "auth.logout", "auth.logout_all", "auth.password_changed", "profile.message_sent", "profile.general_message_sent", "profile.achievement_awarded", "report.manager.prepared", "report.manager.pdf_generated", "report.manager.download_requested",
   // Reclamos de servicio: los atiende otro departamento y tienen su propia pantalla.
-  "SERVICIO_ANOTADO", "SERVICIO_LLAMADA", "SERVICIO_PENDIENTE", "SERVICIO_EN_ATENCION", "SERVICIO_RESUELTO", "SERVICIO_ELIMINADO"];
+  "SERVICIO_ANOTADO", "SERVICIO_LLAMADA", "SERVICIO_PENDIENTE", "SERVICIO_EN_ATENCION", "SERVICIO_RESUELTO", "SERVICIO_ELIMINADO",
+  // Recordar puede ir a muchos reclamos de una vez: queda en su historial, no en la campana.
+  "entrega_reclamo_recordado", "entrega_reclamo_avisado"];
 
 // Lo que cierra un trabajo: suena y sale un aviso emergente. Lo demás solo llega a la campana.
 export const FINALES = new Set([

@@ -98,7 +98,7 @@ test("el supervisor (perfil Reclamos) entra a Entregas, Reclamos y su campana, y
   for (const [base, method, path] of [
     ["/api/entregas", "GET", "/lotes"], ["/api/entregas", "POST", "/lotes"], ["/api/entregas", "POST", "/lotes/4/comentarios"],
     ["/api/entregas", "POST", "/lotes/4/reabrir"], ["/api/entregas", "PUT", "/cuadre"], ["/api/entregas", "GET", "/cuadre"],
-    ["/api/entregas/reclamos", "GET", "/"], ["/api/entregas/reclamos", "POST", "/9/respuesta"],
+    ["/api/entregas/reclamos", "GET", "/"], ["/api/entregas/reclamos", "GET", "/9/historial"], ["/api/entregas/reclamos", "POST", "/9/respuesta"],
     ["/api/reclamos-servicio", "GET", "/"], ["/api/reclamos-servicio", "POST", "/estado"],
     ["/api/profile", "GET", "/push"], ["/api/profile", "POST", "/push/subscription"], ["/api/profile", "DELETE", "/push/subscription"],
     ["/api/profile", "GET", "/avisos"], ["/api/profile", "PATCH", "/messages/3/read"], ["/api/claves", "GET", "/consulta"]

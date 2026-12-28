@@ -6,7 +6,7 @@ export const READ_ROUTES = {
   "/api/clandestinos": /^\/(?:config|expediente|seguimiento|fichas(?:\/ritmo)?|reportes|history\/[^/]+\/\d+|banco(?:\/(?:listado|refs))?)\/?$/,
   "/api/inspecciones": /^\/(?:config|tecnicos|resumen|stats(?:\/tablero)?|\d+(?:\/(?:tecnicos|gps|historial|print-data|print-history))?)?\/?$/,
   "/api/entregas": /^\/(?:config|resumen|avance-mes|plan|prioridad|cuadre|descartes|exclusiones|solares(?:\/ficha)?|personal|reparto(?:\/mapa)?|lotes(?:\/\d+)?|no-entregadas(?:\/\d+)?|reportes\/semanales(?:\/(?:preview|\d+))?)\/?$/,
-  "/api/entregas/reclamos": /^\/(?:buscar|ubicaciones|sobrantes)?\/?$/,
+  "/api/entregas/reclamos": /^\/(?:buscar|ubicaciones|sobrantes|\d+\/historial)?\/?$/,
   // Solo por la vista previa del perfil Reclamos; a Gerencia la rechaza el servicio.
   "/api/reclamos-servicio": /^\/(?:barrios|buscar|version)?\/?$/,
   // Solo por la vista previa de Comercialización; a Gerencia la rechaza el servicio.

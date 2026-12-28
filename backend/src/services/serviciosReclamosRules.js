@@ -48,21 +48,38 @@ export const llaveAbierta = ({ tipo, numero_abonado, clave_catastral } = {}) => 
   return clave ? `${tipo}|C${clave}` : null;
 };
 
+// Cómo se solucionó. Se guarda escrito al inicio de la nota: "Se reparó. Cambiaron la válvula."
+export const SOLUCIONES_SERVICIO = [
+  { codigo: "VOLVIO", etiqueta: "Volvió el servicio" },
+  { codigo: "REPARADO", etiqueta: "Se reparó" },
+  { codigo: "NO_PROCEDIA", etiqueta: "No procedía", pide_nota: true }
+];
+const notaConSolucion = (codigo, nota) => {
+  const solucion = SOLUCIONES_SERVICIO.find((opcion) => opcion.codigo === codigo);
+  if (!solucion) throw fail("Elige cómo se solucionó.");
+  if (solucion.pide_nota && nota.length < 5) throw fail("Escribe por qué no procedía (mínimo 5 letras).");
+  return texto(nota ? `${solucion.etiqueta}. ${nota}` : `${solucion.etiqueta}.`, 500);
+};
+
+const MAX_IDS = 1000;
+// Va a un reclamo (`id`), a varios (`ids`) o a todo un barrio con el mismo problema (`grupo`).
+// `deshacer` regresa un cierre equivocado a como estaba.
 export const normalizarCambio = (payload = {}) => {
   const estado = clean(payload.estado).toUpperCase();
   if (!ESTADOS_SERVICIO.includes(estado)) throw fail("El estado no es válido.");
-  const nota = texto(payload.nota, 500);
+  const escrita = texto(payload.nota, 500);
+  const nota = estado === "RESUELTO" && payload.solucion ? notaConSolucion(clean(payload.solucion).toUpperCase(), escrita) : escrita;
   if (payload.grupo) {
     const tipo = clean(payload.grupo.tipo).toUpperCase();
     const barrio = texto(payload.grupo.barrio_codigo, 10);
     const hasta = toEntero(payload.grupo.hasta_id);
     if (!CODIGOS.has(tipo) || !barrio || !(hasta > 0)) throw fail("Falta el barrio o el problema.");
     if (estado === "PENDIENTE") throw fail("Un grupo solo pasa a «En atención» o «Resuelto».");
-    return { estado, nota, grupo: { tipo, barrio_codigo: barrio, hasta_id: hasta }, id: null };
+    return { estado, nota, grupo: { tipo, barrio_codigo: barrio, hasta_id: hasta }, ids: [], deshacer: false };
   }
-  const id = toEntero(payload.id);
-  if (!(id > 0)) throw fail("El reclamo indicado no es válido.");
-  return { estado, nota, grupo: null, id };
+  const ids = [...new Set((Array.isArray(payload.ids) ? payload.ids : [payload.id]).map(toEntero))];
+  if (!ids.length || ids.length > MAX_IDS || !ids.every((id) => id > 0)) throw fail("El reclamo indicado no es válido.");
+  return { estado, nota, grupo: null, ids, deshacer: estado === "PENDIENTE" && payload.deshacer === true };
 };
 
 // Con más de una semana sin resolver, un reclamo está atrasado. Se cuenta por días de Honduras

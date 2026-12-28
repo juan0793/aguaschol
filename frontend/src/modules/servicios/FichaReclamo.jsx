@@ -1,80 +1,131 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../../components/Icon";
-import { fechaHora, nombrePropio, textoError, textoLegible } from "../reclamos/reclamosFormato";
-import { DIAS_LARGO, ICONO, diasEntre, numerosDe, pasosDe, personaDe, tardo, textoDias } from "./serviciosDatos";
+import { fechaBreve, fechaHora, nombrePropio, plural, textoError, textoLegible } from "../reclamos/reclamosFormato";
+import useDialogo from "../reclamos/useDialogo";
+import { traerLista } from "./serviciosApi";
+import { ICONO, diasEntre, estadoDe, numerosDe, personaDe, reclamoEntero, tardo, textoDias } from "./serviciosDatos";
+import SolucionServicio, { SIN_SOLUCION } from "./SolucionServicio";
 
-// La ventana pequeña de una persona: su información, lo que se puede hacer y la hoja impresa.
-export default function FichaReclamo({ items, puede, impresoPor, onPasar, onBorrar, onCerrar }) {
-  const dialogo = useRef(null);
-  const desde = useRef(0);
-  const [paso, setPaso] = useState("");
+// La ventana de una persona: todos sus problemas juntos. Cada uno se cierra por separado, y el
+// reclamo queda resuelto cuando no falta ninguno.
+export default function FichaReclamo({ items, apiFetch, tipos, soluciones, puede, quienSoy, aviso, onAplicar, onBorrar, onAvisar, onCerrar }) {
+  const [avisoAjeno] = useState(aviso?.key); // el aviso de otro reclamo no sale en esta ventana
+  const [todos, setTodos] = useState(items);
+  const [celdas, setCeldas] = useState([]);
+  const [marcados, setMarcados] = useState([]);
+  const [valor, setValor] = useState(SIN_SOLUCION);
+  const [conOtros, setConOtros] = useState(false);
+  const [borrar, setBorrar] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
+  const [sacando, setSacando] = useState(false);
   const [error, setError] = useState("");
-  const [borrando, setBorrando] = useState(null);
-  const [primero] = items;
-  const resuelto = primero.estado === "RESUELTO";
-  const dias = Math.max(...items.map((item) => diasEntre(item.created_at)));
-  // La hora del toque, no la de ahora: con la computadora ocupada el segundo llega tarde.
-  const deDobleClic = (event) => event.detail > 1 || (event.detail === 1 && event.timeStamp - desde.current < 450);
+  const dialogo = useDialogo(onCerrar, ocupado);
+  const api = useRef(apiFetch);
+  api.current = apiFetch;
 
+  // La lista pudo traer solo una parte (por página o por problema): aquí va el reclamo entero.
+  // Y cuántos hay en su barrio con lo mismo, para cerrarlos juntos si hace falta.
   useEffect(() => {
-    const elemento = dialogo.current;
-    elemento.showModal();
-    desde.current = performance.now();
-    return () => elemento.close();
-  }, []);
+    let vigente = true;
+    const [{ clave_catastral, numero_abonado }] = items;
+    if (clave_catastral || numero_abonado) traerLista(api.current, { estado: "TODOS", q: clave_catastral || numero_abonado, filas: 30, solo: "lista" }).then((cuerpo) => { if (vigente) setTodos(reclamoEntero(items, cuerpo.items)); }).catch(() => {});
+    if (puede) traerLista(api.current, { estado: "ABIERTOS" }).then((cuerpo) => { if (vigente) setCeldas(cuerpo.por_barrio); }).catch(() => {});
+    return () => { vigente = false; };
+  }, [items, puede]);
 
-  const generar = async (modo) => {
-    setError(""); setPaso("Preparando…");
+  const [primero] = todos;
+  const persona = nombrePropio(personaDe(primero));
+  const abiertos = todos.filter((item) => item.estado !== "RESUELTO");
+  const varios = abiertos.length > 1;
+  const elegidos = varios ? abiertos.filter((item) => marcados.includes(item.id)) : abiertos;
+  const estado = estadoDe(todos);
+  const corto = (codigo) => tipos.find((tipo) => tipo.codigo === codigo)?.corto || "Otro";
+  // Los demás del barrio con los problemas elegidos.
+  const vecinos = elegidos.map((item) => ({ celda: celdas.find((fila) => fila.barrio_codigo === item.barrio_codigo && fila.tipo === item.tipo), item })).filter(({ celda }) => celda?.abiertos > 1);
+  const otros = vecinos.reduce((suma, { celda }) => suma + celda.abiertos - 1, 0);
+
+  const correr = async (trabajo) => {
+    setOcupado(true); setError("");
+    try { await trabajo(); } catch (reason) { setError(textoError(reason, "Sin conexión: no se guardó. Inténtalo cuando vuelva la señal.")); }
+    setOcupado(false);
+  };
+  const pedido = (nuevo, extra = {}) => ({ ids: elegidos.map((item) => item.id), estado: nuevo, ...extra });
+  const cerrar = () => correr(async () => {
+    const juntos = conOtros && otros;
+    await onAplicar([pedido("RESUELTO", valor), ...(juntos ? vecinos.map(({ celda }) => ({ grupo: { tipo: celda.tipo, barrio_codigo: celda.barrio_codigo, hasta_id: celda.hasta_id }, estado: "RESUELTO", ...valor })) : [])],
+      (n) => (juntos ? `${plural(n, "reclamo cerrado", "reclamos cerrados")} en ${primero.barrio_nombre}.` : `${persona}: ${elegidos.map((item) => corto(item.tipo).toLowerCase()).join(", ")}, ${n === 1 ? "cerrado" : "cerrados"}.`), elegidos);
+    if (elegidos.length === abiertos.length) { onCerrar(); return; }
+    const nota = [soluciones.find((opcion) => opcion.codigo === valor.solucion)?.etiqueta, valor.nota.trim()].filter(Boolean).join(". ");
+    setTodos(todos.map((item) => (elegidos.includes(item) ? { ...item, estado: "RESUELTO", nota, resuelto_en: new Date().toISOString(), resuelto_por_nombre: quienSoy } : item)));
+    setMarcados([]); setValor(SIN_SOLUCION); setConOtros(false);
+  });
+  const atender = () => correr(async () => {
+    await onAplicar([pedido("EN_ATENCION")], () => `${persona}: en atención.`);
+    setTodos(todos.map((item) => (elegidos.includes(item) && item.estado === "PENDIENTE" ? { ...item, estado: "EN_ATENCION", atendido_en: new Date().toISOString() } : item)));
+  });
+  const reabrir = (item) => correr(async () => {
+    await onAplicar([{ ids: [item.id], estado: "PENDIENTE" }], () => `${persona}: ${corto(item.tipo).toLowerCase()}, abierto otra vez.`);
+    setTodos(todos.map((otro) => (otro === item ? { ...item, estado: "PENDIENTE", nota: "", atendido_en: null, resuelto_en: null, resuelto_por_nombre: "" } : otro)));
+  });
+  const eliminar = (item) => correr(async () => { await onBorrar(item); onCerrar(); onAvisar(`Reclamo de ${persona} borrado: ${corto(item.tipo).toLowerCase()}.`); });
+  const sacar = async (modo) => {
+    setSacando(true); setError("");
     try {
       const { generarFichaServicio } = await import("./serviciosReporte");
-      await generarFichaServicio({ personas: [items], impresoPor, modo });
+      await generarFichaServicio({ personas: [todos], impresoPor: quienSoy, modo });
     } catch (reason) { setError(textoError(reason, "Sin conexión: la hoja necesita señal la primera vez.")); }
-    setPaso("");
+    setSacando(false);
   };
-  const hacer = (accion) => { onCerrar(); accion(); };
+  const marcar = (id) => { setMarcados((actual) => (actual.includes(id) ? actual.filter((otro) => otro !== id) : [...actual, id])); setError(""); };
 
-  return createPortal(<dialog ref={dialogo} className="rc rc-rep sv-informe sv-ventana" aria-labelledby="sv-ventana-titulo" onCancel={(event) => { event.preventDefault(); onCerrar(); }}
-    // El segundo toque de un doble clic cae aquí: no debe tocar un botón ni cerrar la ventana.
-    onClickCapture={(event) => { if (deDobleClic(event)) { event.stopPropagation(); event.preventDefault(); } }}
-    onClick={(event) => { if (event.target === dialogo.current) onCerrar(); }}>
-    <div className="rc-rep-hoja">
-      <header>
-        <div>
-          <h2 id="sv-ventana-titulo">{nombrePropio(personaDe(primero))}</h2>
-          <p>{primero.barrio_nombre}</p>
-          <p className={`sv-ventana-estado${resuelto ? " is-lista" : dias > DIAS_LARGO ? " is-larga" : ""}`}>{resuelto ? `Resuelto. ${tardo(primero)}` : `Sin resolver, ${dias ? textoDias(dias) : "de hoy"}`}</p>
-        </div>
-        <button type="button" className="rc-icono-boton is-plano" onClick={onCerrar} aria-label="Cerrar"><Icon name="close" /></button>
-      </header>
-      <dl>
-        <div><dt>Reclamo</dt><dd>{numerosDe(items)}</dd></div>
-        {primero.numero_abonado ? <div><dt>Abonado</dt><dd>{primero.numero_abonado}</dd></div> : null}
-        {primero.clave_catastral ? <div><dt>Clave</dt><dd>{primero.clave_catastral}</dd></div> : null}
-        {primero.telefono ? <div><dt>Teléfono</dt><dd><a href={`tel:${primero.telefono.replace(/[^\d+]/g, "")}`}>{primero.telefono}</a></dd></div> : null}
-      </dl>
-      {items.map((item) => <section key={item.id}>
-        <h3 className="sv-tipo" data-tipo={item.tipo}><Icon name={ICONO[item.tipo]} />{item.tipo_etiqueta}</h3>
-        {item.detalle ? <p>{textoLegible(item.detalle)}</p> : null}
-        <ol>{pasosDe(item).map(({ rotulo, cuando }, n) => <li key={rotulo} className={cuando ? "" : "is-falta"}><strong>{rotulo}</strong>{cuando ? ` el ${fechaHora(cuando)}` : ""}{n === 0 && item.created_by_nombre ? ` por ${item.created_by_nombre}` : ""}</li>)}</ol>
-        {item.llamadas > 1 ? <p className="sv-ventana-llamo">Llamó {item.llamadas} veces, la última el {fechaHora(item.ultima_llamada)}</p> : null}
-        {item.nota ? <p><strong>Qué se hizo:</strong> {item.nota}</p> : null}
-        {!puede ? null : borrando === item.id ? <div className="sv-opciones"><span>¿Borrar este reclamo?</span>
-          <button type="button" className="rc-boton is-peligro" onClick={() => hacer(() => onBorrar(item))}>Sí, borrar</button>
-          <button type="button" className="rc-boton" onClick={() => setBorrando(null)}>No</button></div>
-          : <div className="sv-opciones">
-            {item.estado === "RESUELTO" ? <button type="button" className="rc-boton" onClick={() => hacer(() => onPasar(item, "PENDIENTE", "abierto otra vez"))}>Volver a abrir</button>
-              : <button type="button" className="rc-boton is-listo" onClick={() => hacer(() => onPasar(item, "RESUELTO", "resuelto"))}><Icon name="checkCircle" />Ya se resolvió</button>}
-            {item.estado === "PENDIENTE" ? <button type="button" className="rc-boton" onClick={() => hacer(() => onPasar(item, "EN_ATENCION", "en atención"))}>Ya lo atienden</button> : null}
-            <button type="button" className="rc-enlace" onClick={() => setBorrando(item.id)}>Borrar</button>
-          </div>}
-      </section>)}
+  return createPortal(<dialog {...dialogo} className="rc rcm-ventana sv-ventana" aria-labelledby="sv-ventana-t">
+    <header className="rcm-pasos-cabeza">
+      <div><h2 id="sv-ventana-t">{persona}</h2><span className={`rcm-estado is-${estado.tono}`}>{estado.texto}</span>
+        <button type="button" className="rc-icono-boton is-plano" onClick={onCerrar} disabled={ocupado} aria-label="Cerrar"><Icon name="close" /></button></div>
+      <p>
+        {primero.clave_catastral || primero.numero_abonado ? <span><Icon name="mail" />{[primero.clave_catastral, primero.numero_abonado && `ab. ${primero.numero_abonado}`].filter(Boolean).join(", ")}</span> : null}
+        <span><Icon name="pin" />{primero.barrio_nombre}</span>
+        {primero.telefono ? <a href={`tel:${primero.telefono.replace(/[^\d+]/g, "")}`}>{primero.telefono}</a> : null}
+      </p>
+    </header>
+    <div className="sv-cuerpo">
+      {varios && puede ? <h3>Tiene {abiertos.length} problemas. Marca los que ya se resolvieron:</h3> : null}
+      <ul className="sv-problemas-suyos">{todos.map((item) => {
+        const abierto = item.estado !== "RESUELTO";
+        const elige = abierto && varios && puede;
+        const dias = diasEntre(item.created_at);
+        const Caja = elige ? "label" : "div";
+        return <li key={item.id}><Caja data-tipo={item.tipo} className={!abierto ? "is-resuelto" : elige && marcados.includes(item.id) ? "is-elegido" : ""}>
+          <Icon name={ICONO[item.tipo]} />
+          <div>
+            <strong>{item.tipo_etiqueta}<time title={fechaHora(item.created_at)}>{abierto ? (dias ? `${fechaBreve(item.created_at)}, ${textoDias(dias)}` : "Hoy") : tardo(item)}</time></strong>
+            {item.detalle ? <p>{textoLegible(item.detalle)}</p> : null}
+            {item.llamadas > 1 ? <p className="is-ocre">Ha llamado {item.llamadas} veces, la última el {fechaHora(item.ultima_llamada)}</p> : null}
+            {item.estado === "EN_ATENCION" ? <p className="is-azul">En atención desde el {fechaBreve(item.atendido_en)}.</p> : null}
+            {!abierto ? <p className="is-verde">{(item.nota || "Resuelto").replace(/\.$/, "")}. Lo cerró {item.resuelto_por_nombre || "la oficina"} el {fechaHora(item.resuelto_en)}</p> : null}
+            <small>Lo anotó {item.created_by_nombre || "la oficina"} el {fechaHora(item.created_at)}, {numerosDe([item])}{puede && !abierto && todos.length > 1 ? <> <button type="button" className="rc-enlace" disabled={ocupado} onClick={() => reabrir(item)}>Reabrir</button></> : null}</small>
+          </div>
+          {elige ? <input type="checkbox" checked={marcados.includes(item.id)} disabled={ocupado} aria-label={`Ya se resolvió: ${corto(item.tipo)}`} onChange={() => marcar(item.id)} /> : null}
+        </Caja></li>;
+      })}</ul>
+      {puede && elegidos.length ? <SolucionServicio opciones={soluciones} valor={valor} onCambiar={setValor} ocupado={ocupado} onCerrar={cerrar}
+        rotulo={conOtros && otros ? `Cerrar los ${elegidos.length + otros}` : elegidos.length > 1 ? `Cerrar los ${elegidos.length}` : "Cerrar reclamo"}>
+        {otros ? <label className="sv-otros"><input type="checkbox" checked={conOtros} disabled={ocupado} onChange={(event) => setConOtros(event.target.checked)} />Cerrar también {otros === 1 ? "el otro" : `los otros ${otros}`} del barrio con {vecinos.length > 1 ? "los mismos problemas" : `«${corto(vecinos[0].item.tipo).toLowerCase()}»`}</label> : null}
+      </SolucionServicio> : null}
+      {puede && !valor.solucion && elegidos.some((item) => item.estado === "PENDIENTE") ? <p className="sv-todavia">¿Todavía no? <button type="button" className="rc-enlace" disabled={ocupado} onClick={atender}>Anotar que ya lo atienden</button></p> : null}
       {error ? <p className="rc-aviso is-error" role="alert">{error}</p> : null}
-      <footer>
-        <span role="status">{paso}</span>
-        <button type="button" className="rc-boton" disabled={Boolean(paso)} onClick={() => generar("pdf")}><Icon name="download" />Guardar PDF</button>
-        <button type="button" className="rc-boton is-primario" disabled={Boolean(paso)} onClick={() => generar("imprimir")}><Icon name="print" />Imprimir</button>
-      </footer>
     </div>
+    {aviso && aviso.key !== avisoAjeno ? aviso : null}
+    <footer className="rcm-pasos-pie">
+      {borrar ? <span className="rcm-confirmar">{todos.length === 1 ? "¿Borrarlo para siempre?" : "¿Cuál borras para siempre?"}
+        {todos.map((item) => <button type="button" key={item.id} className="rc-boton is-peligro" disabled={ocupado} onClick={() => eliminar(item)}>{todos.length === 1 ? "Sí, borrar" : corto(item.tipo)}</button>)}
+        <button type="button" className="rc-boton" disabled={ocupado} onClick={() => setBorrar(false)}>{todos.length === 1 ? "No" : "Ninguno"}</button></span> : <>
+        <button type="button" className="rc-boton" disabled={sacando} onClick={() => sacar("imprimir")}><Icon name="print" />{sacando ? "Preparando…" : "Imprimir ficha"}</button>
+        <button type="button" className="rc-icono-boton" disabled={sacando} onClick={() => sacar("pdf")} aria-label="Guardar la ficha en PDF" title="Guardar PDF"><Icon name="download" /></button>
+        {puede && !abiertos.length && todos.length === 1 ? <button type="button" className="rc-boton" disabled={ocupado} onClick={() => reabrir(primero)}><Icon name="history" />Reabrir</button> : null}
+        {puede ? <button type="button" className="rc-icono-boton is-plano" onClick={() => setBorrar(true)} aria-label="Borrar" title="Borrar"><Icon name="trash" /></button> : null}
+      </>}
+    </footer>
   </dialog>, document.body);
 }

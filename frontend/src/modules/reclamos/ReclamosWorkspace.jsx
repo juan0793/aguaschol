@@ -3,11 +3,13 @@ import IndicePaginas from "./IndicePaginas";
 import ReclamosCampo from "./ReclamosCampo";
 import ReclamosOficina from "./ReclamosOficina";
 import { leerTecnicoVisto } from "../midia/miDiaMemoria";
+import { parametrosDe } from "./reclamosMesa";
 import { leerJson, textoError } from "./reclamosFormato";
+import { publicarConteo } from "../../utils/conteoReclamos";
 import "./reclamos.css";
 
 const REFRESCO_MS = 60000;
-const FILTRO_INICIAL = { estado: "ABIERTOS", responsable: "", q: "", pagina: 1, agrupar: "dia", orden: "ANTIGUOS", registro: "", fecha: "" };
+const FILTRO_INICIAL = { estado: "ABIERTOS", responsable: "", q: "", pagina: 1, agrupar: "dia", orden: "ANTIGUOS", registro: "", fecha: "", atrasados: false };
 // El técnico entra directo a lo que falta responder.
 const FILTRO_CAMPO = { ...FILTRO_INICIAL, estado: "SIN_RESPUESTA" };
 
@@ -33,13 +35,7 @@ export default function ReclamosWorkspace({ apiFetch, session, showAlert, focusR
     const numero = ++pedido.current;
     if (!silencioso) setCargando(true);
     try {
-      const params = new URLSearchParams({ estado: filtros.estado, pagina: String(filtros.pagina) });
-      if (filtros.responsable) params.set("responsable", filtros.responsable);
-      if (filtros.q) params.set("q", filtros.q);
-      if (filtros.registro) params.set("registro", filtros.registro);
-      if (filtros.fecha) params.set("fecha", filtros.fecha);
-      if (filtros.estado === "CERRADO") params.set("agrupar", filtros.agrupar);
-      else if (filtros.orden === "RECIENTES") params.set("orden", filtros.orden);
+      const params = parametrosDe(filtros);
       // En la vista previa, lo "suyo" es lo del técnico elegido en Mi día.
       if (user?.preview && !oficina && leerTecnicoVisto()) params.set("tecnico", leerTecnicoVisto());
       const cuerpo = await leerJson(await apiFetch(`/entregas/reclamos?${params}`), "No se pudieron cargar los reclamos.");
@@ -54,6 +50,9 @@ export default function ReclamosWorkspace({ apiFetch, session, showAlert, focusR
   }, [apiFetch, filtros, oficina, user?.preview]);
 
   useEffect(() => { cargar(); }, [cargar]);
+  // El menú lateral muestra la misma cifra que esta pantalla.
+  const { sin_respuesta: sinRespuesta, respondido } = data?.resumen || {};
+  useEffect(() => { if (oficina && sinRespuesta != null) publicarConteo({ entrega: sinRespuesta + respondido }); }, [oficina, sinRespuesta, respondido]);
   // Una acción que termina después de cambiar de pestaña recarga la lista de ahora, no la de antes.
   const cargarVigente = useRef(cargar);
   cargarVigente.current = cargar;
@@ -94,10 +93,24 @@ export default function ReclamosWorkspace({ apiFetch, session, showAlert, focusR
   };
 
   const cambiar = (cambio) => setFiltros((actual) => ({ ...actual, ...cambio, pagina: cambio.pagina ?? 1 }));
+  // El reclamo cambiado pasa de una vez a la columna o lista que le toca; la recarga lo confirma.
   const reemplazar = (reclamo) => setData((actual) => {
     if (!actual) return actual;
-    const cambiar = (lista) => lista?.map((item) => (item.id === reclamo.id ? reclamo : item));
-    return { ...actual, items: cambiar(actual.items), abiertos: cambiar(actual.abiertos)?.filter((item) => item.estado !== "CERRADO") };
+    const listas = [actual.items, actual.abiertos, actual.cerrados_hoy];
+    const nuevo = { ...listas.map((lista) => lista?.find((item) => item.id === reclamo.id)).find(Boolean), ...reclamo };
+    const poner = (lista, va) => {
+      if (!lista) return lista;
+      if (!va) return lista.filter((item) => item.id !== nuevo.id);
+      return lista.some((item) => item.id === nuevo.id) ? lista.map((item) => (item.id === nuevo.id ? nuevo : item)) : [nuevo, ...lista];
+    };
+    const cerrado = nuevo.estado === "CERRADO";
+    const porEntrada = (lista) => lista && [...lista].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id - b.id);
+    return {
+      ...actual,
+      items: actual.items.map((item) => (item.id === nuevo.id ? nuevo : item)),
+      abiertos: porEntrada(poner(actual.abiertos, !cerrado)),
+      cerrados_hoy: poner(actual.cerrados_hoy, cerrado)
+    };
   });
 
   const accion = async (ruta, opciones, mensaje, { sinRecargar = false } = {}) => {
@@ -107,8 +120,8 @@ export default function ReclamosWorkspace({ apiFetch, session, showAlert, focusR
     return reclamo;
   };
 
-  // Quita los filtros; con `texto`, deja solo esa búsqueda.
-  const limpiar = (texto = "", estado = "ABIERTOS") => { setBusqueda(texto); setFiltros((actual) => ({ ...FILTRO_INICIAL, agrupar: actual.agrupar, orden: actual.orden, estado, q: texto })); };
+  // Quita los filtros y deja solo los que se piden.
+  const limpiar = (nuevos = {}) => { setBusqueda(nuevos.q || ""); setFiltros((actual) => ({ ...FILTRO_INICIAL, agrupar: actual.agrupar, orden: actual.orden, ...nuevos })); };
 
   const paginas = <IndicePaginas pagina={filtros.pagina} porPagina={data?.por_pagina || 30} total={data?.total || 0} onPagina={(pagina) => cambiar({ pagina })} />;
   if (!oficina) return (
@@ -148,11 +161,7 @@ export default function ReclamosWorkspace({ apiFetch, session, showAlert, focusR
     onLimpiar={limpiar}
     onRecargar={recargar}
     onAccion={accion}
-    onRegistrado={(reclamo) => {
-      showAlert?.(`Reclamo #${reclamo.id} registrado${reclamo.responsable ? ` para ${reclamo.responsable.nombre}` : ""}.`);
-      limpiar();
-      cargar({ silencioso: true });
-    }}
+    onRegistrado={(reclamo) => { reemplazar(reclamo); recargar({ silencioso: true }); }}
     seleccion={seleccion}
     onSeleccion={setSeleccion}
     paginas={paginas}

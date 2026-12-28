@@ -7,6 +7,7 @@ import { ModuleSkeleton } from "../../components/ds/Skeleton";
 import { Archive, Droplets, FileCheck2, MessageSquareWarning, Scale, ClipboardList, ClipboardCheck, Receipt, Search, LogOut, KeyRound } from "lucide-react";
 import { roleLabel } from "../../utils/formatting";
 import { fijarVista } from "../../utils/vistaActual";
+import { useConteoReclamos } from "../../utils/conteoReclamos";
 import logo from "../../assets/logo-aguas-choluteca.png";
 import "@fontsource-variable/figtree";
 import "./consultaCuentas.css";
@@ -14,7 +15,7 @@ import "./consultaCuentas.css";
 // El perfil "Reclamos" es el supervisor de entregas: además de buscar cuentas abre
 // Control de entregas completo (con su Cuadre por técnico) y Reclamos de entrega. Aparte, los
 // Reclamos de servicio (agua, alcantarillado, basura…), que no son de los técnicos.
-const NAV_SUPERVISOR = [["buscar","Buscar clave",Search],["entregas","Control de entregas",Archive],["cuadre","Cuadre por técnico",Scale],["reclamos","Reclamos de entrega",MessageSquareWarning],["servicios","Reclamos de servicio",Droplets]];
+const NAV_SUPERVISOR = [["buscar","Buscar clave",Search],["entregas","Control de entregas",Archive],["cuadre","Cuadre por técnico",Scale],["reclamos","Reclamos de entrega",MessageSquareWarning,"Entrega","entrega"],["servicios","Reclamos de servicio",Droplets,"Servicio","servicio"]];
 const NAV_COMERCIAL = [["buscar","Buscar clave",Search],["constancias","Constancias",FileCheck2],["pendientes","Por realizar",ClipboardList],["hechas","Realizadas",ClipboardCheck],["facturas","Facturas por día",Receipt]];
 // Entra directo a los reclamos, que es su trabajo; un aviso puede abrir uno en particular.
 const vistaInicial = supervisor => !supervisor ? "buscar" : /^#entregas\//.test(window.location.hash) ? "entregas" : window.location.hash==="#atrasados" ? "servicios" : "reclamos";
@@ -28,6 +29,7 @@ export default function ConsultaCuentas({user, session, apiFetch, showAlert, onP
   const supervisor = user.role==="reclamos";
   const [vista,ver]=useState(()=>vistaInicial(supervisor));
   fijarVista(PANTALLA[vista] || vista);
+  const abiertos = useConteoReclamos(apiFetch,supervisor);
   const [cuadre,marcarCuadre]=useState(enCuadre);
   const [foco,enfocar]=useState(()=>{ const id = supervisor && reclamoDe(new URL(window.location.href)); return id ? {reclamoId:id} : null; });
   useEffect(()=>{
@@ -92,10 +94,10 @@ export default function ConsultaCuentas({user, session, apiFetch, showAlert, onP
         <button aria-pressed={vista===id} onClick={()=>{ver(id);notificar("");llenarConstancia("");}}><Icono/>{label}</button></Fragment>)}
     </nav>}
     {supervisor && <nav aria-label="Supervisión de entregas">
-      {NAV_SUPERVISOR.map(([id,label,Icono])=><Fragment key={id}>
+      {NAV_SUPERVISOR.map(([id,label,Icono,corto,cuenta])=><Fragment key={id}>
         {id==="entregas" && <small>Supervisión</small>}
-        {id==="servicios" && <small>Otro departamento</small>}
-        <button aria-pressed={id==="cuadre"?vista==="entregas" && cuadre:id==="entregas"?vista==="entregas" && !cuadre:vista===id} onClick={()=>irModulo(id)}><Icono/>{label}</button></Fragment>)}
+        {id==="reclamos" && <small>Reclamos</small>}
+        <button aria-pressed={id==="cuadre"?vista==="entregas" && cuadre:id==="entregas"?vista==="entregas" && !cuadre:vista===id} onClick={()=>irModulo(id)} aria-label={corto && label+(abiertos[cuenta] ? `, ${abiertos[cuenta]} sin cerrar` : "")}><Icono/>{corto ? <><span className="cc-nav-largo">{label}</span><span className="cc-nav-corto">{corto}</span>{abiertos[cuenta] ? <em>{abiertos[cuenta]}</em> : null}</> : label}</button></Fragment>)}
     </nav>}
     {supervisor && vista==="entregas" ? <div className="cc-modulo">
       <Suspense fallback={<ModuleSkeleton title="Control de entregas"/>}>
