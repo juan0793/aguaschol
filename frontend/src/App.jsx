@@ -656,6 +656,7 @@ function App() {
     {showPasswordModal && <PasswordChangeModal model={{ ...sessionState, ...authActions }} />}
     <ConsultaCuentas key={session.user.id} apiFetch={apiFetch} user={session.user} session={session} showAlert={showAlert}
       onLogout={handleLogout} onPassword={()=>setShowPasswordModal(true)} />
+    <UpdateNotice session={session} />
   </>;
 
   return (

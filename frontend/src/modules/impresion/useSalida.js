@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { PIEZA_PERDIDA, esPiezaPerdida } from "../../utils/appVersion";
 
 // Imprimir o guardar desde una pantalla: salir("imprimir" | "pdf", () => documento, clave).
 // `armar` puede bajar su hoja con import(): nada de esto pesa hasta el clic. `ocupado` es la
@@ -12,7 +13,7 @@ export function useSalida(notify) {
       return doc ? await salida(doc, modo) : null;
     } catch (error) {
       // Sin avisos propios en la pantalla, el fallo se dice igual.
-      (notify || window.alert)(error?.message || "No se pudo preparar el documento.");
+      (notify || window.alert)(esPiezaPerdida(error) ? PIEZA_PERDIDA : error?.message || "No se pudo preparar el documento.");
       return null;
     } finally {
       setOcupado("");

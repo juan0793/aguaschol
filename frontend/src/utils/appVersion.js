@@ -14,6 +14,12 @@ export const currentEntryScript = (doc = document) => {
 
 export const hasNewVersion = (current, published) => Boolean(current && published && current !== published);
 
+// Cada publicación cambia el nombre de los archivos: una app abierta desde antes pide uno que ya
+// no existe y el navegador dice lo mismo que sin señal. No se puede distinguir por el error.
+export const esPiezaPerdida = (error) =>
+  /dynamically imported module|importing a module script failed|unable to preload css/i.test(error?.message || "");
+export const PIEZA_PERDIDA = "La app no pudo bajar una de sus partes. Lo más seguro es que haya una versión nueva: recarga la página y vuelve a intentarlo.";
+
 // Toda cuenta con sesión recibe el aviso. Nadie se recarga solo: en campo, cada quien
 // actualiza cuando termina lo que está capturando.
 export const canSeeUpdateNotice = (user) => Boolean(user?.id);

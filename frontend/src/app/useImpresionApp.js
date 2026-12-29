@@ -51,7 +51,7 @@ const armarGrupos = (modelo) => {
     grupos[clave] = Object.fromEntries(funciones.map((nombre) => [nombre, (...args) => {
       if (listas[clave]) return llamar(nombre, args);
       return cargar().then((fabrica) => { listas[clave] = fabrica; }, () => { throw new Error("sin-modulo"); }).then(() => llamar(nombre, args), () => {
-        modelo.current.apiSession.showAlert?.("No se pudo preparar la hoja. Revisa la conexión e inténtalo de nuevo.");
+        modelo.current.apiSession.showAlert?.("No se pudo preparar la hoja. Revisa la conexión o recarga la página: puede haber una versión nueva.");
       });
     }]));
   });
@@ -68,6 +68,13 @@ export function useImpresionApp(datos) {
   const pedir = useRef(apiFetch);
   useLayoutEffect(() => { pedir.current = apiFetch; });
   useEffect(() => (rol ? adelantarImpresion(document, () => import("../modules/impresion/salida").then((modulo) => modulo.prepararImpresion())) : undefined), [rol]);
+  // En computadora se bajan al rato de entrar: ya en memoria, una publicación nueva no las pierde.
+  // En el teléfono se espera al botón, para no gastar datos.
+  useEffect(() => {
+    if (!rol || window.matchMedia("(pointer: coarse)").matches) return undefined;
+    const espera = window.setTimeout(() => import("../modules/impresion/salida").then((modulo) => modulo.prepararImpresion()).catch(() => {}), 5000);
+    return () => window.clearTimeout(espera);
+  }, [rol]);
   useEffect(() => { configurarImpresion(rol ? { rol, apiFetch: (...args) => pedir.current(...args) } : null); }, [rol]);
   const grupos = useMemo(() => armarGrupos(modelo), []);
   return { ...grupos, printBatchSelection };

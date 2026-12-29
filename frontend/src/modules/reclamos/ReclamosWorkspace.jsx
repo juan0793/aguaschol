@@ -86,7 +86,7 @@ export default function ReclamosWorkspace({ apiFetch, session, showAlert, focusR
       const { generarReporteReclamos } = await import("./reclamosReporte");
       await generarReporteReclamos({ apiFetch, lista: lista.map((item) => vigentes.get(item.id) || item), formato: "fichas", impresoPor: user?.full_name || user?.username || "" });
     } catch (fallo) {
-      showAlert?.(fallo.message || "No se pudo preparar la hoja.");
+      showAlert?.(textoError(fallo, "Sin conexión: la hoja necesita señal la primera vez."), "error");
     } finally {
       imprimiendo.current = false;
     }

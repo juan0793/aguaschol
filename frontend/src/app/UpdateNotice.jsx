@@ -31,7 +31,11 @@ export default function UpdateNotice({ session }) {
     const first = window.setTimeout(check, FIRST_CHECK_MS);
     const timer = window.setInterval(check, CHECK_EVERY_MS);
     document.addEventListener("visibilitychange", check);
-    return () => { stopped = true; window.clearTimeout(first); window.clearInterval(timer); document.removeEventListener("visibilitychange", check); };
+    // Una parte de la app que no se pudo bajar suele ser de una versión vieja: se revisa ya, aunque
+    // antes se haya tocado "Más tarde".
+    const perdida = () => { setSnoozedUntil(0); check(); };
+    window.addEventListener("vite:preloadError", perdida);
+    return () => { stopped = true; window.clearTimeout(first); window.clearInterval(timer); document.removeEventListener("visibilitychange", check); window.removeEventListener("vite:preloadError", perdida); };
   }, [eligible]);
 
   if (!eligible || !available || Date.now() < snoozedUntil) return null;

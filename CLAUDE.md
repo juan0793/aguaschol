@@ -995,3 +995,11 @@ Rules:
 - Su campana y las notificaciones abren el reclamo (`/reclamos?reclamo=ID`): quien lo registró recibe la respuesta del técnico.
 - `crearReclamo`: si dos abonados comparten la clave, manda el número elegido. Antes quedaba a nombre del primero. Vale también para la oficina.
 - Banco: `qa-buscar.html`, menú Reclamos (`?reclamos=0`, `?previa=1`, `window.__fallar`). Verificado: backend 497 e integraciones de entregas y perfiles contra MySQL local en base temporal, pruebas del frontend, `npm run build`, 1366 y 375 px, y la app con servidor real, 25,000 cuentas ficticias y 120 ms de red simulada: buscar 0.17 s y guardar 0.16–0.19 s, un solo viaje cada uno. No se probó en producción, en un teléfono real ni la notificación con la app cerrada.
+
+## Nota para Claude: PDF e Imprimir decían "Sin conexión" tras una actualización (2026-12-29)
+
+- Síntoma (perfil Reclamos): al guardar o imprimir salía "Sin conexión: la hoja necesita señal". En los registros de Railway, `jspdf.es.min-<hash>.js` respondía 404: cada publicación cambia el nombre de esa pieza (importa de `index-<hash>.js`) y `sw.js` no la guarda de antemano, así que una app abierta desde antes ya no la encuentra.
+- El aviso de versión nueva (`UpdateNotice`) no se dibujaba en el marco de consulta (Reclamos y Comercialización). Ahora sí. Además escucha `vite:preloadError` y revisa la versión en ese momento, aunque se haya tocado "Más tarde".
+- `useImpresionApp` baja las piezas de impresión 5 s después de entrar, solo en computadora: ya en memoria, una publicación nueva no las pierde. En el teléfono sigue esperando al botón.
+- `textoError` culpaba a la señal por cualquier `TypeError`. Ahora distingue falta de señal, pieza que no se pudo bajar (`esPiezaPerdida`, `PIEZA_PERDIDA` en `utils/appVersion.js`, también en la vista previa y `useSalida`) y error de programación.
+- Verificado con la app compilada, servidor real y base temporal, perfil Reclamos: sin la pieza en el servidor sale el aviso con "Actualizar"; con la app abierta desde antes, PDF e Imprimir de entrega y de servicio siguen funcionando. No se probó en un teléfono ni el diálogo de impresión real.

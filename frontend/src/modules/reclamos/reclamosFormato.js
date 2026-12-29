@@ -1,4 +1,6 @@
 // Cómo se leen los reclamos de entrega en pantalla.
+import { PIEZA_PERDIDA, esPiezaPerdida } from "../../utils/appVersion.js";
+
 const ZONA = "America/Tegucigalpa";
 
 export const ESTADOS = {
@@ -127,8 +129,15 @@ export const guardarBorrador = (userId, reclamoId, texto) => {
 // Sin señal, fetch falla con un TypeError en inglés ("Failed to fetch"); se dice en
 // palabras del equipo.
 export const SIN_CONEXION = "Sin conexión. Se cargará cuando vuelva la señal.";
-export const textoError = (error, sinRed = SIN_CONEXION) =>
-  error instanceof TypeError || /failed to fetch|networkerror|load failed/i.test(error?.message || "") ? sinRed : error?.message || "Algo falló.";
+// Un archivo de una versión anterior y un error de programación también llegan como TypeError:
+// se dicen aparte, para no culpar a la señal.
+const DE_PROGRAMA = /is not a function|is not iterable|is not an object|is not a constructor|cannot (read|set|destructure)|undefined|null/i;
+export const textoError = (error, sinRed = SIN_CONEXION) => {
+  const mensaje = error?.message || "";
+  if (esPiezaPerdida(error)) return globalThis.navigator?.onLine === false ? sinRed : PIEZA_PERDIDA;
+  if (error instanceof TypeError && DE_PROGRAMA.test(mensaje)) return "Algo falló en la app. Recarga la página y vuelve a intentarlo; si sigue igual, avisa a administración.";
+  return error instanceof TypeError || /failed to fetch|networkerror|load failed/i.test(mensaje) ? sinRed : mensaje || "Algo falló.";
+};
 
 export const leerJson = async (response, mensaje) => {
   const cuerpo = await response.json().catch(() => ({}));

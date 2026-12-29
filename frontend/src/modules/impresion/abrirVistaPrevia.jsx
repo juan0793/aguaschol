@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Download, Printer, X } from "lucide-react";
 import { imprimirPdf, puedeImprimirPdf } from "../../utils/imprimirPdf";
+import { PIEZA_PERDIDA, esPiezaPerdida } from "../../utils/appVersion";
 import { recordarPapel } from "./ajustes";
 import { PAPELES } from "./papeles";
 import "./vistaPrevia.css";
@@ -15,6 +16,7 @@ function VistaPrevia({ titulo, fija = false, papel: inicial, orientacion: propia
   const [hoja, setHoja] = useState({ pdf: null, url: "", n: 0 });
   const [estado, setEstado] = useState("armando");
   const [intento, setIntento] = useState(0);
+  const [motivo, setMotivo] = useState("");
   const primero = useRef(null);
   const enMarco = puedeImprimirPdf();
 
@@ -28,7 +30,7 @@ function VistaPrevia({ titulo, fija = false, papel: inicial, orientacion: propia
       url = URL.createObjectURL(pdf.output("blob"));
       setHoja({ pdf, url, n: pdf.getNumberOfPages() });
       setEstado("lista");
-    }).catch((error) => { console.error(error); if (vigente) setEstado("fallo"); });
+    }).catch((error) => { console.error(error); if (vigente) { setMotivo(esPiezaPerdida(error) ? PIEZA_PERDIDA : "Revisa la conexión y vuelve a intentarlo."); setEstado("fallo"); } });
     return () => { vigente = false; if (url) setTimeout(() => URL.revokeObjectURL(url), 60000); };
   }, [papel, orientacion, ajustar, intento]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -61,7 +63,7 @@ function VistaPrevia({ titulo, fija = false, papel: inicial, orientacion: propia
         </div>
       </header>
       <div className="vp-hoja" aria-busy={estado === "armando"}>
-        {estado === "fallo" ? <p className="vp-aviso">Revisa la conexión y vuelve a intentarlo.<button type="button" onClick={() => setIntento((n) => n + 1)}>Volver a intentarlo</button></p>
+        {estado === "fallo" ? <p className="vp-aviso">{motivo}<button type="button" onClick={() => setIntento((n) => n + 1)}>Volver a intentarlo</button></p>
           : hoja.url && enMarco ? <iframe key={hoja.url} title={`Vista previa de ${titulo}`} src={`${hoja.url}#toolbar=0&navpanes=0&view=FitH`} />
             : hoja.url ? <p className="vp-aviso">El teléfono no muestra el PDF aquí. Guárdalo y ábrelo para verlo o imprimirlo.</p> : null}
       </div>
