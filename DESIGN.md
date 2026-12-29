@@ -690,6 +690,10 @@ El puente es el protagonista: colgante, dibujado plano en blanco sobre cielo azu
 
 Contraseña temporal (2026-12-29): usa la misma escena, con la marca ya quieta. Título "Crea tu contraseña", dos campos con el ojo de mostrar y tres reglas que se marcan en verde `#1c8a62` al cumplirse; el agua sube con ellas. "Cerrar sesión" va debajo como enlace. Desde el menú de la cuenta, "Cambiar contraseña" es un diálogo blanco de 440px con las mismas piezas (`app/ingreso/CampoClave.jsx`).
 
+### Reclamos de Comercialización (2026-12-29)
+
+Mismo sello, buscador redondo y hoja de Buscar clave (`.bc.rcc`). Sin búsqueda: pestañas Sin cerrar / Cerrados / Todos y un renglón de filete por reclamo, que se abre ahí mismo. Con una cuenta: a la izquierda se anota (Factura o Servicio, motivos en casillas de 46 px, y al lado de Guardar a quién le llega); a la derecha, "Sus reclamos". Estado con punto y palabra: ocre sin atender, azul en curso, verde cerrado. El rayito naranja marca lo que tardó la búsqueda y, en la franja verde, lo que tardó en guardar. Debajo de 1100 px, "Sus reclamos" va después del formulario.
+
 ### Reclamos de servicio (2026-12-22, rediseñada el 2026-12-28)
 
 - Usa las piezas de Reclamos de entrega (`rcm-*`: encabezado, vistas, ventanas, aviso con "Deshacer") y suma `servicios.css` (`sv-*`). Letra grande y pocos botones: la encargada usa poco la computadora.

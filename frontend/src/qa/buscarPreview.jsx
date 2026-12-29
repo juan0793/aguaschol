@@ -86,6 +86,53 @@ const apiConstancias = (url, opciones, q) => {
     abonados: filas.map(({ aguas }) => ({ ...aguas, impide: aguas.servicios.length > 0 || aguas.total > 0 })),
     cuentas: filas.map((f) => f.aguas).filter((c) => c.servicios.length || c.total > 0), anterior });
 };
+// Reclamos de Comercialización, ficticios. ?reclamos=0 para la primera vez; ?reclamo=901 abre uno desde un aviso.
+const MOTIVOS = { NO_LLEGO: "No le llegó", LA_DE_OTRO: "Le llega la de otro", OTRA_CASA: "La dejaron en otra casa", TARDE: "Le llegó tarde", DANADA: "Llegó dañada o mojada", OTRO: "Otro" };
+const TIPOS = { AGUA: "No llega el agua", ALCANTARILLADO: "Alcantarillado roto o tapado", BASURA: "No pasa la recolección de basura", FUGA: "Fuga o tubería rota", CALIDAD: "Agua sucia o con poca presión", BARRIDO: "Barrido o calle dañada", OTRO: "Otro problema" };
+const conAguas = CUENTAS.map((f) => f.aguas).filter((c) => c.clave);
+const nuevoReclamo = (id, c, clase, que, resto) => ({ clase, id, numero_abonado: c.abonado, clave_catastral: c.clave, abonado_nombre: c.nombre.toUpperCase(), barrio_nombre: c.direccion, que, que_etiqueta: (clase === "entrega" ? MOTIVOS : TIPOS)[que],
+  tipo_documento: clase === "entrega" ? "FACTURA" : "", cantidad: 1, detalle: "", telefono: "", estado: clase === "entrega" ? "SIN_RESPUESTA" : "PENDIENTE", respuesta: "", atendio: null, atendido_en: null, cerrado_en: null,
+  tecnico: clase === "entrega" ? "Luis Prueba Herrera" : "", created_by_nombre: "Usuario de prueba", created_at: new Date().toISOString(), ...resto });
+const reclamos = Array.from({ length: Number(parametros.get("reclamos") ?? 31) }, (_, i) => {
+  const c = conAguas[i % conAguas.length], cuando = new Date(Date.UTC(2026, 11, 28 - i, 15)).toISOString();
+  const comun = { created_at: cuando, detalle: i % 4 === 0 ? "LLAMÓ LA HIJA. DICE QUE TIENE DOS MESES SIN RECIBIRLA Y QUE EL VECINO SÍ LA RECIBE." : "" };
+  if (i % 3 === 1) return nuevoReclamo(500 + i, c, "servicio", Object.keys(TIPOS)[i % 7], { ...comun, telefono: "9999-0000", cantidad: 1 + (i % 2), estado: ["PENDIENTE", "EN_ATENCION", "RESUELTO"][i % 4 % 3], atendido_en: cuando, cerrado_en: cuando, respuesta: i % 4 === 2 ? "Se reparó. Cambiaron la válvula." : "" });
+  const estado = ["SIN_RESPUESTA", "RESPONDIDO", "CERRADO"][i % 5 % 3];
+  return nuevoReclamo(901 - i, c, "entrega", Object.keys(MOTIVOS)[i % 6], { ...comun, estado, ...(estado === "SIN_RESPUESTA" ? {} : { respuesta: "Se la entregué a la señora de la casa", atendio: "Luis Prueba Herrera", atendido_en: cuando }), ...(estado === "CERRADO" ? { cerrado_en: cuando, solucion: "Se entregó la factura", nota_cierre: "", avisado: true } : {}) });
+});
+const cerrado = (item) => ["CERRADO", "RESUELTO"].includes(item.estado);
+const apiReclamos = (url, opciones, pedido) => {
+  if (opciones.method === "POST") {
+    if (window.__fallar) return Promise.reject(new TypeError("Failed to fetch"));
+    const datos = JSON.parse(opciones.body);
+    window.__reclamo = datos;
+    const c = conAguas.find((item) => item.abonado === datos.numero_abonado) || { abonado: "", clave: datos.clave_catastral, nombre: "", direccion: "Barrio Ficticio" };
+    const guardados = (datos.clase === "entrega" ? [datos.motivo] : datos.tipos).map((que, i) => {
+      const previo = datos.clase === "servicio" && reclamos.find((item) => item.clase === "servicio" && item.que === que && item.numero_abonado === c.abonado && !cerrado(item));
+      if (previo) { previo.cantidad += 1; return { ...previo, repetido: true }; }
+      const nuevo = nuevoReclamo(Date.now() + i, c, datos.clase, que, { detalle: datos.detalle, telefono: datos.telefono || "", cantidad: datos.cantidad || 1, ...(datos.clase === "entrega" ? { tipo_documento: datos.tipo_documento } : {}) });
+      reclamos.unshift(nuevo);
+      return { ...nuevo, repetido: false };
+    });
+    return responder({ reclamos: guardados }, 201);
+  }
+  if (url.pathname.endsWith("/buscar")) {
+    const q = decodeURIComponent(pedido.startsWith("q=") ? pedido.slice(2) : url.searchParams.get("q") || "").trim(), digitos = q.replace(/\D/g, "");
+    const hallados = conAguas.filter((c) => (/\p{L}{3}/u.test(q) ? c.nombre.toLowerCase().includes(q.toLowerCase()) : c.abonado === digitos || digitos.length >= 6 && c.clave.replace(/\D/g, "").startsWith(digitos)));
+    const luis = { id: 1, nombre: "Luis Prueba Herrera", activo: true };
+    const coincidencias = hallados.slice(0, 8).map((c, i) => ({ clave_catastral: c.clave, numero_abonado: c.abonado, abonado_nombre: c.nombre.toUpperCase(), barrio_colonia: c.direccion, barrio_codigo: "99",
+      entrega: c.clave.startsWith("99-03") ? { origen: "NINGUNO", responsable: null, lote: null, barrio_nombre: c.direccion } : { origen: i % 2 ? "REPARTO" : "LOTE", responsable: luis, lote: i % 2 ? null : { id: 141, fecha: "2026-12-03", estado: c.factura?.estado === "LOTE_ABIERTO" ? "ABIERTO" : "CERRADO" }, barrio_nombre: c.direccion },
+      sobrante: c.factura?.estado === "SOBRANTE" ? { id: 1, lote_id: 141, fecha: "2026-12-03", motivo: "Casa cerrada", estado: "PENDIENTE" } : null,
+      reclamos: reclamos.filter((item) => item.numero_abonado === c.abonado).slice(0, 5) }));
+    if (!hallados.length && /^\d+-\d+-\d+/.test(q)) coincidencias.push({ clave_catastral: q, numero_abonado: "", abonado_nombre: "", barrio_colonia: "", barrio_codigo: "99", sin_padron: true, entrega: { origen: "NINGUNO", responsable: null, lote: null, barrio_nombre: "Barrio Ficticio" }, sobrante: null, reclamos: [] });
+    return responder({ total: hallados.length || coincidencias.length, coincidencias });
+  }
+  const datos = new URLSearchParams(pedido);
+  if (datos.get("reclamo")) return responder({ items: reclamos.filter((item) => item.clase === "entrega" && item.id === Number(datos.get("reclamo"))) });
+  const estado = datos.get("estado"), pagina = Number(datos.get("pagina")), abiertos = reclamos.filter((item) => !cerrado(item)).length;
+  const items = reclamos.filter((item) => estado === "TODOS" || cerrado(item) === (estado === "CERRADOS"));
+  return responder({ items: items.slice((pagina - 1) * 12, pagina * 12), estado, pagina, por_pagina: 12, total: items.length, conteos: { ABIERTOS: abiertos, CERRADOS: reclamos.length - abiertos, TODOS: reclamos.length } });
+};
 const apiFetch = (ruta, opciones = {}) => {
   const cabecera = opciones.headers?.["X-Consulta"];
   window.__registro.push(cabecera ? `${ruta} [${cabecera}]` : ruta);
@@ -93,6 +140,7 @@ const apiFetch = (ruta, opciones = {}) => {
   if (url.pathname === "/profile/avisos") return responder([]);
   // ?firma=1: administración cambió a quien firma.
   if (url.pathname === "/impresion/ajustes") return responder({ ajustes: parametros.get("firma") ? { firma: { nombre: "Lic. Persona Ficticia", cargo: "ENCARGADA DE FACTURACION" } } : {} });
+  if (url.pathname.startsWith("/reclamos-comercial")) return cabecera === "preparar" ? responder(null, 204) : apiReclamos(url, opciones, cabecera || "");
   if (url.pathname.startsWith("/constancias")) return cabecera === "preparar" ? responder(null, 204) : apiConstancias(url, opciones, cabecera?.startsWith("q=") ? decodeURIComponent(cabecera.slice(2)) : url.searchParams.get("q") || "");
   if (url.pathname !== "/claves/consulta") return responder({ items: [], total_pages: 1 });
   if (cabecera === "preparar") return responder(null, 204);

@@ -419,6 +419,33 @@ test("MySQL real: permisos, cierre concurrente, correcciones, recordatorios y re
       const mezcla = await servicios.crearServicio({ ...abonado, tipos: ["BASURA", "CALIDAD"] }, supervisor);
       assert.deepEqual(mezcla.reclamos.map((item) => item.repetido), [true, false]);
       assert.notEqual(servicios.versionServicios(supervisor).version, version);
+      // Ventanilla de Comercialización: busca, registra de los dos tipos y ve en qué quedaron, sin poder cerrarlos.
+      const ventanilla = await import("./reclamosComercialService.js");
+      const comercial = { id: admin.id, role: "comercializacion", full_name: "Comercial QA" };
+      const inicial = await ventanilla.listComercial({ estado: "TODOS" }, comercial);
+      const deFactura = (await ventanilla.crearComercial({ ...abonado, clase: "entrega", motivo: "NO_LLEGO", responsable_id: persona.id }, comercial)).reclamos[0];
+      assert.deepEqual([deFactura.clase, deFactura.que_etiqueta, deFactura.estado, deFactura.created_by_nombre], ["entrega", "No le llegó", "SIN_RESPUESTA", "Comercial QA"]);
+      const deServicio = (await ventanilla.crearComercial({ ...abonado, clase: "servicio", tipos: ["BASURA", "FUGA"], telefono: "9999-0000" }, comercial)).reclamos;
+      assert.deepEqual(deServicio.map((item) => [item.que, item.repetido]).sort(), [["BASURA", true], ["FUGA", false]]);
+      const encontrado = (await ventanilla.buscarComercial(abonado.numero_abonado, comercial)).coincidencias.find((item) => item.numero_abonado === abonado.numero_abonado);
+      assert.ok(encontrado.reclamos.some((item) => item.clase === "entrega" && item.id === deFactura.id) && encontrado.reclamos.some((item) => item.clase === "servicio"));
+      const luego = await ventanilla.listComercial({ estado: "TODOS" }, comercial);
+      assert.deepEqual([luego.total - inicial.total, luego.conteos.ABIERTOS + luego.conteos.CERRADOS], [2, luego.total]);
+      await acciones.responderReclamo(deFactura.id, { respuesta: "Se la dejé al vecino." }, tecnico);
+      const [avisoRespuesta] = (await pool.query("SELECT a.recipient_user_id FROM entrega_reclamo_avisos a WHERE a.reclamo_id = ? ORDER BY a.message_id DESC", [deFactura.id]))[0];
+      assert.ok(avisoRespuesta, "quien registró se entera de la respuesta");
+      await acciones.cerrarReclamo(deFactura.id, { solucion: "ENTREGADA", nota: "Ya la tiene." }, supervisor);
+      const [terminado] = (await ventanilla.listComercial({ reclamo: deFactura.id }, comercial)).items;
+      assert.deepEqual([terminado.estado, terminado.respuesta, terminado.solucion, terminado.nota_cierre], ["CERRADO", "Se la dejé al vecino.", "Se entregó la factura", "Ya la tiene."]);
+      await ventanilla.crearComercial({ clase: "entrega", clave_catastral: abonado.clave_catastral, motivo: "OTRO", detalle: "" }, comercial).then(() => assert.fail(), (error) => assert.equal(error.status, 400));
+      await assert.rejects(ventanilla.crearComercial({ ...abonado, clase: "entrega", motivo: "NO_LLEGO" }, { ...comercial, preview: { read_only: true } }), { status: 403 });
+      await assert.rejects(ventanilla.crearComercial({ ...abonado, clase: "servicio", tipos: ["AGUA"] }, { ...comercial, preview: { read_only: true } }), { status: 403 });
+      await assert.rejects(ventanilla.listComercial({}, { id: admin.id, role: "operator" }), { status: 403 });
+      await assert.rejects(acciones.cerrarReclamo(deFactura.id, {}, comercial), { status: 403 });
+      await assert.rejects(acciones.responderReclamo(deFactura.id, { respuesta: "No debería." }, comercial), { status: 403 });
+      await assert.rejects(servicios.cambiarServicio({ id: deServicio[0].id, estado: "RESUELTO" }, comercial), { status: 403 });
+      const [[{ fugaId }]] = await pool.query("SELECT id AS fugaId FROM servicio_reclamos WHERE tipo = 'FUGA' ORDER BY id DESC LIMIT 1");
+      await servicios.eliminarServicio(fugaId, supervisor);
       // La alerta diaria: solo lo que pasa de 7 días, una vez por persona y día.
       const { enviarAlertaServicios } = await import("./serviciosAlertaService.js");
       const { avisosPersonales } = await import("./profileService.js");

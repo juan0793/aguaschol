@@ -50,6 +50,9 @@ const audit = async (user, action, entityId, summary, details) => {
   }
 };
 
+// Comercialización solo anota, desde su propia pantalla (reclamosComercialService.js).
+const assertRegistrar = (user) => { if (user?.role === "comercializacion" && !user.preview) assertOperationalWrite(user); else assertAnotar(user); };
+
 const mapServicio = (fila) => ({
   id: toEntero(fila.id),
   tipo: fila.tipo,
@@ -227,7 +230,7 @@ const leer = async (id) => {
 };
 
 export const crearServicio = async (payload = {}, user) => {
-  assertAnotar(user);
+  assertRegistrar(user);
   const datos = normalizarServicio(payload);
   // El padrón manda sobre lo que mande la pantalla: nombre, clave, abonado y barrio.
   if (datos.clave_catastral || datos.numero_abonado) {

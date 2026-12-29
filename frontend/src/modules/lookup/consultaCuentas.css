@@ -84,7 +84,7 @@ html:has(.cc-layout) { scrollbar-gutter:stable; }
 }
 
 @media(max-width:540px) {
-  .cc-layout > nav { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:3px; }
+  .cc-layout > nav { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(min-content,1fr); gap:3px; }
   .cc-layout > nav button { display:flex; flex-direction:column; gap:5px; padding:8px 0; font-size:12px; white-space:normal; text-align:center; line-height:1.15; }
   .cc-layout > nav button svg { flex:none; }
   .cc-layout > nav button { position:relative; }

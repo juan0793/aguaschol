@@ -11,6 +11,7 @@ export const READ_ROUTES = {
   "/api/reclamos-servicio": /^\/(?:barrios|buscar|version)?\/?$/,
   // Solo por la vista previa de Comercialización; a Gerencia la rechaza el servicio.
   "/api/constancias": /^\/(?:revisar)?\/?$/,
+  "/api/reclamos-comercial": /^\/(?:buscar)?\/?$/,
   // Estilo de las hojas: lo lee cualquiera que imprima.
   "/api/impresion": /^\/ajustes\/?$/,
   // Portada del técnico: entra aquí por la vista previa de perfil; a Gerencia la rechaza el servicio.
@@ -62,12 +63,15 @@ export const requireManagerAccess = (req, res, next) => {
     const facturas = leer && req.baseUrl === "/api/entregas" && req.path === "/facturas-diarias";
     const constancias = req.baseUrl === "/api/constancias" && (
       (leer && ["/", "/revisar"].includes(req.path)) || (!req.authUser.preview && ((req.method === "POST" && req.path === "/") || (req.method === "DELETE" && /^\/\d+$/.test(req.path)))));
+    // Reclamos de entrega y de servicio vistos desde su ventanilla: buscar, ver y registrar.
+    const reclamos = req.baseUrl === "/api/reclamos-comercial" && (
+      (leer && ["/", "/buscar"].includes(req.path)) || (!req.authUser.preview && req.method === "POST" && req.path === "/"));
     // Perfil "Reclamos" = supervisor de entregas: todo Control de entregas, Reclamos
     // de entrega y Reclamos de servicio
     // (cada ruta y servicio vuelve a validar el perfil) y los avisos de su campana.
     const supervisor = req.authUser.role === "reclamos" &&
       (["/api/entregas", "/api/entregas/reclamos", "/api/reclamos-servicio"].includes(req.baseUrl) || avisos);
-    if (!req.authUser.force_password_change && (consulta || estilos || supervisor || (comercial && (inspecciones || facturas || avisos || constancias)))) return next();
+    if (!req.authUser.force_password_change && (consulta || estilos || supervisor || (comercial && (inspecciones || facturas || avisos || constancias || reclamos)))) return next();
     return res.status(403).json({message:"Operación no disponible para este perfil."});
   }
   if (req.authUser?.role !== "gerente") return next();

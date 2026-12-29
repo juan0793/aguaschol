@@ -984,3 +984,14 @@ Rules:
 - La contraseña propia ya no queda puesta en "Cambiar contraseña" después de ingresar: con el ojo cualquiera la habría visto.
 - Banco: `qa-shell-preview.html?temporal=1` (con `&ingreso=1` empieza en el ingreso; la temporal "mala" se rechaza).
 - Verificado: backend 497, integración de perfiles contra MySQL local en base temporal, `npm run build` y el banco a 1366, 390 y 375 px. No se probó en un teléfono real ni en producción.
+
+## Nota para Claude: Reclamos en Comercialización (2026-12-29)
+
+- Pedido del usuario: que la persona de Comercialización vea y registre reclamos sin ir a su oficina, con la velocidad y el rayito de Buscar clave. Responder, archivar y resolver siguen siendo de la oficina de Reclamos.
+- Pantalla `modules/reclamosComercial/` (menú "Reclamos" de su marco y botón "Reclamo" en Buscar clave, que llega con el abonado puesto). Junta los de factura (`entrega_reclamos`) y los de servicio (`servicio_reclamos`). Sin tablas nuevas.
+- `/api/reclamos-comercial` (`reclamosComercialService.js`, admin y Comercialización): `GET /` por estado y página, `GET /buscar` (cuenta, quién la entrega, si quedó sin entregar y sus últimos 5 reclamos) y `POST /`, que guarda con `crearReclamo` y `crearServicio`, así que avisa al técnico y a los supervisores como siempre. El barrio y el técnico los decide el sistema. La vista previa no guarda.
+- Velocidad (`reclamosComercialApi.js`): direcciones fijas con `X-Consulta`; la lista también lleva `Content-Type` para que el permiso recordado sirva al guardar. El formulario queda libre al tocar Guardar y "guardado" sale solo cuando el servidor confirma. Si falla, "Revisar y volver a guardar" devuelve lo escrito y vuelve a consultar la cuenta, porque pudo haberse guardado.
+- `MOTIVOS` y `PROBLEMAS` (`reclamoTextos.js`) repiten las listas del servidor; una prueba comprueba que sean iguales.
+- Su campana y las notificaciones abren el reclamo (`/reclamos?reclamo=ID`): quien lo registró recibe la respuesta del técnico.
+- `crearReclamo`: si dos abonados comparten la clave, manda el número elegido. Antes quedaba a nombre del primero. Vale también para la oficina.
+- Banco: `qa-buscar.html`, menú Reclamos (`?reclamos=0`, `?previa=1`, `window.__fallar`). Verificado: backend 497 e integraciones de entregas y perfiles contra MySQL local en base temporal, pruebas del frontend, `npm run build`, 1366 y 375 px, y la app con servidor real, 25,000 cuentas ficticias y 120 ms de red simulada: buscar 0.17 s y guardar 0.16–0.19 s, un solo viaje cada uno. No se probó en producción, en un teléfono real ni la notificación con la app cerrada.

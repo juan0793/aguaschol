@@ -118,6 +118,13 @@ test("el supervisor (perfil Reclamos) entra a Entregas, Reclamos y su campana, y
   assert.equal(invoke("/api/constancias", "DELETE", "/", "comercializacion").status, 403);
   assert.equal(invoke("/api/constancias", "PATCH", "/4", "comercializacion").status, 403);
   assert.equal(invoke("/api/constancias", "GET", "/", "reclamos").status, 403);
+  // Reclamos desde la ventanilla de Comercialización: buscar, ver y registrar, nada más.
+  for (const [method, path] of [["GET", "/"], ["GET", "/buscar"], ["POST", "/"]]) assert.equal(invoke("/api/reclamos-comercial", method, path, "comercializacion").continued, true, path);
+  for (const [base, method, path] of [["/api/reclamos-comercial", "DELETE", "/4"], ["/api/reclamos-comercial", "POST", "/4/cerrar"], ["/api/entregas/reclamos", "GET", "/"],
+    ["/api/entregas/reclamos", "POST", "/"], ["/api/entregas/reclamos", "POST", "/4/cerrar"], ["/api/reclamos-servicio", "GET", "/"], ["/api/reclamos-servicio", "POST", "/estado"]]) {
+    assert.equal(invoke(base, method, path, "comercializacion").status, 403, `${method} ${base}${path}`);
+  }
+  assert.equal(invoke("/api/reclamos-comercial", "GET", "/", "reclamos").status, 403);
   // Comercialización sigue sin entrar a Entregas más allá de sus facturas por día.
   assert.equal(invoke("/api/entregas", "GET", "/lotes", "comercializacion").status, 403);
 });

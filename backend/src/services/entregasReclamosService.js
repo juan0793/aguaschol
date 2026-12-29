@@ -60,6 +60,11 @@ const esOficina = (user) => veOficina(user) && !user?.preview;
 const veArchivo = (user) => veOficina(user) || (user?.role === "gerente" && !user?.preview);
 const puedeResponder = (user) => ["admin", "operator", "validadora_campo", "reclamos"].includes(user?.role) && !user?.preview;
 
+// Comercialización registra en su ventanilla y busca al abonado, pero no responde ni archiva.
+// Su pantalla entra por reclamosComercialService.js, no por estas rutas.
+const deVentanilla = (user) => user?.role === "comercializacion";
+const puedeRegistrar = (user) => esOficina(user) || (deVentanilla(user) && !user?.preview);
+
 const assertVer = (user) => {
   if (!puedeVer(user)) throw fail("Tu perfil no consulta los reclamos de entrega.", 403);
 };
@@ -164,7 +169,7 @@ const resolverEntrega = (contexto, codigo, tipoDocumento) => {
 };
 
 export const buscarEntrega = async (query = {}, user) => {
-  assertVer(user);
+  if (!deVentanilla(user)) assertVer(user);
   const tipo = ["FACTURA", "NOTA_COBRO"].includes(clean(query.tipo)) ? clean(query.tipo) : "";
   const { campo, consulta, coincidencias, total = coincidencias.length } = buscarEnPadron(getMasterRecords(), query.q, normalizeLookupKey);
   const abonados = coincidencias.slice(0, MAX_COINCIDENCIAS).map(resumirAbonado);
@@ -264,7 +269,7 @@ const mapReclamo = (fila) => ({
 // Agrega a cada reclamo lo que solo está en su historial: la solución del archivado y por
 // qué se devolvió el que volvió a esperar respuesta.
 const MOVIMIENTOS = ["entrega_reclamo_cerrado", "entrega_reclamo_avisado", "entrega_reclamo_devuelto"];
-const conMovimientos = async (reclamos) => {
+export const conMovimientos = async (reclamos) => {
   const ids = [...new Set(reclamos.filter((item) => item.estado !== "RESPONDIDO").map((item) => String(item.id)))];
   const porId = new Map();
   if (ids.length) {
@@ -616,7 +621,8 @@ const leerReclamo = async (id, executor = getPool()) => {
 };
 
 export const crearReclamo = async (payload = {}, user) => {
-  assertOficina(user);
+  assertOperationalWrite(user);
+  if (!puedeRegistrar(user)) throw fail("Solo la oficina registra reclamos.", 403);
   const datos = normalizarReclamo(payload);
 
   // El padron completa nombre y barrio; si la clave no esta, se guarda lo escrito.
@@ -624,9 +630,10 @@ export const crearReclamo = async (payload = {}, user) => {
   try {
     const consulta = datos.clave_catastral || datos.numero_abonado;
     const { coincidencias } = buscarEnPadron(getMasterRecords(), consulta, normalizeLookupKey);
-    const exacta = coincidencias.find((item) =>
-      (datos.clave_catastral && item.clave_catastral === datos.clave_catastral) ||
-      (datos.numero_abonado && clean(item.abonado) === datos.numero_abonado)) || (coincidencias.length === 1 ? coincidencias[0] : null);
+    // Dos abonados pueden compartir la clave: manda el número elegido.
+    const exacta = (datos.numero_abonado && coincidencias.find((item) => clean(item.abonado) === datos.numero_abonado))
+      || (datos.clave_catastral && coincidencias.find((item) => item.clave_catastral === datos.clave_catastral))
+      || (coincidencias.length === 1 ? coincidencias[0] : null);
     abonado = exacta ? resumirAbonado(exacta) : null;
   } catch { abonado = null; }
 

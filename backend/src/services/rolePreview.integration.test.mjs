@@ -207,6 +207,15 @@ test("MySQL real: perfiles de prueba, permisos, vencimiento, concurrencia, audit
       assert.equal((await api("POST", "/api/constancias", real[role], { ...constancia, confirmada: true })).status, 403, `${role} no extiende constancias`);
     }
 
+    // Reclamos desde Comercialización: su ventanilla sí, las pantallas de la oficina no.
+    const ventanilla = await api("GET", "/api/reclamos-comercial", real.comercializacion);
+    assert.deepEqual([ventanilla.status, ventanilla.data.conteos], [200, { ABIERTOS: 0, CERRADOS: 0, TODOS: 0 }]);
+    const anotado = await api("POST", "/api/reclamos-comercial", real.comercializacion, { clase: "entrega", clave_catastral: "999-101-19", motivo: "NO_LLEGO" });
+    assert.deepEqual([anotado.status, anotado.data.reclamos[0].clave_catastral, anotado.data.reclamos[0].created_by_nombre], [201, "999-101-19", "QA comercial_qa"]);
+    assert.deepEqual((await api("GET", "/api/reclamos-comercial/buscar?q=999-101-19", real.comercializacion)).data.coincidencias[0].reclamos.map((item) => item.id), [anotado.data.reclamos[0].id]);
+    assert.equal((await api("POST", `/api/entregas/reclamos/${anotado.data.reclamos[0].id}/cerrar`, real.comercializacion, {})).status, 403);
+    for (const role of ["reclamos", "gerente", "operator", "validadora_campo", "transport"]) assert.equal((await api("GET", "/api/reclamos-comercial", real[role])).status, 403, role);
+
     // Fallas del equipo: lo que el servidor rechaza y lo que el teléfono anotó sin señal.
     const adminFallas = await login("admin", "preview-local-qa");
     const plano = await fetch(`${base}/api/claves/padron/lotes/tablero/ciudad`, { headers: { Authorization: `Bearer ${adminFallas}` } });
