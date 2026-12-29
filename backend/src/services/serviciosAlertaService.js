@@ -5,7 +5,7 @@ import { env } from "../config/env.js";
 import { jornadaEntregas } from "./entregasReminderService.js";
 import { toEntero } from "./entregasRules.js";
 import { emitProfileMessage } from "./profileRealtimeService.js";
-import { limiteAtrasados, textoAlerta, tocaAlerta } from "./serviciosReclamosRules.js";
+import { limiteAtrasados, pushAlerta, textoAlerta, tocaAlerta } from "./serviciosReclamosRules.js";
 
 export const enviarAlertaServicios = async (now = new Date()) => {
   const pool = getPool();
@@ -33,7 +33,7 @@ export const enviarAlertaServicios = async (now = new Date()) => {
       const [{ insertId }] = await conexion.query("INSERT INTO user_profile_messages (recipient_user_id, body) VALUES (?, ?)", [destinatario, body]);
       await conexion.query("INSERT INTO servicio_alertas (message_id, recipient_user_id, jornada) VALUES (?, ?, ?)", [insertId, destinatario, fecha]);
       await conexion.commit();
-      emitProfileMessage({ id: insertId, sender_user_id: null, sender_name: "Reclamos de servicio", recipient_user_id: destinatario, body, servicio_alerta: true, read_at: null, created_at: now.toISOString() });
+      emitProfileMessage({ id: insertId, sender_user_id: null, sender_name: "Reclamos de servicio", recipient_user_id: destinatario, body, push: pushAlerta({ total: toEntero(resumen.total), antiguo }, now), servicio_alerta: true, read_at: null, created_at: now.toISOString() });
       enviados += 1;
     } catch (error) {
       await conexion.rollback();

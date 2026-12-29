@@ -9,6 +9,7 @@ import { createAuditLog } from "./auditService.js";
 import { textoCicloNuevo } from "./difusionRules.js";
 import { avisarATecnicos, guardarDifusion } from "./difusionService.js";
 import { emitProfileMessage } from "./profileRealtimeService.js";
+import { pushCicloNuevo, pushComentario, pushCompletado, pushDocumento, pushLote } from "./pushTextos.js";
 import { listBarrioCodes } from "./barrioCodeService.js";
 import { leerRepartoBarrios } from "./entregasRepartoService.js";
 import { corregirCargas } from "./entregasTotalesRules.js";
@@ -122,6 +123,7 @@ const notificarCambioDeLote = async ({ lote, user, tipo }) => {
         sender_name: user.full_name || user.username || "Técnico",
         recipient_user_id: administrador.id,
         body,
+        push: pushLote(tipo, lote, user.full_name || user.username),
         entrega_lote_id: lote.id,
         read_at: null,
         created_at: new Date().toISOString()
@@ -161,12 +163,13 @@ export const avisarSiCompleto = async (lote) => {
             "INSERT INTO entrega_recordatorios (lote_id, recipient_user_id, jornada, fase, message_id) VALUES (?, ?, ?, 'COMPLETADO', ?)",
             [lote.id, id, desde, mensaje.insertId]
           );
-          mensajes.push({ id: mensaje.insertId, sender_user_id: null, sender_name: "Control de entregas", recipient_user_id: id, body, entrega_lote_id: lote.id, read_at: null, created_at: new Date().toISOString() });
+          mensajes.push({ id: mensaje.insertId, sender_user_id: null, sender_name: "Control de entregas", recipient_user_id: id, body, push: pushCompletado(completo), entrega_lote_id: lote.id, read_at: null, created_at: new Date().toISOString() });
         }
         const [[persona]] = await connection.query("SELECT user_id FROM personal_campo WHERE id = ?", [dueno]);
         const difusion = await guardarDifusion(connection, {
           remitente: "Control de entregas", body,
-          textoPara: (id) => (id === persona?.user_id ? textoCompletado(completo, true) : body)
+          textoPara: (id) => (id === persona?.user_id ? textoCompletado(completo, true) : body),
+          pushPara: (id) => pushCompletado(completo, id === persona?.user_id)
         });
         mensajes.push(...difusion.mensajes);
       }
@@ -776,7 +779,7 @@ export const comentarLote = async (id, payload = {}, user) => {
 
   const creado = new Date().toISOString();
   for (const aviso of avisos) {
-    emitProfileMessage({ id: aviso.id, sender_user_id: user.id, sender_name: autor, recipient_user_id: aviso.recipient_user_id, body, entrega_lote_id: lote.id, read_at: null, created_at: creado });
+    emitProfileMessage({ id: aviso.id, sender_user_id: user.id, sender_name: autor, recipient_user_id: aviso.recipient_user_id, body, push: pushComentario(autor, lote, texto), entrega_lote_id: lote.id, read_at: null, created_at: creado });
   }
   return { comentarios: await listComentariosDeLote(lote.id), avisados: avisos.length };
 };
@@ -1443,7 +1446,7 @@ export const cerrarCicloEntregas = async (payload = {}, user) => {
   }
 
   completadosCache = null;
-  await avisarATecnicos({ remitente: "Control de entregas", body: textoCicloNuevo(addDays(corte, 1), hoy) });
+  await avisarATecnicos({ remitente: "Control de entregas", body: textoCicloNuevo(addDays(corte, 1), hoy), push: pushCicloNuevo(addDays(corte, 1), hoy) });
   return { ...(await getCicloVigente()), documentos_vencidos: vencidos };
 };
 
@@ -1869,6 +1872,7 @@ export const avisarTecnicoDocumento = async (id, payload = {}, user) => {
     sender_name: user.full_name || user.username || "Oficina",
     recipient_user_id: toEntero(documento.responsable_user_id),
     body,
+    push: pushDocumento(aviso, PLANTILLAS_AVISO.find((item) => item.codigo === aviso.plantilla)?.etiqueta, documento),
     entrega_documento_id: documento.id,
     read_at: null,
     created_at: new Date().toISOString()

@@ -6,6 +6,7 @@ import { createInmueble, getByClave, getById, listInmuebles } from "./inmuebleSe
 import { likeValue } from "../utils/normalize.js";
 import { claveCanonica, loteDeClave } from "../utils/claveCanonica.js";
 import { emitProfileMessage } from "./profileRealtimeService.js";
+import { pushAsignados } from "./pushTextos.js";
 
 // Banco de clandestinos: puntos levantados en campo que todavia no son fichas.
 // Regla: clandestino es todo predio que no aparece en el padron de Aguas. Alcaldia
@@ -564,7 +565,7 @@ export const asignarCandidatos = async ({ ids = [], tecnico_ids = [], preview = 
       const body = `${user?.full_name || "Administración"} te asignó ${total} ${total === 1 ? "candidato" : "candidatos"} del banco de clandestinos para hacer ficha: ${detalle}. Ábrelos en Clandestinos › Banco › Mis asignaciones.`;
       const [result] = await connection.query("INSERT INTO user_profile_messages (sender_user_id, recipient_user_id, body) VALUES (?, ?, ?)", [user?.id || null, tecnico.id, body.slice(0, 2000)]);
       await connection.query("INSERT INTO banco_asignacion_avisos (message_id, recipient_user_id, total) VALUES (?, ?, ?)", [result.insertId, tecnico.id, total]);
-      mensajes.push({ id: result.insertId, sender_user_id: user?.id || null, sender_name: user?.full_name || "Administración", recipient_user_id: tecnico.id, recipient_name: tecnico.nombre, body, banco_asignacion: true, read_at: null, created_at: new Date().toISOString() });
+      mensajes.push({ id: result.insertId, sender_user_id: user?.id || null, sender_name: user?.full_name || "Administración", recipient_user_id: tecnico.id, recipient_name: tecnico.nombre, body, push: pushAsignados(total, barrios), banco_asignacion: true, read_at: null, created_at: new Date().toISOString() });
     }
     await connection.commit();
   } catch (error) {

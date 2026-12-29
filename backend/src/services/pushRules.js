@@ -25,36 +25,33 @@ export const enlaceDeAviso = (mensaje = {}) => {
   return "/perfil";
 };
 
+// Lo escrito por una persona se lee como en cualquier chat: su nombre y su mensaje.
 const tituloDeAviso = (mensaje = {}) => {
-  if (entero(mensaje.entrega_documento_id)) return "Aviso de Control de entregas";
-  if (entero(mensaje.entrega_lote_id)) return "Control de entregas";
-  if (entero(mensaje.entrega_reclamo_id)) return "Reclamo de entrega";
-  if (mensaje.servicio_alerta) return "Reclamos sin resolver";
-  if (mensaje.banco_asignacion) return "Banco de clandestinos";
-  const remitente = recortar(mensaje.sender_name, 60);
-  if (mensaje.difusion && remitente) return entero(mensaje.sender_user_id) ? `${remitente} a todos los técnicos` : remitente;
-  return remitente ? `Mensaje de ${remitente}` : "Control Aguas";
+  const remitente = recortar(mensaje.sender_name, 40);
+  if (!remitente) return "Control Aguas";
+  return mensaje.difusion && entero(mensaje.sender_user_id) ? `${remitente} · Todo el equipo` : remitente;
 };
 
 // Devuelve el aviso a enviar o null. Solo los mensajes con un destinatario: el chat
 // general, los recibos de lectura, las fijaciones y los borrados no salen como push.
-// Tampoco se avisa a quien escribió el mensaje.
+// Tampoco se avisa a quien escribió el mensaje. Un aviso del sistema trae en `push` su
+// versión corta (pushTextos.js); sin ella se usa el texto de la campana.
 export const avisoPushDe = (mensaje) => {
   if (!mensaje || typeof mensaje !== "object") return null;
   if (mensaje.is_general || mensaje.deleted_id || mensaje.read_receipt || mensaje.read_at) return null;
   const destinatario = entero(mensaje.recipient_user_id);
   if (!destinatario || destinatario === entero(mensaje.sender_user_id)) return null;
-  const cuerpo = recortar(mensaje.body, 240);
-  if (!cuerpo) return null;
+  if (!recortar(mensaje.body, 160)) return null;
+  const corto = mensaje.push || {};
   const id = entero(mensaje.id);
   return {
     userId: destinatario,
     payload: {
-      title: tituloDeAviso(mensaje),
-      body: cuerpo,
+      title: recortar(corto.title, 60) || tituloDeAviso(mensaje),
+      body: recortar(corto.title ? corto.body : mensaje.body, 160),
       url: enlaceDeAviso(mensaje),
-      // Un aviso nuevo del mismo mensaje reemplaza al anterior en vez de apilarse.
-      tag: id ? `aviso-${id}` : `aviso-${Date.now()}`,
+      // Lo nuevo del mismo lote o reclamo reemplaza a lo anterior en vez de apilarse.
+      tag: corto.tag || (id ? `aviso-${id}` : `aviso-${Date.now()}`),
       message_id: id || null
     }
   };

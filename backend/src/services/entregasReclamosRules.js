@@ -4,6 +4,7 @@
 
 import { codigoBarrioDeClave } from "./entregasRepartoRules.js";
 import { fail, toEntero } from "./entregasRules.js";
+import { pushReclamoNuevo, pushReclamoRespondido } from "./pushTextos.js";
 import { buscarPorNombre } from "./serviciosReclamosRules.js";
 
 const clean = (value) => String(value ?? "").trim();
@@ -237,7 +238,7 @@ export const armarAvisosRespuesta = ({ reclamo, supervisores = [], autorId = nul
   const quien = reclamo.abonado_nombre || (reclamo.numero_abonado ? `abonado ${reclamo.numero_abonado}` : reclamo.clave_catastral || "sin clave");
   const body = `${reclamo.respondido_por_nombre || "El técnico"} respondió el reclamo #${reclamo.id} de ${quien}${reclamo.clave_catastral && quien !== reclamo.clave_catastral ? ` (${reclamo.clave_catastral})` : ""}: ${reclamo.respuesta}`.slice(0, 2000);
   const destinos = new Set([reclamo.created_by, ...supervisores.map((fila) => fila.id)].map(toEntero).filter((id) => id > 0 && id !== toEntero(autorId)));
-  return [...destinos].map((recipient_user_id) => ({ recipient_user_id, body }));
+  return [...destinos].map((recipient_user_id) => ({ recipient_user_id, body, push: pushReclamoRespondido(reclamo) }));
 };
 
 const quienReclama = (reclamo) => {
@@ -282,5 +283,5 @@ export const armarAvisosReclamo = ({ reclamo, responsableUserId = null, tecnicos
     if (!id || id === toEntero(autorId) || destinos.has(id)) continue;
     destinos.set(id, paraEquipo);
   }
-  return [...destinos].map(([recipient_user_id, body]) => ({ recipient_user_id, body: body.slice(0, 2000) }));
+  return [...destinos].map(([recipient_user_id, body]) => ({ recipient_user_id, body: body.slice(0, 2000), push: pushReclamoNuevo(reclamo, recipient_user_id === responsable) }));
 };

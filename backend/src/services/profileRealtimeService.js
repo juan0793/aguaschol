@@ -155,9 +155,11 @@ export const initializeProfileRealtime = ({ server }) => {
   return websocketServer;
 };
 
-export const emitProfileMessage = (message) => {
+export const emitProfileMessage = (mensaje) => {
   // Con la app cerrada o en segundo plano el aviso llega como notificación del sistema.
-  avisarPorPush(message);
+  avisarPorPush(mensaje);
+  // `push` es solo el texto corto de esa notificación; la campana usa `body`.
+  const { push: _push, ...message } = mensaje ?? {};
   if (!websocketServer) return;
 
   const event = {

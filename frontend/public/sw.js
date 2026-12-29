@@ -11,7 +11,8 @@ const SHELL_FILES = [
   "/icons/icon-512.png?v=2",
   "/icons/apple-touch-icon.png?v=2",
   "/icons/favicon.svg?v=2",
-  "/icons/favicon-32.png?v=2"
+  "/icons/favicon-32.png?v=2",
+  "/icons/badge-96.png"
 ];
 
 self.addEventListener("install", (event) => {
@@ -83,7 +84,11 @@ self.addEventListener("push", (event) => {
     await self.registration.showNotification(aviso.title || "Control Aguas", {
       body: aviso.body || "Tienes un aviso nuevo.",
       icon: "/icons/icon-192.png?v=2",
+      // Silueta blanca para la barra de estado de Android; sin ella sale la campana de Chrome.
+      badge: "/icons/badge-96.png",
       tag: aviso.tag || undefined,
+      // Lo nuevo del mismo lote o reclamo reemplaza a lo anterior, y vuelve a sonar.
+      renotify: Boolean(aviso.tag),
       lang: "es",
       timestamp: Date.now(),
       data: { url: aviso.url || "/" }

@@ -4,6 +4,7 @@ import { getPool } from "../config/db.js";
 import { createAuditLog } from "./auditService.js";
 import { searchClaveCatastral } from "./claveLookupService.js";
 import { emitProfileMessage } from "./profileRealtimeService.js";
+import { pushInspeccion } from "./pushTextos.js";
 
 export const INSPECCION_STATES = ["ASIGNADA", "EN_PROCESO", "SEGUIMIENTO", "FINALIZADA"];
 export const INSPECCION_TRANSITIONS = {
@@ -86,7 +87,7 @@ const audit = async ({ actorUserId, action, entityId, summary, details }) => {
   }
 };
 
-const notify = async ({ recipientUserId, senderUserId, body }) => {
+const notify = async ({ recipientUserId, senderUserId, body, push }) => {
   if (!recipientUserId || Number(recipientUserId) === Number(senderUserId)) return;
   if (env.useMemoryDb) return;
   try {
@@ -103,7 +104,7 @@ const notify = async ({ recipientUserId, senderUserId, body }) => {
        WHERE messages.id = ? LIMIT 1`,
       [result.insertId]
     );
-    emitProfileMessage(message);
+    emitProfileMessage({ ...message, push });
   } catch {
     // Una notificacion fallida no debe interrumpir el flujo operativo de la inspeccion.
   }
@@ -684,9 +685,9 @@ export const createInspeccion = async (payload = {}, user) => {
 
   const notifyBody = (nombreRol) =>
     `Nueva inspección asignada\n${numero}\n${snapshot.barrio_snapshot}\nAbonado: ${snapshot.abonado_nombre_snapshot}\nMotivo: ${motivo}\nTrabajo solicitado: ${trabajoSolicitado}${nombreRol ? `\n(${nombreRol})` : ""}`;
-  await notify({ recipientUserId: responsableId, senderUserId: user.id, body: notifyBody("Técnico responsable") });
+  await notify({ recipientUserId: responsableId, senderUserId: user.id, body: notifyBody("Técnico responsable"), push: pushInspeccion("nueva", record, motivo) });
   for (const apoyo of apoyos) {
-    await notify({ recipientUserId: apoyo.id, senderUserId: user.id, body: notifyBody("Técnico de apoyo") });
+    await notify({ recipientUserId: apoyo.id, senderUserId: user.id, body: notifyBody("Técnico de apoyo"), push: pushInspeccion("apoyo", record, motivo) });
   }
 
   return getInspeccionDetail(record.id, user);
@@ -861,7 +862,8 @@ export const reabrirInspeccion = async (id, { motivo = "" } = {}, user) => {
   await notify({
     recipientUserId: inspeccion.tecnico_responsable_id,
     senderUserId: user.id,
-    body: `Se reabrió la inspección ${inspeccion.numero_inspeccion} (${inspeccion.clave_catastral}) para completarla. Motivo: ${reason}`
+    body: `Se reabrió la inspección ${inspeccion.numero_inspeccion} (${inspeccion.clave_catastral}) para completarla. Motivo: ${reason}`,
+    push: pushInspeccion("reabierta", inspeccion, reason)
   });
   return getInspeccionDetail(id, user);
 };
@@ -907,7 +909,8 @@ export const reasignarInspeccion = async (id, { tecnico_responsable_id } = {}, u
   await notify({
     recipientUserId: nuevoResponsable.id,
     senderUserId: user.id,
-    body: `Inspección reasignada\n${inspeccion.numero_inspeccion}\n${inspeccion.barrio_snapshot}\nAhora eres el técnico responsable.`
+    body: `Inspección reasignada\n${inspeccion.numero_inspeccion}\n${inspeccion.barrio_snapshot}\nAhora eres el técnico responsable.`,
+    push: pushInspeccion("reasignada", inspeccion, inspeccion.motivo)
   });
   return getInspeccionDetail(id, user);
 };
@@ -933,7 +936,8 @@ export const addParticipante = async (id, { tecnico_id } = {}, user) => {
   await notify({
     recipientUserId: apoyo.id,
     senderUserId: user.id,
-    body: `Nueva colaboración en inspección\n${user.full_name || user.username} te agregó como técnico de apoyo.\n${inspeccion.numero_inspeccion}\n${inspeccion.barrio_snapshot}`
+    body: `Nueva colaboración en inspección\n${user.full_name || user.username} te agregó como técnico de apoyo.\n${inspeccion.numero_inspeccion}\n${inspeccion.barrio_snapshot}`,
+    push: pushInspeccion("apoyo", inspeccion, inspeccion.motivo)
   });
   return listParticipantesHandler(id, user);
 };

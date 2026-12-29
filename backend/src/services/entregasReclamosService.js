@@ -12,6 +12,7 @@ import { createAuditLog } from "./auditService.js";
 import { getMasterRecords, normalizeLookupKey } from "./claveLookupService.js";
 import { jornadaEntregas } from "./entregasReminderService.js";
 import { emitProfileMessage } from "./profileRealtimeService.js";
+import { pushReclamoAsignado, pushReclamoDevuelto, pushReclamosPendientes } from "./pushTextos.js";
 import { leerRepartoBarrios } from "./entregasRepartoService.js";
 import { codigoBarrioDeClave } from "./entregasRepartoRules.js";
 import { getCicloVigente } from "./entregasService.js";
@@ -591,6 +592,7 @@ const guardarAvisos = async (pool, reclamo, user, armar) => {
       sender_name: remitente,
       recipient_user_id: aviso.recipient_user_id,
       body: aviso.body,
+      push: aviso.push,
       entrega_reclamo_id: reclamo.id,
       read_at: null,
       created_at: new Date().toISOString()
@@ -771,7 +773,7 @@ export const asignarReclamo = async (id, payload = {}, user) => {
     details: { responsable_id: responsableId, nombre: persona?.nombre_completo || "", antes: actual.responsable_nombre || "" }
   });
   if (persona?.user_id && reclamo.estado === "SIN_RESPUESTA") {
-    await avisarReclamo(reclamo, user, () => [{ recipient_user_id: persona.user_id, body: avisoAlTecnico("asignado", reclamo) }]);
+    await avisarReclamo(reclamo, user, () => [{ recipient_user_id: persona.user_id, body: avisoAlTecnico("asignado", reclamo), push: pushReclamoAsignado(reclamo) }]);
   }
   return reclamo;
 };
@@ -797,7 +799,7 @@ export const devolverReclamo = async (id, payload = {}, user) => {
     return (await leerReclamo(fila.id, connection)).responsable_user_id;
   });
   const reclamo = await reclamoVigente(id);
-  if (userId) await avisarReclamo(reclamo, user, () => [{ recipient_user_id: userId, body: avisoAlTecnico("devuelto", reclamo, nota) }]);
+  if (userId) await avisarReclamo(reclamo, user, () => [{ recipient_user_id: userId, body: avisoAlTecnico("devuelto", reclamo, nota), push: pushReclamoDevuelto(reclamo, nota) }]);
   return reclamo;
 };
 
@@ -824,7 +826,7 @@ export const recordarReclamos = async (payload = {}, user) => {
   const tecnicos = [];
   let recordados = 0;
   for (const [userId, suyas] of porUsuario) {
-    const enviados = await avisarReclamo(mapReclamo(suyas[0]), user, () => [{ recipient_user_id: userId, body: avisoRecordatorio(suyas) }]);
+    const enviados = await avisarReclamo(mapReclamo(suyas[0]), user, () => [{ recipient_user_id: userId, body: avisoRecordatorio(suyas), push: pushReclamosPendientes(suyas) }]);
     if (!enviados) continue;
     tecnicos.push(suyas[0].responsable_nombre);
     recordados += suyas.length;

@@ -1,6 +1,7 @@
 import { getPool } from "../config/db.js";
 import { env } from "../config/env.js";
 import { emitProfileMessage } from "./profileRealtimeService.js";
+import { pushRecordatorio } from "./pushTextos.js";
 import { toIsoDate } from "./entregasRules.js";
 
 export const jornadaEntregas = (now = new Date()) => {
@@ -94,7 +95,7 @@ export const enviarRecordatoriosEntregas = async (now = new Date()) => {
         await connection.query(
           "INSERT INTO entrega_recordatorios (lote_id, recipient_user_id, jornada, fase, message_id) VALUES (?, ?, ?, ?, ?)",
           [lote.id, recipient.id, jornada.fecha, fase, result.insertId]);
-        messages.push({ id: result.insertId, sender_user_id: null, sender_name: "Control de entregas", recipient_user_id: recipient.id, body, entrega_lote_id: lote.id, read_at: null, created_at: now.toISOString() });
+        messages.push({ id: result.insertId, sender_user_id: null, sender_name: "Control de entregas", recipient_user_id: recipient.id, body, push: pushRecordatorio(fase, lote, Number(recipient.id) === Number(lote.user_id)), entrega_lote_id: lote.id, read_at: null, created_at: now.toISOString() });
       }
       await connection.commit();
       messages.forEach(emitProfileMessage);

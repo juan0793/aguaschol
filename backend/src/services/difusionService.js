@@ -15,8 +15,9 @@ const exigir = (user) => {
 };
 
 // Guarda la difusión dentro de la transacción de quien llama y devuelve los mensajes, que se
-// emiten después del COMMIT. `textoPara` deja cambiar el texto de una persona (el homenajeado).
-export const guardarDifusion = async (connection, { autor = null, remitente = "Sistema", body, textoPara = () => body }) => {
+// emiten después del COMMIT. `textoPara` deja cambiar el texto de una persona (el homenajeado) y
+// `pushPara` da la versión corta para la notificación del teléfono (pushTextos.js).
+export const guardarDifusion = async (connection, { autor = null, remitente = "Sistema", body, textoPara = () => body, pushPara = () => undefined }) => {
   const [tecnicos] = await connection.query(
     "SELECT id FROM app_users WHERE is_active = 1 AND role IN (?) AND id <> ? ORDER BY id",
     [ROLES_DIFUSION, Number(autor?.id) || 0]
@@ -33,21 +34,21 @@ export const guardarDifusion = async (connection, { autor = null, remitente = "S
     await connection.query("INSERT INTO difusion_avisos (message_id, difusion_id) VALUES (?, ?)", [mensaje.insertId, difusion.insertId]);
     mensajes.push({
       id: mensaje.insertId, sender_user_id: autor?.id ?? null, sender_name: remitente, recipient_user_id: id,
-      body: texto, difusion: true, read_at: null, created_at: new Date().toISOString()
+      body: texto, push: pushPara(id), difusion: true, read_at: null, created_at: new Date().toISOString()
     });
   }
   return { id: difusion.insertId, mensajes };
 };
 
 // Aviso del sistema por su cuenta: nunca deshace ni hace fallar la acción que lo originó.
-export const avisarATecnicos = async ({ remitente, body }) => {
+export const avisarATecnicos = async ({ remitente, body, push }) => {
   if (env.useMemoryDb) return;
   try {
     const connection = await getPool().getConnection();
     let mensajes = [];
     try {
       await connection.beginTransaction();
-      ({ mensajes } = await guardarDifusion(connection, { remitente, body }));
+      ({ mensajes } = await guardarDifusion(connection, { remitente, body, pushPara: () => push }));
       await connection.commit();
     } catch (error) {
       await connection.rollback();

@@ -2,6 +2,7 @@
 // la oficina y atiende otro departamento. Cada abonado cuenta una vez por problema y se suman
 // por barrio, para saber dónde hay más reclamos y de qué servicio.
 import { fail, toEntero } from "./entregasRules.js";
+import { pushAtrasados } from "./pushTextos.js";
 
 const clean = (value) => String(value ?? "").trim();
 const texto = (value, max) => clean(value).slice(0, max);
@@ -96,6 +97,10 @@ export const textoAlerta = ({ total, barrios, antiguo }, ahora = new Date()) => 
   const donde = uno || barrios === 1 ? "" : ` en ${barrios} barrios`;
   return `${total} ${uno ? "reclamo lleva" : "reclamos llevan"} más de ${DIAS_LARGO} días sin resolver${donde}. ${uno ? "Es" : "El más antiguo"}: ${etiquetaTipo(antiguo.tipo)}, ${antiguo.barrio_nombre}, ${diaHn(ahora) - diaHn(antiguo.created_at)} días.`;
 };
+
+export const pushAlerta = ({ total, antiguo }, ahora = new Date()) => pushAtrasados({
+  total, problema: etiquetaTipo(antiguo.tipo), donde: antiguo.barrio_nombre, dias: diaHn(ahora) - diaHn(antiguo.created_at)
+});
 
 // Los días con reclamos, para el calendario: el número de día de Honduras pasa a "2026-10-15".
 export const porDia = (filas = []) => Object.fromEntries(filas.map((fila) => [new Date(Number(fila.dia) * 86400000).toISOString().slice(0, 10), toEntero(fila.total)]));

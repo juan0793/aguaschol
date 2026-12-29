@@ -1003,3 +1003,12 @@ Rules:
 - `useImpresionApp` baja las piezas de impresión 5 s después de entrar, solo en computadora: ya en memoria, una publicación nueva no las pierde. En el teléfono sigue esperando al botón.
 - `textoError` culpaba a la señal por cualquier `TypeError`. Ahora distingue falta de señal, pieza que no se pudo bajar (`esPiezaPerdida`, `PIEZA_PERDIDA` en `utils/appVersion.js`, también en la vista previa y `useSalida`) y error de programación.
 - Verificado con la app compilada, servidor real y base temporal, perfil Reclamos: sin la pieza en el servidor sale el aviso con "Actualizar"; con la app abierta desde antes, PDF e Imprimir de entrega y de servicio siguen funcionando. No se probó en un teléfono ni el diálogo de impresión real.
+
+## Nota para Claude: notificaciones cortas en el teléfono (2026-12-29)
+
+- La notificación del teléfono ya no repite el párrafo de la campana: un título que dice qué pasó y una línea con dónde o quién ("Lote atrasado sin cerrar" / "Col. … · lunes 28 de diciembre"). La campana conserva el mensaje completo.
+- Los textos están en `backend/src/services/pushTextos.js`, una función por aviso. Quien llama a `emitProfileMessage` los pasa en `push: { title, body, tag }`; sin `push` sale el nombre de quien escribe y su mensaje. Un aviso nuevo del sistema debe llevar el suyo.
+- Los textos que arma el sistema no llevan nombre ni clave del abonado, porque se leen con la pantalla bloqueada. Lo que escribe una persona (respuesta, nota, comentario) sale tal cual.
+- `tag` por lote, reclamo, documento o inspección: lo nuevo reemplaza a lo anterior y vuelve a sonar (`renotify`), en vez de apilarse.
+- `sw.js` manda `badge` (`/icons/badge-96.png`, silueta blanca) para la barra de estado de Android.
+- Verificado: backend 500 pruebas, integración de entregas contra MySQL local en base temporal y `sw.js` en un simulacro. No se probó en un teléfono real.

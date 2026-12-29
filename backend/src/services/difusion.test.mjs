@@ -27,7 +27,7 @@ test("cuenta quién leyó y quién falta en cada mensaje", () => {
 test("en el teléfono abre la campana, donde se lee completo", () => {
   const aviso = avisoPushDe({ id: 9, sender_user_id: 1, sender_name: "Admin", recipient_user_id: 4, body: "Reunión a las 7", difusion: true });
   assert.equal(aviso.payload.url, "/#avisos");
-  assert.equal(aviso.payload.title, "Admin a todos los técnicos");
+  assert.equal(aviso.payload.title, "Admin · Todo el equipo");
   assert.equal(avisoPushDe({ id: 9, sender_name: "Control de entregas", recipient_user_id: 4, body: "Completado", difusion: true }).payload.title, "Control de entregas");
   assert.equal(normalizeMessage({ id: 9, difusion: 1 }).difusion, true);
   assert.equal(normalizeMessage({ id: 9 }).difusion, false);
