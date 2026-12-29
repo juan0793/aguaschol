@@ -1,0 +1,44 @@
+.sv-resumen {
+  box-sizing: border-box;
+  width: min(430px, 94vw);
+  max-height: 90dvh;
+  margin: auto;
+  padding: 18px clamp(12px, 4vw, 26px);
+  border: 0;
+  border-radius: 18px;
+  color: #30343a;
+  background: white;
+  font: 15px/1.5 system-ui, sans-serif;
+  box-shadow: 0 16px 65px #15253726;
+  overscroll-behavior: contain;
+}
+.sv-resumen::backdrop { background: #16253538; backdrop-filter: blur(3px); }
+.sv-resumen :is(header, footer, li) { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.sv-resumen header, .sv-resumen p { color: #586471; font-size: 14px; }
+.sv-resumen button { background: transparent; border: none; color: #205f9f; font: inherit; padding: 10px 5px; border-radius: 7px; cursor: pointer; }
+.sv-resumen button:hover { background: #f0f5fa; }
+.sv-resumen h2 { margin: 12px 0 6px; font-size: 23px; font-weight: 550; overflow-wrap: anywhere; }
+.sv-resumen p { margin: 4px 0; }
+.sv-resumen ul { padding: 0; margin: 18px 0; }
+.sv-resumen li { padding: 11px 0; border-top: 1px solid #e5e9ed; }
+.sv-resumen .sv-tiempo { height: 2px; margin: 20px 0 8px; background: #edf0f4; }
+.sv-resumen .sv-tiempo i { display: block; height: 100%; background: #5481b2; transform-origin: left; animation: sv-reloj linear; }
+@keyframes sv-reloj { from { transform: scaleX(0); } }
+@keyframes sv-aparecer { from { opacity: 0; transform: translateY(5px); } }
+@media (prefers-reduced-motion: no-preference) {
+  .sv-resumen section { animation: sv-aparecer 240ms ease-out; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sv-resumen .sv-tiempo i { animation: none; }
+}
+@media screen {
+  .sv-supervision .sv-fila { user-select: none; }
+  .sv-supervision .sv-nombre strong { font-weight: 500; }
+  .sv-supervision .sv-cifras { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+  .rc.sv-supervision .sv-cifras button {
+    flex-direction: row; align-items: center; min-height: 42px; gap: 7px;
+    padding: 6px 8px; border: 0; border-radius: 6px;
+  }
+  .sv-supervision .sv-cifras strong { font-size: 15px; font-weight: 550; }
+  .sv-supervision .sv-cifras .app-icon { width: 16px; height: 16px; margin-left: 6px; color: inherit; }
+}

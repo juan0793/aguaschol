@@ -7,6 +7,7 @@ import AnotarServicio from "./AnotarServicio";
 import FichaReclamo from "./FichaReclamo";
 import InformeServicios from "./InformeServicios";
 import ResolverBarrio from "./ResolverBarrio";
+import ResumenBarrios from "./ResumenBarrios";
 import { adelantarLista, borrarReclamo, cambiarReclamos, huboCambios, listaGuardada, olvidar, prepararServicios, traerLista, usarMemoriaDe } from "./serviciosApi";
 import { pedirConteo, publicarConteo } from "../../utils/conteoReclamos";
 import { DIAS_LARGO, ICONO, actualizarElegidas, armarTabla, diasEntre, juntarPersonas, llaveDe, ordenarElegidas, personaDe, promedio, restarResueltos, sumarReclamo, tardo, textoDias } from "./serviciosDatos";
@@ -37,6 +38,10 @@ export default function ServiciosWorkspace({ apiFetch, session, showAlert }) {
   const [cargando, setCargando] = useState(false);
   const [version, setVersion] = useState(0);
   const [informe, setInforme] = useState(false);
+  const [resumen, setResumen] = useState(null);
+  const esReclamos = session?.user?.role === "reclamos";
+  const clicFila = useRef(null);
+  useEffect(() => () => clearTimeout(clicFila.current), []);
   const [persona, setPersona] = useState(null); // los reclamos de quien está en la ventana
   const [barrio, setBarrio] = useState(null); // { fila, tipo } de la ventana para resolver un barrio
   const [fallidos, setFallidos] = useState([]); // lo que no se pudo guardar, para volver a intentarlo
@@ -205,13 +210,25 @@ export default function ServiciosWorkspace({ apiFetch, session, showAlert }) {
   const total = filtros.tipo ? tabla.totales[filtros.tipo] || 0 : tabla.total;
   const visible = paginaDe(tabla.filas.length, pagina);
   const barriosEnPagina = tabla.filas.slice((visible - 1) * FILAS, visible * FILAS);
+  useEffect(() => {
+    if (!esReclamos || !porBarrio || !tabla.filas.length) setResumen(null);
+  }, [esReclamos, porBarrio, tabla.filas.length]);
+  const mostrarResumen = (fila, origen) => {
+    clearTimeout(clicFila.current);
+    setResumen({ codigo: fila.codigo, origen: origen.getBoundingClientRect() });
+  };
+  const seleccionar = (evento, accion) => {
+    if (!esReclamos || !evento.detail || evento.nativeEvent.pointerType === "touch") return accion();
+    clearTimeout(clicFila.current);
+    if (evento.detail === 1) clicFila.current = setTimeout(accion, 260);
+  };
   const irAPagina = (numero) => { setAbierto(null); setPagina(numero); };
   const marco = useSubir(visible);
   // Con fecha se ve solo una parte: no se cierra lo que no está a la vista.
   const resuelveBarrio = puede && abiertosAhora && !filtros.fecha;
   const franja = aviso ? <div className="rcm-aviso" role="status" key={aviso.numero}><Icon name="check" /><span>{aviso.texto}</span>{aviso.correr ? <button type="button" onClick={correrAviso}>Deshacer</button> : null}</div> : null;
 
-  return <section className="rc rcm sv" aria-labelledby="sv-titulo" aria-busy={cargando}>
+  return <section className={esReclamos ? "rc rcm sv sv-supervision" : "rc rcm sv"} aria-labelledby="sv-titulo" aria-busy={cargando}>
     <header className="rcm-cabeza">
       <div>
         <h1 id="sv-titulo">Reclamos de servicio</h1>
@@ -245,6 +262,7 @@ export default function ServiciosWorkspace({ apiFetch, session, showAlert }) {
       <div className="rcm-vistas" role="group" aria-label="Vista">
         {vistas.map(([valor, rotulo, icono, cantidad]) => <button type="button" key={valor} className={valor === "ATRASADOS" ? "is-rojo" : ""} title={valor === "ATRASADOS" ? `Más de ${DIAS_LARGO} días sin resolver` : undefined} aria-pressed={filtros.estado === valor} onClick={() => cambiar({ estado: valor })}><Icon name={icono} />{rotulo}<span>{data ? cantidad : "–"}</span></button>)}
       </div>
+      {esReclamos && porBarrio && barriosEnPagina.length > 0 && <button type="button" className="rc-enlace" aria-haspopup="dialog" onClick={e => mostrarResumen(barriosEnPagina[0], e.currentTarget)}>Resumen por barrio</button>}
       <div className="rcm-filtros">
         {conFiltro ? <button type="button" className="rc-enlace" onClick={quitar}>Quitar filtros</button> : null}
         <label className="rc-filtro-texto"><span className="rc-sr">Buscar en la lista</span><Icon name="search" /><input value={busqueda} onChange={(event) => setBusqueda(event.target.value)} placeholder="Nombre, clave o barrio" autoComplete="off" />{busqueda ? <button type="button" className="rc-buscar-limpiar" onClick={() => setBusqueda("")} aria-label="Borrar búsqueda"><Icon name="close" /></button> : null}</label>
@@ -265,12 +283,15 @@ export default function ServiciosWorkspace({ apiFetch, session, showAlert }) {
         const activo = abierto?.barrio === fila.codigo;
         const suTipo = activo && fila.celdas[abierto.tipo] ? abierto.tipo : filtros.tipo; // si ya se resolvió, se ven los demás
         return <section key={fila.codigo} className={`sv-barrio${activo ? " is-abierto" : ""}`} aria-label={fila.nombre}>
-          <div className="sv-fila">
-            <button type="button" className="sv-nombre" onPointerEnter={() => adelantarLista(api.current, personasDe(filtros, fila.codigo))} aria-expanded={activo} onClick={() => (activo ? setAbierto(null) : abrir(fila.codigo, filtros.tipo))}><Icon name="chevronRight" /><strong>{fila.nombre}</strong></button>
+          <div className="sv-fila" title={esReclamos ? "Doble clic para ver el resumen por barrio" : undefined}
+            onDoubleClick={esReclamos ? e => {
+              if (!e.target.closest(".rc-boton")) mostrarResumen(fila, e.currentTarget);
+            } : undefined}>
+            <button type="button" className="sv-nombre" onPointerEnter={() => adelantarLista(api.current, personasDe(filtros, fila.codigo))} aria-expanded={activo} onClick={e => seleccionar(e, () => activo ? setAbierto(null) : abrir(fila.codigo, filtros.tipo))}><Icon name="chevronRight" /><strong>{fila.nombre}</strong></button>
             <div className="sv-cuales">{tipos.filter((tipo) => fila.celdas[tipo.codigo] && (!filtros.tipo || filtros.tipo === tipo.codigo)).sort((a, b) => fila.celdas[b.codigo].total - fila.celdas[a.codigo].total).map((tipo) => {
               const celda = fila.celdas[tipo.codigo];
               return <button type="button" key={tipo.codigo} data-tipo={tipo.codigo} aria-expanded={activo && suTipo === tipo.codigo} onPointerEnter={() => adelantarLista(api.current, personasDe({ ...filtros, tipo: tipo.codigo }, fila.codigo))}
-                title={`Ver solo: ${tipo.etiqueta}${celda.en_atencion ? `. ${celda.en_atencion} en atención` : ""}`} onClick={() => abrir(fila.codigo, tipo.codigo)}><Icon name={ICONO[tipo.codigo]} />{celda.total} {tipo.corto.toLowerCase()}</button>;
+                title={`Ver solo: ${tipo.etiqueta}${celda.en_atencion ? `. ${celda.en_atencion} en atención` : ""}`} onClick={e => seleccionar(e, () => abrir(fila.codigo, tipo.codigo))}><Icon name={ICONO[tipo.codigo]} />{celda.total} {tipo.corto.toLowerCase()}</button>;
             })}</div>
             <span className={`sv-dias${espera > DIAS_LARGO ? " is-rojo" : ""}`}>{enResueltos ? cuantos(fila) : espera ? textoDias(espera) : "Hoy"}</span>
             {resuelveBarrio ? <button type="button" className="rc-boton" aria-label={`Resolver reclamos de ${fila.nombre}`} onClick={() => setBarrio({ fila, tipo: suTipo })}><Icon name="check" />Resolver</button> : null}
@@ -290,6 +311,8 @@ export default function ServiciosWorkspace({ apiFetch, session, showAlert }) {
     </div> : null}
 
     {persona ? null : franja}
+    {esReclamos && resumen && porBarrio && tabla.filas.length > 0 &&
+      <ResumenBarrios inicio={resumen} filas={tabla.filas} tipos={tipos} filtros={filtros} onCerrar={() => setResumen(null)} />}
     {persona ? <FichaReclamo key={persona[0].id} items={persona} apiFetch={apiFetch} tipos={tipos} soluciones={data?.soluciones || []} puede={puede} quienSoy={impresoPor} aviso={franja} onAplicar={aplicar} onBorrar={borrar} onAvisar={avisar} onCerrar={() => setPersona(null)} /> : null}
     {barrio ? <ResolverBarrio {...barrio} tipos={tipos} soluciones={data?.soluciones || []} onAplicar={aplicar} onCerrar={() => setBarrio(null)} /> : null}
     {informe ? <InformeServicios apiFetch={apiFetch} filtros={filtros} primero={data?.primero} impresoPor={impresoPor} onCerrar={() => setInforme(false)} /> : null}
