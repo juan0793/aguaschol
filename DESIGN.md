@@ -656,6 +656,18 @@ Prompt interno sugerido:
 - Por técnico: minibarra de 4px por técnico y franja de ruta proporcional a las claves (fondo al 13 % del tono y filete inferior de 4px). Mapa actualizado teal `#18a689`, plano base azul `#1465d9`, sin plano ocre `#d59124`; siempre con leyenda.
 - Pasar barrios: dos columnas con encabezado de filete tinta; los barrios recibidos se marcan en azul claro `#f2f7fe` con "Recibe".
 
+## Buscar clave (administración, técnicos y Gerencia, 2026-12-29)
+
+La clave es una dirección: lo que se escribe mueve la ciudad. Con el barrio se ve el barrio, con la manzana se acerca a ella y con el lote ese lote se enciende. Estilos en `modules/lookup/buscador/buscador.css`, todo bajo `.bq`; el dibujo, en `ciudadClaves.js`.
+
+- La clave escrita es el título: Figtree 600, 76 px (66 hasta 1440 px de ancho, 52 hasta 1360, 40 en columna), guiones en gris azulado, sin caja y con un filete azul debajo. Bajo el filete, qué significa cada parte (barrio, manzana, lote).
+- Lotes: azul, más alto si debe más; blanco, al día; amarillo con borde punteado, sin cuenta en Aguas; azul intenso, el elegido, con un rótulo de nombre y saldo. Siempre con leyenda.
+- Panel blanco a la derecha (radio 6): nombre, clave, abonado e identidad con copiar; Aguas y Alcaldía lado a lado en una tabla, con lo distinto en ocre; después, lo demás que tiene la Alcaldía.
+- "La hoja": bandeja abajo a la izquierda con una carta en miniatura que se llena; sus fichas se pueden quitar o reordenar.
+- Teclado: ↑ ↓ recorren, Enter abre o agrega a la hoja, Escape vuelve.
+- Hasta 1160 px todo va en una columna: clave, dibujo, panel; la bandeja queda fija abajo, a partir del menú lateral.
+- Con `prefers-reduced-motion` la cámara salta sin recorrido.
+
 ## Buscar clave (marco de consulta)
 
 Comercialización y el supervisor de entregas. Una sola hoja de cuenta que se lee de arriba abajo: quién, cuánto debe, si se le entregó la factura del ciclo. Estilos en `modules/lookup/buscarCuenta.css`, todo bajo `.bc`.

@@ -1012,3 +1012,25 @@ Rules:
 - `tag` por lote, reclamo, documento o inspección: lo nuevo reemplaza a lo anterior y vuelve a sonar (`renotify`), en vez de apilarse.
 - `sw.js` manda `badge` (`/icons/badge-96.png`, silueta blanca) para la barra de estado de Android.
 - Verificado: backend 500 pruebas, integración de entregas contra MySQL local en base temporal y `sw.js` en un simulacro. No se probó en un teléfono real.
+
+## Nota para Claude: notificaciones cortas en el teléfono (2026-12-29)
+
+- La notificación del teléfono ya no repite el párrafo de la campana: un título que dice qué pasó y una línea con dónde o quién ("Lote atrasado sin cerrar" / "Col. … · lunes 28 de diciembre"). La campana conserva el mensaje completo.
+- Los textos están en `backend/src/services/pushTextos.js`, una función por aviso. Quien llama a `emitProfileMessage` los pasa en `push: { title, body, tag }`; sin `push` sale el nombre de quien escribe y su mensaje. Un aviso nuevo del sistema debe llevar el suyo.
+- Los textos que arma el sistema no llevan nombre ni clave del abonado, porque se leen con la pantalla bloqueada. Lo que escribe una persona (respuesta, nota, comentario) sale tal cual.
+- `tag` por lote, reclamo, documento o inspección: lo nuevo reemplaza a lo anterior y vuelve a sonar (`renotify`), en vez de apilarse.
+- `sw.js` manda `badge` (`/icons/badge-96.png`, silueta blanca) para la barra de estado de Android.
+- Verificado: backend 500 pruebas, integración de entregas contra MySQL local en base temporal y `sw.js` en un simulacro. No se probó en un teléfono real.
+
+## Nota para Claude: Buscar clave de administración, la clave mueve la ciudad (2026-12-29)
+
+- Pedido del usuario: rápida como la de Comercialización, imprimir más de dos consultas por hoja, todo lo de la Alcaldía, copiar clave y abonado, y un diseño que sorprenda (aprobó el mockup). La búsqueda clásica se eliminó por completo. La usan administración, operador, validación de campo y Gerencia; Comercialización y Reclamos siguen con `BuscarCuenta.jsx`.
+- `modules/lookup/LookupWorkspace.jsx` + `buscador/`: `buscadorDatos.js` (reglas puras), `buscadorApi.js` (memoria de 60 s por pestaña y usuario), `ciudadClaves.js` (dibujo en canvas), `CuentaBuscador.jsx`, `ListasBuscador.jsx`, `consultasHoja.js` y `buscador.css` (todo bajo `.bq`). Diseño en DESIGN.md.
+- `GET /claves/buscador` (lo buscado va en `X-Consulta`) manda la manzana completa: escribir el lote o recorrerlo con flechas no vuelve a consultar. `GET /claves/buscador/plano` es el plano, un día en el navegador. Reglas en `buscadorRules.js` y `buscadorClaves.js` (5 pruebas). No manda la marca de tercera edad.
+- `ciudad-tablero.json` lleva ahora el número de cada manzana (`backend/scripts/ubicar_manzanas.py`): 1,319 ubicadas, el 73 % de las cuentas. Las demás (como el 113) se dibujan aparte. Los lotes son esquemáticos, en orden de número: no son su forma real.
+- El ancho del panel se repite en `buscador.css` y en `libre()` de `ciudadClaves.js` (cortes 1360 y 1160 px): si cambia uno, cambia el otro.
+- Impresión: `junto` (milímetros que no se parten entre hojas) y `pegado` son opciones nuevas de una sección en `documento.js`. "L 90.00" ya no se parte entre dos renglones, en ninguna hoja.
+- Buscador de la barra: "Buscar «…»" ya no desaparece cuando lo escrito es una clave exacta.
+- Banco: `frontend/qa-buscador.html` (`?rol=operator|gerente`, `?previa=1`, `?lento=1`, `?sinplano=1`, `window.__fallar`).
+- Medido con la app compilada, servidor real, 34,298 cuentas ficticias y 130 ms de red simulada: 0.27–0.67 s al consultar, un solo viaje; menos de 0.15 s lo ya bajado. El servidor tarda menos de 4 ms.
+- Verificado: backend 505, integración de perfiles contra MySQL local en base temporal, `test:lookup` 27, `test:impresion` 20, `test:role-preview` 30, eslint y `npm run build`; 1440, 1366, 1100, 820 y 390 px. No se probó con datos reales de la Alcaldía, en producción, en un teléfono real ni el diálogo de impresión.

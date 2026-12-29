@@ -25,9 +25,7 @@ const inicialesDe = (nombre = "") => {
 // contraseña en el menú del usuario. Entregas, Importación, Padrón y Mi perfil solo
 // repetían lo que ya dice la página.
 // Puntos GPS ("map") no lleva franja: el visor ocupa todo el alto y trae sus propias acciones.
-const VISTAS_CON_FRANJA = ["dashboard", "logs", "records", "lookup", "mapReports", "mapAnalytics"];
-// Franjas de solo texto: en el celular ese párrafo se oculta y la tarjeta quedaría vacía.
-const VISTAS_SOLO_TEXTO = ["lookup"];
+const VISTAS_CON_FRANJA = ["dashboard", "logs", "records", "mapReports", "mapAnalytics"];
 
 export default function AppHeader({ model }) {
   const {
@@ -213,7 +211,7 @@ export default function AppHeader({ model }) {
         </div>
       </div>
 
-      {!isManager && VISTAS_CON_FRANJA.includes(workspaceView) && <div className={`search-card ${headerMeta.cardClass} ${VISTAS_SOLO_TEXTO.includes(workspaceView) ? "is-text-only" : ""}`}>
+      {!isManager && VISTAS_CON_FRANJA.includes(workspaceView) && <div className={`search-card ${headerMeta.cardClass}`}>
         {workspaceView === "logs" ? (
           <div className="log-module-command">
             <div className="log-module-command-art" aria-hidden="true">
@@ -491,13 +489,6 @@ export default function AppHeader({ model }) {
                 Actualizar
               </button>
             </div>
-          </div>
-        ) : workspaceView === "lookup" ? (
-          <div className="workspace-summary">
-            <p className="workspace-title">
-              Clave base `00-00-00` o `000-00-00`,
-              y clave completa `00-00-00-00` o `000-00-00-00`.
-            </p>
           </div>
         ) : workspaceView === "map" ? (
           <div className="workspace-summary fm-summary">

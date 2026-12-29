@@ -19,7 +19,7 @@ export function opcionesBusqueda({ texto, modulos, recientes, datos, historial }
     const ficha = historial && c.abonado;
     agregar("Abonados", [c.abonado, c.nombre].filter(Boolean).join(" · ") || c.clave,
       [c.clave, c.barrio, ficha && "Ficha e historial"].filter(Boolean).join(" · "),
-      ficha ? "ficha" : "buscar", c.abonado || c.clave, "users");
+      ficha ? "ficha" : "buscar", ficha ? c.abonado : c.clave || `abonado ${c.abonado}`, "users");
     if (cuentas.length === 1 || c.abonado === q || c.clave === q) {
       if (c.clave && modulos.some(m => m.key === "sigTerritorial")) {
         agregar("Acciones", "Localizar en el mapa", c.clave, "mapa", c.clave, "map");
@@ -33,7 +33,9 @@ export function opcionesBusqueda({ texto, modulos, recientes, datos, historial }
     [f.clave_catastral, f.barrio_colonia].filter(Boolean).join(" · "), "registro", f, "records");
   for (const i of datos.inspecciones?.items || []) agregar("Inspecciones", "Inspección " + (i.numero_inspeccion || i.id),
     [i.clave_catastral, i.estado].filter(Boolean).join(" · "), "inspeccion", i.id, "activity");
-  if (!opciones.some(o => o.accion === "buscar" && o.valor === texto.trim())) {
+  // Sin historial, la cuenta exacta ya abre la búsqueda: no se repite el renglón.
+  const exacta = opciones.some(o => o.accion === "buscar") && cuentas.some(c => [c.abonado, c.clave].includes(texto.trim()));
+  if (!exacta) {
     agregar("Padrón", "Buscar «" + texto.trim() + "»", "Abrir búsqueda completa", "buscar", texto.trim());
   }
   return opciones;

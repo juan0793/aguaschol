@@ -1,6 +1,5 @@
 // Buscador de la barra superior → "Buscar clave".
-// La pantalla de búsqueda ya interpreta texto libre (clave, abonado o nombre,
-// parseLookupChatMessage). El buscador global solo le pasa el texto: lo deja
+// La pantalla de búsqueda ya interpreta texto libre (clave, abonado o nombre). El buscador global solo le pasa el texto: lo deja
 // pendiente en sessionStorage (si la pantalla todavía no está abierta) y avisa
 // con un evento (si ya lo está). La pantalla lo toma una sola vez y lo consulta.
 

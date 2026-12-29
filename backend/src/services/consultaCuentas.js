@@ -7,8 +7,8 @@ import { getMasterRecords, getAlcaldiaRecords, getAlcaldiaVersion, getAlcaldiaMe
 // Cada importación reemplaza el arreglo. Su índice anterior puede liberarse con él.
 const indices = new WeakMap();
 const limpiar = value => String(value ?? "").trim().toUpperCase();
-const numero = value => limpiar(value).replace(/^0+(?=\d+$)/, "");
-function clave(value) {
+export const numero = value => limpiar(value).replace(/^0+(?=\d+$)/, "");
+export function clave(value) {
   const raw = limpiar(value);
   // El padrón ya trae la mayoría de las claves en bloques canónicos.
   if (/^(?:\d{2}|[1-9]\d{2})(?:-(?:\d{2}|[1-9]\d{2})){2,3}$/.test(raw) && /[1-9]/.test(raw)) return raw;
@@ -20,7 +20,7 @@ function agregar(mapa, key, row) {
   if (!mapa.has(key)) mapa.set(key, []);
   mapa.get(key).push(row);
 }
-function indice(rows, municipal = false) {
+export function indice(rows, municipal = false) {
   if (indices.has(rows)) return indices.get(rows);
   const claves = new Map(), abonados = new Map(), unidades = new Map();
   for (const row of rows) {
@@ -35,12 +35,12 @@ function indice(rows, municipal = false) {
   return result;
 }
 
-function agua(r) {
+export function agua(r) {
   return { abonado:r.abonado, clave:r.clave_catastral, nombre:r.nombre || r.inquilino,
     direccion:r.barrio_colonia, monto:r.valor, intereses:r.intereses, total:r.total,
     servicios:["agua","alcantarillado","barrido","recoleccion","desechos_peligrosos"].filter(k=>r[k]==="S") };
 }
-function municipal(r) {
+export function municipal(r) {
   const { monto, intereses } = r;
   return { clave:r.clave_catastral, nombre:r.nombre, direccion:r.direccion || r.caserio,
     periodo:r.ultimo_periodo_pagado,
@@ -48,11 +48,11 @@ function municipal(r) {
 }
 
 const nombres = new WeakMap();
-const normalizarNombre = value => limpiar(value).normalize("NFD").replace(/\p{M}/gu,"").replace(/[^A-Z0-9]+/g," ").trim();
+export const normalizarNombre = value => limpiar(value).normalize("NFD").replace(/\p{M}/gu,"").replace(/[^A-Z0-9]+/g," ").trim();
 const porNombre = q => typeof q === "string" && !claveRural(q) && /\p{L}/u.test(q) && (!/\d/.test(q) || /\p{L}{2,}/u.test(q));
 const limite = 50;
 
-function nombresDe(alcaldia) {
+export function nombresDe(alcaldia) {
   if (!nombres.has(alcaldia)) nombres.set(alcaldia, alcaldia.map(r=>
     /^[A-Z0-9 ]+$/.test(r.nombre) ? r.nombre : normalizarNombre(r.nombre)));
   return nombres.get(alcaldia);
@@ -105,7 +105,7 @@ export function buscarCuentas(query, aguas, alcaldia) {
 }
 
 let versionMunicipal = getAlcaldiaVersion();
-function padrones() {
+export function padrones() {
   const version = getAlcaldiaVersion();
   const aguas = getMasterRecords(), alcaldia = getAlcaldiaRecords({reload:version !== versionMunicipal});
   versionMunicipal = version;
@@ -130,7 +130,7 @@ export async function prepararConsulta() {
 // Lo buscado llega en el encabezado X-Consulta ("q=…"), así la dirección es siempre la misma y
 // el navegador recuerda el permiso (OPTIONS): con ?q= lo pedía en cada búsqueda, un viaje de más.
 // "preparar" solo deja listos el permiso, la conexión y los índices. ?q= sigue sirviendo.
-const PREPARAR = "preparar";
+export const PREPARAR = "preparar";
 export function leerConsulta(req) {
   const cabecera = req.headers?.["x-consulta"];
   if (cabecera === undefined) return req.query?.q;

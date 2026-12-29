@@ -1,4 +1,3 @@
-import { LOOKUP_HISTORY_STORAGE_KEY } from "../../constants/storageKeys.js";
 import { readJsonResponse } from "../../utils/appShell.js";
 
 export function createPadronDataActions({
@@ -9,7 +8,6 @@ export function createPadronDataActions({
   isAuthenticated,
   padronRequestForm,
   padronRequestTemplates,
-  persistLookupHistory,
   setAlcaldiaComparison,
   setAlcaldiaImportSummary,
   setAlcaldiaMeta,
@@ -23,9 +21,6 @@ export function createPadronDataActions({
   setLoadingPadronRequest,
   setLoadingPadronRequestMeta,
   setLoadingPadronServiceReport,
-  setLookupFeedback,
-  setLookupQuery,
-  setLookupResult,
   setPadronBatches,
   setPadronChartMode,
   setPadronChartType,
@@ -49,8 +44,6 @@ export function createPadronDataActions({
   workspaceView
 }) {
   const clearPadronDerivedState = () => {
-    setLookupResult(null);
-    setLookupFeedback("");
     setPadronRequestResult(null);
     informeServicios.pendiente = null;
     informeServicios.version = null;
@@ -70,9 +63,6 @@ export function createPadronDataActions({
   };
 
   const clearClientPadronCaches = () => {
-    persistLookupHistory([]);
-    window.sessionStorage?.removeItem?.(LOOKUP_HISTORY_STORAGE_KEY);
-    setLookupQuery("");
     clearPadronDerivedState();
   };
 

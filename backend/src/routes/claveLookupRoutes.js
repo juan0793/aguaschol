@@ -1,4 +1,5 @@
 import { consultaCuentas } from "../services/consultaCuentas.js";
+import { buscadorClaves } from "../services/buscadorClaves.js";
 import { getTerceraEdad, subirTerceraEdad } from "../services/terceraEdadService.js";
 import { CONSULTA_ROLES } from "../utils/userRoles.js";
 import { Router } from "express";
@@ -32,6 +33,10 @@ import { padronUpload } from "../middleware/padronUpload.js";
 const router = Router();
 
 router.get("/consulta", requireRoles(...CONSULTA_ROLES, "admin"), consultaCuentas);
+// Buscar clave de administración, técnicos y Gerencia. El plano es el mismo del Tablero.
+const BUSCADOR_ROLES = ["admin", "operator", "validadora_campo", "gerente"];
+router.get("/buscador", requireRoles(...BUSCADOR_ROLES), buscadorClaves);
+router.get("/buscador/plano", requireRoles(...BUSCADOR_ROLES), getCiudad);
 router.get("/meta", requireRoles("admin", "gerente"), getPadronMeta);
 router.get("/alcaldia/meta", requireRoles("admin", "gerente"), getAlcaldiaMeta);
 router.get("/alcaldia/compare", requireRoles("admin", "gerente"), compareAlcaldia);

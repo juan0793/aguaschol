@@ -9,6 +9,7 @@
 // Tabla:  { titulo, detalle, descripcion, columnas, filas, pie, vacio, salto }
 //   columna: { titulo, alinear: "num" | "centro" | "mono" | "suave", ancho }
 //   fila:    [celda, …]  |  { grupo, detalle }  (un subtítulo dentro de la tabla)
+// `junto` (mm que no se parten entre hojas) y `pegado` (sin aire arriba) sirven para una serie de fichas.
 // Texto:  { titulo, texto }   Lista: { titulo, lista: ["…"] }   Datos: { titulo, datos: [[etiqueta, valor]], columnas: 3 }
 // Imagen: { titulo, imagen: { src, ancho, alto, maximo, leyenda } }  (ancho y alto en cualquier unidad; `maximo`, en mm)
 // Texto y lista aceptan `tam` (puntos) para una carta.

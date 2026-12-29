@@ -286,7 +286,7 @@ function dibujarUno(pdf, doc, { letra, logo = null, marca = null, area, ahora = 
 
   (doc.secciones || []).filter(Boolean).forEach((seccion, indice) => {
     if (seccion.salto && indice) y = siguiente();
-    else y += (indice || doc.cifras?.length ? 3.4 : 1.5) * k;
+    else y += (seccion.pegado ? 0.6 : indice || doc.cifras?.length ? 3.4 : 1.5) * k;
     if (seccion.lado) {
       const lista = seccion.lado.filter(Boolean);
       if (!lista.length) return;
@@ -305,7 +305,8 @@ function dibujarUno(pdf, doc, { letra, logo = null, marca = null, area, ahora = 
       pdf.setPage(fin.hoja); y = fin.y;
       return;
     }
-    y = cuerpo(rotulo(y, seccion), seccion);
+    // `junto`: milímetros que deben caber debajo del título; si no caben, la sección pasa a la otra hoja.
+    y = cuerpo(rotulo(y, seccion, seccion.junto ? { alto: seccion.junto * k } : {}), seccion);
   });
 
   if (doc.nota) {

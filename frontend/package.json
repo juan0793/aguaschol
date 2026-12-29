@@ -10,7 +10,7 @@
     "dev": "vite",
     "build": "vite build",
     "test:campo": "node --test src/components/fieldControlUtils.test.mjs src/modules/campo/fieldMapModes.test.mjs src/modules/campo/supervisionDatos.test.mjs",
-    "test:impresion": "node --test src/modules/impresion/hojaPdf.test.mjs src/modules/impresion/adelantar.test.mjs src/utils/lookupChat.test.mjs src/modules/reports/utils/hallazgosHoja.test.mjs src/modules/pozos/pozosHojas.test.mjs src/modules/dashboard/fichaAbonadoHoja.test.mjs",
+    "test:impresion": "node --test src/modules/impresion/hojaPdf.test.mjs src/modules/impresion/adelantar.test.mjs src/modules/reports/utils/hallazgosHoja.test.mjs src/modules/pozos/pozosHojas.test.mjs src/modules/dashboard/fichaAbonadoHoja.test.mjs",
     "test:planos": "node --test src/modules/planos/planosEditorHistory.test.mjs src/modules/planos/planosVectorExport.test.mjs src/modules/planos/mapasTecnico.test.mjs",
     "preview": "vite preview",
     "start": "node ./server.js",
@@ -25,7 +25,7 @@
     "test:reclamos": "node --test src/modules/reclamos/reclamosFormato.test.mjs src/modules/reclamos/reclamosMesa.test.mjs src/modules/servicios/serviciosDatos.test.mjs src/modules/servicios/serviciosApi.test.mjs",
     "test:midia": "node --test src/modules/midia/miDiaDatos.test.mjs",
     "test:requests": "node --test src/modules/requests/utils/serviceTable.test.mjs src/modules/requests/utils/alcaldiaClaves.test.mjs src/modules/requests/utils/rangoSaldo.test.mjs src/modules/requests/estadoCuenta/estadoCuentaDatos.test.mjs src/modules/requests/cartera.test.mjs",
-    "test:lookup": "node --test src/modules/lookup/informeCuenta.test.mjs src/modules/lookup/cuentaTextos.test.mjs src/modules/lookup/consultaRapida.test.mjs src/modules/constancias/constanciaTexto.test.mjs src/modules/constancias/constanciasApi.test.mjs src/modules/reclamosComercial/reclamoTextos.test.mjs src/modules/reclamosComercial/reclamosComercialApi.test.mjs",
+    "test:lookup": "node --test src/modules/lookup/informeCuenta.test.mjs src/modules/lookup/cuentaTextos.test.mjs src/modules/lookup/consultaRapida.test.mjs src/modules/lookup/buscador/buscadorDatos.test.mjs src/modules/constancias/constanciaTexto.test.mjs src/modules/constancias/constanciasApi.test.mjs src/modules/reclamosComercial/reclamoTextos.test.mjs src/modules/reclamosComercial/reclamosComercialApi.test.mjs",
     "test:sidebar": "node --test src/components/sidebar/sidebarConfig.test.mjs src/components/sidebar/olaBorde.test.mjs",
     "test:usuarios": "node --test src/components/users/usuariosDatos.test.mjs",
     "test:actividad": "node --test src/modules/actividad/agruparActividad.test.mjs src/modules/actividad/jornadas.test.mjs src/modules/actividad/consumoDatos.test.mjs"

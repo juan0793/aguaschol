@@ -3,7 +3,7 @@ import { getDefaultWorkspaceView } from "./appShell.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { sessionMode, hasStoredRolePreview } from "./rolePreview.js";
-import { loadStoredLookupHistory, loadStoredRecordNotifications } from "./localStorage.js";
+import { loadStoredRecordNotifications } from "./localStorage.js";
 import fs from "node:fs";
 import vm from "node:vm";
 
@@ -14,12 +14,12 @@ test("la firma distingue perfil, modo temporal y vencimiento", () => {
   assert.notEqual(sessionMode(preview), sessionMode({ user: { ...preview.user, preview: { ...preview.user.preview, expired: true } } }));
   assert.equal(sessionMode(admin), sessionMode({ user: { role: "admin", full_name: "Otro nombre" } }));
 });
-test("la prueba no revela ni borra historial y avisos privados guardados", () => {
+test("la prueba no revela ni borra avisos privados guardados", () => {
   let auth = JSON.stringify({ user: { role: "operator", preview: { read_only: true } } });
-  globalThis.window = { localStorage: { getItem: (key) => key === "aguaschol-auth" ? auth : key === "aguaschol-lookup-history" ? '[{"clave":"QA"}]' : '{"QA":true}' } };
-  assert.equal(hasStoredRolePreview(), true); assert.deepEqual(loadStoredLookupHistory(), []); assert.deepEqual(loadStoredRecordNotifications(), {});
+  globalThis.window = { localStorage: { getItem: (key) => key === "aguaschol-auth" ? auth : '{"QA":true}' } };
+  assert.equal(hasStoredRolePreview(), true); assert.deepEqual(loadStoredRecordNotifications(), {});
   auth = JSON.stringify({ user: { role: "admin" } });
-  assert.deepEqual(loadStoredLookupHistory(), [{ clave: "QA" }]); assert.deepEqual(loadStoredRecordNotifications(), { QA: true });
+  assert.deepEqual(loadStoredRecordNotifications(), { QA: true });
   delete globalThis.window;
 });
 test("PWA nunca intercepta APIs, medios privados o bearer; no guarda navegación privada", async () => {

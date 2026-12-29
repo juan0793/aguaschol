@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>QA — Buscar clave de administración</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      // El armazón (shellPreview) abre la pantalla que diga ?vista=.
+      const p = new URLSearchParams(location.search);
+      p.set("vista", "/buscar");
+      history.replaceState(null, "", `${location.pathname}?${p}`);
+    </script>
+    <script type="module" src="/src/qa/buscadorPreview.jsx"></script>
+  </body>
+</html>

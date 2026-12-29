@@ -1,4 +1,3 @@
-export const MAX_LOOKUP_HISTORY_ITEMS = 8;
 
 export const MAP_POINT_TYPES = [
   { value: "caja_registro", label: "Caja de registro" },
@@ -161,30 +160,3 @@ export const saveIntentOptions = {
   stay: "stay",
   new: "new"
 };
-
-export const LOOKUP_SEARCH_MODES = [
-  {
-    value: "clave",
-    label: "Clave",
-    helper: "Consulta exacta o por base catastral",
-    inputMode: "numeric"
-  },
-  {
-    value: "nombre",
-    label: "Nombre",
-    helper: "Busca por inquilino o nombre asociado",
-    inputMode: "text"
-  },
-  {
-    value: "abonado",
-    label: "Abonado",
-    helper: "Busca por numero de abonado",
-    inputMode: "numeric"
-  },
-  {
-    value: "alcaldia",
-    label: "Alcaldia",
-    helper: "Clave, nombre o barrio del padron municipal",
-    inputMode: "text"
-  }
-];

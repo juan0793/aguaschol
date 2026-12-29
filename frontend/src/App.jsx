@@ -34,7 +34,7 @@ import {
 import {
   comparableFormShape,
 } from "./utils/records";
-import { loadStoredLookupHistory, loadStoredRecordNotifications } from "./utils/localStorage";
+import { loadStoredRecordNotifications } from "./utils/localStorage";
 import {
   resolveBarrioFromPayload,
 } from "./utils/barrioCodes";
@@ -80,8 +80,6 @@ import PasswordChangeModal from "./components/PasswordChangeModal";
 import GotaMarca from "./app/ingreso/GotaMarca";
 import LoginScreen from "./app/LoginScreen";
 import ClaveTemporalScreen from "./app/ClaveTemporalScreen";
-import { useLookupState } from "./modules/lookup/useLookupState";
-import { useLookupActions } from "./modules/lookup/useLookupActions";
 import { createUserAdminActions } from "./modules/users/createUserAdminActions";
 import { createPadronAdminActions } from "./modules/padron/createPadronAdminActions";
 import { createAuditActions } from "./modules/audit/createAuditActions";
@@ -148,8 +146,6 @@ function App() {
   } = sessionState;
   const recordsState = useRecordsState();
   const { records, setRecords, form, draftForm, setDraftForm, selectedFile, setNotifiedRecordAlerts } = recordsState;
-  const lookupState = useLookupState();
-  const { setLookupSearchMode, setLookupQuery, setLookupResult, setLookupFeedback, setLookupHistory } = lookupState;
   const appShellState = useAppShellState({ ...sessionState });
   const {
     notificationUserId,
@@ -358,10 +354,6 @@ function App() {
     setUsers([]);
     setAuditLogs([]);
     setLatestUserResult(null);
-    setLookupSearchMode("clave");
-    setLookupQuery("");
-    setLookupResult(null);
-    setLookupFeedback("");
     setPadronRequestResult(null);
     setPadronRequestForm(defaultPadronRequestForm);
     setPadronRequestTemplates([]);
@@ -371,7 +363,6 @@ function App() {
     setMapStatus("Sincronizado");
     setMapDraft(emptyMapDraft);
     setMapFocusRequest(null);
-    setLookupHistory(loadStoredLookupHistory());
     setDraftForm(null);
     setNotifiedRecordAlerts(loadStoredRecordNotifications());
     setPadronMeta(null);
@@ -394,15 +385,6 @@ function App() {
       fieldMapState.setSelectedMapPointId((current) => (current === localId ? point.id : current));
       fieldMapState.setEditingMapPointId((current) => (current === localId ? point.id : current));
     }
-  });
-
-  const lookupActions = useLookupActions({
-    ...apiSession,
-    ...lookupState,
-    ...padronState,
-    ...appShellState,
-    clearSession,
-    isAuthenticated: accesoOperativo
   });
 
   const selectedPhotoUrl = useMemo(() => {
@@ -458,11 +440,9 @@ function App() {
     informeServicios,
     ...apiSession,
     ...padronRequestState,
-    ...lookupActions,
     ...padronState,
     ...dashboardState,
     ...fieldMapState,
-    ...lookupState,
     ...appShellState,
     clearSession,
     isAdmin,
@@ -730,7 +710,6 @@ function App() {
           ...padronDataActions,
           ...fieldMapState,
           ...auditState,
-          ...lookupState,
           ...mapReportModel,
           ...reportMapActions,
           ...recordsState,
@@ -998,12 +977,11 @@ function App() {
         <Suspense fallback={<ModuleSkeleton title="la búsqueda" />}>
           <LookupWorkspace
             model={{
-              ...apiSession,
               ...lookupRecordBridge,
-              ...padronState,
-              ...padronAdminActions,
-              ...lookupActions,
-              ...lookupState,
+              apiFetch,
+              showAlert,
+              usuarioId: `${session?.user?.role}-${session?.user?.id}`,
+              barrios: safeBarrioCodes,
               readOnly: isReadOnly
             }}
           />

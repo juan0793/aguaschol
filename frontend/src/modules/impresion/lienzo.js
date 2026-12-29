@@ -19,7 +19,7 @@ export function crearLienzo(pdf, { letra, logo = null, marca = null, area = AREA
 
   const fijar = (peso, tam, color = TINTA) => { letra(peso); pdf.setFontSize(tam).setTextColor(...color); };
   const medir = (contenido, peso = "normal", tam = 8) => { letra(peso); return pdf.setFontSize(tam).getTextWidth(limpio(contenido)); };
-  const partir = (contenido, w, peso = "normal", tam = 8) => { letra(peso); return pdf.setFontSize(tam).splitTextToSize(limpio(contenido), Math.max(w, 4)); };
+  const partir = (contenido, w, peso = "normal", tam = 8) => { letra(peso); return pdf.setFontSize(tam).splitTextToSize(limpio(contenido).replace(/\bL (?=-?\d)/g, "L\u00a0"), Math.max(w, 4)).map(limpio); }; // "L 90.00" no se parte
   const texto = (contenido, x, y, { peso = "normal", tam = 8.6, color = TINTA, alinear = "left", cabe = null, minimo = 5 } = {}) => {
     let t = tam;
     if (cabe) while (t > minimo && medir(contenido, peso, t) > cabe) t -= 0.2;

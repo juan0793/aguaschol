@@ -10,7 +10,7 @@ const PANTALLAS = new Set(["midia", "dashboard", "notes", "records", "inspeccion
 // Sin X-Vista (imágenes, cuadros del mapa, una versión anterior de la app) se reconoce por la dirección.
 const POR_RUTA = [
   [/^\/api\/map-tiles\//, "mapas"], [/^\/(api\/)?(uploads|planos-pdf)\//, "fotos"], [/^\/api\/auth\b/, "acceso"],
-  [/^\/api\/(integracion|claves\/(padron|sync|upload|reprocess|tercera-edad))\b/, "padron"], [/^\/api\/claves\/(consulta|search|sugerencias|alcaldia\/search)\b/, "lookup"],
+  [/^\/api\/(integracion|claves\/(padron|sync|upload|reprocess|tercera-edad))\b/, "padron"], [/^\/api\/claves\/(consulta|buscador|search|sugerencias|alcaldia\/search)\b/, "lookup"],
   [/^\/api\/claves\/cobranza\b/, "cobranza"], [/^\/api\/claves\b/, "requests"], [/^\/api\/entregas\/reclamos\b/, "reclamos"], [/^\/api\/entregas\b/, "entregas"],
   [/^\/api\/reclamos-servicio\b/, "servicios"], [/^\/api\/reclamos-comercial\b/, "reclamos"], [/^\/api\/mi-dia\b/, "midia"], [/^\/api\/constancias\b/, "constancias"], [/^\/api\/(clandestinos|inmuebles)\b/, "records"],
   [/^\/api\/inspecciones\b/, "inspecciones"], [/^\/api\/map-points\b/, "map"], [/^\/api\/field-validation\b/, "fieldValidation"], [/^\/api\/gis\b/, "sigTerritorial"],

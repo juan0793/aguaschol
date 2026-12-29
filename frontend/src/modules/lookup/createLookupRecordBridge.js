@@ -85,19 +85,12 @@ export function createLookupRecordBridge({
     }
   };
 
-  const handlePrintLookupMatchReport = async (match) => {
-    try {
-      const [{ salida }, { hojaConsultaClave }] = await Promise.all([import("../impresion/salida"), import("./consultaHoja")]);
-      await salida(hojaConsultaClave(match || {}));
-    } catch (error) {
-      showAlert(error.message || "No se pudo preparar el documento.");
-    }
-  };
+  const abrirFicha = (id, clave) => navigateWithFocus("records", { fichaId: id, clave_catastral: clave });
 
   return {
     startNewRecordFromLookup,
     buildRecordPatchFromAguasMatch,
     openLookupMatchInRecord,
-    handlePrintLookupMatchReport
+    abrirFicha
   };
 }

@@ -16,7 +16,7 @@ export const READ_ROUTES = {
   "/api/impresion": /^\/ajustes\/?$/,
   // Portada del técnico: entra aquí por la vista previa de perfil; a Gerencia la rechaza el servicio.
   "/api/mi-dia": /^\/?$/,
-  "/api/claves": /^\/(?:meta|alcaldia\/(?:meta|compare|search(?:\/[^/]+)?)|requests\/meta|services\/(?:report|accounts)|search(?:\/[^/]+)?)\/?$/,
+  "/api/claves": /^\/(?:buscador(?:\/plano)?|meta|alcaldia\/(?:meta|compare|search(?:\/[^/]+)?)|requests\/meta|services\/(?:report|accounts)|search(?:\/[^/]+)?)\/?$/,
   "/api/field-validation": /^\/(?:findings)?\/?$/,
   "/api/map-points": /^\/(?:diary-groups)?\/?$/,
   "/api/barrios": /^\/(?:lookup(?:\/[^/]+)?)?\/?$/,

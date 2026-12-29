@@ -3,49 +3,6 @@ import { formatCurrency } from "./currency.js";
 
 export { formatCurrency };
 
-export const formatLookupAmount = (value) => {
-  const numeric = Number(value ?? 0);
-  if (!Number.isFinite(numeric)) return "--";
-  return formatCurrency(numeric);
-};
-
-export const getLookupTotalMeta = (value) => {
-  const numeric = Number(value ?? 0);
-  if (!Number.isFinite(numeric)) {
-    return {
-      text: "--",
-      helper: "Sin referencia",
-      tone: "",
-      icon: "activity"
-    };
-  }
-
-  if (numeric === 0) {
-    return {
-      text: "Sin saldo",
-      helper: "Cuenta al dia",
-      tone: "is-zero",
-      icon: "success"
-    };
-  }
-
-  if (numeric < 0) {
-    return {
-      text: formatCurrency(Math.abs(numeric)),
-      helper: "Pago adelantado",
-      tone: "is-credit",
-      icon: "refresh"
-    };
-  }
-
-  return {
-    text: formatCurrency(numeric),
-    helper: "Saldo pendiente",
-    tone: "is-debt",
-    icon: "activity"
-  };
-};
-
 export const buildPhotoUrl = (photoPath = "", version = "") => {
   if (!photoPath) return "";
 

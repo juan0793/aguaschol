@@ -32,18 +32,6 @@ export const isLookupKeyComplete = (value = "") => {
   return [3, 4].includes(parts.length) && parts.every((part) => /^\d{2,3}$/.test(part));
 };
 
-export const sanitizeLookupInput = (value = "", mode = "clave", prefixMode = "auto") => {
-  if (mode === "clave") {
-    return formatClaveInput(value, prefixMode);
-  }
-
-  if (mode === "abonado") {
-    return String(value ?? "").replace(/\D/g, "").slice(0, 18);
-  }
-
-  return String(value ?? "").replace(/\s+/g, " ").replace(/^\s+/, "");
-};
-
 export const extractPadronLookupReferences = (value = "") => {
   const source = String(value ?? "");
   const references = [];
@@ -84,40 +72,3 @@ export const extractPadronLookupReferences = (value = "") => {
   return references.sort((left, right) => left.index - right.index);
 };
 
-export const isLookupQueryReady = (value = "", mode = "clave") => {
-  const trimmed = String(value ?? "").trim();
-  if (!trimmed) return false;
-  if (mode === "clave") return isLookupKeyComplete(trimmed);
-  if (mode === "nombre" || mode === "alcaldia") return trimmed.length >= 3;
-  return trimmed.replace(/\D/g, "").length >= 3;
-};
-
-export const getLookupValidationMessage = (mode = "clave") => {
-  if (mode === "nombre") {
-    return "Escribe al menos 3 caracteres para buscar por nombre.";
-  }
-
-  if (mode === "abonado") {
-    return "El numero de abonado debe tener al menos 3 digitos.";
-  }
-
-  if (mode === "alcaldia") {
-    return "Escribe al menos 3 caracteres para buscar en el padron de alcaldia.";
-  }
-
-  return "La clave debe tener tres o cuatro bloques de 2 a 3 digitos.";
-};
-
-export const getLookupServiceMeta = (value = "") => {
-  const normalized = String(value ?? "").trim().toUpperCase();
-
-  if (normalized === "S") {
-    return { label: "Si", tone: "is-on", icon: "success" };
-  }
-
-  if (normalized === "N") {
-    return { label: "No", tone: "is-off", icon: "logout" };
-  }
-
-  return { label: normalized || "--", tone: "is-neutral", icon: "activity" };
-};
