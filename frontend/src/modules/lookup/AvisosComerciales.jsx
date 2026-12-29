@@ -1,33 +1,63 @@
 import { useEffect, useRef, useState } from "react";
 import { AvisosPush } from "../../components/AvisosPush";
 import { ArrowRight, Bell, Check } from "lucide-react";
+import { toast } from "sonner";
+import { getSharedProfileWebSocketManager, releaseSharedProfileWebSocketManager } from "../../utils/profileWebSocket";
 
-export default function AvisosComerciales({api,preview,onLote,onReclamo,onAtrasados}) {
+export default function AvisosComerciales({api,preview,onLote,onReclamo,onAtrasados,tokenReclamos}) {
   const [abierto,abrir] = useState(false);
   const [mensajes,guardar] = useState(null);
   const [error,avisar] = useState("");
   const panel = useRef(null);
   const boton = useRef(null);
+  const ultimo = useRef(null);
+  const refrescar = useRef(null);
+  useEffect(()=>{
+    if (!tokenReclamos || preview) return;
+    const canal = getSharedProfileWebSocketManager(tokenReclamos);
+    const actualizar = () => refrescar.current?.();
+    canal.on("avisos",actualizar);
+    canal.connect().catch(actualizar);
+    return ()=>{
+      canal.off("avisos",actualizar);
+      releaseSharedProfileWebSocketManager(tokenReclamos);
+    };
+  },[tokenReclamos,preview]);
   const pendientes = mensajes?.filter(m=>!m.read_at).length || 0;
   useEffect(()=>{
     if (preview) return;
     const c = new AbortController();
+    let turno = 0;
     async function leer() {
       if (document.hidden) return;
+      const actual = ++turno;
       try {
         const r = await api("/profile/avisos",{signal:c.signal});
         if (!r.ok) throw new Error();
         const data = await r.json();
-        if (!c.signal.aborted) { guardar(data); avisar(""); }
+        if (c.signal.aborted || actual !== turno) return;
+        if (tokenReclamos) {
+          for (const m of [...data].reverse()) {
+            if (ultimo.current !== null && m.id > ultimo.current && m.reclamo_id && !m.read_at) {
+              toast("Reclamo #" + m.reclamo_id, {
+                id: "reclamo-aviso-" + m.id, description: m.body, duration: 8000,
+                action: { label: "Ver avisos", onClick: () => abrir(true) }
+              });
+            }
+          }
+          ultimo.current = Math.max(ultimo.current || 0, ...data.map(m=>Number(m.id)));
+        }
+        guardar(data); avisar("");
       } catch {
-        if (!c.signal.aborted) avisar("No se pudieron actualizar los avisos.");
+        if (!c.signal.aborted && actual === turno) avisar("No se pudieron actualizar los avisos.");
       }
     }
+    refrescar.current = leer;
     leer();
-    const timer = setInterval(leer,60000);
+    const timer = setInterval(leer,tokenReclamos ? 15000 : 60000);
     document.addEventListener("visibilitychange",leer);
-    return ()=>{clearInterval(timer);document.removeEventListener("visibilitychange",leer);c.abort();};
-  },[api,preview,abierto]);
+    return ()=>{refrescar.current=null;clearInterval(timer);document.removeEventListener("visibilitychange",leer);c.abort();};
+  },[api,preview,abierto,tokenReclamos]);
   // La notificación de un mensaje para todos abre la campana.
   useEffect(()=>{
     const abre = ()=>abrir(true);

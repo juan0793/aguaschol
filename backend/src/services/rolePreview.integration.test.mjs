@@ -341,6 +341,21 @@ test("MySQL real: perfiles de prueba, permisos, vencimiento, concurrencia, audit
     assert.equal((await api("POST", "/api/auth/logout", adminD)).status, 200);
     assert.equal((await api("GET", "/api/auth/me", adminD)).status, 401);
 
+    // Reclamos solo recibe la señal de su campana. El contenido se lee con su sesión.
+    const campana = await connect("/ws/profile", real.reclamos);
+    assert.deepEqual(campana.messages, [{ type: "profile.avisos" }]);
+    const [alta] = await pool.query("INSERT INTO entrega_reclamos (clave_catastral, motivo, estado) VALUES ('99-01-01','OTRO','SIN_RESPUESTA')");
+    const responder = () => api("POST", `/api/entregas/reclamos/${alta.insertId}/respuesta`, real.operator, { respuesta: "Ya fue entregada" });
+    const senal = new Promise(resolve => campana.socket.once("message", raw => resolve(JSON.parse(raw))));
+    assert.equal((await responder()).status, 200);
+    assert.deepEqual(await Promise.race([senal, new Promise(resolve => setTimeout(resolve, 3000))]), { type: "profile.avisos" });
+    assert.equal((await responder()).status, 200);
+    const avisos = (await api("GET", "/api/profile/avisos", real.reclamos)).data.filter(m => m.reclamo_id === alta.insertId);
+    assert.equal(avisos.length, 1);
+    assert.match(avisos[0].body, /Ya fue entregada/);
+    assert.equal(avisos[0].read_at, null);
+    campana.socket.close();
+
     console.log(`QA MySQL verificado: ${database} (MySQL ${mysqlZone}, Node UTC${nodeOffset >= 0 ? "+" : ""}${nodeOffset / 60})`);
   } finally {
     for (const socket of sockets) socket.terminate();

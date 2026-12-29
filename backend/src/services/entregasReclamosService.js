@@ -564,37 +564,42 @@ export const sobrantesReclamos = async (query = {}, user) => {
 /* Escrituras                                                                  */
 /* -------------------------------------------------------------------------- */
 
-// Campana: el responsable, el equipo de campo y los supervisores (perfil Reclamos) se
-// enteran del reclamo nuevo; la respuesta llega a los supervisores y a quien lo registró. Un
-// aviso que falla nunca deshace el reclamo ya guardado.
+// Para las respuestas, la campana y el cambio de estado se confirman juntos.
+// Las señales WebSocket y push solo salen después del commit.
+const guardarAvisos = async (pool, reclamo, user, armar) => {
+  const mensajes = [];
+  const [equipo] = await pool.query("SELECT id, role FROM app_users WHERE is_active = 1 AND role IN ('operator', 'validadora_campo', 'reclamos')");
+  const avisos = armar(equipo);
+  const remitente = nombreDe(user) || "Oficina";
+  for (const aviso of avisos) {
+    const [resultado] = await pool.query(
+      "INSERT INTO user_profile_messages (sender_user_id, recipient_user_id, body) VALUES (?, ?, ?)",
+      [user?.id ?? null, aviso.recipient_user_id, aviso.body]
+    );
+    await pool.query(
+      "INSERT INTO entrega_reclamo_avisos (message_id, reclamo_id, recipient_user_id) VALUES (?, ?, ?)",
+      [resultado.insertId, reclamo.id, aviso.recipient_user_id]
+    );
+    mensajes.push({
+      id: resultado.insertId,
+      sender_user_id: user?.id ?? null,
+      sender_name: remitente,
+      recipient_user_id: aviso.recipient_user_id,
+      body: aviso.body,
+      entrega_reclamo_id: reclamo.id,
+      read_at: null,
+      created_at: new Date().toISOString()
+    });
+  }
+  return mensajes;
+};
+
 const avisarReclamo = async (reclamo, user, armar) => {
   if (env.useMemoryDb) return 0;
   try {
-    const pool = getPool();
-    const [equipo] = await pool.query("SELECT id, role FROM app_users WHERE is_active = 1 AND role IN ('operator', 'validadora_campo', 'reclamos')");
-    const avisos = armar(equipo);
-    const remitente = nombreDe(user) || "Oficina";
-    for (const aviso of avisos) {
-      const [resultado] = await pool.query(
-        "INSERT INTO user_profile_messages (sender_user_id, recipient_user_id, body) VALUES (?, ?, ?)",
-        [user?.id ?? null, aviso.recipient_user_id, aviso.body]
-      );
-      await pool.query(
-        "INSERT INTO entrega_reclamo_avisos (message_id, reclamo_id, recipient_user_id) VALUES (?, ?, ?)",
-        [resultado.insertId, reclamo.id, aviso.recipient_user_id]
-      );
-      emitProfileMessage({
-        id: resultado.insertId,
-        sender_user_id: user?.id ?? null,
-        sender_name: remitente,
-        recipient_user_id: aviso.recipient_user_id,
-        body: aviso.body,
-        entrega_reclamo_id: reclamo.id,
-        read_at: null,
-        created_at: new Date().toISOString()
-      });
-    }
-    return avisos.length;
+    const mensajes = await guardarAvisos(getPool(), reclamo, user, armar);
+    mensajes.forEach(emitProfileMessage);
+    return mensajes.length;
   } catch (error) {
     console.error(`Aviso del reclamo #${reclamo.id} fallido:`, error.message);
     return 0;
@@ -672,24 +677,26 @@ export const responderReclamo = async (id, payload = {}, user) => {
   assertOperationalWrite(user);
   if (!puedeResponder(user)) throw fail("Tu perfil no responde reclamos.", 403);
   const respuesta = normalizarRespuesta(payload);
-  const actual = await leerReclamo(id);
-  if (actual.estado === "CERRADO") throw fail("La oficina ya archivó este reclamo. Pide que lo saquen del archivo para cambiar la respuesta.", 409);
-  await getPool().query(
-    `UPDATE entrega_reclamos SET respuesta = ?, estado = 'RESPONDIDO', respondido_por = ?, respondido_por_nombre = ?, respondido_en = CURRENT_TIMESTAMP
-     WHERE id = ?`,
-    [respuesta, user?.id ?? null, nombreDe(user), toEntero(id)]
-  );
-  await audit({ user, action: "entrega_reclamo_respondido", entityId: toEntero(id), summary: `Reclamo #${toEntero(id)} respondido.`, details: { respuesta } });
-  const reclamo = await reclamoVigente(id);
-  // Guardar otra vez el mismo texto no repite el aviso.
-  if (actual.estado !== "RESPONDIDO" || clean(actual.respuesta) !== respuesta) {
-    await avisarReclamo(reclamo, user, (equipo) => armarAvisosRespuesta({
-      reclamo: { ...reclamo, created_by: actual.created_by },
-      supervisores: equipo.filter((fila) => fila.role === "reclamos"),
-      autorId: user?.id
+  const mensajes = await enTransaccion(async (connection) => {
+    const [[actual]] = await connection.query("SELECT * FROM entrega_reclamos WHERE id = ? FOR UPDATE", [toEntero(id)]);
+    if (!actual) throw fail("El reclamo no existe o ya fue eliminado.", 404);
+    if (actual.estado === "CERRADO") throw fail("La oficina ya archivó este reclamo. Pide que lo saquen del archivo para cambiar la respuesta.", 409);
+    const autor = nombreDe(user);
+    await connection.query(
+      `UPDATE entrega_reclamos SET respuesta = ?, estado = 'RESPONDIDO', respondido_por = ?, respondido_por_nombre = ?, respondido_en = CURRENT_TIMESTAMP
+       WHERE id = ?`,
+      [respuesta, user?.id ?? null, autor, toEntero(id)]
+    );
+    // Un reintento del mismo autor no duplica la notificación.
+    if (actual.estado === "RESPONDIDO" && clean(actual.respuesta) === respuesta && toEntero(actual.respondido_por) === toEntero(user?.id)) return [];
+    const reclamo = { ...actual, respuesta, respondido_por_nombre: autor };
+    return guardarAvisos(connection, reclamo, user, (equipo) => armarAvisosRespuesta({
+      reclamo, supervisores: equipo.filter((fila) => fila.role === "reclamos"), autorId: user?.id
     }));
-  }
-  return reclamo;
+  });
+  mensajes.forEach(emitProfileMessage);
+  await audit({ user, action: "entrega_reclamo_respondido", entityId: toEntero(id), summary: `Reclamo #${toEntero(id)} respondido.`, details: { respuesta } });
+  return reclamoVigente(id);
 };
 
 export const cerrarReclamo = async (id, payload, user) => {

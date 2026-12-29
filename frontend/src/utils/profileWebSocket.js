@@ -9,6 +9,7 @@ export class ProfileWebSocketManager {
       connect: [],
       disconnect: [],
       message_received: [],
+      avisos: [],
       message_deleted: [],
       online_users: [],
       user_online: [],
@@ -94,6 +95,8 @@ export class ProfileWebSocketManager {
     if (type === "profile.connected") {
       this.emit("connect", data.user);
       this.emit("online_users", data.online_users || []);
+    } else if (type === "profile.avisos") {
+      this.emit("avisos");
     } else if (type === "profile.message_received") {
       this.emit("message_received", data.message);
     } else if (type === "team.activity") {

@@ -82,7 +82,7 @@ export default function ConsultaCuentas({user, session, apiFetch, showAlert, onP
       <img src={logo} alt="Aguas de Choluteca"/>
       <b>{roleLabel(user.role)}</b>
       <span>{user.full_name || user.username}</span>
-      {(comercial || supervisor) && <AvisosComerciales api={apiFetch} preview={user.preview} onLote={supervisor ? abrirLote : null} onReclamo={supervisor ? abrirReclamo : null} onAtrasados={supervisor ? abrirAtrasados : null}/>}
+      {(comercial || supervisor) && <AvisosComerciales api={apiFetch} tokenReclamos={supervisor ? session?.token : null} preview={user.preview} onLote={supervisor ? abrirLote : null} onReclamo={supervisor ? abrirReclamo : null} onAtrasados={supervisor ? abrirAtrasados : null}/>}
       {!user.preview && <button type="button" title="Cambiar contraseña" aria-label="Cambiar contraseña" onClick={onPassword}><KeyRound/></button>}
       <button type="button" title="Cerrar sesión" aria-label="Cerrar sesión" onClick={onLogout}><LogOut/></button>
     </div></header>

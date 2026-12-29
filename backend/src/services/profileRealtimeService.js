@@ -6,6 +6,8 @@ import { avisarPorPush } from "./pushService.js";
 
 let websocketServer = null;
 const profileClients = new Set();
+// Solo reciben una señal de actualización de su propia campana, nunca el chat.
+const campanas = new Set();
 
 const sendEvent = (socket, event) => {
   if (socket.authRevoked) return;
@@ -46,6 +48,16 @@ export const initializeProfileRealtime = ({ server }) => {
       const token = url.searchParams.get("token") ?? "";
       registerSessionSocket(token, socket);
       const user = await getSessionUser(token);
+
+      if (user?.role === "reclamos" && !user.preview && !user.force_password_change && !socket.authRevoked) {
+        if (socket.readyState !== socket.OPEN) return;
+        const cliente = { socket, userId: Number(user.id) };
+        campanas.add(cliente);
+        socket.once("close", () => campanas.delete(cliente));
+        socket.on("error", () => campanas.delete(cliente));
+        sendEvent(socket, { type: "profile.avisos" });
+        return;
+      }
 
       if (!user || user.role === "gerente" || CONSULTA_ROLES.includes(user.role) || user.preview || socket.authRevoked) {
         socket.close(1008, "No autorizado");
@@ -160,6 +172,9 @@ export const emitProfileMessage = (message) => {
 
   const senderId = Number(message?.sender_user_id ?? 0);
   const recipientId = Number(message?.recipient_user_id ?? 0);
+  for (const cliente of campanas) {
+    if (cliente.userId === recipientId) sendEvent(cliente.socket, { type: "profile.avisos" });
+  }
   broadcastEvent(event, (client) => client.userId === senderId || client.userId === recipientId);
 };
 
