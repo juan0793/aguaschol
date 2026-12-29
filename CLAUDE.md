@@ -974,3 +974,13 @@ Rules:
 - `servicios` importa también `reclamosOficina.css`: un cambio en `rcm-*` afecta a las dos pantallas.
 - Bancos: `qa-reclamos.html` y `qa-servicios.html` (`?rol=supervisor`, `&previa=1`, `?vacio=1`, `window.__fallar`; `?rol=tecnico` y `?barrios=N`).
 - Verificado: backend 496, integraciones de entregas y de perfiles contra MySQL local en base temporal, pruebas del frontend, eslint, `npm run build` y los bancos a 1440, 1280 y 390 px con la vista previa de impresión. No se probó con sesión iniciada, con datos reales, en un teléfono ni con el diálogo de impresión.
+
+## Nota para Claude: contraseña temporal con "mostrar" y pantalla propia (2026-12-29)
+
+- Con una contraseña temporal ya no sale una ventana sobre la app: `app/ClaveTemporalScreen.jsx` ocupa toda la pantalla con la escena del ingreso (`ingreso/EscenaIngreso.jsx`, compartida con `LoginScreen.jsx`). `PasswordChangeModal.jsx` queda solo para "Cambiar contraseña" del menú.
+- Los campos con el ojo y las reglas están en `ingreso/CampoClave.jsx`; lo que se exige, en `ingreso/nuevaClave.js` (3 pruebas en `npm run test:role-preview`), igual que en `changeOwnPassword`: si cambia uno, cambia el otro.
+- La temporal se pide otra vez solo al recargar la página o si el servidor no la acepta.
+- Equivocarse en la contraseña actual respondía 401, y la app toma cualquier 401 por sesión vencida: sacaba a la persona. Ahora es 400. `assertUserPassword` (confirmar en Importación) sigue en 401 y tiene el mismo problema.
+- La contraseña propia ya no queda puesta en "Cambiar contraseña" después de ingresar: con el ojo cualquiera la habría visto.
+- Banco: `qa-shell-preview.html?temporal=1` (con `&ingreso=1` empieza en el ingreso; la temporal "mala" se rechaza).
+- Verificado: backend 497, integración de perfiles contra MySQL local en base temporal, `npm run build` y el banco a 1366, 390 y 375 px. No se probó en un teléfono real ni en producción.

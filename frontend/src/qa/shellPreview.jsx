@@ -19,6 +19,8 @@ const rol = params.get("rol") || "admin";
 // ?vista=/entregas abre esa pantalla: la App elige la vista por la ruta.
 if (params.get("vista")) window.history.replaceState(null, "", params.get("vista"));
 const usuario = { id: 1, username: "qa", full_name: "Usuario QA", email: "qa@local.test", role: rol, force_password_change: false, ...(params.get("previa") ? { preview: true } : {}) };
+// ?temporal=1 (también con ?ingreso=1) entra con contraseña temporal; la temporal "mala" no se acepta.
+if (params.get("temporal")) usuario.force_password_change = true;
 // ?ingreso=1 empieza en la pantalla de ingreso: entra con cualquier dato; la contraseña "mala" falla.
 const ingreso = params.get("ingreso") === "1";
 if (ingreso) window.localStorage.removeItem(AUTH_STORAGE_KEY);
@@ -204,6 +206,11 @@ window.fetch = (input, init) => {
   if (url.startsWith(`${API_URL}/users`)) {
     const deUsuarios = responderUsuarios(url.slice(API_URL.length), init);
     if (deUsuarios !== undefined) return Promise.resolve(respuesta(deUsuarios));
+  }
+  if (url.endsWith("/auth/change-password")) {
+    const falla = cuerpo(init).current_password === "mala";
+    if (!falla) usuario.force_password_change = false;
+    return new Promise((listo) => window.setTimeout(() => listo(falla ? new Response(JSON.stringify({ message: "La contraseña actual no es correcta." }), { status: 400, headers: { "Content-Type": "application/json" } }) : respuesta({ ok: true, user: { ...usuario } })), 700));
   }
   if (ingreso && url.endsWith("/auth/login")) {
     const falla = cuerpo(init).password === "mala";

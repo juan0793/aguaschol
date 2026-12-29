@@ -688,6 +688,8 @@ De lo ya extendido se ve solo la última, en una franja blanca de 62 px bajo el 
 
 El puente es el protagonista: colgante, dibujado plano en blanco sobre cielo azul, con sol, cerros y río; sus torres quedan siempre por debajo de la marca. La marca, con degradado `#fff` a `#86dafb` en las siglas, va en el cielo (arriba a la izquierda; centrada en el teléfono). El formulario no lleva caja: es un panel blanco `#fbfdfe` con el filo líquido, campos de una sola línea que el agua recorre al enfocar y un botón liso `#053e66` que se llena mientras se consulta. El agua queda baja y sube con cada dato escrito. Tinta `#062c44`, agua `#0a7cbd`.
 
+Contraseña temporal (2026-12-29): usa la misma escena, con la marca ya quieta. Título "Crea tu contraseña", dos campos con el ojo de mostrar y tres reglas que se marcan en verde `#1c8a62` al cumplirse; el agua sube con ellas. "Cerrar sesión" va debajo como enlace. Desde el menú de la cuenta, "Cambiar contraseña" es un diálogo blanco de 440px con las mismas piezas (`app/ingreso/CampoClave.jsx`).
+
 ### Reclamos de servicio (2026-12-22, rediseñada el 2026-12-28)
 
 - Usa las piezas de Reclamos de entrega (`rcm-*`: encabezado, vistas, ventanas, aviso con "Deshacer") y suma `servicios.css` (`sv-*`). Letra grande y pocos botones: la encargada usa poco la computadora.

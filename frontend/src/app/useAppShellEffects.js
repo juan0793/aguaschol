@@ -19,7 +19,6 @@ export function useAppShellEffects({
   isAdmin,
   isAuthenticated,
   isFieldValidator,
-  mustChangePassword,
   session,
   sessionInvalidatingRef,
   setIsCompactMapView,
@@ -139,15 +138,8 @@ export function useAppShellEffects({
   }, [session?.token, showAlert]);
 
   useEffect(() => {
-    if (!isAuthenticated) {
-      setShowPasswordModal(false);
-      return;
-    }
-
-    if (mustChangePassword) {
-      setShowPasswordModal(true);
-    }
-  }, [isAuthenticated, mustChangePassword]);
+    if (!isAuthenticated) setShowPasswordModal(false);
+  }, [isAuthenticated]);
 
   // Cargar conteo de mensajes sin leer periodicamente
   useEffect(() => {

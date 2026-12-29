@@ -8,7 +8,10 @@ import { getWorkspaceViewByRole, readJsonResponse } from "../utils/appShell";
 import { pause } from "../utils/printDocument";
 import { greetingFor, markWelcome } from "../utils/greeting";
 import { MODULE_LOADERS } from "./lazyModules";
+import { errorClave } from "./ingreso/nuevaClave";
 import { cambiarSesion } from "./transicionSesion";
+
+const CLAVE_VACIA = { current_password: "", new_password: "", confirm_password: "" };
 
 export function createAuthActions({
   apiFetch,
@@ -79,13 +82,10 @@ export function createAuthActions({
       await Promise.all([pause(550), Promise.race([descarga, pause(1500)])]);
       await cambiarSesion("entrar", () => flushSync(() => {
         setSession(data);
-        setShowPasswordModal(Boolean(data?.user?.force_password_change));
         setPasswordFeedback("");
-        setPasswordForm({
-          current_password: loginForm.password,
-          new_password: "",
-          confirm_password: ""
-        });
+        // Solo con una temporal: así no hay que escribirla dos veces. La propia nunca queda puesta en
+        // "Cambiar contraseña", porque ahí el botón de mostrar la dejaría a la vista de cualquiera.
+        setPasswordForm({ ...CLAVE_VACIA, current_password: data?.user?.force_password_change ? loginForm.password : "" });
         setWorkspaceView(vista);
         setAuthFx(null);
       }));
@@ -116,22 +116,20 @@ export function createAuthActions({
     }
   };
 
+  const cerrarCambioClave = () => {
+    setShowPasswordModal(false);
+    setPasswordFeedback("");
+    setPasswordForm(CLAVE_VACIA);
+  };
+
   const handleChangePassword = async (event) => {
     event.preventDefault();
     setPasswordFeedback("");
 
-    if (!passwordForm.current_password.trim()) {
-      setPasswordFeedback("Ingresa la contraseña actual.");
-      return;
-    }
-
-    if (passwordForm.new_password.trim().length < 8) {
-      setPasswordFeedback("La nueva contraseña debe tener al menos 8 caracteres.");
-      return;
-    }
-
-    if (passwordForm.new_password !== passwordForm.confirm_password) {
-      setPasswordFeedback("La confirmación de la nueva contraseña no coincide.");
+    const temporal = Boolean(session?.user?.force_password_change);
+    const falta = errorClave(passwordForm, temporal);
+    if (falta) {
+      setPasswordFeedback(falta);
       return;
     }
 
@@ -148,12 +146,7 @@ export function createAuthActions({
       const data = await response.json();
 
       if (!response.ok) {
-        if (response.status === 401) {
-          clearSession();
-          showAlert("La sesion vencio. Ingresa nuevamente.");
-          return;
-        }
-
+        if (response.status === 401) return; // apiFetch ya cerró la sesión y avisó
         throw new Error(data.message || "No se pudo actualizar la contraseña.");
       }
 
@@ -162,24 +155,29 @@ export function createAuthActions({
         user: data.user
       };
 
-      setSession(nextSession);
       window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(nextSession));
-      setShowPasswordModal(false);
-      setPasswordFeedback("");
-      setPasswordForm({
-        current_password: "",
-        new_password: "",
-        confirm_password: ""
-      });
-      showAlert("Contraseña actualizada correctamente.");
+      const aplicar = () => {
+        setSession(nextSession);
+        cerrarCambioClave();
+        setAuthFx(null);
+      };
+      if (temporal) {
+        // Como al ingresar: el agua cubre la pantalla con el aviso y aparece la app.
+        setAuthFx({ mode: "login", text: "Contraseña guardada" });
+        await pause(900);
+        await cambiarSesion("entrar", () => flushSync(aplicar));
+      } else {
+        aplicar();
+        showAlert("Contraseña actualizada correctamente.");
+      }
       loadAuditLogs();
     } catch (error) {
-      setPasswordFeedback(error.message || "No se pudo actualizar la contraseña.");
-      showAlert(error.message || "No se pudo actualizar la contraseña.");
+      // fetch falla con un TypeError en inglés cuando no hay señal.
+      setPasswordFeedback(error instanceof TypeError ? "No hay conexión. Revisa la señal e inténtalo de nuevo." : temporal ? error.message.replace("contraseña actual", "contraseña temporal") : error.message);
     } finally {
       setChangingPassword(false);
     }
   };
 
-  return { handleLoginChange, handlePasswordFormChange, handleLogin, handleLogout, handleChangePassword };
+  return { handleLoginChange, handlePasswordFormChange, handleLogin, handleLogout, handleChangePassword, cerrarCambioClave };
 }

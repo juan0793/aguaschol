@@ -1,0 +1,10 @@
+/* Reglas y error de una contraseña nueva: en la pantalla de la temporal y en el diálogo de la cuenta. */
+.ing-reglas { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; color: #46687d; font-size: .92rem; line-height: 1.35; }
+.ing-reglas li { display: flex; align-items: center; gap: 10px; margin: 0; transition: color .2s; }
+.ing-reglas li.is-lista { color: #14694a; font-weight: 600; }
+.ing-marca-regla { display: grid; place-items: center; flex: none; box-sizing: border-box; width: 20px; height: 20px; border: 1.5px solid #9db6c5; border-radius: 50%; transition: background-color .2s, border-color .2s; }
+.ing-marca-regla .app-icon { width: 13px; height: 13px; margin: 0; color: #fff; opacity: 0; transform: scale(.4); transition: opacity .16s, transform .28s cubic-bezier(.2, 1.5, .4, 1); }
+.is-lista .ing-marca-regla { border-color: #1c8a62; background: #1c8a62; }
+.is-lista .ing-marca-regla .app-icon { opacity: 1; transform: none; }
+.ing-error { margin: 0; color: #a32c22; font-size: .95rem; font-weight: 600; line-height: 1.4; }
+@media (prefers-reduced-motion: reduce) { .ing-reglas li, .ing-marca-regla, .ing-marca-regla .app-icon { transition: none; } }

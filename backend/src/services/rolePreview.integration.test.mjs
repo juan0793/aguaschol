@@ -293,7 +293,12 @@ test("MySQL real: perfiles de prueba, permisos, vencimiento, concurrencia, audit
     const adminD = secondLogin.data.token;
     await pool.query("UPDATE app_users SET force_password_change = 1 WHERE username = 'admin3'");
     assert.equal((await api("POST", "/api/auth/preview", adminD, { role: "gerente" })).status, 403, "cambio de contraseña pendiente");
-    await pool.query("UPDATE app_users SET force_password_change = 0 WHERE username = 'admin3'");
+    // Equivocarse en la contraseña actual responde 400 y no cierra la sesión (la app sale con cualquier 401).
+    const cambio = (current_password) => api("POST", "/api/auth/change-password", adminD, { current_password, new_password: "rio-verde-2026" });
+    assert.equal((await cambio("equivocada")).status, 400);
+    assert.equal((await api("GET", "/api/auth/me", adminD)).data.user.force_password_change, true);
+    assert.equal((await cambio("perfil-local-qa")).data.user.force_password_change, false);
+    await login("admin3", "rio-verde-2026");
     const profileSocket = await connect("/ws/profile", adminD);
     const transportSocket = await connect("/ws/transport", adminD);
     const otherSession = await connect("/ws/profile", adminB);

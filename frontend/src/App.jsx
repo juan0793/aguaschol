@@ -79,6 +79,7 @@ import DialogosImpresion from "./app/DialogosImpresion";
 import PasswordChangeModal from "./components/PasswordChangeModal";
 import GotaMarca from "./app/ingreso/GotaMarca";
 import LoginScreen from "./app/LoginScreen";
+import ClaveTemporalScreen from "./app/ClaveTemporalScreen";
 import { useLookupState } from "./modules/lookup/useLookupState";
 import { useLookupActions } from "./modules/lookup/useLookupActions";
 import { createUserAdminActions } from "./modules/users/createUserAdminActions";
@@ -269,7 +270,6 @@ function App() {
   const isTransport = session?.user?.role === "transport";
   const isFieldValidator = session?.user?.role === "validadora_campo";
   const mustChangePassword = Boolean(session?.user?.force_password_change);
-  const passwordModalVisible = isAuthenticated && (mustChangePassword || showPasswordModal);
   const safeRecords = Array.isArray(records) ? records : [];
   const safeMapPoints = Array.isArray(mapPoints) ? mapPoints : [];
   const safeMapDiaryGroupsSummary = Array.isArray(mapDiaryGroupsSummary) ? mapDiaryGroupsSummary : [];
@@ -621,7 +621,6 @@ function App() {
     isAdmin,
     isAuthenticated,
     isFieldValidator,
-    mustChangePassword,
     sessionInvalidatingRef,
     setShowUserMenu,
     sidebarCollapsed
@@ -643,6 +642,8 @@ function App() {
     );
   }
 
+  if (mustChangePassword) return <ClaveTemporalScreen model={{ ...sessionState, ...authActions }} />;
+
   // Antes de dibujar la pantalla: sus primeras consultas, las más pesadas, salen al montarse.
   // Los perfiles de consulta la fijan en ConsultaCuentas.
   if (!soloConsulta) fijarVista(workspaceView === "requests" && cobranza && consultaTab === "cobranza" ? "cobranza" : workspaceView);
@@ -652,9 +653,9 @@ function App() {
   if (soloConsulta) return <>
     <Toaster position="top-right" richColors closeButton />
     <RolePreviewBar session={session} />
-    {passwordModalVisible && <PasswordChangeModal model={{ ...sessionState, ...authActions, mustChangePassword }} />}
-    {!mustChangePassword && <ConsultaCuentas key={session.user.id} apiFetch={apiFetch} user={session.user} session={session} showAlert={showAlert}
-      onLogout={handleLogout} onPassword={()=>setShowPasswordModal(true)} />}
+    {showPasswordModal && <PasswordChangeModal model={{ ...sessionState, ...authActions }} />}
+    <ConsultaCuentas key={session.user.id} apiFetch={apiFetch} user={session.user} session={session} showAlert={showAlert}
+      onLogout={handleLogout} onPassword={()=>setShowPasswordModal(true)} />
   </>;
 
   return (
@@ -676,11 +677,7 @@ function App() {
         </div>
       ) : null}
       <Toaster position="top-right" richColors closeButton duration={5000} visibleToasts={3} />
-      {passwordModalVisible ? (
-        <PasswordChangeModal
-          model={{ ...sessionState, ...authActions, mustChangePassword }}
-        />
-      ) : null}
+      {showPasswordModal ? <PasswordChangeModal model={{ ...sessionState, ...authActions }} /> : null}
       {pendingDeleteRecord ? (
         <ConfirmDeleteRecordModal
           model={{ handleDeleteArchivedRecord, pendingDeleteRecord, setPendingDeleteRecord }}

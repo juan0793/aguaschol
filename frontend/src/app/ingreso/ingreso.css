@@ -39,7 +39,7 @@
 .ingreso .ing-entrada:hover { border-color: #5f8399; }
 .ingreso .ing-entrada:focus-within::after { transform: none; }
 .ingreso .ing-form .ing-entrada input[name] { box-sizing: border-box; width: 100%; height: 48px; min-height: 48px; margin: 0; padding: 0; border: 0; border-radius: 0; outline: 0; background: none; box-shadow: none; color: var(--ing-tinta); font: inherit; font-size: 1.15rem; font-weight: 500; transform: none; }
-.ingreso .ing-form .ing-entrada input[name="password"] { padding-right: 52px; }
+.ingreso .ing-form .ing-entrada input.ing-clave { padding-right: 52px; }
 .ingreso .ing-form .ing-entrada input[name]:-webkit-autofill { -webkit-text-fill-color: var(--ing-tinta); box-shadow: inset 0 0 0 60px #fbfdfe; }
 .ingreso .ing-form .ing-entrada button.ing-ver { position: absolute; top: 2px; right: -10px; display: grid; place-items: center; width: 44px; min-width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: none; color: #46687d; transform: none; }
 .ingreso .ing-form .ing-entrada button.ing-ver:hover { background: #e8f3f9; box-shadow: none; color: var(--ing-hondo); transform: none; }
@@ -58,6 +58,16 @@
 .ingreso .ing-ola::before { content: ""; position: absolute; top: 0; left: 0; width: calc(100% + 280px); height: 90px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='90'%3E%3Cpath fill='%230a7cbd' d='M0 7C35 -2 35 16 70 7S105 -2 140 7V90H0Z'/%3E%3C/svg%3E") repeat-x; animation: ing-correr 1.8s linear infinite; }
 @keyframes ing-correr { to { transform: translateX(-140px); } }
 .ingreso .ing-nota { margin: -8px 0 0; color: #56758a; font-size: .86rem; line-height: 1.4; }
+
+/* Cambio de la contraseña temporal: misma escena, con la marca ya quieta. */
+.ingreso .ing-titulo { display: grid; gap: 10px; }
+.ingreso .ing-titulo h2 { margin: 0; }
+.ingreso .ing-titulo p { margin: 0; color: #46687d; font-size: 1rem; line-height: 1.5; text-wrap: pretty; }
+.ingreso .ing-form.is-clave { gap: 24px; }
+.ingreso .ing-form.is-clave button.ing-boton { margin-top: 4px; }
+.ingreso .ing-form button.ing-enlace { justify-self: center; min-height: 44px; margin: -12px 0 0; padding: 0 16px; border: 0; border-radius: 22px; background: none; box-shadow: none; color: #46687d; font: inherit; font-size: .95rem; font-weight: 600; transform: none; }
+.ingreso .ing-form button.ing-enlace:hover:not(:disabled) { background: #e8f3f9; box-shadow: none; color: var(--ing-hondo); transform: none; }
+.ingreso.is-quieta :is(.ing-gota, .ing-siglas, .ing-siglas i, .ing-letras > span, .ing-marca h1 small, .ing-marca p) { animation: none; }
 
 /* Al aprobarse: el panel se retira, el agua cubre la pantalla y queda el saludo. */
 .ingreso .ing-panel { transition: opacity .16s ease; }
@@ -96,6 +106,8 @@
   .ingreso .ing-marca p { grid-area: 2 / 1 / 3 / 3; justify-self: center; margin: 7px 0 0; font-size: .92rem; text-align: center; }
   .ingreso .ing-marca p b { font-size: 1.05rem; }
 }
+/* Con el formulario más largo, el puente quedaba del tamaño de una miniatura. */
+@media (max-width: 860px) and (max-height: 800px) { .ingreso.is-quieta .ing-puente { display: none; } }
 @media (max-width: 860px) and (max-height: 700px) { .ingreso .ing-escena { grid-template-rows: minmax(160px, 1fr) auto; } .ingreso .ing-form { gap: 18px; } .ingreso .ing-panel { padding-top: 34px; } .ingreso .ing-gota { height: 58px; } .ingreso .ing-marca h1 { font-size: 3.4rem; } .ingreso .ing-marca p { margin-top: 10px; } }
 @media (prefers-reduced-motion: reduce) {
   .ingreso :is(.ing-gota, .ing-form, .ing-saludo) { animation: none; }

@@ -167,8 +167,9 @@ export const changeOwnPassword = async ({ userId, currentPassword, newPassword }
 
   const validPassword = await verifyPassword(current, user.password_hash);
   if (!validPassword) {
-    const error = new Error("La contrasena actual no es correcta.");
-    error.status = 401;
+    // No es 401: la app lo toma por sesión vencida y sacaba a la persona por un error de dedo.
+    const error = new Error("La contraseña actual no es correcta.");
+    error.status = 400;
     throw error;
   }
 

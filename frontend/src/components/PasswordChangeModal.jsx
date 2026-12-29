@@ -1,78 +1,43 @@
-import { Icon } from "./Icon";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { X } from "lucide-react";
+import { CampoClave, ReglasClave } from "../app/ingreso/CampoClave";
+import "./passwordChangeModal.css";
 
+/** Cambiar la contraseña por gusto propio. La temporal se cambia en app/ClaveTemporalScreen.jsx. */
 export default function PasswordChangeModal({ model }) {
-  const {
-    changingPassword,
-    handleChangePassword,
-    handlePasswordFormChange,
-    mustChangePassword,
-    passwordFeedback,
-    passwordForm,
-    setShowPasswordModal
-  } = model;
+  const { cerrarCambioClave, changingPassword, handleChangePassword, handlePasswordFormChange, passwordFeedback, passwordForm, session } = model;
+  const dialogo = useRef(null);
+  const [ver, setVer] = useState(false);
+  useEffect(() => {
+    const elemento = dialogo.current;
+    elemento.showModal();
+    elemento.querySelector("#clave-actual").focus();
+    return () => elemento.close();
+  }, []);
 
-  return (
-    <div className={`password-modal-backdrop ${mustChangePassword ? "is-forced" : ""}`}>
-      <div className="password-modal-card">
-        <div className="password-modal-head">
-          <p className="eyebrow">{mustChangePassword ? "Acción requerida" : "Seguridad de acceso"}</p>
-          <h2>{mustChangePassword ? "Cambia tu contraseña temporal" : "Cambiar contraseña"}</h2>
-          <p className="lead">
-            {mustChangePassword
-              ? "Antes de continuar, define una nueva contraseña personal para proteger tu cuenta."
-              : "Actualiza tu contraseña cuando lo necesites."}
-          </p>
-        </div>
-        <form className="password-form" onSubmit={handleChangePassword}>
-          {passwordFeedback ? <p className="password-feedback">{passwordFeedback}</p> : null}
-          <label>
-            <span>Contraseña actual</span>
-            <input
-              name="current_password"
-              type="password"
-              value={passwordForm.current_password}
-              onChange={handlePasswordFormChange}
-              required
-            />
-          </label>
-          <label>
-            <span>Nueva contraseña</span>
-            <input
-              name="new_password"
-              type="password"
-              value={passwordForm.new_password}
-              onChange={handlePasswordFormChange}
-              minLength={8}
-              required
-            />
-          </label>
-          <label>
-            <span>Confirmar nueva contraseña</span>
-            <input
-              name="confirm_password"
-              type="password"
-              value={passwordForm.confirm_password}
-              onChange={handlePasswordFormChange}
-              required
-            />
-          </label>
-          <div className="password-form-actions">
-            <button type="submit" disabled={changingPassword}>
-              <Icon name="auth" />
-              {changingPassword ? "Actualizando..." : "Guardar nueva contraseña"}
-            </button>
-            {!mustChangePassword ? (
-              <button
-                type="button"
-                className="button-secondary"
-                onClick={() => setShowPasswordModal(false)}
-              >
-                Cerrar
-              </button>
-            ) : null}
-          </div>
-        </form>
-      </div>
-    </div>
+  const cerrar = () => { if (!changingPassword) cerrarCambioClave(); };
+  const campo = { ver, alternarVer: () => setVer((actual) => !actual), onChange: handlePasswordFormChange };
+
+  return createPortal(
+    <dialog ref={dialogo} className="clave-dialogo" aria-labelledby="clave-titulo" onCancel={(event) => { event.preventDefault(); cerrar(); }}>
+      <header>
+        <h2 id="clave-titulo">Cambiar contraseña</h2>
+        <button type="button" className="clave-cerrar" onClick={cerrar} aria-label="Cerrar"><X size={19} /></button>
+      </header>
+      <form onSubmit={handleChangePassword} noValidate>
+        <input type="text" name="username" autoComplete="username" value={session.user.username || ""} readOnly hidden />
+        <CampoClave {...campo} id="clave-actual" etiqueta="Contraseña actual" name="current_password" value={passwordForm.current_password} autoComplete="current-password" />
+        <CampoClave {...campo} id="clave-nueva" etiqueta="Contraseña nueva" name="new_password" value={passwordForm.new_password} autoComplete="new-password" aria-describedby="clave-reglas" />
+        <CampoClave {...campo} id="clave-repetida" etiqueta="Escríbela otra vez" name="confirm_password" value={passwordForm.confirm_password} autoComplete="new-password" />
+        <ReglasClave id="clave-reglas" formulario={passwordForm} />
+        {passwordFeedback ? <p className="ing-error" role="alert">{passwordFeedback}</p> : null}
+        <footer>
+          <button type="button" className="clave-cancelar" onClick={cerrar} disabled={changingPassword}>Cancelar</button>
+          <button type="submit" className="clave-guardar" disabled={changingPassword}>{changingPassword ? "Guardando…" : "Guardar contraseña"}</button>
+        </footer>
+      </form>
+    </dialog>,
+    document.body
   );
 }
