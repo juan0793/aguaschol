@@ -83,25 +83,26 @@ export default function ReclamoPasos({ desdeOficina, directo = false, reclamo, a
   const opciones = [...soluciones, ...(!directo && reclamo.respuesta && tecnico ? [{ codigo: DEVOLVER, etiqueta: "Devolver al técnico" }] : [])];
   const tarde = !reclamo.respuesta && !cerrado && dias > DIAS_ATRASO;
 
-  return createPortal(<dialog {...dialogo} className="rc rcm-ventana rcm-pasos-ventana" aria-labelledby="rcm-pasos-t">
+  return createPortal(<dialog {...dialogo} className={`rc rcm-ventana rcm-pasos-ventana${desdeOficina ? " rcm-ficha-oficina" : ""}`} aria-labelledby="rcm-pasos-t">
     <header className="rcm-pasos-cabeza">
+      {desdeOficina && <small>Reclamo #{reclamo.id} · Entrega</small>}
       <div><h2 id="rcm-pasos-t">{quien}</h2><span className={`rcm-estado is-${tonoDe(reclamo)}`}>{ESTADOS[reclamo.estado]?.label}</span>
         <button type="button" className="rc-icono-boton is-plano" onClick={onCerrar} aria-label="Cerrar"><Icon name="close" /></button></div>
       <p>
-        <span><Icon name="mail" />{reclamo.clave_catastral ? <button type="button" className="rcm-copiar" onClick={copiar} title="Copiar la clave">{reclamo.clave_catastral}<Icon name={copiado ? "check" : "copy"} /><span className="rc-sr" aria-live="polite">{copiado ? "Clave copiada" : ""}</span></button> : null}{reclamo.numero_abonado ? `ab. ${reclamo.numero_abonado}` : ""}</span>
+        <span><Icon name="mail" />{reclamo.clave_catastral ? <button type="button" className="rcm-copiar" onClick={copiar} title="Copiar la clave">{reclamo.clave_catastral}<Icon name={copiado ? "check" : "copy"} /><span className="rc-sr" aria-live="polite">{copiado ? "Clave copiada" : ""}</span></button> : null}{reclamo.numero_abonado ? `${desdeOficina ? "Abonado" : "ab."} ${reclamo.numero_abonado}` : ""}</span>
         {reclamo.barrio_nombre ? <span><Icon name="pin" />{reclamo.barrio_nombre}</span> : null}
         {reclamo.veces > 1 ? <span className="is-rojo"><Icon name="history" />Ha reclamado {reclamo.veces} veces</span> : null}
       </p>
     </header>
 
     <ol className="rcm-pasos">
-      <Paso icono="reclamos" tono="hecho" titulo={reclamo.motivo_etiqueta} cuando={fechaBreve(reclamo.created_at)} largo={fechaHora(reclamo.created_at)}>
+      <Paso icono="reclamos" tono="hecho" titulo={desdeOficina && reclamo.motivo_etiqueta === "Otro" ? "Detalle del reclamo" : reclamo.motivo_etiqueta} cuando={fechaBreve(reclamo.created_at)} largo={fechaHora(reclamo.created_at)}>
         {reclamo.detalle ? <p>{textoLegible(reclamo.detalle)}</p> : null}
-        <small>{documentos(reclamo.cantidad, reclamo.tipo_documento)}. Lo registró {reclamo.created_by_nombre || "la oficina"}, reclamo #{reclamo.id}.</small>
+        <small>{documentos(reclamo.cantidad, reclamo.tipo_documento)}. Lo registró {reclamo.created_by_nombre || "la oficina"}{!desdeOficina && `, reclamo #${reclamo.id}`}.</small>
       </Paso>
 
       {directo && !cerrado && !reclamo.respuesta ? null : <Paso icono="users" tono={reclamo.respuesta ? "hecho" : tarde ? "urge" : "falta"} largo={fechaHora(reclamo.respondido_en)}
-        titulo={reclamo.respuesta ? `${reclamo.respondido_por_nombre || "El técnico"} respondió` : cerrado ? "Se archivó sin respuesta" : tecnico ? `${tecnico.nombre} no ha respondido` : permisos.cerrar ? "¿A quién se lo asignas?" : "No tiene técnico"}
+        titulo={reclamo.respuesta ? `${reclamo.respondido_por_nombre || "El técnico"} respondió` : cerrado ? "Se archivó sin respuesta" : tecnico ? (desdeOficina ? `Asignado a ${tecnico.nombre}` : `${tecnico.nombre} no ha respondido`) : permisos.cerrar ? "¿A quién se lo asignas?" : "No tiene técnico"}
         cuando={reclamo.respuesta ? fechaBreve(reclamo.respondido_en) : cerrado ? "" : dias ? textoDias(dias) : "Hoy"}>
         {reclamo.respuesta && !escribiendo ? <p>{textoLegible(reclamo.respuesta)}</p> : null}
         {reclamo.devuelto ? <p className="rcm-devuelto">{reclamo.devuelto.por || "La oficina"} se lo devolvió el {fechaCorta(reclamo.devuelto.en)}: <strong>{textoLegible(reclamo.devuelto.nota)}</strong>{reclamo.devuelto.respuesta ? <> Antes había respondido: “{textoLegible(reclamo.devuelto.respuesta)}”</> : null}</p> : null}
@@ -111,10 +112,10 @@ export default function ReclamoPasos({ desdeOficina, directo = false, reclamo, a
           {!personal.length ? <small>Cargando técnicos…</small> : null}
         </div> : null}
         {!cerrado && !reclamo.respuesta && !escribiendo ? <div className="rcm-acciones">
-          {permisos.cerrar && tecnico && !cambiando && tecnico.con_usuario !== false ? <button type="button" className={`rc-boton${resolver ? "" : " is-primario"}`} disabled={Boolean(ocupado) || recordado} onClick={recordar}><Icon name={recordado ? "check" : "send"} />{recordado ? "Recordatorio enviado" : ocupado === "recordar" ? "Enviando…" : "Recordarle"}</button> : null}
-          {permisos.cerrar && !resolver ? <button type="button" className="rc-boton" onClick={() => setResolver(true)}><Icon name="check" />{desdeOficina ? "Dar solución" : "Ya se solucionó"}</button> : null}
+          {permisos.cerrar && tecnico && !cambiando && tecnico.con_usuario !== false ? <button type="button" className={`rc-boton${desdeOficina || resolver ? "" : " is-primario"}`} disabled={Boolean(ocupado) || recordado} onClick={recordar}><Icon name={recordado ? "check" : "send"} />{recordado ? "Recordatorio enviado" : ocupado === "recordar" ? "Enviando…" : desdeOficina ? "Enviar recordatorio" : "Recordarle"}</button> : null}
+          {!desdeOficina && permisos.cerrar && !resolver ? <button type="button" className="rc-boton" onClick={() => setResolver(true)}><Icon name="check" />Ya se solucionó</button> : null}
           {permisos.cerrar && tecnico ? <button type="button" className="rc-enlace" onClick={() => setCambiando(!cambiando)}>{cambiando ? "Dejar a quien lo tiene" : "Cambiar de técnico"}</button> : null}
-          {permisos.responder ? <button type="button" className="rc-enlace" onClick={() => setEscribiendo(true)}>Escribir la respuesta</button> : null}
+          {permisos.responder ? <button type="button" className="rc-enlace" onClick={() => setEscribiendo(true)}>{desdeOficina ? "Responder" : "Escribir la respuesta"}</button> : null}
         </div> : null}
         {!cerrado && !reclamo.respuesta && tecnico?.con_usuario === false ? <small>No tiene usuario en la app: hay que avisarle de otra forma.</small> : null}
         {!directo && reclamo.respuesta && permisos.responder && !cerrado && !escribiendo ? <button type="button" className="rc-enlace" onClick={() => { setBorrador(reclamo.respuesta); setEscribiendo(true); }}>Corregir la respuesta</button> : null}
@@ -132,6 +133,11 @@ export default function ReclamoPasos({ desdeOficina, directo = false, reclamo, a
           <small>Lo archivó {reclamo.cerrado_por_nombre || "la oficina"}{reclamo.avisado ? " y ya se le avisó al abonado" : reclamo.solucion ? ". Falta avisarle al abonado" : ""}.</small>
           {reclamo.solucion && !reclamo.avisado && permisos.cerrar ? <div className="rcm-acciones"><button type="button" className="rc-boton" disabled={Boolean(ocupado)} onClick={avisar}><Icon name="check" />Ya le avisé</button></div> : null}
         </> : null}
+        {desdeOficina && permisos.cerrar && !cerrado && !decide && !escribiendo && (
+          <button type="button" className="rc-boton is-primario rcm-dar-solucion" disabled={Boolean(ocupado)} onClick={() => setResolver(true)}>
+            Dar solución
+          </button>
+        )}
         {decide ? <>
           <div className="rcm-opciones" role="group" aria-label="Solución">{opciones.map((opcion) => <button type="button" key={opcion.codigo} aria-pressed={elegida === opcion.codigo} onClick={() => { setElegida(opcion.codigo); setError(""); }}>
             <Icon name={OPCIONES[opcion.codigo] || "arrowLeft"} />{opcion.etiqueta}</button>)}</div>
@@ -153,7 +159,7 @@ export default function ReclamoPasos({ desdeOficina, directo = false, reclamo, a
     <footer className="rcm-pasos-pie">
       {borrar ? <span className="rcm-confirmar">¿Eliminarlo para siempre? <button type="button" className="rc-boton is-peligro" disabled={Boolean(ocupado)} onClick={eliminar}>Sí, eliminar</button><button type="button" className="rc-boton" onClick={() => setBorrar(false)}>No</button></span> : <>
         <button type="button" className="rc-boton" disabled={Boolean(sacando)} onClick={() => onSacar("imprimir")}><Icon name="print" />{sacando || "Imprimir ficha"}</button>
-        <button type="button" className="rc-icono-boton" disabled={Boolean(sacando)} onClick={() => onSacar("pdf")} aria-label="Guardar la ficha en PDF" title="Guardar PDF"><Icon name="download" /></button>
+        <button type="button" className={desdeOficina ? "rc-boton" : "rc-icono-boton"} disabled={Boolean(sacando)} onClick={() => onSacar("pdf")} aria-label="Guardar la ficha en PDF" title="Guardar PDF"><Icon name="download" />{desdeOficina && "PDF"}</button>
         {cerrado && permisos.cerrar ? <button type="button" className="rc-boton" disabled={Boolean(ocupado)} onClick={reabrir}><Icon name="history" />Reabrir</button> : null}
         {permisos.cerrar ? <button type="button" className="rc-icono-boton is-plano" onClick={() => setBorrar(true)} aria-label={`Eliminar el reclamo #${reclamo.id}`} title="Eliminar"><Icon name="trash" /></button> : null}
         {historial.hayMas ? <button type="button" className="rc-enlace" aria-expanded={historial.abierto} onClick={historial.alternar}>{historial.abierto ? "Ocultar historial" : "Ver historial"}</button> : null}

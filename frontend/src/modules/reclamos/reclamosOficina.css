@@ -362,3 +362,45 @@ dialog.rcm-pasos-ventana { width: min(620px, calc(100vw - 24px)); }
   .rcm-barras li { grid-template-columns: minmax(80px, 38%) minmax(0, 1fr) 28px; gap: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { dialog.rcm-ventana[open], .rcm-aviso { animation: none; } }
+
+/* Ficha de entrega del perfil Reclamos. */
+dialog.rcm-ficha-oficina { width: min(640px, calc(100vw - 24px)); color: #242d38; border-radius: 18px; }
+.rcm-ficha-oficina .rcm-pasos-cabeza { padding: 22px 26px 16px; position: relative; }
+.rcm-ficha-oficina .rcm-pasos-cabeza small { color: var(--rc-muted); font-size: 13px; }
+.rcm-ficha-oficina .rcm-pasos-cabeza > div { margin: 6px 32px 6px 0; flex-wrap: wrap; gap: 6px 12px; }
+.rcm-ficha-oficina .rcm-pasos-cabeza h2 { font-weight: 600; font-size: 21px; }
+.rcm-ficha-oficina .rcm-pasos-cabeza .rc-icono-boton { position: absolute; top: 12px; right: 12px; }
+.rcm-ficha-oficina .rcm-estado { font-weight: 500; border-radius: 20px; font-size: 12px; }
+.rcm-ficha-oficina .rcm-pasos-cabeza p > span { flex-wrap: wrap; gap: 4px 9px; }
+.rcm-ficha-oficina .rcm-pasos { padding: 0 26px; }
+.rcm-ficha-oficina .rcm-pasos > li { grid-template-columns: 22px minmax(0,1fr); gap: 12px; padding: 19px 0; }
+.rcm-ficha-oficina .rcm-pasos > li + li { border-top: 1px solid #e8ebef; }
+.rcm-ficha-oficina .rcm-pasos > li::before { display: none; }
+.rcm-ficha-oficina .rcm-paso-icono { width: 22px; height: 23px; background: none; border: 0; color: #677687; }
+.rcm-ficha-oficina .rcm-pasos > li > div { padding: 0; gap: 7px; }
+.rcm-ficha-oficina .rcm-pasos h3 { font-weight: 580; color: #242d38; overflow-wrap: anywhere; }
+.rcm-ficha-oficina .rcm-pasos p { color: #414c58; line-height: 1.55; }
+.rcm-ficha-oficina .rcm-acciones { gap: 6px 16px; }
+.rc.rcm-ficha-oficina .rc-enlace { text-decoration: none; font-weight: 500; }
+.rc.rcm-ficha-oficina .rc-enlace:hover { text-decoration: underline; }
+.rc.rcm-ficha-oficina .rc-boton { font-weight: 500; min-height: 38px; font-size: 14px; }
+.rcm-ficha-oficina .rcm-pasos > li:has(.rcm-dar-solucion) { align-items: center; }
+.rcm-ficha-oficina .rcm-pasos > li > div:has(.rcm-dar-solucion) { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.rcm-ficha-oficina .rcm-pasos h3:has(+ .rcm-dar-solucion) { width: auto; }
+.rcm-ficha-oficina .rcm-pasos-pie { padding: 10px 22px; gap: 6px; }
+.rc.rcm-ficha-oficina .rcm-pasos-pie .rc-boton:not(.is-peligro) { padding: 0 8px; border: 0; color: #46566a; background: transparent; }
+.rc.rcm-ficha-oficina .rcm-pasos-pie .rc-boton:hover:not(.is-peligro) { background: #f2f5f9; }
+.rcm-ficha-oficina .rcm-pasos-pie .is-plano { margin-left: auto; order: 2; }
+.rcm-ficha-oficina .rcm-pasos-pie .rc-enlace { margin: 0 6px; }
+@media (max-width: 600px) {
+  dialog.rcm-ficha-oficina { width: 100%; border-radius: 18px 18px 0 0; }
+  .rcm-ficha-oficina .rcm-pasos-cabeza { padding: 18px 16px 12px; }
+  .rcm-ficha-oficina .rcm-pasos { padding: 0 16px; }
+  .rcm-ficha-oficina .rcm-pasos > li { padding: 16px 0; gap: 8px; }
+  .rcm-ficha-oficina .rcm-pasos-pie { padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); }
+  .rc.rcm-ficha-oficina :is(.rc-boton,.rc-enlace) { min-height: 44px; }
+  .rcm-ficha-oficina .rcm-acciones { gap: 0 16px; }
+  .rcm-ficha-oficina .rcm-acciones:not(.rcm-asignar) { width: 100%; }
+  .rcm-ficha-oficina .rcm-acciones:not(.rcm-asignar) > .rc-boton { width: 100%; }
+  .rcm-ficha-oficina .rcm-decidir { flex-wrap: wrap; }
+}
