@@ -27,6 +27,7 @@ export default function ReclamosOficina({ apiFetch, user, showAlert, data, error
   const numeroAviso = useRef(0);
 
   const permisos = data?.permisos || {};
+  const puedeSolucionar = user?.role === "reclamos" && !user.preview && permisos.cerrar;
   const soluciones = data?.soluciones || [];
   const cifras = data?.cifras || {};
   const items = data?.items || [];
@@ -203,7 +204,7 @@ export default function ReclamosOficina({ apiFetch, user, showAlert, data, error
     {error ? <p className="rc-aviso is-error" role="alert">{error} <button type="button" className="rc-enlace" onClick={() => onRecargar()}>Reintentar</button></p> : null}
 
     {vista === "tablero" ? <>
-      <TableroReclamos data={data} filtros={filtros} onAbrir={setAbierto} onVerLista={({ estado, ...otros }) => irA(estado === "CERRADO" ? "archivo" : "lista", { responsable: filtros.responsable, registro: filtros.registro, q: filtros.q, fecha: filtros.fecha, atrasados: filtros.atrasados && estado === "SIN_RESPUESTA", estado, ...otros })} />
+      <TableroReclamos onSolucionar={puedeSolucionar ? reclamo => setAbierto({ ...reclamo, resolverDirecto: true }) : null} data={data} filtros={filtros} onAbrir={setAbierto} onVerLista={({ estado, ...otros }) => irA(estado === "CERRADO" ? "archivo" : "lista", { responsable: filtros.responsable, registro: filtros.registro, q: filtros.q, fecha: filtros.fecha, atrasados: filtros.atrasados && estado === "SIN_RESPUESTA", estado, ...otros })} />
       {data?.abiertos && abiertosTotal > data.abiertos.length ? <p className="rc-nota">El tablero muestra los {data.abiertos.length} más antiguos de {abiertosTotal}. Los demás están en Lista.</p> : null}
     </> : <div className="rcm-mesa">
       <div className="rcm-lista">
@@ -227,7 +228,7 @@ export default function ReclamosOficina({ apiFetch, user, showAlert, data, error
     </div>}
 
     {!abierto ? franja : null}
-    {abierto ? <ReclamoPasos key={abierto.id} reclamo={vigente(abierto)} apiFetch={apiFetch} userId={user?.id} permisos={permisos} soluciones={soluciones} sacando={paso} aviso={franja}
+    {abierto ? <ReclamoPasos desdeOficina={puedeSolucionar} directo={puedeSolucionar && abierto.resolverDirecto} key={abierto.id} reclamo={vigente(abierto)} apiFetch={apiFetch} userId={user?.id} permisos={permisos} soluciones={soluciones} sacando={paso} aviso={franja}
       onAccion={async (...datos) => { const nuevo = await onAccion(...datos); if (nuevo?.id === abierto.id) setAbierto((actual) => actual && { ...actual, ...nuevo }); return nuevo; }}
       onAvisar={avisar} onSacar={(modo) => generar({ lista: [vigente(abierto)], formato: "fichas", modo })} onCerrar={() => setAbierto(null)} /> : null}
     {reporte ? <ReporteReclamos elegidos={seleccion.size} enLista={total} filtros={filtrosEnPalabras(filtros, tecnico)} inicial={reporte} paso={paso} error={errorReporte} onGenerar={generar} onCerrar={() => setReporte(null)} /> : null}

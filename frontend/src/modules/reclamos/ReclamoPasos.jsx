@@ -12,15 +12,15 @@ const json = (cuerpo) => ({ method: "POST", headers: { "Content-Type": "applicat
 
 // Un reclamo en tres pasos: qué reclamó, qué respondió el técnico y cómo se solucionó. Lo que
 // falta se hace en su propio paso.
-export default function ReclamoPasos({ reclamo, apiFetch, userId, permisos, soluciones, sacando, aviso, onAccion, onAvisar, onSacar, onCerrar }) {
+export default function ReclamoPasos({ desdeOficina, directo = false, reclamo, apiFetch, userId, permisos, soluciones, sacando, aviso, onAccion, onAvisar, onSacar, onCerrar }) {
   const [avisoAjeno] = useState(aviso?.key); // el aviso de otro reclamo no sale en esta ventana
   const [elegida, setElegida] = useState("");
   const [nota, setNota] = useState("");
   const [avisado, setAvisado] = useState(false);
-  const [resolver, setResolver] = useState(false);
+  const [resolver, setResolver] = useState(directo);
   const [cambiando, setCambiando] = useState(false); // de técnico
   const [borrador, setBorrador] = useState(() => leerBorrador(userId, reclamo.id));
-  const [escribiendo, setEscribiendo] = useState(() => Boolean(borrador));
+  const [escribiendo, setEscribiendo] = useState(() => !directo && Boolean(borrador));
   const [borrar, setBorrar] = useState(false);
   const [ocupado, setOcupado] = useState("");
   const [error, setError] = useState("");
@@ -33,7 +33,7 @@ export default function ReclamoPasos({ reclamo, apiFetch, userId, permisos, solu
   const dias = diasDe(reclamo);
   const ruta = `/entregas/reclamos/${reclamo.id}`;
   const quien = nombreDe(reclamo);
-  const asignando = permisos.cerrar && !cerrado && !reclamo.respuesta && (!tecnico || cambiando);
+  const asignando = !directo && permisos.cerrar && !cerrado && !reclamo.respuesta && (!tecnico || cambiando);
   const decide = permisos.cerrar && !cerrado && (Boolean(reclamo.respuesta) || resolver);
   const personal = usePersonal(apiFetch, asignando);
   const historial = useHistorial(apiFetch, reclamo, recordado);
@@ -80,7 +80,7 @@ export default function ReclamoPasos({ reclamo, apiFetch, userId, permisos, solu
 
   const pideNota = elegida === DEVOLVER || soluciones.find((opcion) => opcion.codigo === elegida)?.pide_nota;
   const faltaNota = pideNota && nota.trim().length < 5;
-  const opciones = [...soluciones, ...(reclamo.respuesta && tecnico ? [{ codigo: DEVOLVER, etiqueta: "Devolver al técnico" }] : [])];
+  const opciones = [...soluciones, ...(!directo && reclamo.respuesta && tecnico ? [{ codigo: DEVOLVER, etiqueta: "Devolver al técnico" }] : [])];
   const tarde = !reclamo.respuesta && !cerrado && dias > DIAS_ATRASO;
 
   return createPortal(<dialog {...dialogo} className="rc rcm-ventana rcm-pasos-ventana" aria-labelledby="rcm-pasos-t">
@@ -100,7 +100,7 @@ export default function ReclamoPasos({ reclamo, apiFetch, userId, permisos, solu
         <small>{documentos(reclamo.cantidad, reclamo.tipo_documento)}. Lo registró {reclamo.created_by_nombre || "la oficina"}, reclamo #{reclamo.id}.</small>
       </Paso>
 
-      <Paso icono="users" tono={reclamo.respuesta ? "hecho" : tarde ? "urge" : "falta"} largo={fechaHora(reclamo.respondido_en)}
+      {directo && !cerrado && !reclamo.respuesta ? null : <Paso icono="users" tono={reclamo.respuesta ? "hecho" : tarde ? "urge" : "falta"} largo={fechaHora(reclamo.respondido_en)}
         titulo={reclamo.respuesta ? `${reclamo.respondido_por_nombre || "El técnico"} respondió` : cerrado ? "Se archivó sin respuesta" : tecnico ? `${tecnico.nombre} no ha respondido` : permisos.cerrar ? "¿A quién se lo asignas?" : "No tiene técnico"}
         cuando={reclamo.respuesta ? fechaBreve(reclamo.respondido_en) : cerrado ? "" : dias ? textoDias(dias) : "Hoy"}>
         {reclamo.respuesta && !escribiendo ? <p>{textoLegible(reclamo.respuesta)}</p> : null}
@@ -112,18 +112,18 @@ export default function ReclamoPasos({ reclamo, apiFetch, userId, permisos, solu
         </div> : null}
         {!cerrado && !reclamo.respuesta && !escribiendo ? <div className="rcm-acciones">
           {permisos.cerrar && tecnico && !cambiando && tecnico.con_usuario !== false ? <button type="button" className={`rc-boton${resolver ? "" : " is-primario"}`} disabled={Boolean(ocupado) || recordado} onClick={recordar}><Icon name={recordado ? "check" : "send"} />{recordado ? "Recordatorio enviado" : ocupado === "recordar" ? "Enviando…" : "Recordarle"}</button> : null}
-          {permisos.cerrar && !resolver ? <button type="button" className="rc-boton" onClick={() => setResolver(true)}><Icon name="check" />Ya se solucionó</button> : null}
+          {permisos.cerrar && !resolver ? <button type="button" className="rc-boton" onClick={() => setResolver(true)}><Icon name="check" />{desdeOficina ? "Dar solución" : "Ya se solucionó"}</button> : null}
           {permisos.cerrar && tecnico ? <button type="button" className="rc-enlace" onClick={() => setCambiando(!cambiando)}>{cambiando ? "Dejar a quien lo tiene" : "Cambiar de técnico"}</button> : null}
           {permisos.responder ? <button type="button" className="rc-enlace" onClick={() => setEscribiendo(true)}>Escribir la respuesta</button> : null}
         </div> : null}
         {!cerrado && !reclamo.respuesta && tecnico?.con_usuario === false ? <small>No tiene usuario en la app: hay que avisarle de otra forma.</small> : null}
-        {reclamo.respuesta && permisos.responder && !cerrado && !escribiendo ? <button type="button" className="rc-enlace" onClick={() => { setBorrador(reclamo.respuesta); setEscribiendo(true); }}>Corregir la respuesta</button> : null}
+        {!directo && reclamo.respuesta && permisos.responder && !cerrado && !escribiendo ? <button type="button" className="rc-enlace" onClick={() => { setBorrador(reclamo.respuesta); setEscribiendo(true); }}>Corregir la respuesta</button> : null}
         {escribiendo && !cerrado ? <form className="rcm-escribir" onSubmit={responder}>
           <label htmlFor="rcm-respuesta">¿Qué pasó con la entrega?</label>
           <textarea id="rcm-respuesta" rows={3} maxLength={1000} autoFocus value={borrador} onChange={(event) => escribir(event.target.value)} />
           <div><button type="button" className="rc-boton" disabled={Boolean(ocupado)} onClick={() => { escribir(""); setEscribiendo(false); setError(""); }}>Cancelar</button><button type="submit" className="rc-boton is-primario" disabled={Boolean(ocupado)}>{ocupado === "responder" ? "Guardando…" : "Guardar respuesta"}</button></div>
         </form> : null}
-      </Paso>
+      </Paso>}
 
       <Paso icono="check" tono={cerrado ? "listo" : "falta"} largo={fechaHora(reclamo.cerrado_en)} cuando={cerrado ? fechaBreve(reclamo.cerrado_en) : ""}
         titulo={cerrado ? reclamo.solucion?.etiqueta || "Archivado" : decide ? "¿Cómo se solucionó?" : "Solución pendiente"}>
@@ -140,7 +140,7 @@ export default function ReclamoPasos({ reclamo, apiFetch, userId, permisos, solu
               <textarea rows={2} maxLength={500} value={nota} onChange={(event) => setNota(event.target.value)} /></label>
             <div className="rcm-decidir">
               {elegida === DEVOLVER ? <span /> : <label><input type="checkbox" checked={avisado} onChange={(event) => setAvisado(event.target.checked)} />Ya le avisé al abonado</label>}
-              <button type="button" className="rc-boton is-primario" disabled={Boolean(ocupado) || faltaNota} onClick={elegida === DEVOLVER ? devolver : archivar}>{ocupado ? "Guardando…" : elegida === DEVOLVER ? "Devolver" : "Archivar"}</button>
+              <button type="button" className="rc-boton is-primario" disabled={Boolean(ocupado) || faltaNota} onClick={elegida === DEVOLVER ? devolver : archivar}>{ocupado ? "Guardando…" : elegida === DEVOLVER ? "Devolver" : desdeOficina ? "Guardar solución y archivar" : "Archivar"}</button>
             </div>
           </> : null}
         </> : null}

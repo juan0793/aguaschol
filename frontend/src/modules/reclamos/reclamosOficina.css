@@ -97,6 +97,8 @@ section.rc.rcm { gap: 14px; }
 .rcm-tarjetas > * { flex: none; }
 .rc .rcm-tarjeta { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; gap: 5px; width: 100%; min-width: 0; min-height: 0; padding: 12px; color: var(--rc-ink); text-align: left; background: #fff; border: 1px solid transparent; border-radius: 10px; box-shadow: none; font: inherit; font-size: 14px; line-height: 1.4; cursor: pointer; transition: border-color 140ms ease; }
 .rc .rcm-tarjeta:hover:not(:disabled) { border-color: #8fb6ea; box-shadow: none; transform: none; }
+.rcm-con-solucion { background: #fff; border-radius: 10px; }
+.rc .rcm-con-solucion > .rc-enlace { display: block; margin: 0 8px 4px auto; padding: 6px; min-height: 34px; font-size: 13px; }
 .rc .rcm-tarjeta:focus-visible { outline-offset: -2px; }
 .rcm-tarjeta-motivo { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--rc-muted); font-size: 13px; }
 .rcm-tarjeta-motivo b { flex: none; padding: 2px 8px; color: #3d4752; background: var(--rc-soft); border-radius: 6px; font-size: 12.5px; font-weight: 650; font-variant-numeric: tabular-nums; }
