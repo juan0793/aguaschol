@@ -84,7 +84,10 @@ export const getDifusion = async (user) => {
      FROM difusion_avisos
      INNER JOIN user_profile_messages AS mensajes ON mensajes.id = difusion_avisos.message_id
      INNER JOIN app_users AS usuario ON usuario.id = mensajes.recipient_user_id
-     WHERE difusion_avisos.difusion_id IN (?) ORDER BY nombre`,
+     WHERE difusion_avisos.difusion_id IN (?)
+       -- La copia de quien lo escribió no cuenta como lectura.
+       AND NOT (mensajes.sender_user_id <=> mensajes.recipient_user_id)
+     ORDER BY nombre`,
     [difusiones.map((fila) => fila.id)]
   ) : [[]];
   return {
@@ -111,6 +114,13 @@ export const difundir = async (payload, user) => {
     if (repetida) throw fail("Ese mismo mensaje ya se envió hace un momento.", 409);
     resultado = await guardarDifusion(connection, { autor: user, remitente: user.full_name || "Administración", body });
     if (!resultado.mensajes.length) throw fail("No hay otras personas activas que puedan recibir el mensaje.", 409);
+    // Quien escribe ve su mensaje en su campana, ya leído y sin aviso en el teléfono.
+    const [propio] = await connection.query(
+      `INSERT INTO user_profile_messages (sender_user_id, recipient_user_id, body, titulo, detalle, read_at)
+       VALUES (?, ?, ?, 'Enviaste a todo el equipo', ?, CURRENT_TIMESTAMP)`,
+      [user.id, user.id, body, body.replace(/\s+/g, " ").slice(0, 200)]
+    );
+    await connection.query("INSERT INTO difusion_avisos (message_id, difusion_id) VALUES (?, ?)", [propio.insertId, resultado.id]);
     await connection.commit();
   } catch (error) {
     await connection.rollback();

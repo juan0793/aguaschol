@@ -273,7 +273,9 @@ test("MySQL real: permisos, cierre concurrente, correcciones, recordatorios y re
     const { getProfile, markProfileMessageRead } = await import("./profileService.js");
     const recibido = (await getProfile({ authUser: tecnico })).messages.find((mensaje) => mensaje.body === "Reunión a las 7");
     assert.equal(recibido.difusion, true);
-    assert.equal((await getProfile({ authUser: admin })).messages.some((mensaje) => mensaje.body === "Reunión a las 7"), false);
+    // Quien escribe ve una sola copia, ya leída; no cuenta entre los destinatarios (más abajo).
+    const propias = (await getProfile({ authUser: admin })).messages.filter((mensaje) => mensaje.body === "Reunión a las 7");
+    assert.deepEqual(propias.map((mensaje) => [mensaje.titulo, mensaje.detalle, mensaje.difusion, Boolean(mensaje.read_at), mensaje.recipient_user_id]), [["Enviaste a todo el equipo", "Reunión a las 7", true, true, admin.id]]);
     const { avisosPersonales } = await import("./profileService.js");
     for (const id of deOficina) {
       const [aviso] = await avisosPersonales(id);
