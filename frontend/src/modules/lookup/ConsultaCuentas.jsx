@@ -1,11 +1,11 @@
 import AvisosComerciales from "./AvisosComerciales";
 import { Asignar, Inspecciones, Facturas } from "./ActividadComercial";
 import BuscarCuenta from "./BuscarCuenta";
+import SaludoBarra from "./SaludoBarra";
 import { Fragment, Suspense, useEffect, useRef, useState } from "react";
 import { Constancias, EntregasPage, ReclamosComercial, ReclamosWorkspace, ServiciosWorkspace } from "../../app/lazyModules";
 import { ModuleSkeleton } from "../../components/ds/Skeleton";
 import { Archive, Droplets, FileCheck2, MessageSquareWarning, Scale, ClipboardList, ClipboardCheck, Receipt, Search, LogOut, KeyRound } from "lucide-react";
-import { roleLabel } from "../../utils/formatting";
 import { fijarVista } from "../../utils/vistaActual";
 import { useConteoReclamos } from "../../utils/conteoReclamos";
 import logo from "../../assets/logo-aguas-choluteca.png";
@@ -81,8 +81,7 @@ export default function ConsultaCuentas({user, session, apiFetch, showAlert, onP
   return <div className={comercial?"cc is-comercial":"cc"}>
     <header className="cc-barra"><div>
       <img src={logo} alt="Aguas de Choluteca"/>
-      <b>{roleLabel(user.role)}</b>
-      <span>{user.full_name || user.username}</span>
+      <SaludoBarra user={user}/>
       {(comercial || supervisor) && <AvisosComerciales api={apiFetch} tokenReclamos={supervisor ? session?.token : null} preview={user.preview} onLote={supervisor ? abrirLote : null} onReclamo={supervisor || comercial ? abrirReclamo : null} onAtrasados={supervisor ? abrirAtrasados : null}/>}
       {!user.preview && <button type="button" title="Cambiar contraseña" aria-label="Cambiar contraseña" onClick={onPassword}><KeyRound/></button>}
       <button type="button" title="Cerrar sesión" aria-label="Cerrar sesión" onClick={onLogout}><LogOut/></button>
