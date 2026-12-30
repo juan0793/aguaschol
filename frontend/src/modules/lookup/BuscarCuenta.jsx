@@ -333,14 +333,17 @@ export default function BuscarCuenta({ apiFetch, puedeImprimir, onNuevaInspeccio
     } catch (error) { avisar(error.message); } finally { preparar(false); }
   }
 
-  // La constancia dice que la clave no tiene servicios ni saldo: solo se ofrece si es cierto.
+  // La constancia dice que la clave no tiene servicios ni saldo, o que sí tiene agua: solo se ofrece si es cierto.
   const sinServicios = fila && !(fila.aguas && (fila.aguas.servicios.length || fila.aguas.total > 0));
+
+  const conAgua = fila?.aguas?.clave && fila.aguas.servicios.includes("agua");
 
   const acciones = fila && puedeImprimir ? (
     <div className="bc-acciones">
       {fila.aguas && onNuevaInspeccion ? <button type="button" className="is-principal" onClick={() => onNuevaInspeccion(fila.aguas)}><ClipboardPlus aria-hidden="true" />Nueva inspección</button> : null}
       {fila.aguas && onReclamo ? <button type="button" onClick={() => onReclamo(fila.aguas)}><MessageSquareWarning aria-hidden="true" />Reclamo</button> : null}
       {sinServicios && onConstancia ? <button type="button" className={fila.aguas ? undefined : "is-principal"} onClick={() => onConstancia(baseActual.clave)}><FileCheck2 aria-hidden="true" />Constancia</button> : null}
+      {conAgua && onConstancia ? <button type="button" onClick={() => onConstancia(fila.aguas.clave, "CON_AGUA")}><FileCheck2 aria-hidden="true" />Constancia</button> : null}
       {seleccion.length < 2 && <button type="button" className="bc-agregar" disabled={buscando || incluida} onClick={agregar}>
         <Files aria-hidden="true" />{incluida ? "En la hoja" : seleccion.length ? "Añadir segunda" : "Dos por hoja"}
       </button>}

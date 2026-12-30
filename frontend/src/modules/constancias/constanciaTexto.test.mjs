@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { jsPDF } from "jspdf";
-import { TIPOS, claveCompleta, esAbonado, fechaEnLetras, ordenarAbonados, parrafosDe } from "./constanciaTexto.js";
+import { TIPOS, claveCompleta, desmentida, esAbonado, fechaEnLetras, ordenarAbonados, parrafosDe } from "./constanciaTexto.js";
 import { crearConstanciaPdf } from "./constanciaPdf.js";
 
 const datos = { clave: "99-101-19", nombre: "Juan Ficticio", barrio: "Residencial Ficticia", tipo: "PERMISO", fecha: "2026-11-30" };
@@ -18,6 +18,8 @@ test("la hoja dice lo mismo que la de Word", () => {
 test("cambian el trámite, el barrio y el primer día del mes", () => {
   assert.match(plano({ tipo: "DOMINIO_PLENO" })[1], /TRÁMITES DE DOMINIO PLENO,/);
   assert.match(plano({ tipo: "SIN_AGUA" })[0], /ACTUALMENTE NO POSEE EL SERVICIO DE AGUA POTABLE/);
+  assert.match(plano({ tipo: "CON_AGUA" })[0], /ACTUALMENTE SÍ POSEE EL SERVICIO DE AGUA POTABLE QUE PRESTA/);
+  assert.equal(plano({ tipo: "CON_AGUA" })[1], "NOTA: ESTA CONSTANCIA TIENE VIGENCIA DE 6 MESES.");
   assert.match(plano({ barrio: "Barrio Ficticio" })[0], /JUAN FICTICIO DEL BARRIO FICTICIO/);
   assert.equal(fechaEnLetras("2027-01-01"), "AL PRIMER DÍA DEL MES DE ENERO 2027");
 });
@@ -36,6 +38,16 @@ test("los abonados salen con el buscado primero y luego el que más debe", () =>
   const abonados = [["1", false, 0], ["2", true, 10], ["3", true, 900], ["4", true, null]].map(([abonado, impide, total]) => ({ abonado, impide, total }));
   assert.deepEqual(ordenarAbonados(abonados).map((item) => item.abonado), ["3", "2", "4", "1"]);
   assert.equal(ordenarAbonados(abonados, "1")[0].abonado, "1");
+});
+
+test("sí posee agua se comprueba al revés que las demás", () => {
+  const con = { abonado: "1", servicios: ["agua"], impide: true, total: 0 }, sin = { abonado: "2", servicios: ["barrido"], impide: true, total: 900 };
+  assert.equal(desmentida("CON_AGUA", { abonados: [sin, con], cuentas: [sin, con] }), false);
+  assert.equal(desmentida("CON_AGUA", { abonados: [con], cuentas: [con], lote: "99-10-19" }), true);
+  assert.equal(desmentida("CON_AGUA", { abonados: [sin], cuentas: [sin] }), true);
+  assert.equal(desmentida("PERMISO", { abonados: [con], cuentas: [con] }), true);
+  assert.equal(desmentida("PERMISO", { abonados: [], cuentas: [] }), false);
+  assert.deepEqual(ordenarAbonados([sin, con], "", true).map((item) => item.abonado), ["1", "2"]);
 });
 
 test("cada tipo cabe en una sola hoja aunque el nombre sea largo", () => {

@@ -76,7 +76,7 @@ export default function ConsultaCuentas({user, session, apiFetch, showAlert, onP
   },[supervisor,comercial]);
   const [aviso,notificar]=useState("");
   const [cuenta,asignarCuenta]=useState(null);
-  const [claveConstancia,llenarConstancia]=useState("");
+  const [paraConstancia,llenarConstancia]=useState({});
   const [quienReclama,llenarReclamo]=useState("");
   return <div className={comercial?"cc is-comercial":"cc"}>
     <header className="cc-barra"><div>
@@ -92,7 +92,7 @@ export default function ConsultaCuentas({user, session, apiFetch, showAlert, onP
       {NAV_COMERCIAL.map(([id,label,Icono])=><Fragment key={id}>
         {id==="pendientes" && <small>Inspecciones</small>}
         {id==="facturas" && <small>Entregas</small>}
-        <button aria-pressed={vista===id} onClick={()=>{ver(id);notificar("");llenarConstancia("");llenarReclamo("");enfocar(null);}}><Icono/>{label}</button></Fragment>)}
+        <button aria-pressed={vista===id} onClick={()=>{ver(id);notificar("");llenarConstancia({});llenarReclamo("");enfocar(null);}}><Icono/>{label}</button></Fragment>)}
     </nav>}
     {supervisor && <nav aria-label="Supervisión de entregas">
       {NAV_SUPERVISOR.map(([id,label,Icono,corto,cuenta])=><Fragment key={id}>
@@ -115,7 +115,7 @@ export default function ConsultaCuentas({user, session, apiFetch, showAlert, onP
     </main> :
     <main key={vista}>
     {vista==="constancias"?<Suspense fallback={<ModuleSkeleton title="las constancias" toolbar={false} rows={5}/>}>
-      <Constancias apiFetch={apiFetch} user={user} claveInicial={claveConstancia} preview={Boolean(user.preview)}/>
+      <Constancias apiFetch={apiFetch} user={user} claveInicial={paraConstancia.clave} tipoInicial={paraConstancia.tipo} preview={Boolean(user.preview)}/>
     </Suspense>:vista==="reclamos"?<Suspense fallback={<ModuleSkeleton title="los reclamos" toolbar={false} rows={5}/>}>
       <ReclamosComercial apiFetch={apiFetch} user={user} preview={Boolean(user.preview)} inicial={quienReclama} foco={foco?.reclamoId} cerrarFoco={()=>enfocar(null)}/>
     </Suspense>:vista==="facturas"?<Facturas api={apiFetch}/>:vista==="asignar"?<Asignar api={apiFetch} cuenta={cuenta} preview={user.preview} cancelar={()=>ver("buscar")} creada={n=>{notificar(n);ver("pendientes");}}/>:
@@ -123,7 +123,7 @@ export default function ConsultaCuentas({user, session, apiFetch, showAlert, onP
       {aviso && <p className="cc-aviso" role="status">{aviso}</p>}
       <BuscarCuenta apiFetch={apiFetch} puedeImprimir={comercial || supervisor}
         onNuevaInspeccion={comercial ? c=>{asignarCuenta(c);ver("asignar");} : null}
-        onConstancia={comercial ? clave=>{llenarConstancia(clave);ver("constancias");} : null}
+        onConstancia={comercial ? (clave,tipo)=>{llenarConstancia({clave,tipo});ver("constancias");} : null}
         onReclamo={comercial ? c=>{llenarReclamo(c.abonado || c.clave);enfocar(null);ver("reclamos");} : null}/>
     </>}</main>}</div>
   </div>;

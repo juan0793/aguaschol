@@ -1034,3 +1034,12 @@ Rules:
 - Banco: `frontend/qa-buscador.html` (`?rol=operator|gerente`, `?previa=1`, `?lento=1`, `?sinplano=1`, `window.__fallar`).
 - Medido con la app compilada, servidor real, 34,298 cuentas ficticias y 130 ms de red simulada: 0.27–0.67 s al consultar, un solo viaje; menos de 0.15 s lo ya bajado. El servidor tarda menos de 4 ms.
 - Verificado: backend 505, integración de perfiles contra MySQL local en base temporal, `test:lookup` 27, `test:impresion` 20, `test:role-preview` 30, eslint y `npm run build`; 1440, 1366, 1100, 820 y 390 px. No se probó con datos reales de la Alcaldía, en producción, en un teléfono real ni el diálogo de impresión.
+
+## Nota para Claude: constancia de que sí posee agua (2026-12-30)
+
+- Tipo nuevo `CON_AGUA` ("Sí posee agua"), sin cambios en la base. El texto lo redactó Claude como espejo de "No posee agua"; falta que Comercialización lo apruebe.
+- Se comprueba al revés que las demás: `desmentida(tipo, …)`, repetida en `constanciasRules.js` y `constanciaTexto.js` (si cambia una, cambia la otra). Pide confirmar si la clave no tiene una cuenta con agua activa; el agua de otra unidad del lote no basta. El saldo no la impide ni se menciona en la hoja.
+- "Ya lo revisé" se borra al pasar de este tipo a otro o al revés.
+- `con_cuenta` guarda si ese día la clave tenía servicios o saldo, con cualquier tipo; en Auditoría, `desmentida` dice si se extendió contra el padrón.
+- Buscar clave ofrece "Constancia" también en las cuentas con agua, y abre con este tipo elegido.
+- Verificado: backend 506, `test:role-preview` contra MySQL local en base temporal, `test:lookup` (28), `npm run build` y el banco `qa-buscar.html` a 1366 px. No se probó con el padrón real ni el diálogo de impresión.

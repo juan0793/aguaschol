@@ -179,6 +179,9 @@ test("MySQL real: perfiles de prueba, permisos, vencimiento, concurrencia, audit
     assert.equal(guardada.status, 201);
     assert.deepEqual([guardada.data.nombre, guardada.data.fecha, guardada.data.creada_por], ["JOSÉ FICTICIO ÑUÑEZ", "2026-11-30", "QA comercial_qa"]);
     assert.equal((await api("POST", "/api/constancias", real.comercializacion, { ...constancia, confirmada: true })).data.id, guardada.data.id);
+    // "Sí posee agua" sin una cuenta con agua en la clave pide confirmar.
+    const conAgua = await api("POST", "/api/constancias", real.comercializacion, { ...constancia, clave: "999-101-22", tipo: "CON_AGUA" });
+    assert.equal(conAgua.status, 409);
     const revisada = await api("GET", "/api/constancias/revisar?q=999%20101%2020", real.comercializacion);
     assert.deepEqual([revisada.data.clave, revisada.data.barrio, revisada.data.en_padron, revisada.data.anterior, revisada.data.abonados], ["999-101-20", "RESIDENCIAL FICTICIA", false, null, []]);
     assert.equal((await api("GET", "/api/constancias/revisar?q=999-101-19", real.comercializacion)).data.anterior.id, guardada.data.id);

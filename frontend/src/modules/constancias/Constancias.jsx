@@ -7,7 +7,7 @@ import { Icon } from "../../components/Icon";
 import { estadoSaldo, montoTexto } from "../lookup/cuentaTextos";
 import { consultar as consultarPadron, crearConsulta, prepararConsulta } from "../lookup/consultaRapida";
 import { leerJson } from "../reclamos/reclamosFormato";
-import { FIRMA, TIPOS, claveCompleta, esAbonado, fechaCorta, hoyHonduras, ordenarAbonados, tipoDe } from "./constanciaTexto";
+import { FIRMA, TIPOS, claveCompleta, desmentida, esAbonado, fechaCorta, hoyHonduras, ordenarAbonados, tieneAgua, tipoDe } from "./constanciaTexto";
 import { ajustesAlDia } from "../impresion/ajustes";
 import HojaConstancia from "./HojaConstancia";
 import FilaConstancia from "./FilaConstancia";
@@ -118,13 +118,22 @@ function PrediosDe({ hallado, elegir }) {
 
 // Qué dice Aguas de la clave: primero la conclusión y debajo sus abonados, uno por renglón.
 const A_LA_VISTA = 3;
-function Revision({ revision, buscado, nombre, usar, confirmada, confirmar }) {
+function conclusionConAgua({ abonados, lote }, donde) {
+  const con = abonados.filter(tieneAgua).length;
+  if (lote) return ["rojo", CircleAlert, `Esta clave no está en los padrones. ${con ? "El agua es de otra cuenta" : "Tampoco hay agua activa"} ${donde}.`];
+  if (!abonados.length) return ["rojo", CircleAlert, "Esta clave no tiene cuenta en Aguas de Choluteca."];
+  if (!con) return ["rojo", CircleAlert, `${abonados.length > 1 ? "Ningún abonado" : "El abonado"} ${donde} ${abonados.length > 1 ? "tiene" : "no tiene"} agua activa.`];
+  return ["verde", CircleCheck, abonados.length > 1 ? `${con} de los ${abonados.length} abonados ${donde} ${con > 1 ? "tienen" : "tiene"} agua activa.` : `El abonado ${donde} tiene agua activa.`];
+}
+function Revision({ tipo, revision, buscado, nombre, usar, confirmada, confirmar }) {
   const [abierta, abrir] = useState(false);
   const { cuentas, anterior, lote, padron_disponible: disponible } = revision;
-  const abonados = ordenarAbonados(revision.abonados, buscado);
+  const conAgua = tipo === "CON_AGUA";
+  const abonados = ordenarAbonados(revision.abonados, buscado, conAgua);
   const donde = lote ? `del lote ${lote}` : "de esta clave";
-  const enContra = cuentas.length > 0 || !disponible;
+  const enContra = desmentida(tipo, revision) || !disponible;
   const [tono, Icono, titulo] = !disponible ? ["rojo", CircleAlert, "El padrón de Aguas no está disponible. No se pudo comprobar si la clave tiene cuenta."]
+    : conAgua ? conclusionConAgua(revision, donde)
     : cuentas.length ? ["rojo", CircleAlert, abonados.length > 1 ? `${cuentas.length} de los ${abonados.length} abonados ${donde} ${cuentas.length > 1 ? "tienen" : "tiene"} servicios o saldo` : `El abonado ${donde} tiene servicios o saldo`]
     : lote ? ["ocre", Info, `Esta clave no está en los padrones, pero sí su lote ${lote}, sin servicios ni saldo en Aguas.`]
     : revision.en_padron ? ["verde", CircleCheck, "Sin servicios ni saldo en Aguas de Choluteca."]
@@ -143,7 +152,7 @@ function Revision({ revision, buscado, nombre, usar, confirmada, confirmar }) {
         {abonados.length > A_LA_VISTA ? <button type="button" className="cst-mas" aria-expanded={abierta} onClick={() => abrir(!abierta)}>{abierta ? "Ver menos" : `Ver los ${abonados.length} abonados`}</button> : null}
         {enContra ? <label><input type="checkbox" checked={confirmada} onChange={(event) => confirmar(event.target.checked)} />Ya lo revisé, extender de todos modos</label> : null}
       </div>
-      {anterior ? <p className="cst-anterior">Ya se extendió una el {fechaCorta(anterior.fecha)} para {tipoDe(anterior.tipo).etiqueta.toLowerCase()}, a nombre de {anterior.nombre}.</p> : null}
+      {anterior ? <p className="cst-anterior">Ya se extendió una de «{tipoDe(anterior.tipo).etiqueta}» el {fechaCorta(anterior.fecha)}, a nombre de {anterior.nombre}.</p> : null}
     </div>
   );
 }
@@ -179,13 +188,13 @@ function Ultima({ apiFetch, nueva, preview }) {
   );
 }
 
-export default function Constancias({ apiFetch, user, claveInicial = "", preview = false }) {
+export default function Constancias({ apiFetch, user, claveInicial = "", tipoInicial = TIPOS[0].codigo, preview = false }) {
   const firma = useFirma();
   usarMemoriaDe(`${user?.id} ${user?.role} ${preview}`);
   const [clave, escribirClave] = useState(claveInicial);
   const [nombre, escribirNombre] = useState("");
   const [barrio, escribirBarrio] = useState("");
-  const [tipo, elegirTipo] = useState(TIPOS[0].codigo);
+  const [tipo, elegirTipo] = useState(tipoInicial);
   const [fecha, elegirFecha] = useState(hoyHonduras);
   const [revision, guardarRevision] = useState(null); // { texto, ...respuesta } de la clave escrita
   const [confirmada, confirmar] = useState(false);
@@ -239,9 +248,15 @@ export default function Constancias({ apiFetch, user, claveInicial = "", preview
   }, [apurado, deNumero]);
 
   const datos = { clave: vigente?.clave || (buscaNumero ? "" : clave), nombre, barrio, tipo, fecha };
-  const enContra = Boolean(vigente) && (vigente.cuentas.length > 0 || !vigente.padron_disponible);
+  const enContra = Boolean(vigente) && (desmentida(tipo, vigente) || !vigente.padron_disponible);
   const puede = !preview && !ocupado && vigente && nombre.trim().length > 2 && barrio.trim().length > 2 && fecha && (!enContra || confirmada);
   const cambiar = (poner) => (event) => { poner(event.target.value); marcarLista(""); };
+
+  // "Ya lo revisé" vale para lo que se estaba revisando: sí posee agua se comprueba al revés.
+  function cambiarTipo(nuevo) {
+    if ((nuevo === "CON_AGUA") !== (tipo === "CON_AGUA")) confirmar(false);
+    elegirTipo(nuevo);
+  }
 
   function elegirAbonado(cuenta) {
     marcarBuscado(cuenta.abonado);
@@ -287,7 +302,7 @@ export default function Constancias({ apiFetch, user, claveInicial = "", preview
           </label>
           {error && !vigente ? <p className="cst-error" role="alert">{error}{completa ? <> <button type="button" onClick={() => { avisar(""); reintentar((n) => n + 1); }}><RefreshCw aria-hidden="true" />Reintentar</button></> : null}</p> : null}
           {deNumero ? <AbonadoHallado hallado={deNumero} elegir={elegirAbonado} reintentar={() => reintentar((n) => n + 1)} /> : null}
-          {vigente ? <Revision key={vigente.clave} revision={vigente} buscado={buscado} nombre={nombre} usar={(valor) => { escribirNombre(valor); marcarLista(""); }} confirmada={confirmada} confirmar={confirmar} /> : null}
+          {vigente ? <Revision key={vigente.clave} tipo={tipo} revision={vigente} buscado={buscado} nombre={nombre} usar={(valor) => { escribirNombre(valor); marcarLista(""); }} confirmada={confirmada} confirmar={confirmar} /> : null}
           <div className="cst-grupo">
             <label className="cst-campo">Nombre<input autoComplete="off" spellCheck={false} maxLength={180} placeholder={clave ? "" : "También puedes buscar por nombre"} value={nombre} onFocus={() => { if (!clave.trim()) prepararConsulta(api); }} onChange={cambiar(escribirNombre)} /></label>
             {vigente?.nombres ? <NombresDeClave nombres={vigente.nombres} abonados={vigente.abonados || []} nombre={nombre} usar={(valor) => { escribirNombre(valor); marcarLista(""); }} /> : null}
@@ -296,7 +311,7 @@ export default function Constancias({ apiFetch, user, claveInicial = "", preview
           <label className="cst-campo">Barrio<input autoComplete="off" spellCheck={false} maxLength={180} value={barrio} onChange={cambiar(escribirBarrio)} /></label>
           <fieldset>
             <legend>¿Para qué es?</legend>
-            {TIPOS.map(({ codigo, etiqueta }) => <label key={codigo}><input type="radio" name="tipo" value={codigo} checked={tipo === codigo} onChange={cambiar(elegirTipo)} />{etiqueta}</label>)}
+            {TIPOS.map(({ codigo, etiqueta }) => <label key={codigo}><input type="radio" name="tipo" value={codigo} checked={tipo === codigo} onChange={cambiar(cambiarTipo)} />{etiqueta}</label>)}
           </fieldset>
           <label className="cst-campo is-fecha">Fecha<input type="date" required max={hoyHonduras()} value={fecha} onChange={cambiar(elegirFecha)} /></label>
         </form>

@@ -1354,7 +1354,7 @@ CREATE TABLE IF NOT EXISTS servicio_reclamos (
   CONSTRAINT fk_servicio_reclamos_creador FOREIGN KEY (created_by) REFERENCES app_users(id) ON DELETE SET NULL
 );
 
--- Constancias que extiende Comercialización. con_cuenta: se extendió aunque la clave tenía servicios o saldo.
+-- Constancias que extiende Comercialización. con_cuenta: ese día la clave tenía servicios o saldo.
 CREATE TABLE IF NOT EXISTS constancias (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   tipo VARCHAR(20) NOT NULL,

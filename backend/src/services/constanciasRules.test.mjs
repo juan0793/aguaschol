@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { abonadosDeClave, cuentasEnContra, filtroConstancias, leerBusqueda, leerClave, nombresDeClave, normalizarConstancia } from "./constanciasRules.js";
+import { abonadosDeClave, cuentasEnContra, desmentida, filtroConstancias, leerBusqueda, leerClave, nombresDeClave, normalizarConstancia } from "./constanciasRules.js";
 import { buscarCuentas } from "./consultaCuentas.js";
 
 const base = { clave: "99-101-19", tipo: "PERMISO", nombre: "  josé   ñuñez ", barrio: "Residencial Ficticia", fecha: "2026-11-30" };
@@ -35,6 +35,18 @@ test("avisa si la clave o una unidad del lote tiene servicios o saldo", () => {
   // La lista trae a todos los abonados de la clave, también a los que no la impiden.
   const todos = abonadosDeClave(buscarCuentas("99-10-19", [cuenta, { ...cuenta, abonado: "2", clave_catastral: "99-10-19-02", total: 10 }], []));
   assert.deepEqual(todos.map(({ abonado, impide }) => [abonado, impide]), [["1", false], ["2", true]]);
+});
+
+test("la de sí posee agua pide una cuenta con agua activa en la misma clave", () => {
+  const cuenta = { abonado: "1", clave_catastral: "99-10-19-01", nombre: "Prueba", valor: 0, intereses: 0, total: 0 };
+  const filas = (extra) => buscarCuentas("99-10-19-01", [{ ...cuenta, ...extra }], []);
+  assert.equal(normalizarConstancia({ ...base, tipo: "CON_AGUA" }, ahora).tipo, "CON_AGUA");
+  assert.equal(desmentida("CON_AGUA", filas({ agua: "S", total: 900 })), false); // deber no quita el servicio
+  assert.equal(desmentida("CON_AGUA", filas({ alcantarillado: "S" })), true);
+  assert.equal(desmentida("CON_AGUA", []), true);
+  assert.equal(desmentida("CON_AGUA", filas({ agua: "S" }), "99-10-19"), true); // el agua es de otra unidad
+  assert.equal(desmentida("SIN_AGUA", filas({ agua: "S" })), true);
+  assert.equal(desmentida("PERMISO", filas({})), false);
 });
 
 test("el nombre sale de la última constancia, luego de la Alcaldía y luego de Aguas", () => {

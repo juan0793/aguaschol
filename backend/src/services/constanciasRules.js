@@ -1,7 +1,7 @@
-// Constancias de "no tiene saldo pendiente porque no cuenta con los servicios". Reglas puras.
+// Constancias de que la clave no cuenta con los servicios, o de que sí tiene agua. Reglas puras.
 import { claveCanonica, claveRural } from "../utils/claveCanonica.js";
 
-export const TIPOS_CONSTANCIA = ["PERMISO", "DOMINIO_PLENO", "SIN_AGUA"];
+export const TIPOS_CONSTANCIA = ["PERMISO", "DOMINIO_PLENO", "SIN_AGUA", "CON_AGUA"];
 
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 export const hoyHonduras = (ahora = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Tegucigalpa", year: "numeric", month: "2-digit", day: "2-digit" }).format(ahora);
@@ -39,6 +39,11 @@ export const abonadosDeClave = (resultados = []) => resultados
   .filter(Boolean)
   .map(({ abonado, clave, nombre, total, servicios }) => ({ abonado, clave, nombre, total, servicios, impide: servicios.length > 0 || Number(total) > 0 }));
 export const cuentasEnContra = (resultados) => abonadosDeClave(resultados).filter((cuenta) => cuenta.impide);
+// ¿El padrón desmiente la hoja? "Sí posee agua" necesita una cuenta con agua activa en la misma
+// clave: la de otra unidad del lote no basta. Las demás, que no haya servicios ni saldo.
+export const desmentida = (tipo, resultados, lote = "") => tipo === "CON_AGUA"
+  ? Boolean(lote) || !abonadosDeClave(resultados).some((cuenta) => cuenta.servicios.includes("agua"))
+  : cuentasEnContra(resultados).length > 0;
 
 // Los nombres que se conocen de la clave, el más confiable primero: el de su última constancia
 // (alguien ya lo revisó), el de la Alcaldía y el de Aguas. Se llena el primero y se ofrecen los demás.

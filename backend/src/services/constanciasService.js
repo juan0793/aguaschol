@@ -7,7 +7,7 @@ import { resolveBarrioNameFromClave } from "./barrioCodeService.js";
 import { loteDeClave } from "../utils/claveCanonica.js";
 import { getAlcaldiaRecords, getMasterRecords } from "./claveLookupService.js";
 import { buscarEnPadrones } from "./consultaCuentas.js";
-import { abonadosDeClave, cuentasEnContra, filtroConstancias, leerBusqueda, leerClave, nombresDeClave, normalizarConstancia } from "./constanciasRules.js";
+import { abonadosDeClave, cuentasEnContra, desmentida, filtroConstancias, leerBusqueda, leerClave, nombresDeClave, normalizarConstancia } from "./constanciasRules.js";
 import { codigoBarrioDeClave } from "./entregasRepartoRules.js";
 
 const POR_PAGINA = 15;
@@ -90,11 +90,13 @@ export const crearConstancia = async (payload, user) => {
   assertPerfil(user);
   assertOperationalWrite(user);
   const datos = normalizarConstancia(payload);
-  const { resultados, disponible } = buscar(datos.clave);
-  const enContra = cuentasEnContra(resultados);
-  if ((enContra.length || !disponible) && payload.confirmada !== true) {
+  const { resultados, disponible, lote } = buscar(datos.clave);
+  const conCuenta = cuentasEnContra(resultados).length > 0;
+  const enContra = desmentida(datos.tipo, resultados, lote);
+  if ((enContra || !disponible) && payload.confirmada !== true) {
     throw fail(disponible
-      ? "Esta clave tiene una cuenta con servicios o saldo en Aguas. Revísala y confirma antes de extender la constancia."
+      ? datos.tipo === "CON_AGUA" ? "Esta clave no tiene una cuenta con agua activa en Aguas. Revísala y confirma antes de extender la constancia."
+        : "Esta clave tiene una cuenta con servicios o saldo en Aguas. Revísala y confirma antes de extender la constancia."
       : "El padrón de Aguas no está disponible y no se pudo revisar la clave. Confirma que la revisaste.", 409);
   }
   const valores = [datos.tipo, datos.clave, datos.nombre, datos.barrio, datos.fecha];
@@ -105,10 +107,10 @@ export const crearConstancia = async (payload, user) => {
   const autor = String(user.full_name || user.username || "").slice(0, 180);
   const [{ insertId }] = await getPool().query(
     "INSERT INTO constancias (tipo, clave_catastral, nombre, barrio, fecha, con_cuenta, created_by, created_by_nombre) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-    [...valores, enContra.length ? 1 : 0, user.id, autor]);
+    [...valores, conCuenta ? 1 : 0, user.id, autor]);
   try {
     await createAuditLog({ actorUserId: user.id, actorName: autor, action: "constancia.emitida", entityType: "constancia", entityId: insertId,
-      summary: `Constancia de la clave ${datos.clave}`, details: { tipo: datos.tipo, con_cuenta: enContra.length > 0 } });
+      summary: `Constancia de la clave ${datos.clave}`, details: { tipo: datos.tipo, con_cuenta: conCuenta, desmentida: enContra } });
   } catch (error) { console.error("Auditoría de constancia fallida:", error.message); }
   const [[fila]] = await getPool().query(`SELECT ${COLUMNAS} FROM constancias WHERE id = ?`, [insertId]);
   return mapConstancia(fila);
