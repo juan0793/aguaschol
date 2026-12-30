@@ -123,7 +123,14 @@ La barra es marco de la página y es igual en todas las pantallas (`frontend/src
 - Sin cifras del módulo en la barra: cada pantalla pone las suyas en su página.
 - El estado de guardado es texto gris `#5f6b78` de 12px, sin pastilla ("Todo guardado"); en ámbar `#7a5300` si hay cambios sin guardar. No aparece en Tablero ni en Entregas.
 - Íconos de la sesión, todos de 40 × 40, sin caja y sin color hasta que hay algo (gris `#5f6b78`; hover con fondo `#eef1f4` y tinta `#16283b`): la campana; el icono de fallas (administración y Gerencia), solo cuando hay fallas sin revisar, en el mismo rojo de alarma del tablero (`#c42b1c`) y quieto; y la cuenta.
-- El sonido de los avisos se activa o se silencia dentro del panel de notificaciones, junto a su título; no está en la barra.
+- Campana (rediseñada el 2026-12-30; `components/campana/`, todo bajo `.campana`): panel de 408px, radio 12px; en el teléfono ocupa el ancho y tiene su botón de cerrar. Pestañas Mensajes, Equipo y Por revisar.
+  - Lo que manda administración o el sistema a todo el equipo va arriba, en una franja azul "Importante para todos", completo y con "Entendido". Las campanas de Gerencia y de Comercialización/Reclamos lo muestran igual.
+  - Cada fila: icono por tipo, título de qué pasó (hasta dos líneas), hora a la derecha y una línea con dónde o quién. Sin botones de acción: la fila entera abre el registro. Fondo azul claro = sin leer.
+  - Grupos "Nuevas" y "Ya revisadas", cada uno con su acción en el encabezado (Marcar leídas, Limpiar). Deslizar la fila descubre "Quitar" en gris azulado `#4b6078`; en computadora la ✕ toma el lugar de la hora. Después sale "Deshacer" 6 s sobre el pie.
+  - Con menos de 480px de alto (teléfono acostado) el título desaparece y los botones comparten renglón con las pestañas.
+  - Equipo: iniciales de la persona, marca verde si terminó un trabajo y filtros por persona y "Terminados".
+  - Por revisar: trabajo acumulado (padrón, cobranza, inconsistencias). Su pestaña lleva un punto, no un número: no son mensajes.
+  - El sonido y los avisos con la app cerrada están en el botón de ajustes del panel.
 - Cuenta: avatar circular de 30px con las iniciales en blanco sobre azul profundo `#0b3f73`. El nombre y el rol van arriba de su menú (Mi perfil, Cambiar contraseña, Cerrar sesión), no en la barra.
 - En algunos módulos la franja de herramientas del módulo queda dentro de la banda blanca, debajo de la barra, sin movimiento propio. Debajo de todo, una línea fina avisa cuando la app está pidiendo datos.
 - Cambio de pantalla: el contenido nuevo entra con un solo fundido de opacidad de 160ms, sin moverse (`app/transicionVista.js`), y las entradas propias de cada módulo se terminan al instante. En ese cambio, la barra, el menú lateral y los diálogos no se animan. Con movimiento reducido no hay fundido.

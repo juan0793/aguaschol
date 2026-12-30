@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { normalizeMessage } from "./profileService.js";
+import { normalizeMessage, numeroDeInspeccion } from "./profileService.js";
 
 // getProfile enlaza cada aviso con su lote (tabla entrega_recordatorios) antes
 // de mapear. El mapeo se comia ese campo, asi que la campana no distinguia un
@@ -52,4 +52,11 @@ test("los campos que ya viajaban siguen viajando", () => {
 test("normalizeMessage conserva el documento del aviso al técnico", () => {
   assert.equal(normalizeMessage({ id: 18, entrega_documento_id: 31 }).entrega_documento_id, 31);
   assert.equal(normalizeMessage({ id: 19 }).entrega_documento_id, null);
+});
+
+test("un aviso de inspección se reconoce por su número; un mensaje de una persona no", () => {
+  assert.equal(numeroDeInspeccion("Nueva inspección asignada\nINS-2026-0008\nBarrio"), "INS-2026-0008");
+  assert.equal(numeroDeInspeccion("Se reabrió la inspección INS-2026-0011 (99-01) para completarla."), "INS-2026-0011");
+  assert.equal(numeroDeInspeccion("Ya terminé la INS-2026-0008"), null);
+  assert.deepEqual([normalizeMessage({ quitado_at: new Date(), titulo: "Lote cerrado" })].map(({ quitado, titulo, detalle }) => [quitado, titulo, detalle])[0], [true, "Lote cerrado", ""]);
 });

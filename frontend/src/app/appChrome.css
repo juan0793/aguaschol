@@ -220,24 +220,6 @@ html { scrollbar-gutter: stable; }
 .app-user-menu-who strong { color: #16283b; font-size: 14px; }
 .app-user-menu-who small { color: #5f6b78; font-size: 12px; }
 
-/* El sonido de los avisos, dentro del panel de notificaciones. */
-.notification-dropdown-header h4 { margin-right: auto !important; }
-.notification-dropdown-header .notification-sound-toggle {
-  width: auto;
-  height: 30px;
-  gap: 6px;
-  margin-right: 6px;
-  padding: 0 8px;
-  border-radius: 6px;
-  background: transparent;
-  color: #47525e;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-}
-.notification-dropdown-header .notification-sound-toggle.is-muted { background: transparent; color: #6b7783; }
-.notification-dropdown-header .notification-sound-toggle:hover { background: #eef1f4; color: #16283b; }
-
 @media (max-width: 768px) {
   .page-shell .app-topbar { flex-wrap: wrap; row-gap: 8px !important; padding-bottom: 8px !important; }
   .app-search { order: 5; flex: 1 1 100%; }
@@ -251,15 +233,11 @@ html { scrollbar-gutter: stable; }
   top: 0; right: 0; min-width: 17px; height: 17px; padding: 0 3px;
   font-size: 10px; border-width: 1px; line-height: 1; pointer-events: none;
 }
-.page-shell .app-topbar .aviso-cobranza { padding: 6px 10px; border-bottom: 1px solid #dae3ee; }
-.page-shell .app-topbar .aviso-cobranza button {
-  display: flex; width: 100%; justify-content: space-between; padding: 8px;
-  border: 0; box-shadow: none; background: white; color: #174473;
-  font: 600 13px var(--font-sans);
-}
-.page-shell .app-topbar .aviso-cobranza button:hover { background: #eff6ff; }
 
 /* Los mapas y sus paneles usan capas altas (400 a 1000): encerradas aquí no pasan por encima
    de los menús de la barra. */
 .page-shell .leaflet-container,
 .field-control-map-shell { isolation: isolate; }
+/* Con la campana o el menú de la cuenta abiertos, la barra va por encima de los botones fijos
+   de cada pantalla (pestañas de Entregas, "Nueva inspección", informe de Control territorial). */
+.page-shell .app-chrome:has(.campana, .mn-panel, .app-cuenta [aria-expanded="true"]) { position: relative; z-index: 950 !important; }

@@ -783,7 +783,10 @@ const ensureSchema = async () => {
           recipient_user_id INT UNSIGNED NOT NULL,
           parent_message_id INT UNSIGNED NULL,
           body TEXT NOT NULL,
+          titulo VARCHAR(80) NULL,
+          detalle VARCHAR(200) NULL,
           read_at TIMESTAMP NULL DEFAULT NULL,
+          quitado_at TIMESTAMP NULL DEFAULT NULL,
           created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
           CONSTRAINT fk_user_profile_messages_sender
             FOREIGN KEY (sender_user_id) REFERENCES app_users(id)
@@ -797,6 +800,10 @@ const ensureSchema = async () => {
         )
       `
     );
+    // Texto corto de la campana y si la persona ya quitó el aviso (el mensaje no se borra).
+    await ensureColumn(admin, { tableName: "user_profile_messages", columnName: "titulo", definition: "VARCHAR(80) NULL AFTER body" });
+    await ensureColumn(admin, { tableName: "user_profile_messages", columnName: "detalle", definition: "VARCHAR(200) NULL AFTER titulo" });
+    await ensureColumn(admin, { tableName: "user_profile_messages", columnName: "quitado_at", definition: "TIMESTAMP NULL DEFAULT NULL AFTER read_at" });
     await admin.query(
       `
         CREATE TABLE IF NOT EXISTS user_achievements (

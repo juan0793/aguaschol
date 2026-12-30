@@ -3,6 +3,8 @@ import { WebSocketServer } from "ws";
 import { getSessionUser } from "./authService.js";
 import { registerSessionSocket } from "../utils/sessionSockets.js";
 import { avisarPorPush } from "./pushService.js";
+import { getPool } from "../config/db.js";
+import { env } from "../config/env.js";
 
 let websocketServer = null;
 const profileClients = new Set();
@@ -155,11 +157,25 @@ export const initializeProfileRealtime = ({ server }) => {
   return websocketServer;
 };
 
+// El texto corto del aviso se guarda con el mensaje: la campana lo muestra también después.
+// Si falla, la campana usa el mensaje completo.
+const guardarCorto = async ({ id, titulo, detalle }) => {
+  if (env.useMemoryDb || !titulo || !Number(id)) return;
+  try {
+    await getPool().query("UPDATE user_profile_messages SET titulo = ?, detalle = ? WHERE id = ?", [titulo, detalle || null, Number(id)]);
+  } catch (error) {
+    console.error("No se pudo guardar el texto corto del aviso:", error.message);
+  }
+};
+
 export const emitProfileMessage = (mensaje) => {
   // Con la app cerrada o en segundo plano el aviso llega como notificación del sistema.
   avisarPorPush(mensaje);
-  // `push` es solo el texto corto de esa notificación; la campana usa `body`.
-  const { push: _push, ...message } = mensaje ?? {};
+  // `push` es el texto corto: qué pasó y dónde. La campana lo muestra igual.
+  const { push, ...message } = mensaje ?? {};
+  message.titulo = String(push?.title || "").slice(0, 80);
+  message.detalle = String((push?.title && push.body) || "").slice(0, 200);
+  const guardado = guardarCorto(message);
   if (!websocketServer) return;
 
   const event = {
@@ -174,9 +190,11 @@ export const emitProfileMessage = (mensaje) => {
 
   const senderId = Number(message?.sender_user_id ?? 0);
   const recipientId = Number(message?.recipient_user_id ?? 0);
-  for (const cliente of campanas) {
-    if (cliente.userId === recipientId) sendEvent(cliente.socket, { type: "profile.avisos" });
-  }
+  guardado.then(() => {
+    for (const cliente of campanas) {
+      if (cliente.userId === recipientId) sendEvent(cliente.socket, { type: "profile.avisos" });
+    }
+  });
   broadcastEvent(event, (client) => client.userId === senderId || client.userId === recipientId);
 };
 

@@ -1,4 +1,4 @@
-import { BellOff, BellRing, Smartphone } from "lucide-react";
+import { BellOff, BellRing, Smartphone, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { activarAvisos, desactivarAvisos, enviarSuscripcion, estadoServidor, registroActivo, soportePush, suscripcionActual } from "../utils/pushAvisos.js";
 
@@ -8,10 +8,12 @@ let sincronizada = false;
 
 // Pie de la campana: activar los avisos con la app cerrada en este dispositivo.
 // El permiso del navegador solo se pide al tocar el botón.
-export function AvisosPush({ apiFetch }) {
+// Con `invitacion` es una sola línea que se puede quitar: el detalle queda en los ajustes.
+export function AvisosPush({ apiFetch, invitacion = null }) {
   const [estado, setEstado] = useState("cargando");
   const [clave, setClave] = useState("");
   const [error, setError] = useState("");
+  const [recienActivado, setRecienActivado] = useState(false);
 
   useEffect(() => {
     let vivo = true;
@@ -37,6 +39,7 @@ export function AvisosPush({ apiFetch }) {
     setEstado("trabajando"); setError("");
     try {
       const permiso = await activarAvisos(apiFetch, clave);
+      setRecienActivado(permiso === "granted");
       setEstado(permiso === "granted" ? "activo" : permiso === "denied" ? "bloqueado" : "apagado");
     } catch (reason) {
       setError(reason?.message || "No se pudieron activar los avisos.");
@@ -48,6 +51,18 @@ export function AvisosPush({ apiFetch }) {
     await desactivarAvisos(apiFetch);
     setEstado("apagado");
   };
+
+  if (invitacion) {
+    if (!["apagado", "trabajando", "ios"].includes(estado) && !(estado === "activo" && recienActivado)) return null;
+    return <div className="campana-invitacion" role="status">
+      <BellRing size={16} aria-hidden="true" />
+      <span className={error ? "is-error" : ""}>{error || (estado === "activo" ? "Listo: te avisaremos con la app cerrada" : "Recibe avisos con la app cerrada")}</span>
+      {estado === "activo" ? null : <>
+        <button type="button" className="campana-enlace" onClick={estado === "ios" ? invitacion.ajustes : activar} disabled={estado === "trabajando"}>{estado === "ios" ? "Ver cómo" : estado === "trabajando" ? "Activando…" : "Activar"}</button>
+        <button type="button" className="campana-icono" onClick={invitacion.quitar} aria-label="No mostrar esta sugerencia" title="No mostrar esta sugerencia"><X size={15} /></button>
+      </>}
+    </div>;
+  }
 
   if (estado === "cargando" || estado === "oculto" || estado === "no") return null;
 

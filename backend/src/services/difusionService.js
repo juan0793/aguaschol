@@ -1,4 +1,4 @@
-// Difusión: un mensaje que llega a todos los técnicos activos. Cada uno recibe su propia
+// Difusión: un mensaje que llega a todas las personas activas, con cualquier perfil. Cada uno recibe su propia
 // fila en la campana (user_profile_messages), así que sale también como notificación del
 // teléfono y se sabe quién lo leyó.
 
@@ -10,17 +10,18 @@ import { ROLES_DIFUSION, armarRecientes, normalizarDifusion, puedeDifundir } fro
 
 const fail = (message, status = 400) => Object.assign(new Error(message), { status, statusCode: status });
 const exigir = (user) => {
-  if (!puedeDifundir(user)) throw fail("Solo administración puede escribir a todos los técnicos.", 403);
+  if (!puedeDifundir(user)) throw fail("Solo administración puede escribir a todo el equipo.", 403);
   if (env.useMemoryDb) throw fail("Los mensajes requieren base de datos persistente.", 503);
 };
 
 // Guarda la difusión dentro de la transacción de quien llama y devuelve los mensajes, que se
 // emiten después del COMMIT. `textoPara` deja cambiar el texto de una persona (el homenajeado) y
 // `pushPara` da la versión corta para la notificación del teléfono (pushTextos.js).
-export const guardarDifusion = async (connection, { autor = null, remitente = "Sistema", body, textoPara = () => body, pushPara = () => undefined }) => {
+// `omitir`: quienes ya reciben su propio aviso de lo mismo.
+export const guardarDifusion = async (connection, { autor = null, remitente = "Sistema", body, textoPara = () => body, pushPara = () => undefined, omitir = [] }) => {
   const [tecnicos] = await connection.query(
-    "SELECT id FROM app_users WHERE is_active = 1 AND role IN (?) AND id <> ? ORDER BY id",
-    [ROLES_DIFUSION, Number(autor?.id) || 0]
+    "SELECT id FROM app_users WHERE is_active = 1 AND role IN (?) AND id NOT IN (?) ORDER BY id",
+    [ROLES_DIFUSION, [Number(autor?.id) || 0, ...omitir]]
   );
   if (!tecnicos.length) return { id: null, mensajes: [] };
   const [difusion] = await connection.query("INSERT INTO difusiones (autor_user_id, body) VALUES (?, ?)", [autor?.id ?? null, body]);
@@ -41,7 +42,7 @@ export const guardarDifusion = async (connection, { autor = null, remitente = "S
 };
 
 // Aviso del sistema por su cuenta: nunca deshace ni hace fallar la acción que lo originó.
-export const avisarATecnicos = async ({ remitente, body, push }) => {
+export const avisarATodos = async ({ remitente, body, push }) => {
   if (env.useMemoryDb) return;
   try {
     const connection = await getPool().getConnection();
@@ -58,7 +59,7 @@ export const avisarATecnicos = async ({ remitente, body, push }) => {
     }
     mensajes.forEach(emitProfileMessage);
   } catch (error) {
-    console.error("Aviso a los técnicos fallido:", error.message);
+    console.error("Aviso a todo el equipo fallido:", error.message);
   }
 };
 
@@ -69,8 +70,8 @@ export const getDifusion = async (user) => {
     pool.query(
       `SELECT app_users.id, COALESCE(NULLIF(full_name, ''), username) AS nombre,
          EXISTS(SELECT 1 FROM push_subscriptions WHERE push_subscriptions.user_id = app_users.id) AS con_avisos
-       FROM app_users WHERE is_active = 1 AND role IN (?) ORDER BY nombre`,
-      [ROLES_DIFUSION]
+       FROM app_users WHERE is_active = 1 AND role IN (?) AND app_users.id <> ? ORDER BY nombre`,
+      [ROLES_DIFUSION, user.id]
     ),
     pool.query(
       `SELECT difusiones.id, difusiones.body, difusiones.created_at, autor.full_name AS autor
@@ -87,6 +88,7 @@ export const getDifusion = async (user) => {
     [difusiones.map((fila) => fila.id)]
   ) : [[]];
   return {
+    // Se llama `tecnicos` por la app que ya está abierta; son todas las personas.
     tecnicos: tecnicos.map((fila) => ({ id: fila.id, nombre: fila.nombre, con_avisos: Boolean(fila.con_avisos) })),
     recientes: armarRecientes(difusiones, avisos)
   };
@@ -108,7 +110,7 @@ export const difundir = async (payload, user) => {
     );
     if (repetida) throw fail("Ese mismo mensaje ya se envió hace un momento.", 409);
     resultado = await guardarDifusion(connection, { autor: user, remitente: user.full_name || "Administración", body });
-    if (!resultado.mensajes.length) throw fail("No hay técnicos activos que puedan recibir el mensaje.", 409);
+    if (!resultado.mensajes.length) throw fail("No hay otras personas activas que puedan recibir el mensaje.", 409);
     await connection.commit();
   } catch (error) {
     await connection.rollback();
@@ -119,7 +121,7 @@ export const difundir = async (payload, user) => {
   resultado.mensajes.forEach(emitProfileMessage);
   await createAuditLog({
     actorUserId: user.id, action: "profile.message_sent", entityType: "difusion", entityId: resultado.id,
-    summary: `Mensaje enviado a los ${resultado.mensajes.length} técnicos.`
+    summary: `Mensaje enviado a todo el equipo (${resultado.mensajes.length}).`
   }).catch((error) => console.error("Auditoría de la difusión fallida:", error.message));
   return { enviados: resultado.mensajes.length, ...(await getDifusion(user)) };
 };

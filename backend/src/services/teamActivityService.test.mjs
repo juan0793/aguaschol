@@ -36,8 +36,14 @@ test("cada trabajo del equipo abre su pantalla", () => {
   const enlace = (action, entity_type, entity_id = "7") => mapActividad({ id: 1, action, entity_type, entity_id, created_at: "2026-12-20T15:00:00Z" }).enlace;
   assert.deepEqual(enlace("inspeccion.finalized", "inspeccion"), { view: "inspecciones", inspeccionId: 7 });
   assert.deepEqual(enlace("entrega_reclamo_respondido", "entrega"), { view: "reclamos", reclamoId: 7 });
-  assert.deepEqual(enlace("PLAN_BARRIOS", "entrega"), { view: "entregas" });
-  assert.deepEqual(enlace("map_point.created", "map_point"), { view: "map" });
+  assert.deepEqual(enlace("PLAN_BARRIOS", "entrega"), { view: "entregas", seccion: "resumen" });
+  assert.deepEqual(enlace("EXCLUSIONES_AGREGADAS", "entrega"), { view: "entregas", seccion: "exclusiones" });
+  assert.deepEqual(enlace("entrega_reparto_barrio", "entrega"), { view: "entregas", seccion: "reparto" });
+  assert.deepEqual(enlace("LOTE_ELIMINADO", "entrega"), { view: "entregas", seccion: "historial" });
+  assert.deepEqual(enlace("map_point.created", "map_point"), { view: "map", puntoId: 7, jornada: "2026-12-20" });
+  assert.deepEqual(enlace("map_point.deleted", "map_point"), { view: "map" });
+  const documento = mapActividad({ id: 1, action: "DOCUMENTO_REENTREGADO", entity_type: "entrega", entity_id: "7", details_json: { no_entregada_id: 7, lote_id: 3 } }).enlace;
+  assert.deepEqual(documento, { view: "entregas", documentoId: 7 });
   assert.deepEqual(enlace("technical_report.created", "technical_report"), { view: "records" });
   assert.equal(enlace("report.generated", "report"), null);
 });

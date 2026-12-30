@@ -248,6 +248,20 @@ export function ChatMessagesPanel({
     setReplyToMessage(null);
   }, [activeChannel]);
 
+  // Desde la campana (#chat=campo): abre ese canal y lleva el chat a la vista.
+  useEffect(() => {
+    const abrirCanal = () => {
+      const canal = window.location.hash.match(/^#chat=(\w+)$/)?.[1];
+      if (!canal) return;
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+      setActiveChannel(canal);
+      workspaceRef.current?.scrollIntoView({ block: "start" });
+    };
+    abrirCanal();
+    window.addEventListener("hashchange", abrirCanal);
+    return () => window.removeEventListener("hashchange", abrirCanal);
+  }, []);
+
   useEffect(() => {
     if (!imageFile) {
       setImagePreviewUrl("");

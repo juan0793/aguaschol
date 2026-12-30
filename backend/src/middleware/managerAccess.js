@@ -57,7 +57,7 @@ export const requireManagerAccess = (req, res, next) => {
       (leer && ["/", "/tecnicos"].includes(req.path)) ||
       (!req.authUser.preview && req.method === "POST" && req.path === "/"));
     const avisos = !req.authUser.preview && req.baseUrl === "/api/profile" && (
-      (leer && req.path === "/avisos") || (req.method === "PATCH" && /^\/messages\/\d+\/read$/.test(req.path)) ||
+      (leer && req.path === "/avisos") || (req.method === "PATCH" && /^\/(?:messages\/\d+\/read|avisos\/quitar)$/.test(req.path)) ||
       // Avisos con la app cerrada en su propio dispositivo.
       (leer && req.path === "/push") || (["POST", "DELETE"].includes(req.method) && req.path === "/push/subscription"));
     const facturas = leer && req.baseUrl === "/api/entregas" && req.path === "/facturas-diarias";
@@ -83,6 +83,9 @@ export const requireManagerAccess = (req, res, next) => {
     (req.method === "GET" && req.path === "/me") ||
     (req.method === "POST" && ["/logout", "/change-password"].includes(req.path))
   ) || (req.baseUrl === "/api/admin/team-activity" && req.method === "POST" && req.path === "/seen");
+  // Los mensajes para todo el equipo también llegan a Gerencia: leerlos y marcarlos leídos.
+  if (!req.authUser.preview && req.baseUrl === "/api/profile" && (
+    (req.method === "GET" && req.path === "/avisos") || (req.method === "PATCH" && /^\/(?:messages\/\d+\/read|avisos\/quitar)$/.test(req.path)))) return next();
   // "Visto" de la campana solo mueve la marca de la propia cuenta; no toca datos operativos.
   if (accountAction) return next();
 

@@ -75,7 +75,6 @@ export default function AppHeader({ model }) {
     session,
     setClandestinosCommand,
     setMapReportPage,
-    setNotificationUserId,
     setShowMobileModuleMenu,
     setShowPasswordModal,
     setShowUserMenu,
@@ -169,7 +168,6 @@ export default function AppHeader({ model }) {
             unreadCount={unreadMessagesCount}
             onUnreadCountChange={setUnreadMessagesCount}
             showAlert={showAlert}
-            onNotificationClick={() => setWorkspaceView("profile")}
             onEntregaNotification={(loteId) => {
               window.location.hash = `entregas/lotes?lote=${Number(loteId)}`;
               setWorkspaceView("entregas");
@@ -190,9 +188,13 @@ export default function AppHeader({ model }) {
             }}
             onTeamActivityClick={() => setWorkspaceView("teamActivity")}
             onTeamActivitySelect={abrirActividadEquipo}
-            onNotificationSelect={(userId) => {
+            onInspeccionNotification={(id) => {
+              window.location.hash = `inspecciones/resumen?inspeccion=${Number(id)}`;
+              setWorkspaceView("inspecciones");
+            }}
+            onChatNotification={(canal) => {
+              window.location.hash = `chat=${canal}`;
               setWorkspaceView("profile");
-              setNotificationUserId(userId);
             }}
           /> : <><ManagerNotifications apiFetch={apiFetch} session={session} onOpenView={setWorkspaceView} /><span className="panel-pill">Solo lectura</span></>}
           <div className="app-cuenta" ref={cuentaRef}>

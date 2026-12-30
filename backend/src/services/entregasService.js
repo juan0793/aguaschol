@@ -7,7 +7,7 @@ import { env } from "../config/env.js";
 import { jornadaEntregas } from "./entregasReminderService.js";
 import { createAuditLog } from "./auditService.js";
 import { textoCicloNuevo } from "./difusionRules.js";
-import { avisarATecnicos, guardarDifusion } from "./difusionService.js";
+import { avisarATodos, guardarDifusion } from "./difusionService.js";
 import { emitProfileMessage } from "./profileRealtimeService.js";
 import { pushCicloNuevo, pushComentario, pushCompletado, pushDocumento, pushLote } from "./pushTextos.js";
 import { listBarrioCodes } from "./barrioCodeService.js";
@@ -137,7 +137,7 @@ const notificarCambioDeLote = async ({ lote, user, tipo }) => {
 
 // Al cerrar el último lote de sus barrios, el técnico queda "Completado" y se avisa una sola
 // vez por ciclo a toda la administración (también a quien cerró el lote; el aviso abre el
-// lote) y, por difusión, a todos los técnicos. Quien completó recibe su felicitación.
+// lote) y, por difusión, al resto del equipo. Quien completó recibe su felicitación.
 export const avisarSiCompleto = async (lote) => {
   if (env.useMemoryDb) return;
   completadosCache = null;
@@ -168,6 +168,7 @@ export const avisarSiCompleto = async (lote) => {
         const [[persona]] = await connection.query("SELECT user_id FROM personal_campo WHERE id = ?", [dueno]);
         const difusion = await guardarDifusion(connection, {
           remitente: "Control de entregas", body,
+          omitir: administradores.map(({ id }) => id),
           textoPara: (id) => (id === persona?.user_id ? textoCompletado(completo, true) : body),
           pushPara: (id) => pushCompletado(completo, id === persona?.user_id)
         });
@@ -1446,7 +1447,7 @@ export const cerrarCicloEntregas = async (payload = {}, user) => {
   }
 
   completadosCache = null;
-  await avisarATecnicos({ remitente: "Control de entregas", body: textoCicloNuevo(addDays(corte, 1), hoy), push: pushCicloNuevo(addDays(corte, 1), hoy) });
+  await avisarATodos({ remitente: "Control de entregas", body: textoCicloNuevo(addDays(corte, 1), hoy), push: pushCicloNuevo(addDays(corte, 1), hoy) });
   return { ...(await getCicloVigente()), documentos_vencidos: vencidos };
 };
 

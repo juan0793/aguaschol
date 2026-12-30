@@ -1,9 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { LARGO_DIFUSION, armarRecientes, normalizarDifusion, puedeDifundir, textoCicloNuevo } from "./difusionRules.js";
+import { LARGO_DIFUSION, ROLES_DIFUSION, armarRecientes, normalizarDifusion, puedeDifundir, textoCicloNuevo } from "./difusionRules.js";
 import { avisoPushDe } from "./pushRules.js";
 import { textoCompletado } from "./entregasCompletadoRules.js";
 import { normalizeMessage } from "./profileService.js";
+import { ROLES_USUARIO } from "../utils/userRoles.js";
+
+test("lo importante llega a todos los perfiles que existen", () => {
+  assert.deepEqual([...ROLES_DIFUSION].sort(), [...ROLES_USUARIO].sort());
+});
 
 test("solo administración difunde, y no mientras prueba otro perfil", () => {
   assert.equal(puedeDifundir({ role: "admin" }), true);

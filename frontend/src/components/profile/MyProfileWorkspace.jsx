@@ -69,7 +69,7 @@ const StatCard = ({ icon: Icon, label, value, detail, tone = "" }) => (
   </motion.article>
 );
 
-export default function MyProfileWorkspace({ apiFetch, isAdmin, safeUsers = [], session, showAlert, initialTargetUserId, onTargetUserSelected, onChangePassword, onOwnNameChanged }) {
+export default function MyProfileWorkspace({ apiFetch, isAdmin, safeUsers = [], session, showAlert, onChangePassword, onOwnNameChanged }) {
   const currentUserId = session?.user?.id;
   const [targetUserId, setTargetUserId] = useState(currentUserId ?? "");
   const [profile, setProfile] = useState(null);
@@ -78,15 +78,6 @@ export default function MyProfileWorkspace({ apiFetch, isAdmin, safeUsers = [], 
   const [messageBody, setMessageBody] = useState("");
   const [replyBody, setReplyBody] = useState("");
   const [savingMessage, setSavingMessage] = useState(false);
-  const processedUserIdRef = useRef(null);
-
-  useEffect(() => {
-    if (initialTargetUserId && initialTargetUserId !== processedUserIdRef.current) {
-      processedUserIdRef.current = initialTargetUserId;
-      setTargetUserId(initialTargetUserId);
-      onTargetUserSelected?.();
-    }
-  }, [initialTargetUserId, onTargetUserSelected]);
 
   const selectedUserId = isAdmin ? Number(targetUserId || currentUserId) : currentUserId;
 
@@ -104,7 +95,8 @@ export default function MyProfileWorkspace({ apiFetch, isAdmin, safeUsers = [], 
         setProfile(data);
 
         const unreadMessages = (data.messages ?? []).filter(
-          (message) => message.recipient_user_id === currentUserId && !message.read_at
+          // Lo que es para todo el equipo se cierra en la campana, con "Entendido".
+          (message) => message.recipient_user_id === currentUserId && !message.read_at && !message.difusion
         );
         await Promise.all(
           unreadMessages.map((message) =>

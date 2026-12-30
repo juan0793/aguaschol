@@ -1,11 +1,11 @@
-import { AnimatePresence, motion } from "motion/react";
-import { Bell, CheckCircle2, Megaphone, MessageSquare, Users, Volume2, VolumeX, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { Bell } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { NOTIFICATION_SOUND_MUTED_STORAGE_KEY } from "../constants/storageKeys.js";
 import { getSharedProfileWebSocketManager, releaseSharedProfileWebSocketManager } from "../utils/profileWebSocket.js";
 import { playNotificationSound, primeNotificationSound } from "../utils/notificationSound.js";
-import { agruparActividad, resumenTrabajo } from "../modules/actividad/agruparActividad.js";
-import { AvisosPush } from "./AvisosPush.jsx";
+import { PanelCampana } from "./campana/PanelCampana.jsx";
+import { destinoDe, pendientesDe, resumenAviso, sinQuitadas } from "./campana/campanaDatos.js";
 import { DifusionDialog } from "./DifusionDialog.jsx";
 
 export function NotificationCenter({
@@ -13,11 +13,11 @@ export function NotificationCenter({
   apiFetch,
   session,
   unreadCount = 0,
-  onNotificationClick,
-  onNotificationSelect,
   onEntregaNotification,
   onBancoNotification,
   onReclamoNotification,
+  onInspeccionNotification,
+  onChatNotification,
   onServiciosNotification,
   onDocumentoNotification,
   onUnreadCountChange,
@@ -27,6 +27,7 @@ export function NotificationCenter({
 }) {
   // Administración también recibe lo que hace el equipo (actividad del sistema).
   const isAdmin = session?.user?.role === "admin";
+  const sinMovimiento = useReducedMotion();
   const [tab, setTab] = useState("mensajes");
   const [team, setTeam] = useState([]);
   const [teamUnread, setTeamUnread] = useState(0);
@@ -36,6 +37,13 @@ export function NotificationCenter({
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [quitado, setQuitado] = useState(null);
+  const relojQuitado = useRef(0);
+  const llaveEscondida = `controlaguas.campana.equipo.${session?.user?.id || 0}`;
+  const [escondida, setEscondida] = useState(() => {
+    try { const guardada = JSON.parse(window.localStorage.getItem(llaveEscondida)); return { hasta: Number(guardada?.hasta) || 0, ids: Array.isArray(guardada?.ids) ? guardada.ids : [] }; } catch { return { hasta: 0, ids: [] }; }
+  });
+  const [teamError, setTeamError] = useState("");
   const [soundMuted, setSoundMuted] = useState(
     () => typeof window !== "undefined" && window.localStorage.getItem(NOTIFICATION_SOUND_MUTED_STORAGE_KEY) === "1"
   );
@@ -50,7 +58,7 @@ export function NotificationCenter({
 
   // Actividad del equipo: lo último y cuántas no ha visto este administrador.
   const loadTeam = async () => {
-    const response = await apiFetch("/admin/team-activity?resumen=0&limit=30");
+    const response = await apiFetch("/admin/team-activity?resumen=0&limit=40");
     const data = await response.json();
     if (!response.ok) throw new Error(data.message || "No se pudo cargar la actividad del equipo.");
     setTeam(data.items || []);
@@ -119,21 +127,20 @@ export function NotificationCenter({
         const data = await response.json();
         if (!response.ok) throw new Error("No se pudieron cargar los mensajes.");
         if (response.ok && data.messages) {
-          const unread = data.messages.filter(
-            (m) => Number(m.recipient_user_id) === Number(session?.user?.id) && !m.read_at
-          );
-          setNotifications(unread);
-          onUnreadCountChange?.(unread.length);
+          // Los leídos se quedan en la lista, atenuados: cerrar un aviso no lo pierde.
+          const recibidos = data.messages.filter((m) => Number(m.recipient_user_id) === Number(session?.user?.id));
+          setNotifications(recibidos);
+          onUnreadCountChange?.(recibidos.filter((m) => !m.read_at).length);
         }
       } catch (error) {
-        setError("No se pudieron cargar las notificaciones. Cierra y vuelve a abrir para reintentar.");
+        setError("No se pudieron cargar los mensajes. Cierra y vuelve a abrir para reintentar.");
       } finally {
         setLoading(false);
       }
     };
 
     loadNotifications();
-    if (isAdmin) loadTeam().catch(() => setError("No se pudo cargar la actividad del equipo."));
+    if (isAdmin) loadTeam().then(() => setTeamError(""), () => setTeamError("No se pudo cargar la actividad del equipo. Cierra y vuelve a abrir para reintentar."));
   }, [apiFetch, isOpen, onUnreadCountChange, session?.user?.id]);
 
   // Conectar WebSocket para actualizaciones en tiempo real
@@ -151,7 +158,8 @@ export function NotificationCenter({
         });
         onUnreadCountChange?.((current) => Number(current || 0) + 1);
         playNotificationSound({ muted: soundMutedRef.current });
-        showAlert?.(message.body || "Nueva notificacion del equipo.");
+        const { titulo, detalle } = resumenAviso(message);
+        showAlert?.(message.difusion ? message.body : [titulo, detalle].filter(Boolean).join(": "));
       }
     };
 
@@ -194,17 +202,38 @@ export function NotificationCenter({
     return () => window.removeEventListener("controlaguas:abrir-campana", abrir);
   }, []);
   const aviso = cobranza?.resumen;
-  const pendientes = aviso?.comparado ? aviso.nuevos : aviso?.revisar;
-  const hayAviso = Boolean(pendientes || aviso?.inconsistencias);
-  const revision=regularizaciones?.datos;
+  const revision = regularizaciones?.datos;
+  const pendientes = pendientesDe({ cobranza: aviso, revision });
+  const hayAviso = pendientes.some((fila) => fila.id !== "padron");
   const totalUnread = Number(unreadCount || 0) + (isAdmin ? teamUnread : 0) + Number(hayAviso && !aviso.visto)
     + Number(Boolean(revision?.total && !revision.visto));
-  const verCobranza = vista => { setIsOpen(false); cobranza.abrir(vista); };
+  const abrirPendiente = (id) => {
+    setIsOpen(false);
+    if (id === "padron") abrirRegularizaciones();
+    else cobranza.abrir(id);
+  };
   const abrirCampana = () => {
-    // Se abre en la pestaña que tiene algo nuevo; si solo hay del equipo, en "Equipo".
-    if (!isOpen && isAdmin) setTab(!revision?.total && Number(unreadCount || 0) === 0 && teamUnread > 0 ? "equipo" : "mensajes");
+    // Se abre en la pestaña que tiene algo nuevo: primero los mensajes, luego el equipo.
+    if (!isOpen) setTab(Number(unreadCount || 0) > 0 ? "mensajes" : isAdmin && teamUnread > 0 ? "equipo" : pendientes.some((fila) => fila.nuevo) ? "revisar" : "mensajes");
     setIsOpen(!isOpen);
   };
+  const equipoVisible = useMemo(() => sinQuitadas(team, escondida), [team, escondida]);
+  // El alto sale de donde quedó la barra: cambia con la pantalla, el giro y el desplazamiento.
+  const panelRef = useRef(null);
+  useLayoutEffect(() => {
+    if (!isOpen) return undefined;
+    const medir = () => {
+      const panel = panelRef.current;
+      if (panel?.offsetParent) panel.style.setProperty("--campana-top", `${Math.max(8, Math.round(panel.offsetParent.getBoundingClientRect().top + panel.offsetTop))}px`);
+    };
+    medir();
+    // La barra crece cuando el buscador baja a su propio renglón, un momento después de girar.
+    const barra = panelRef.current?.offsetParent;
+    const observador = barra && typeof ResizeObserver !== "undefined" ? new ResizeObserver(medir) : null;
+    observador?.observe(barra);
+    window.addEventListener("resize", medir);
+    return () => { observador?.disconnect(); window.removeEventListener("resize", medir); };
+  }, [isOpen]);
   const esNueva = (activity) => !teamSeenAt || new Date(activity.created_at) > new Date(teamSeenAt);
 
   const handleMarkAsRead = async (messageId) => {
@@ -213,7 +242,8 @@ export function NotificationCenter({
         method: "PATCH"
       });
       if (!response.ok) throw new Error("No se pudo marcar como leído.");
-      setNotifications((prev) => prev.filter((n) => n.id !== messageId));
+      setNotifications((prev) => prev.map((n) => (n.id === messageId ? { ...n, read_at: new Date().toISOString() } : n)));
+      setError("");
       onUnreadCountChange?.((current) => Math.max(0, Number(current || 0) - 1));
     } catch (error) {
       setError("No se pudo marcar como leído. Inténtalo nuevamente.");
@@ -221,32 +251,67 @@ export function NotificationCenter({
   };
 
   const handleOpenNotification = (notification) => {
-    if (notification?.entrega_lote_id) {
-      onEntregaNotification?.(notification.entrega_lote_id);
-      handleMarkAsRead(notification.id);
-    } else if (notification?.entrega_documento_id) {
-      onDocumentoNotification?.(notification.entrega_documento_id);
-      handleMarkAsRead(notification.id);
-    } else if (notification?.entrega_reclamo_id) {
-      onReclamoNotification?.(notification.entrega_reclamo_id);
-      handleMarkAsRead(notification.id);
-    } else if (notification?.servicio_alerta) {
-      onServiciosNotification?.();
-      handleMarkAsRead(notification.id);
-    } else if (notification?.banco_asignacion) {
-      onBancoNotification?.();
-      handleMarkAsRead(notification.id);
-    } else if (notification?.sender_user_id) {
-      onNotificationSelect?.(notification.sender_user_id);
-    } else {
-      onNotificationClick?.();
-    }
+    const { tipo, id } = destinoDe(notification);
+    if (!notification.read_at) handleMarkAsRead(notification.id);
     setIsOpen(false);
+    if (tipo === "lote") onEntregaNotification?.(id);
+    else if (tipo === "documento") onDocumentoNotification?.(id);
+    else if (tipo === "reclamo") onReclamoNotification?.(id);
+    else if (tipo === "inspeccion") onInspeccionNotification?.(id);
+    else if (tipo === "servicio") onServiciosNotification?.();
+    else if (tipo === "banco") onBancoNotification?.();
+    else if (tipo === "chat") onChatNotification?.(id);
   };
+
+  // Quitar no borra el mensaje; durante unos segundos se puede deshacer.
+  const avisarQuitado = (total, deshacer) => {
+    window.clearTimeout(relojQuitado.current);
+    setQuitado({ texto: total === 1 ? "Notificación quitada" : `${total} notificaciones quitadas`, deshacer });
+    relojQuitado.current = window.setTimeout(() => setQuitado(null), 6000);
+  };
+  useEffect(() => () => window.clearTimeout(relojQuitado.current), []);
+  useEffect(() => { if (!isOpen) setQuitado(null); }, [isOpen]);
+  const guardarQuitados = async (ids, siQuitar) => {
+    const respuesta = await apiFetch("/profile/avisos/quitar", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids, quitado: siQuitar }) });
+    if (!respuesta.ok) throw new Error();
+  };
+  const quitarAvisos = async (ids) => {
+    const elegidos = notifications.filter(({ id }) => ids.includes(id));
+    const sinLeer = elegidos.filter((aviso) => !aviso.read_at).length;
+    const ahora = new Date().toISOString();
+    const poner = (cambio) => setNotifications((lista) => lista.map((aviso) => (ids.includes(aviso.id) ? { ...aviso, ...cambio(aviso) } : aviso)));
+    // Sale de una vez; si el servidor no lo guarda, vuelve.
+    poner((aviso) => ({ quitado: true, read_at: aviso.read_at || ahora }));
+    if (sinLeer) onUnreadCountChange?.((actual) => Math.max(0, Number(actual || 0) - sinLeer));
+    setError("");
+    try {
+      await guardarQuitados(ids, true);
+      avisarQuitado(ids.length, async () => {
+        poner(() => ({ quitado: false }));
+        try { await guardarQuitados(ids, false); }
+        catch { poner(() => ({ quitado: true })); setError("No se pudo deshacer. Inténtalo de nuevo."); }
+      });
+    } catch {
+      const antes = new Map(elegidos.map((aviso) => [aviso.id, aviso.read_at]));
+      poner((aviso) => ({ quitado: false, read_at: antes.get(aviso.id) ?? null }));
+      if (sinLeer) onUnreadCountChange?.((actual) => Number(actual || 0) + sinLeer);
+      setError("No se pudo quitar. Revisa tu conexión e inténtalo de nuevo.");
+    }
+  };
+  // La actividad del equipo es un registro compartido: quitarla solo la esconde en este navegador.
+  const esconder = (siguiente, total) => {
+    const anterior = escondida;
+    const guardar = (valor) => { setEscondida(valor); try { window.localStorage.setItem(llaveEscondida, JSON.stringify(valor)); } catch { /* Sin almacenamiento, hasta recargar. */ } };
+    guardar(siguiente);
+    avisarQuitado(total, () => guardar(anterior));
+  };
+  const quitarTrabajo = (trabajo) => esconder({ ...escondida, ids: [...escondida.ids, ...trabajo.items.map(({ id }) => Number(id))].slice(-200) }, 1);
+  const limpiarEquipo = (trabajos) => esconder({ hasta: Math.max(escondida.hasta, ...trabajos.flatMap(({ items }) => items.map(({ id }) => Number(id)))), ids: escondida.ids }, trabajos.length);
 
   const handleClearAll = async () => {
     const unreadIds = notifications
-      .filter((n) => !n.read_at)
+      // Lo que es para todo el equipo solo se cierra con su "Entendido".
+      .filter((n) => !n.read_at && !n.difusion)
       .map((n) => n.id);
 
     const results = await Promise.all(
@@ -258,9 +323,9 @@ export function NotificationCenter({
     );
 
     const successfulIds = unreadIds.filter((id, index) => results[index]?.ok);
-    setNotifications((current) => current.filter((item) => !successfulIds.includes(item.id)));
+    setNotifications((current) => current.map((item) => (successfulIds.includes(item.id) ? { ...item, read_at: new Date().toISOString() } : item)));
     onUnreadCountChange?.((current) => Math.max(0, Number(current || 0) - successfulIds.length));
-    if (successfulIds.length !== unreadIds.length) setError("Algunos mensajes no se pudieron marcar como leídos. Inténtalo nuevamente.");
+    setError(successfulIds.length === unreadIds.length ? "" : "Algunos mensajes no se pudieron marcar como leídos. Inténtalo nuevamente.");
   };
 
   const handleToggleSound = () => {
@@ -275,13 +340,11 @@ export function NotificationCenter({
 
   return (
     <div className="notification-center-container" ref={dropdownRef}>
-      {/* El sonido es una preferencia de los avisos: vive dentro del panel, no
-          como otro ícono suelto en la barra superior. */}
       <button
         className={`notification-bell ${totalUnread > 0 ? "has-notifications" : ""}`}
         onClick={abrirCampana}
         title="Notificaciones"
-        aria-label="Abrir notificaciones"
+        aria-label={totalUnread > 0 ? `Abrir notificaciones, ${totalUnread} nuevas` : "Abrir notificaciones"}
         type="button"
         aria-expanded={isOpen}
         aria-controls="notification-dropdown"
@@ -304,178 +367,34 @@ export function NotificationCenter({
       <AnimatePresence>
         {isOpen && (
           <motion.div
-            className="notification-dropdown"
+            className="notification-dropdown campana"
+            ref={panelRef}
             id="notification-dropdown"
             role="region"
             aria-label="Notificaciones"
-            initial={{ opacity: 0, y: -10, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -10, scale: 0.95 }}
-            transition={{ duration: 0.2 }}
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: sinMovimiento ? 0 : 0.16 }}
           >
-            <div className="notification-dropdown-header">
-              <h4>Notificaciones</h4>
-              <button
-                type="button"
-                className={`notification-sound-toggle ${soundMuted ? "is-muted" : ""}`}
-                onClick={handleToggleSound}
-                aria-pressed={!soundMuted}
-                title={soundMuted ? "Activar el sonido de los mensajes" : "Silenciar el sonido de los mensajes"}
-              >
-                {soundMuted ? <VolumeX size={15} /> : <Volume2 size={15} />}
-                {soundMuted ? "Sonido apagado" : "Sonido activado"}
-              </button>
-              {(!isAdmin || tab === "mensajes") && notifications.length > 0 && (
-                <button
-                  className="notification-clear-btn"
-                  onClick={handleClearAll}
-                  title="Marcar todas como leídas"
-                >
-                  Limpiar
-                </button>
-              )}
-            </div>
-
-            {revision?.total>0 && <div className="aviso-cobranza">
-              <button type="button" onClick={()=>{setIsOpen(false);abrirRegularizaciones();}}>
-                Clandestinos · Revisar padrón <b>{revision.total}</b>
-              </button>
-            </div>}
-            {hayAviso && <div className="aviso-cobranza">
-              {pendientes > 0 && <button type="button" onClick={() => verCobranza(aviso.comparado ? "nuevos" : "revisar")}>
-                Cobranza · {aviso.comparado ? "Nuevos por revisar" : "Por revisar"} <b>{pendientes}</b>
-              </button>}
-              {aviso.inconsistencias > 0 && <button type="button" onClick={() => verCobranza("inconsistencias")}>
-                Inconsistencias de mora <b>{aviso.inconsistencias}</b>
-              </button>}
-            </div>}
-            {isAdmin ? <div className="notification-tabs" role="tablist" aria-label="Tipo de notificación">
-              <button type="button" role="tab" aria-selected={tab === "mensajes"} className={tab === "mensajes" ? "is-active" : ""} onClick={() => setTab("mensajes")}><MessageSquare size={14} />Mensajes{unreadCount > 0 ? <b>{unreadCount}</b> : null}</button>
-              <button type="button" role="tab" aria-selected={tab === "equipo"} className={tab === "equipo" ? "is-active" : ""} onClick={() => setTab("equipo")}><Users size={14} />Equipo{teamUnread > 0 ? <b>{teamUnread}</b> : null}</button>
-            </div> : null}
-
-            {isAdmin && tab === "equipo" ? <div className="notification-dropdown-list" role="tabpanel" aria-label="Actividad del equipo">
-              {/* Agrupado por trabajo: lo que una persona hizo sobre el mismo registro en pocos minutos. */}
-              {team.length ? agruparActividad(team).slice(0, 8).map((trabajo) => <button type="button" key={trabajo.id} className={`notification-item notification-team-item ${trabajo.final ? "is-final" : ""}`} onClick={() => { onTeamActivitySelect?.({ ...trabajo.items[0], enlace: trabajo.enlace }); setIsOpen(false); }}>
-                <span className="notification-team-mark" aria-hidden="true">{trabajo.final ? <CheckCircle2 size={15} /> : <i />}</span>
-                <span className="notification-item-content">
-                  <span className="notification-item-header"><strong className="notification-sender">{trabajo.actor_name}</strong>{trabajo.items.some(esNueva) ? <span className="notification-unread-dot" title="Nueva" /> : null}</span>
-                  <span className="notification-item-body">{trabajo.final ? <em>Finalizó · </em> : null}{trabajo.items.length > 1 && trabajo.titulo ? `${trabajo.titulo} · ` : ""}{resumenTrabajo(trabajo)}</span>
-                  <small className="notification-item-time">{formatRelativeTime(trabajo.hasta)}{trabajo.items.length > 1 ? ` · ${trabajo.items.length} acciones` : ""}</small>
-                </span>
-              </button>) : <div className="notification-empty"><Users size={24} /><span>El equipo no ha registrado actividad reciente</span></div>}
-            </div> : <div className="notification-dropdown-list">
-              {error ? <p className="notification-error" role="alert">{error}</p> : null}
-              {loading ? (
-                <div className="notification-loading">Cargando...</div>
-              ) : notifications.length > 0 ? (
-                notifications.slice(0, 8).map((notification) => notification.difusion ? (
-                  // Mensaje para todo el equipo: se lee completo aquí y se cierra con "Entendido".
-                  <div key={notification.id} className="notification-item is-difusion">
-                    <div className="notification-item-content">
-                      <strong className="notification-sender">{notification.sender_name || "Sistema"} <span>a todos los técnicos</span></strong>
-                      <p className="notification-item-body">{notification.body}</p>
-                      <div className="notification-difusion-pie">
-                        <small className="notification-item-time">{formatRelativeTime(notification.created_at)}</small>
-                        <button type="button" onClick={() => handleMarkAsRead(notification.id)}>Entendido</button>
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <motion.div
-                    key={notification.id}
-                    className="notification-item"
-                    role="button"
-                    tabIndex={0}
-                    initial={{ opacity: 0, x: -10 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -10 }}
-                    onClick={() => handleOpenNotification(notification)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" || event.key === " ") {
-                        event.preventDefault();
-                        handleOpenNotification(notification);
-                      }
-                    }}
-                  >
-                    <div className="notification-item-content">
-                      <div className="notification-item-header">
-                        <strong className="notification-sender">
-                          {notification.sender_name || "Sistema"}
-                        </strong>
-                        {!notification.read_at && (
-                          <span className="notification-unread-dot" title="Sin leer" />
-                        )}
-                      </div>
-                      <p className="notification-item-body">{String(notification.body || "").slice(0, 80)}</p>
-                      <small className="notification-item-time">
-                        {formatRelativeTime(notification.created_at)}
-                      </small>
-                    </div>
-                    <button
-                      className="notification-item-close"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        handleMarkAsRead(notification.id);
-                      }}
-                      title="Marcar como leído"
-                    >
-                      <X size={14} />
-                    </button>
-                  </motion.div>
-                ))
-              ) : !error ? (
-                <div className="notification-empty">
-                  <MessageSquare size={24} />
-                  <span>Sin notificaciones</span>
-                </div>
-              ) : null}
-            </div>}
-
-            {isAdmin && tab === "equipo" ? <div className="notification-dropdown-footer">
-              <button className="notification-view-all" type="button" onClick={() => { onTeamActivityClick?.(); setIsOpen(false); }}>Ver toda la actividad del equipo</button>
-            </div> : null}
-
-            {isAdmin && !session?.user?.preview && tab === "mensajes" ? <div className="notification-dropdown-footer">
-              <button className="notification-view-all notification-difundir" type="button" onClick={() => { setIsOpen(false); setDifundiendo(true); }}><Megaphone size={16} />Escribir a todos los técnicos</button>
-            </div> : null}
-            {(!isAdmin || tab === "mensajes") && notifications.length > 8 && (
-              <div className="notification-dropdown-footer">
-                <button
-                  className="notification-view-all"
-                  onClick={() => {
-                    onNotificationClick?.();
-                    setIsOpen(false);
-                  }}
-                >
-                  Ver todas las notificaciones
-                </button>
-              </div>
-            )}
-            {!session?.user?.preview ? <AvisosPush apiFetch={apiFetch} /> : null}
+            <PanelCampana
+              apiFetch={apiFetch} preview={Boolean(session?.user?.preview)} isAdmin={isAdmin}
+              tab={tab} setTab={setTab} cerrar={() => setIsOpen(false)}
+              avisos={notifications.filter((aviso) => !aviso.quitado)} sinLeer={Number(unreadCount || 0)} cargando={loading} error={error}
+              abrirAviso={handleOpenNotification} marcarLeido={handleMarkAsRead} marcarTodos={handleClearAll}
+              quitarAvisos={quitarAvisos} quitarTrabajo={quitarTrabajo} limpiarEquipo={limpiarEquipo}
+              quitado={quitado} deshacer={() => { window.clearTimeout(relojQuitado.current); setQuitado(null); quitado?.deshacer(); }}
+              equipo={equipoVisible} equipoNuevo={teamUnread} errorEquipo={teamError} esNueva={esNueva}
+              abrirTrabajo={(trabajo) => { onTeamActivitySelect?.({ ...trabajo.items[0], enlace: trabajo.enlace }); setIsOpen(false); }}
+              verActividad={() => { onTeamActivityClick?.(); setIsOpen(false); }}
+              pendientes={pendientes} abrirPendiente={abrirPendiente}
+              difundir={() => { setIsOpen(false); setDifundiendo(true); }}
+              silenciado={soundMuted} cambiarSonido={handleToggleSound}
+            />
           </motion.div>
         )}
       </AnimatePresence>
       {difundiendo ? <DifusionDialog apiFetch={apiFetch} onClose={() => setDifundiendo(false)} /> : null}
     </div>
   );
-}
-
-function formatRelativeTime(dateString) {
-  const date = new Date(dateString);
-  const now = new Date();
-  const seconds = Math.floor((now - date) / 1000);
-
-  if (seconds < 60) return "Justo ahora";
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `Hace ${minutes}m`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `Hace ${hours}h`;
-  const days = Math.floor(hours / 24);
-  if (days < 7) return `Hace ${days}d`;
-
-  return new Intl.DateTimeFormat("es-HN", {
-    month: "short",
-    day: "numeric"
-  }).format(date);
 }

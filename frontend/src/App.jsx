@@ -86,6 +86,7 @@ import { createAuditActions } from "./modules/audit/createAuditActions";
 import { createAuthActions } from "./app/createAuthActions";
 import { useReportMapActions } from "./modules/reports/useReportMapActions";
 import { createFieldMapActions } from "./modules/campo/createFieldMapActions";
+import { usePuntoPedido } from "./modules/campo/usePuntoPedido";
 import { useFieldMapPoints } from "./modules/campo/useFieldMapPoints";
 import { useRecordFilters } from "./modules/clandestinos/useRecordFilters";
 import { useMapReportData } from "./modules/reports/useMapReportData";
@@ -148,8 +149,6 @@ function App() {
   const { records, setRecords, form, draftForm, setDraftForm, selectedFile, setNotifiedRecordAlerts } = recordsState;
   const appShellState = useAppShellState({ ...sessionState });
   const {
-    notificationUserId,
-    setNotificationUserId,
     workspaceView,
     setWorkspaceView,
     crossModuleFocus,
@@ -177,13 +176,17 @@ function App() {
     return setWorkspaceView(destino.vista);
   };
   const navigateWithFocus = (view, focus) => { setCrossModuleFocus(focus ? { view, requestId: Date.now(), ...focus } : null); setWorkspaceView(view); };
+  const [puntoPedido, setPuntoPedido] = useState(null);
   // Abre el registro de un evento de la actividad del equipo (campana o pantalla).
   const abrirActividadEquipo = (activity) => {
     const enlace = activity?.enlace;
     if (isManager && vistaGerencia(enlace) === "teamActivity") return setWorkspaceView("teamActivity");
     if (enlace?.view === "map" && isManager) return setWorkspaceView("fieldValidation");
+    if (enlace?.view === "map" && enlace.puntoId) setPuntoPedido({ id: enlace.puntoId, jornada: enlace.jornada });
     if (enlace?.view === "records" && enlace.fichaId) navigateWithFocus("records", { fichaId: enlace.fichaId });
     else if (enlace?.view === "entregas" && enlace.loteId) { window.location.hash = `entregas/lotes?lote=${Number(enlace.loteId)}`; setWorkspaceView("entregas"); }
+    else if (enlace?.view === "entregas" && enlace.documentoId) { window.location.hash = `entregas/pendientes?documento=${Number(enlace.documentoId)}`; setWorkspaceView("entregas"); }
+    else if (enlace?.view === "entregas" && enlace.seccion) { window.location.hash = `entregas/${enlace.seccion}`; setWorkspaceView("entregas"); }
     else if (enlace?.view === "banco") { window.location.hash = "clandestinos/banco"; setWorkspaceView("records"); }
     else if (enlace?.view === "inspecciones") {
       window.location.hash = enlace.inspeccionId ? `inspecciones/resumen?inspeccion=${Number(enlace.inspeccionId)}` : "inspecciones/ver";
@@ -482,6 +485,10 @@ function App() {
     isAdmin,
     safeBarrioCodes,
     safeMapPoints
+  });
+  usePuntoPedido({
+    puntoPedido, setPuntoPedido, enMapa: workspaceView === "map", jornadas: mapDiaryData.mapDiaryGroups, jornadaActiva: mapDiaryData.activeMapDiaryDateKey,
+    puntos: safeMapPoints, setMapDiaryDateKey: fieldMapState.setMapDiaryDateKey, seleccionar: fieldMapActions.handleSelectMapPoint, showAlert
   });
   const conteoReclamos = useConteoReclamos(apiFetch, isAdmin && isAuthenticated);
   const appNavigation = useAppNavigation({
@@ -838,8 +845,6 @@ function App() {
               safeUsers={safeUsers}
               session={session}
               showAlert={showAlert}
-              initialTargetUserId={notificationUserId}
-              onTargetUserSelected={() => setNotificationUserId(null)}
               onChangePassword={session.user.preview ? null : () => setShowPasswordModal(true)}
               onOwnNameChanged={handleOwnNameChanged}
             />

@@ -274,6 +274,12 @@ const getTargetUser = async (pool, authUser, requestedUserId) => {
   return sanitizeUser(rows[0]);
 };
 
+// Solo los avisos que arma inspeccionesService.js: un mensaje de una persona que menciona
+// una inspección sigue siendo una conversación.
+export const numeroDeInspeccion = (body) =>
+  /^(?:Nueva inspección asignada|Inspección reasignada|Nueva colaboración en inspección|Se reabrió la inspección)\b/.test(String(body ?? ""))
+    ? String(body).match(/\bINS-[\w-]*\d/)?.[0] ?? null : null;
+
 // El aviso de un lote se enlaza con su lote antes de mapear (ver getProfile).
 // Si este campo no viaja, la campana no sabe que la notificacion es de
 // entregas y termina abriendo el perfil de quien la envio.
@@ -283,6 +289,10 @@ export const normalizeMessage = (message) => ({
   recipient_user_id: message.recipient_user_id,
   parent_message_id: message.parent_message_id,
   body: message.body,
+  titulo: message.titulo ?? "",
+  detalle: message.detalle ?? "",
+  quitado: Boolean(message.quitado_at),
+  inspeccion_id: message.inspeccion_id ?? null,
   entrega_lote_id: message.entrega_lote_id ?? null,
   entrega_reclamo_id: message.entrega_reclamo_id ?? null,
   entrega_documento_id: message.entrega_documento_id ?? null,
@@ -480,11 +490,13 @@ export const getProfile = async ({ authUser, userId }) => {
       -- Las copias de una difusión no cuentan para quien la envió: llenarían las 50 filas.
       WHERE messages.recipient_user_id = ? OR (messages.sender_user_id = ?
         AND NOT EXISTS (SELECT 1 FROM difusion_avisos WHERE difusion_avisos.message_id = messages.id))
-      ORDER BY messages.created_at DESC
+      -- Lo que falta por leer entra siempre, aunque haya 50 mensajes más nuevos.
+      ORDER BY (messages.recipient_user_id = ? AND messages.read_at IS NULL) DESC, messages.created_at DESC
       LIMIT 50
     `,
-    [targetId, targetId]
+    [targetId, targetId, targetId]
   );
+  messages.sort((a, b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
   if (messages.length) {
     const [avisos] = await pool.query("SELECT message_id, lote_id FROM entrega_recordatorios WHERE message_id IN (?)", [messages.map((item) => item.id)]);
     // Los comentarios de un lote también abren ese lote al tocarlos.
@@ -506,6 +518,13 @@ export const getProfile = async ({ authUser, userId }) => {
     const [avisosDocumento] = await pool.query("SELECT message_id, no_entregada_id FROM entrega_documento_avisos WHERE message_id IN (?)", [messages.map((item) => item.id)]);
     const documentos = new Map(avisosDocumento.map((item) => [Number(item.message_id), item.no_entregada_id]));
     messages.forEach((item) => { item.entrega_documento_id = documentos.get(Number(item.id)) || null; });
+    // Un aviso de inspección dice su número: con él se encuentra cuál abre, también en los viejos.
+    const numeros = [...new Set(messages.map((item) => numeroDeInspeccion(item.body)).filter(Boolean))];
+    if (numeros.length) {
+      const [inspecciones] = await pool.query("SELECT id, numero_inspeccion FROM inspecciones WHERE numero_inspeccion IN (?)", [numeros]);
+      const porNumero = new Map(inspecciones.map((item) => [item.numero_inspeccion, item.id]));
+      messages.forEach((item) => { item.inspeccion_id = porNumero.get(numeroDeInspeccion(item.body)) || null; });
+    }
   }
   const [generalMessages] = await pool.query(
     `
@@ -939,12 +958,13 @@ export const deleteGeneralProfileMessage = async ({ authUser, messageId }) => {
 export async function avisosPersonales(userId) {
   if (env.useMemoryDb) return [];
   const [rows] = await getPool().query(
-    "SELECT m.id, m.body, m.created_at, m.read_at, u.full_name AS sender_name, COALESCE(c.lote_id, r.lote_id) AS lote_id, x.reclamo_id, s.message_id IS NOT NULL AS servicio_alerta " +
+    "SELECT m.id, m.body, m.titulo, m.detalle, m.created_at, m.read_at, m.quitado_at IS NOT NULL AS quitado, u.full_name AS sender_name, COALESCE(c.lote_id, r.lote_id) AS lote_id, x.reclamo_id, s.message_id IS NOT NULL AS servicio_alerta, d.message_id IS NOT NULL AS difusion " +
     "FROM user_profile_messages m LEFT JOIN app_users u ON u.id = m.sender_user_id " +
     "LEFT JOIN entrega_lote_comentario_avisos c ON c.message_id = m.id " +
     "LEFT JOIN entrega_recordatorios r ON r.message_id = m.id " +
     "LEFT JOIN entrega_reclamo_avisos x ON x.message_id = m.id " +
     "LEFT JOIN servicio_alertas s ON s.message_id = m.id " +
+    "LEFT JOIN difusion_avisos d ON d.message_id = m.id " +
     "WHERE m.recipient_user_id = ? ORDER BY (m.read_at IS NULL) DESC, m.id DESC LIMIT 30", [userId]);
   return rows;
 }
@@ -970,6 +990,21 @@ export const markProfileMessageRead = async ({ authUser, messageId }) => {
   );
 
   return { ok: result.affectedRows > 0 };
+};
+
+// Quitar avisos de la campana propia (o devolverlos). El mensaje no se borra: una conversación
+// sigue en Mi perfil. Lo que es para todo el equipo solo se quita después de "Entendido".
+export const quitarAvisos = async ({ authUser, ids, quitado = true }) => {
+  const lista = [...new Set((Array.isArray(ids) ? ids : []).map(asPositiveId).filter(Boolean))].slice(0, 100);
+  if (!lista.length) throw makeError("No hay avisos para quitar.");
+  if (env.useMemoryDb) return { quitados: lista.length };
+  const [resultado] = quitado
+    ? await getPool().query(
+      `UPDATE user_profile_messages SET quitado_at = CURRENT_TIMESTAMP, read_at = COALESCE(read_at, CURRENT_TIMESTAMP)
+       WHERE recipient_user_id = ? AND id IN (?) AND quitado_at IS NULL
+         AND (read_at IS NOT NULL OR id NOT IN (SELECT message_id FROM difusion_avisos))`, [authUser.id, lista])
+    : await getPool().query("UPDATE user_profile_messages SET quitado_at = NULL WHERE recipient_user_id = ? AND id IN (?)", [authUser.id, lista]);
+  return { quitados: resultado.affectedRows };
 };
 
 export const markGeneralProfileMessagesRead = async ({ authUser, messageIds = [] }) => {

@@ -575,6 +575,7 @@ export const createMapPoint = async (payload, authUser) => {
     entityId: point.id,
     summary: `Punto ${point.point_type} registrado en mapa`,
       details: {
+        diary_date: point.diary_date,
         latitude: point.latitude,
         longitude: point.longitude,
       reference_note: point.reference_note,
@@ -686,6 +687,7 @@ export const updateMapPoint = async (id, payload, authUser) => {
     entityId: point.id,
     summary: `Punto ${point.point_type} actualizado en reportes de campo`,
     details: {
+      diary_date: point.diary_date,
       previous: {
         latitude: current.latitude,
         longitude: current.longitude,

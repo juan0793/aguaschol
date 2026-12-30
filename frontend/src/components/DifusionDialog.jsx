@@ -11,7 +11,7 @@ const leer = async (response) => {
   return data;
 };
 
-// Un mensaje de administración para todos los técnicos, con quién lo leyó.
+// Un mensaje de administración para todo el equipo, con quién lo leyó.
 export function DifusionDialog({ apiFetch, onClose }) {
   const dialogo = useRef(null);
   const api = useRef(apiFetch);
@@ -62,17 +62,17 @@ export function DifusionDialog({ apiFetch, onClose }) {
     <dialog ref={dialogo} className="dif" aria-labelledby="dif-titulo" onClick={tocarFuera} onCancel={(event) => { event.preventDefault(); if (!enviando) onClose(); }}>
       <article>
         <header>
-          <h2 id="dif-titulo">Mensaje a todos los técnicos</h2>
+          <h2 id="dif-titulo">Mensaje a todo el equipo</h2>
           <button type="button" className="dif-cerrar" onClick={onClose} aria-label="Cerrar"><X size={19} /></button>
         </header>
         <form onSubmit={enviar}>
-          <label htmlFor="dif-texto">Les llega a la campana y a los teléfonos con avisos activos.</label>
+          <label htmlFor="dif-texto">Les llega a todos los perfiles: a la campana y a los teléfonos con avisos activos.</label>
           <textarea id="dif-texto" rows={4} maxLength={LARGO} value={texto} placeholder="Por ejemplo: mañana reunión a las 7:00 a. m. en la oficina." onChange={(event) => { setTexto(event.target.value); setEnviados(0); }} />
           {LARGO - texto.length <= 150 ? <small>Quedan {LARGO - texto.length} caracteres</small> : null}
           {error ? <p className="dif-error" role="alert">{error}{datos ? null : <button type="button" onClick={cargar}>Reintentar</button>}</p> : null}
-          {enviados ? <p className="dif-listo" role="status"><Check size={16} />Enviado a {enviados} {enviados === 1 ? "técnico" : "técnicos"}</p> : null}
+          {enviados ? <p className="dif-listo" role="status"><Check size={16} />Enviado a {enviados} {enviados === 1 ? "persona" : "personas"}</p> : null}
           <button type="submit" className="dif-enviar" disabled={enviando || texto.trim().length < 3 || !total}>
-            <Send size={16} />{enviando ? "Enviando…" : total ? `Enviar a ${total} ${total === 1 ? "técnico" : "técnicos"}` : datos ? "No hay técnicos activos" : "Enviar"}
+            <Send size={16} />{enviando ? "Enviando…" : total ? `Enviar a ${total} ${total === 1 ? "persona" : "personas"}` : datos ? "No hay otras personas activas" : "Enviar"}
           </button>
           {sinAvisos.length ? <details><summary>{sinAvisos.length} de {total} sin avisos en el teléfono: lo verán al abrir la app</summary><p>{sinAvisos.map((fila) => fila.nombre).join(", ")}</p></details> : null}
         </form>

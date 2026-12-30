@@ -1,4 +1,4 @@
-import { avisosPersonales } from "../services/profileService.js";
+import { avisosPersonales, quitarAvisos } from "../services/profileService.js";
 import { Router } from "express";
 import {
   awardProfileAchievementHandler,
@@ -35,6 +35,9 @@ router.patch("/messages/general/:id/pin", updateGeneralProfileMessagePinHandler)
 router.delete("/messages/general/:id", deleteGeneralProfileMessageHandler);
 router.patch("/messages/general/read", markGeneralProfileMessagesReadHandler);
 router.patch("/messages/:id/read", markProfileMessageReadHandler);
+router.patch("/avisos/quitar", async (req, res, next) => {
+  try { res.json(await quitarAvisos({ authUser: req.authUser, ids: req.body?.ids, quitado: req.body?.quitado !== false })); } catch (error) { next(error); }
+});
 router.post("/achievements", awardProfileAchievementHandler);
 // Mi perfil › Mi cuenta: la administración cambia el nombre con que aparece. Solo el nombre:
 // el rol, el usuario de acceso y el correo no cambian aquí. Los demás perfiles lo piden a

@@ -165,7 +165,10 @@ CREATE TABLE IF NOT EXISTS user_profile_messages (
   recipient_user_id INT UNSIGNED NOT NULL,
   parent_message_id INT UNSIGNED NULL,
   body TEXT NOT NULL,
+  titulo VARCHAR(80) NULL,
+  detalle VARCHAR(200) NULL,
   read_at TIMESTAMP NULL DEFAULT NULL,
+  quitado_at TIMESTAMP NULL DEFAULT NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_user_profile_messages_sender
     FOREIGN KEY (sender_user_id) REFERENCES app_users(id)

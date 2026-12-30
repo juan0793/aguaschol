@@ -334,8 +334,10 @@ export default function FieldMapWorkspace({ model }) {
     const key = `${activeMapDiaryDateKey}|${filtro.tecnicos.join(",")}|${filtro.desde}|${filtro.hasta}`;
     if (fitKeyRef.current === key) return;
     fitKeyRef.current = key;
+    // Si se acaba de abrir un punto (desde la campana), el mapa se queda en él.
+    if (Date.now() - Number(mapFocusRequest?.key || 0) < 2000) return;
     mapApi.fitPoints(puntosFiltro);
-  }, [activeMapDiaryDateKey, filtro, mapApi, puntosFiltro, supervising]);
+  }, [activeMapDiaryDateKey, filtro, mapApi, mapFocusRequest, puntosFiltro, supervising]);
   useEffect(() => {
     if (!supervising) fitKeyRef.current = "";
   }, [supervising]);

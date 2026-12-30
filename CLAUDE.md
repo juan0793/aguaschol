@@ -1043,3 +1043,24 @@ Rules:
 - `con_cuenta` guarda si ese día la clave tenía servicios o saldo, con cualquier tipo; en Auditoría, `desmentida` dice si se extendió contra el padrón.
 - Buscar clave ofrece "Constancia" también en las cuentas con agua, y abre con este tipo elegido.
 - Verificado: backend 506, `test:role-preview` contra MySQL local en base temporal, `test:lookup` (28), `npm run build` y el banco `qa-buscar.html` a 1366 px. No se probó con el padrón real ni el diálogo de impresión.
+
+## Nota para Claude: campana rediseñada y difusión a todos los perfiles (2026-12-30)
+
+- Pedido del usuario: mejorar la ventana de notificaciones y de equipo; lo importante que él envía o que pasa en el sistema lo deben ver todos los roles.
+- `components/campana/`: `PanelCampana.jsx` (pantalla), `campanaDatos.js` (reglas, 7 pruebas en `npm run test:actividad`) y `campana.css`. `NotificationCenter.jsx` conserva los datos, el sonido y el WebSocket. Diseño en DESIGN.md (Barra superior).
+- `ROLES_DIFUSION` son ahora todos los perfiles (una prueba lo compara con `ROLES_USUARIO`): "Escribir a todo el equipo", "Completado" y nuevo ciclo. Quien escribe no se lo manda a sí mismo. En "Completado", administración sigue con su propio aviso, que abre el lote (`omitir`).
+- Un mensaje para todos se queda arriba hasta tocar "Entendido"; ni "Marcar todo leído" ni abrir Mi perfil lo cierran.
+- Gerencia puede leer `GET /profile/avisos` y marcar leídos (`managerAccess.js`), y su campana los pide una vez por minuto con la pestaña a la vista. Sigue sin notificaciones con la app cerrada.
+- `GET /profile` trae siempre lo que falta por leer, aunque haya 50 mensajes más nuevos.
+- Banco: `qa-shell-preview.html?campana=1` (`&rol=gerente|comercializacion|operator`, `campana=vacia`, `campana=falla`).
+- Verificado: backend 508 e integraciones de entregas y perfiles contra MySQL local en base temporal, pruebas del frontend, `npm run build` y el banco a 1280 y 375 px. No se probó en producción ni en un teléfono real.
+
+## Nota para Claude: campana más simple, se quita y lleva a su registro (2026-12-30)
+
+- Cada fila es un título (qué pasó) y una línea (dónde o quién): el mismo texto corto de la notificación del teléfono. `emitProfileMessage` lo guarda en `user_profile_messages.titulo` y `detalle`; los avisos viejos muestran su mensaje recortado. Un aviso nuevo del sistema solo necesita su `push` de `pushTextos.js`.
+- Tres grupos: "Importante para todos" (hasta "Entendido"), "Nuevas" (Marcar leídas) y "Ya revisadas" (Limpiar). Se quita deslizando la fila (`Deslizable.jsx`) o con la ✕ en computadora, y hay 6 s para "Deshacer".
+- Quitar: `PATCH /api/profile/avisos/quitar` (`ids`, `quitado`) pone `quitado_at`; el mensaje no se borra. Una difusión sin leer no se puede quitar. En Equipo solo se esconde en ese navegador (`localStorage`), porque el registro es de todos.
+- Columnas nuevas en `schema.sql`, `migrations/20261230_campana_quitar.sql` y arranque de `db.js`.
+- Enlaces: `destinoDe` (`campanaDatos.js`) para mensajes y `enlaceDe` (`teamActivityService.js`) para el equipo. Nuevos: inspección (por su número en el texto, `numeroDeInspeccion`), documento, sección de Entregas, canal del chat (`#chat=campo`) y punto GPS (`usePuntoPedido.js` cambia de jornada y lo selecciona). Un mensaje de una persona no tiene pantalla: al tocarlo se abre completo ahí mismo. Un tipo nuevo se agrega en esas dos funciones.
+- Capas: con la campana o el menú de la cuenta abiertos, `.app-chrome` sube a 950 (`appChrome.css`). Antes la tapaban los botones fijos de Entregas, Inspecciones y Control territorial en el teléfono. El alto sale de `--campana-top`, medido al abrir.
+- Verificado: 29 pantallas en 7 tamaños (vertical y acostado) sin superposición; clic en 11 tipos, gesto, deshacer y falla del servidor en el banco `qa-shell-preview.html?campana=1`; integraciones contra MySQL local en base temporal; versión compilada con el procesador 6 veces más lento. No se probó en un teléfono real ni en producción.

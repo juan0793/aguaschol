@@ -4,7 +4,6 @@ import { cambiarVista } from "./historialVistas";
 
 export function useAppShellState({ session }) {
   const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
-  const [notificationUserId, setNotificationUserId] = useState(null);
   const role = session?.user?.role;
   const sesion = JSON.stringify([session?.user?.id, role, session?.user?.preview]);
   const inicio = role === "transport" ? "transport" : getDefaultWorkspaceView(role);
@@ -37,8 +36,6 @@ export function useAppShellState({ session }) {
   return {
     unreadMessagesCount,
     setUnreadMessagesCount,
-    notificationUserId,
-    setNotificationUserId,
     workspaceView,
     volver: anterior || workspaceView !== inicio ? volver : null,
     vuelveAlInicio: !anterior,

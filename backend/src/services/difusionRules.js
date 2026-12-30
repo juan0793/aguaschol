@@ -1,15 +1,15 @@
-// Reglas puras de la difusión: un mismo mensaje para todos los técnicos.
+// Reglas puras de la difusión: un mismo mensaje para todo el equipo.
 // Lo usan difusionService.js y el aviso "Completado" de Control de entregas.
 
-// Quienes trabajan en la calle. Administración, Gerencia y los perfiles de consulta no entran.
-export const ROLES_DIFUSION = ["operator", "validadora_campo", "transport", "reclamos"];
+// Lo importante lo ven todos los perfiles. Un rol nuevo se agrega aquí (una prueba lo recuerda).
+export const ROLES_DIFUSION = ["admin", "gerente", "operator", "validadora_campo", "transport", "comercializacion", "reclamos"];
 export const LARGO_DIFUSION = 1000;
 
 const fail = (message, status = 400) => Object.assign(new Error(message), { status, statusCode: status });
 
 export const normalizarDifusion = (texto) => {
   const body = String(texto ?? "").replace(/\r\n?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
-  if (body.length < 3) throw fail("Escribe el mensaje que van a recibir los técnicos.");
+  if (body.length < 3) throw fail("Escribe el mensaje que va a recibir el equipo.");
   if (body.length > LARGO_DIFUSION) throw fail(`El mensaje no puede pasar de ${LARGO_DIFUSION} caracteres.`);
   return body;
 };

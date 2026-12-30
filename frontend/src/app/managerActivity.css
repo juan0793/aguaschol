@@ -17,6 +17,18 @@
 .mn-live.is-error { background: #b42318; }
 .mn-live.is-error::after { display: none; }
 @keyframes mn-ping { 0% { opacity: 0.6; transform: scale(0.6); } 100% { opacity: 0; transform: scale(1.6); } }
+/* Con un mensaje para todos hay una fila más, arriba, que se desplaza por su cuenta. */
+.mn-panel:has(> .mn-importantes) { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+.mn-importantes { max-height: 260px; padding: 12px 16px 4px; overflow-y: auto; background: #e9f1fc; border-bottom: 1px solid #cfdff4; }
+.mn-panel .mn-importantes h2 { color: #0f4796; font-size: 13px; }
+.mn-importantes article { padding: 8px 0 10px; }
+.mn-importantes article + article { border-top: 1px solid #cfdff4; }
+.mn-importantes strong { font-size: 13.5px; font-weight: 650; }
+.mn-importantes p { margin: 2px 0 0; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; white-space: pre-line; }
+.mn-importantes div { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 6px; }
+.mn-importantes small { color: #4b6078; font-size: 12.5px; }
+.mn-importantes button { min-height: 36px; padding: 0 14px; color: #0b4f9e; background: #fff; border: 1px solid #9fc0dc; border-radius: 8px; box-shadow: none; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
+.mn-importantes button:hover:not(:disabled) { background: #f4f8fd; box-shadow: none; transform: none; }
 .mn-mute { display: grid; width: 32px; height: 32px; padding: 0; place-items: center; color: #5f7184; background: transparent; border: 0; border-radius: 8px; cursor: pointer; }
 .mn-mute:hover { color: #16283b; background: #eef2f6; }
 .mn-panel ul { margin: 0; padding: 6px; overflow-y: auto; list-style: none; }
@@ -65,4 +77,9 @@
 @media (prefers-reduced-motion: reduce) {
   .mn-bell b, .mn-panel, .ml-list li.is-fresh { animation: none; }
   .mn-live::after { animation: none; }
+}
+/* Teléfono acostado: el panel se desplaza entero, si no la lista queda sin alto. */
+@media (max-height: 480px) {
+  .mn-panel { display: block; max-height: calc(100dvh - 78px); overflow-y: auto; }
+  .mn-importantes, .mn-panel ul { max-height: none; overflow: visible; }
 }

@@ -70,6 +70,8 @@ export default function ClandestinosPage({ apiFetch, session, showAlert, navigat
     const hasId = focusRequest.fichaId != null && focusRequest.fichaId !== "";
     const sameId = (item) => item && String(item.id) === String(focusRequest.fichaId);
     const findFicha = async () => {
+      // Desde la campana llega solo el número de ficha.
+      if (hasId && !clave) return (await api.fichasPorIds([Number(focusRequest.fichaId)])).items.find(sameId);
       const data = await api.fichas({ q: clave, limit: 8 });
       if (!hasId) return data.items.find((item) => item.clave_catastral === clave) || data.items[0];
       const found = data.items.find(sameId);

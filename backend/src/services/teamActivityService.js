@@ -47,17 +47,35 @@ const parseDetails = (value) => {
   try { return JSON.parse(value); } catch { return null; }
 };
 
+// Sección de Control de entregas de las acciones que no son de un lote ni de un documento.
+const SECCIONES_ENTREGAS = [
+  [/^EXCLUSION/, "exclusiones"], [/^SOLAR/, "solares"], [/^REPORTE_/, "reportes"], [/^PERSONAL_/, "personal"],
+  [/^(?:PLAN_BARRIOS|CICLO_)/, "resumen"], [/^entrega_total_barrio/, "cuadre"], [/^entrega_reparto/, "reparto"]
+];
+
 // A dónde lleva cada evento en la app (lo resuelve el frontend).
 const enlaceDe = (row, details) => {
   if (row.entity_type === "inmueble" && Number(row.entity_id) > 0) return { view: "records", fichaId: Number(row.entity_id) };
   if (row.entity_type === "inspeccion") return { view: "inspecciones", ...(Number(row.entity_id) > 0 ? { inspeccionId: Number(row.entity_id) } : {}) };
   if (row.entity_type === "entrega" && String(row.action).startsWith("entrega_reclamo")) return { view: "reclamos", ...(Number(row.entity_id) > 0 ? { reclamoId: Number(row.entity_id) } : {}) };
+  // El documento, y no su lote; uno eliminado ya no se puede abrir.
+  if (Number(details?.no_entregada_id) > 0 && row.action !== "DOCUMENTO_PENDIENTE_ELIMINADO") return { view: "entregas", documentoId: Number(details.no_entregada_id) };
+  if (row.action === "LOTE_ELIMINADO") return { view: "entregas", seccion: "historial" };
   if (row.entity_type === "entrega" && String(row.action).startsWith("LOTE_") && Number(row.entity_id) > 0) return { view: "entregas", loteId: Number(row.entity_id) };
   if (row.entity_type === "banco_clandestinos") return { view: "banco" };
   if (details?.lote_id) return { view: "entregas", loteId: Number(details.lote_id) };
-  if (row.entity_type === "entrega") return { view: "entregas" };
+  if (row.entity_type === "entrega" || String(row.action).startsWith("entrega_reparto")) {
+    const seccion = SECCIONES_ENTREGAS.find(([patron]) => patron.test(row.action))?.[1];
+    return { view: "entregas", ...(seccion ? { seccion } : {}) };
+  }
   if (row.entity_type === "technical_report") return { view: "records" };
-  if (row.entity_type === "map_point") return { view: "map" };
+  if (row.entity_type === "map_point") {
+    const punto = row.action !== "map_point.deleted" && Number(row.entity_id);
+    const creado = new Date(row.created_at);
+    // Su jornada; en los registros viejos, el día en que se anotó.
+    const jornada = details?.diary_date || (Number.isNaN(creado.getTime()) ? "" : creado.toLocaleDateString("en-CA", { timeZone: "America/Tegucigalpa" }));
+    return { view: "map", ...(punto > 0 ? { puntoId: punto, jornada } : {}) };
+  }
   if (/^planos_/.test(row.entity_type || "")) return { view: "planos" };
   if (row.entity_type === "barrio_code") return { view: "barrioCodes" };
   return null;

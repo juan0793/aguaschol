@@ -94,6 +94,15 @@ test("Gerencia avisa al técnico de un documento no entregado y nada más de ent
   }
 });
 
+test("Gerencia lee los mensajes para todo el equipo y los marca leídos, sin entrar al chat", () => {
+  assert.equal(invoke("/api/profile", "GET", "/avisos").continued, true);
+  assert.equal(invoke("/api/profile", "PATCH", "/messages/3/read").continued, true);
+  assert.equal(invoke("/api/profile", "PATCH", "/avisos/quitar").continued, true);
+  for (const [method, path] of [["GET", "/"], ["POST", "/messages"], ["GET", "/difusion"], ["POST", "/difusion"], ["PATCH", "/messages/general/read"], ["PATCH", "/name"]]) {
+    assert.equal(invoke("/api/profile", method, path).status, 403, `${method} ${path}`);
+  }
+});
+
 test("el supervisor (perfil Reclamos) entra a Entregas, Reclamos y su campana, y a nada más", () => {
   for (const [base, method, path] of [
     ["/api/entregas", "GET", "/lotes"], ["/api/entregas", "POST", "/lotes"], ["/api/entregas", "POST", "/lotes/4/comentarios"],

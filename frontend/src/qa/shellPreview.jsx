@@ -11,6 +11,7 @@ import { API_URL } from "../config/api";
 import { AUTH_STORAGE_KEY } from "../constants/storageKeys";
 import { computeFechaLimite } from "../modules/clandestinos/avisoPlazo";
 import { responderCampo } from "./campoQa";
+import { responderCampana } from "./campanaQa";
 import { responderOficina } from "./oficinaQa";
 import { responderUsuarios } from "./usuariosQa";
 
@@ -187,6 +188,11 @@ window.fetch = (input, init) => {
     return Promise.resolve(respuesta({ ajustes: window.__estilos || {} }));
   }
   if (url.includes("/auth/me")) return Promise.resolve(respuesta({ user: usuario }));
+  if (params.get("campana")) {
+    const deCampana = responderCampana(url.slice(API_URL.length), init, params.get("campana"));
+    if (deCampana?.falla) return Promise.resolve(new Response(JSON.stringify({ message: "Falla de prueba" }), { status: 500, headers: { "Content-Type": "application/json" } }));
+    if (deCampana !== undefined) return Promise.resolve(respuesta(deCampana));
+  }
   // ?difusion=1: con rol=admin, el mensaje a todos los técnicos; con rol=operator, la campana que lo recibe.
   if (params.get("difusion")) {
     if (url.endsWith("/profile/difusion")) {

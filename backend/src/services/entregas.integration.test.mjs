@@ -250,14 +250,21 @@ test("MySQL real: permisos, cierre concurrente, correcciones, recordatorios y re
     await service.cerrarLote(enSusBarrios[0].id, { total_sobrantes: 0 }, admin);
     assert.equal(await avisosCompletado(), 2);
     assert.deepEqual((await service.getAvanceMes(admin)).completados, completos);
-    // Difusión: cada "Completado" le llega a los tres técnicos una sola vez y felicita a quien terminó.
+    // Difusión: cada "Completado" le llega al resto del equipo una sola vez y felicita a quien terminó.
     const { difundir, getDifusion } = await import("./difusionService.js");
     const copias = async (id) => (await pool.query("SELECT m.id, m.body FROM difusion_avisos d INNER JOIN user_profile_messages m ON m.id = d.message_id WHERE m.recipient_user_id = ? ORDER BY m.id", [id]))[0];
     for (const { id } of users) assert.equal((await copias(id)).filter(({ body }) => body.startsWith("Nuevo ciclo")).length, 1);
     for (const { id } of users) assert.equal((await copias(id)).length, 3);
     assert.equal((await copias(tecnico.id)).filter(({ body }) => body.startsWith("¡Felicidades, María Hernández!")).length, 1);
     assert.equal((await copias(otro.id)).filter(({ body }) => body.startsWith("¡Felicidades")).length, 0);
-    assert.equal((await copias(admin.id)).length, 0);
+    // Administración ya recibe su propio "Completado", que abre el lote: por difusión solo el nuevo ciclo.
+    assert.deepEqual((await copias(admin.id)).map(({ body }) => body.slice(0, 11)), ["Nuevo ciclo"]);
+    // Los perfiles que no son de campo también la reciben.
+    const deOficina = [];
+    for (const role of ["gerente", "comercializacion"]) {
+      const [fila] = await pool.query("INSERT INTO app_users (username, full_name, email, role, password_hash, is_active) VALUES (?, ?, ?, ?, 'qa', 1)", [`${role}_dif`, `${role}_dif`, `${role}_dif@example.test`, role]);
+      deOficina.push(fila.insertId);
+    }
     const envios = await Promise.allSettled([difundir({ body: "Reunión a las 7" }, admin), difundir({ body: "Reunión a las 7" }, admin)]);
     assert.deepEqual(envios.map((envio) => envio.status).sort(), ["fulfilled", "rejected"]);
     assert.equal(envios.find((envio) => envio.reason).reason.status, 409);
@@ -266,11 +273,37 @@ test("MySQL real: permisos, cierre concurrente, correcciones, recordatorios y re
     const { getProfile, markProfileMessageRead } = await import("./profileService.js");
     const recibido = (await getProfile({ authUser: tecnico })).messages.find((mensaje) => mensaje.body === "Reunión a las 7");
     assert.equal(recibido.difusion, true);
-    assert.equal((await getProfile({ authUser: admin })).messages.some((mensaje) => mensaje.difusion), false);
+    assert.equal((await getProfile({ authUser: admin })).messages.some((mensaje) => mensaje.body === "Reunión a las 7"), false);
+    const { avisosPersonales } = await import("./profileService.js");
+    for (const id of deOficina) {
+      const [aviso] = await avisosPersonales(id);
+      assert.deepEqual([aviso.body, Boolean(aviso.difusion)], ["Reunión a las 7", true]);
+    }
+    // Quitar de la campana: lo que es para todos no sale sin "Entendido"; lo ajeno, nunca.
+    const { quitarAvisos } = await import("./profileService.js");
+    const { emitProfileMessage } = await import("./profileRealtimeService.js");
+    const suyo = async (id) => (await getProfile({ authUser: tecnico })).messages.find((mensaje) => mensaje.id === id);
+    assert.equal((await quitarAvisos({ authUser: tecnico, ids: [recibido.id] })).quitados, 0);
+    const [propio] = await pool.query("INSERT INTO user_profile_messages (sender_user_id, recipient_user_id, body) VALUES (?, ?, 'Nueva inspección asignada\\nINS-2099-0001\\nBarrio')", [admin.id, tecnico.id]);
+    emitProfileMessage({ id: propio.insertId, sender_user_id: admin.id, recipient_user_id: tecnico.id, body: "x", push: { title: "Te asignaron una inspección", body: "Barrio" } });
+    for (let i = 0; i < 40 && !(await suyo(propio.insertId)).titulo; i += 1) await new Promise((listo) => setTimeout(listo, 25));
+    const corto = await suyo(propio.insertId);
+    assert.deepEqual([corto.titulo, corto.detalle, corto.inspeccion_id, corto.quitado], ["Te asignaron una inspección", "Barrio", null, false]);
+    assert.equal((await quitarAvisos({ authUser: otro, ids: [propio.insertId] })).quitados, 0);
+    assert.equal((await quitarAvisos({ authUser: tecnico, ids: [propio.insertId, propio.insertId] })).quitados, 1);
+    const fuera = await suyo(propio.insertId);
+    assert.deepEqual([fuera.quitado, Boolean(fuera.read_at)], [true, true]);
+    assert.equal(Boolean((await avisosPersonales(tecnico.id)).find(({ id }) => id === propio.insertId).quitado), true);
+    await quitarAvisos({ authUser: tecnico, ids: [propio.insertId], quitado: false });
+    assert.equal((await suyo(propio.insertId)).quitado, false);
+    await assert.rejects(quitarAvisos({ authUser: tecnico, ids: [] }), { status: 400 });
+    await pool.query("DELETE FROM user_profile_messages WHERE id = ?", [propio.insertId]);
     await markProfileMessageRead({ authUser: tecnico, messageId: recibido.id });
+    assert.equal((await quitarAvisos({ authUser: tecnico, ids: [recibido.id] })).quitados, 1);
     const { recientes, tecnicos } = await getDifusion(admin);
-    assert.equal(tecnicos.length, 3);
-    assert.deepEqual([recientes[0].destinatarios, recientes[0].leidos, recientes[0].faltan.length], [3, 1, 2]);
+    assert.equal(tecnicos.length, 6); // los tres de campo, dos de oficina y la gerencia creada arriba
+    assert.deepEqual([recientes[0].destinatarios, recientes[0].leidos, recientes[0].faltan.length], [6, 1, 5]);
+    await pool.query("DELETE FROM app_users WHERE id IN (?)", [deOficina]);
     const { getMiDia } = await import("./miDiaService.js");
     const { completados } = await getMiDia({}, tecnico);
     assert.equal(completados.primeros.length, 2);
